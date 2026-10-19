@@ -1,4 +1,4 @@
-"""Sight at standing eye height, shared by the view layers `outlook` and `arrival` (ADR 0013).
+"""Sight at standing eye height, used by the View out layer `outlook` (ADR 0013).
 
 What a standing person can see across, from plan geometry and heights only:
 
@@ -6,8 +6,8 @@ What a standing person can see across, from plan geometry and heights only:
   than eye height (railings, half walls, parapets: `Wall.height`); windows whose sill is
   below eye height (`Opening.sill_height`; unknown = transparent), interior windows included.
 - **Opaque**: walls and obstacles of unknown height or at least eye height; door gaps, except
-  doors that stand open for the layer (entrances for `arrival`; interior doors with the layer's
-  `doors_open` share) and doors onto open-air floor, which are taken to be glazed.
+  doors that stand open for the layer (`open_doors`; View out opens them all, ADR 0027) and doors
+  onto open-air floor, which are taken to be glazed.
 - **Outside**: undrawn ground connected to the edge of the grid. Undrawn holes inside the plan
   (shafts, stair voids) are not outside.
 - **Open-air floor**: floor whose edge meets the outside across a low wall, or directly along at
@@ -16,6 +16,7 @@ What a standing person can see across, from plan geometry and heights only:
 Views to the outside start at **sources**, short segments on the boundary between the plan and
 the outside through which the outside can be seen:
 - each exterior window (one side outside, the other not), along its centre line;
+- each entrance, along its door gap's centre line: the doorway is a view out like a window (ADR 0029);
 - the plan outline where its inside is open-air floor or a low wall (a balcony's railing).
 A window onto a balcony is not a source: the view passes through it and across the balcony to
 the railing, where the source is.
@@ -198,12 +199,19 @@ def _strip(c, u, n, width: float, start: float, depth: float) -> Polygon:
 
 
 def outlook_sources(ctx, eye_height: float, spacing: float, min_edge: float) -> Sources:
-    """Exterior windows (centre lines) and open edges of the outline (open-air floor, low walls)."""
+    """Exterior windows and entrances (centre lines) and open edges of the outline (open-air floor, low walls)."""
     def build():
         g = ctx.grid
         qs, as_, bs = [], [], []
         for o in exterior_windows(ctx, eye_height):
             cl = centre_line(shape(o.geometry))
+            if cl is None:
+                continue
+            a, b, q = _segments(cl[0], spacing)
+            qs.append(q); as_.append(a); bs.append(b)
+        # entrances: their doors stand open for View out's sight (ADR 0027), so the doorway is a view out
+        for e in ctx.entrances:
+            cl = centre_line(shape(e.door.geometry))
             if cl is None:
                 continue
             a, b, q = _segments(cl[0], spacing)

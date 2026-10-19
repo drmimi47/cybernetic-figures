@@ -1,9 +1,9 @@
 """View out: how much of the outside a person sees from each cell (ADR 0013).
 
 For every cell, the horizontal angle of open air it sees: the sum, over sight sources it has a
-clear line to (field/sight.py: exterior windows and open edges such as a balcony railing), of
+clear line to (field/sight.py: exterior windows, entrances and open edges such as a balcony railing), of
 the exact angle each source segment subtends at the cell. Wider and more windows, closer and
-more frontal views all score higher; walls, tall obstacles and closed doors occlude.
+more frontal views all score higher; walls and tall obstacles occlude.
 
 The angle is scored on the view-out levels of EN 17037:2018 (horizontal sight angle):
 0 deg -> 0, `angle_minimum` (14 deg) -> 1/3, `angle_medium` (28 deg) -> 2/3, `angle_high`
@@ -12,9 +12,10 @@ The angle is scored on the view-out levels of EN 17037:2018 (horizontal sight an
 Facing: the angle-weighted mean direction to the visible sources (where a person looking out
 would face), with length = value x coherence (1 when every visible source lies in one direction).
 
-Interior doors: `doors_open` is the share of interior doors standing open for sight; the result
-is the mix (1 - p) * all closed + p * all open. Entrances stay closed (a front door is not a view
-out); doors onto open-air floor count as glazed.
+Doors: every door gap, entrances included, is see-through: sight carries on through doorways as
+if the doors stood open (ADR 0027), so a room without its own window still sees out through the
+next room's. An entrance is a view out like a window: its open doorway is a sight source (ADR 0029).
+The outside around the plan is not see-through, so views do not wrap round it.
 """
 
 from __future__ import annotations
@@ -24,25 +25,25 @@ from dataclasses import dataclass
 import numpy as np
 
 from .. import sight
-from .base import LayerDef, param
+from .base import LayerDef, lift, param
 
 
 @dataclass(frozen=True)
 class Params:
     eye_height: float = param(1.55, "Eye height of the sight lines: walls, obstacles and window sills at or above it block the view (adult 50th percentile: about 1.50 m women, 1.63 m men)", "m", 0.8, 2.0, 0.05)
-    doors_open: float = param(0.0, "Share of interior doors standing open for sight (0 = all closed); entrances stay closed, balcony doors count as glazed", "", 0.0, 1.0, 0.05)
-    open_edge: float = param(0.47, "Shortest stretch of plan edge open to the outside that makes floor open-air (one shoulder breadth, 2 x 9 1/4\"); shorter slits are drawing gaps", "m", 0.05, 3.0, 0.01)
+    open_edge: float = param(0.483, "Shortest stretch of plan edge open to the outside that makes floor open-air (one shoulder breadth, 1'-7\"); shorter slits are drawing gaps", "m", 0.05, 3.0, 0.01)
     angle_minimum: float = param(14.0, "Horizontal sight angle of the outside scoring 1/3 (EN 17037 view out: minimum)", "deg", 1.0, 90.0, 1.0)
     angle_medium: float = param(28.0, "Horizontal sight angle scoring 2/3 (EN 17037 view out: medium)", "deg", 1.0, 120.0, 1.0)
     angle_high: float = param(54.0, "Horizontal sight angle scoring 1 (EN 17037 view out: high)", "deg", 1.0, 180.0, 1.0)
     sample_spacing: float = param(0.1, "Length of the source segments along windows and open edges", "m", 0.02, 0.5, 0.01)
     rays: int = param(720, "Sight rays cast from each source point", "", 90, 2880, 90)
+    base: float = param(0.0, "Value of floor with no view out: the score maps onto base-1 (0 = no view is black; reasons are averaged, so it vetoes nothing, ADR 0021, 0023)", "", 0.0, 1.0, 0.05)
 
 
-def _one(ctx, p: Params, open_doors: frozenset) -> tuple[np.ndarray, np.ndarray]:
-    """(angle in radians, sum of angle x unit vector to the source) for one door state."""
+def _angles(ctx, p: Params) -> tuple[np.ndarray, np.ndarray]:
+    """(angle in radians, sum of angle x unit vector to the source), with every door open."""
     g = ctx.grid
-    see = sight.sight_mask(ctx, p.eye_height, p.open_edge, open_doors)
+    see = sight.sight_mask(ctx, p.eye_height, p.open_edge, frozenset(sight.door_cells(ctx)))
     src = sight.outlook_sources(ctx, p.eye_height, p.sample_spacing, p.open_edge)
     ang = np.zeros(g.shape)
     vec = np.zeros(g.shape + (2,))
@@ -64,22 +65,11 @@ def measure(ctx, p: Params) -> tuple[np.ndarray, np.ndarray]:
         raise ValueError("outlook: need 0 < angle_minimum < angle_medium < angle_high")
 
     def build():
-        entrances = {e.door.id for e in ctx.entrances}
-        interior = frozenset(d.id for d in ctx.doors if d.id not in entrances)
-        passes = [(1.0 - p.doors_open, frozenset()), (p.doors_open, interior)]
-        value = np.zeros(ctx.grid.shape)
-        facing = np.zeros(ctx.grid.shape + (2,))
-        for share, open_doors in passes:
-            if share <= 0:
-                continue
-            ang, vec = _one(ctx, p, open_doors)
-            deg = np.degrees(ang)
-            v = np.interp(deg, [0.0, p.angle_minimum, p.angle_medium, p.angle_high], [0.0, 1 / 3, 2 / 3, 1.0])
-            norm = np.hypot(vec[..., 0], vec[..., 1])
-            coherence = np.where(ang > 0, norm / np.maximum(ang, 1e-12), 0.0)
-            unit = vec / np.maximum(norm, 1e-12)[..., None]
-            value += share * v
-            facing += share * unit * (v * coherence)[..., None]
+        ang, vec = _angles(ctx, p)
+        value = np.interp(np.degrees(ang), [0.0, p.angle_minimum, p.angle_medium, p.angle_high], [0.0, 1 / 3, 2 / 3, 1.0])
+        norm = np.hypot(vec[..., 0], vec[..., 1])
+        coherence = np.where(ang > 0, norm / np.maximum(ang, 1e-12), 0.0)
+        facing = vec / np.maximum(norm, 1e-12)[..., None] * (value * coherence)[..., None]
         free = ctx.free
         return (value * free).astype(np.float32), (facing * free[..., None]).astype(np.float32)
 
@@ -87,7 +77,7 @@ def measure(ctx, p: Params) -> tuple[np.ndarray, np.ndarray]:
 
 
 def compute(ctx, radius: float, activity: str, p: Params) -> np.ndarray:
-    return measure(ctx, p)[0]
+    return lift(measure(ctx, p)[0], p.base, ctx.free)
 
 
 def facing(ctx, radius: float, activity: str, p: Params) -> np.ndarray:
@@ -97,10 +87,10 @@ def facing(ctx, radius: float, activity: str, p: Params) -> np.ndarray:
 LAYER = LayerDef(
     name="outlook",
     label="View out",
-    summary="How much outside a person sees: the horizontal angle of view through exterior windows and "
-    "over railings. 14 / 28 / 54 deg (EN 17037 minimum / medium / high) score 1/3, 2/3 and white.",
+    summary="How much outside a person sees: the horizontal angle of view through exterior windows, open "
+    "entrances and over railings. 14 / 28 / 54 deg (EN 17037 minimum / medium / high) score 1/3, 2/3 and white.",
     rationale="People settle where they can see out (prospect-refuge, Appleton 1975). Sight is at eye height (1.55 "
-    "m): half walls, low sills and interior windows pass it; full walls, closed doors and tall obstacles "
+    "m): half walls, low sills, interior windows and doorways pass it; full walls and tall obstacles "
     "block it. The outside and balconies come from geometry. Placed figures face the view (ADR 0013).",
     params=Params,
     compute=compute,

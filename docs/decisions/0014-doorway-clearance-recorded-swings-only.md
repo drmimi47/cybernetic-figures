@@ -1,6 +1,6 @@
 # 0014 Doorway clearance: doorways always, door swings only where the plan records them
 
-Status: accepted (2026-10-18). Supersedes the zone shape of 0007 (wall-bounded zones, ignoring
+Status: accepted (2026-10-18); layer removed by 0022. Supersedes the zone shape of 0007 (wall-bounded zones, ignoring
 other units' doors, and polarity stand).
 
 ## Context

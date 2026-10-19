@@ -1,6 +1,6 @@
 # 0006 Circulation as room-to-room trips
 
-Status: accepted (2026-10-18). Amends 0002.
+Status: accepted (2026-10-18). Amends 0002. Amended by 0021: floor no trip crosses reads `base` grey (0.5), not black. Routes bow through rooms toward their middle since 0031.
 
 ## Context
 The circulation layer traced one least-cost route between every pair of doors and normalised by
@@ -57,6 +57,8 @@ trajectories (headings, gait phase) for walking figures from this same model.
 - `baseline_circulation` is now this model, not the deck's door-to-door spine.
 
 ## Amendment (2026-10-18): no dark band along walls
+Superseded by ADR 0020 (2026-10-19): routes now run on the floor the body reaches, so no values are copied.
+
 Routes are traced for the body's centre, which stays one body radius off walls, and the layer
 was masked to that floor: a black band 9 1/4" wide lined every wall (27% of free floor exactly 0
 on the Swiss sample). Traffic is a property of the walker's body, not its centre point, so:

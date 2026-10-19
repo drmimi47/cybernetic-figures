@@ -18,6 +18,11 @@ where a circle's centre may stand:
   the spot (a fitting space is centred here) and falls to `reposition_value` of it at the rim,
   where the chair must first shift up to one radius (half the T's square) to centre itself.
   This is the gradient within each space: open floor reads white, wall edges and corners grey.
+- **Rolling to a turning space** (ADR 0030): floor a wheelchair can pass but not turn on (door
+  gaps, which every chair fits through, and passages at least `pass_width` wide) takes the value
+  of the best turning space it can roll to, falling with the distance rolled at the repositioning
+  rate (1 - `reposition_value`) per `full_diameter` / 2. Doorways read like the floor beside
+  them, and a passage too narrow to turn in darkens with its distance from a place to turn.
 - Edges are anti-aliased with a one-cell blur over the free floor, so rotated plans do not
   show grid staircases.
 
@@ -37,6 +42,7 @@ from shapely import affinity
 from shapely.geometry import box
 from shapely.geometry import shape as as_shape
 
+from .. import sight
 from ..grid import Grid
 from .base import LayerDef, param, ramp
 
@@ -60,6 +66,7 @@ class Params:
     minimum_value: float = param(0.8, "Value of the legal minimum circle", "", 0.0, 1.0, 0.05)
     reposition_value: float = param(0.7, "Value at the rim of a turning space, relative to its centre (the chair shifts to centre itself first)", "", 0.0, 1.0, 0.05)
     t_turn_value: float = param(0.6, "Value of the full T-shaped turn (ADA 304.3.2: legal, but a three-point turn)", "", 0.0, 1.0, 0.05)
+    pass_width: float = param(0.8128, "Narrowest passage a wheelchair rolls through to a turning space (ADA 404.2.3 / 403.5.1: 32\"); door gaps always pass", "m", 0.6, 1.2, 0.01)
 
 
 def diameter_value(d: float, p: Params) -> float:
@@ -153,6 +160,37 @@ def tee_score(free: np.ndarray, res: float, angles: list[float], p: Params) -> n
     return out
 
 
+def passable(ctx, free: np.ndarray, res: float, p: Params) -> np.ndarray:
+    """Floor a wheelchair can roll over: where a `pass_width` disc fits (morphological opening),
+    plus every door gap (all standard doors take a chair, whatever width the plan draws)."""
+    centres = ndimage.distance_transform_edt(free) * res - res / 2 >= p.pass_width / 2 - 1e-9
+    out = ndimage.distance_transform_edt(~centres) * res <= p.pass_width / 2 + 1e-9 if centres.any() else centres
+    for cells in sight.door_cells(ctx).values():
+        out = out | cells
+    return out & free
+
+
+def roll(turn: np.ndarray, can_pass: np.ndarray, res: float, p: Params) -> np.ndarray:
+    """Best turning value reachable over passable floor, less the distance rolled to it times the
+    repositioning rate (1 - reposition_value per full_diameter / 2): max(turn(y) - rate * d(x, y))
+    by an 8-neighbour sweep, kept where it beats the cell's own turning value."""
+    rate = (1 - p.reposition_value) / (p.full_diameter / 2) if p.full_diameter > 0 else np.inf
+    if not np.isfinite(rate) or rate <= 0 or not turn.any():
+        return turn
+    straight, diagonal = rate * res, rate * res * np.sqrt(2)
+    cross = np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]], bool)
+    corners = np.array([[1, 0, 1], [0, 0, 0], [1, 0, 1]], bool)
+    v = turn.copy()
+    for _ in range(int(np.ceil(1 / straight)) + 1):  # a value cannot travel further than 1 / rate
+        reach = np.maximum(ndimage.grey_dilation(v, footprint=cross, mode="constant", cval=0) - straight,
+                           ndimage.grey_dilation(v, footprint=corners, mode="constant", cval=0) - diagonal)
+        nxt = np.where(can_pass, np.maximum(v, reach), v)
+        if np.array_equal(nxt, v):
+            break
+        v = nxt
+    return v
+
+
 def antialias(v: np.ndarray, free: np.ndarray) -> np.ndarray:
     """Blur by AA_CELLS over the free floor only (normalised, so walls do not darken edges)."""
     if AA_CELLS <= 0:
@@ -169,7 +207,8 @@ def compute(ctx, radius: float, activity: str, p: Params) -> np.ndarray:
         free = ctx.free  # inside the plan only: the apron beyond the entrance is not floor to turn on
         circle = circle_score(free, g.res, p)
         tee = tee_score(free, g.res, wall_angles(ctx.level), p)
-        ctx.memo[key] = np.clip(antialias(np.maximum(circle, tee), free), 0, 1).astype(np.float32)
+        turn = roll(np.maximum(circle, tee), passable(ctx, free, g.res, p), g.res, p)
+        ctx.memo[key] = np.clip(antialias(turn, free), 0, 1).astype(np.float32)
     return ctx.memo[key]
 
 
@@ -178,10 +217,11 @@ LAYER = LayerDef(
     label="Wheelchair turning space",
     summary="Where a wheelchair can turn around: white in a 5'-7\" circle (ICC A117.1-2017), light grey in the "
     "5'-0\" ADA minimum, darker for a T-turn or smaller circle, black where none fits. Dimmer toward each "
-    "space's rim.",
+    "space's rim; doorways and narrow passages take the value of the turning space they lead to, dimmer the "
+    "further away it is.",
     rationale="ADA 2010 304.3 turning space (circle or T); slide 17 wheelchair check. Each spot takes the best "
     "turning space covering it, so a corridor that allows a turn reads bright across its width (ADR "
-    "0008).",
+    "0008); a chair rolls through any doorway to turn beyond it (ADR 0030).",
     params=Params,
     compute=compute,
 )

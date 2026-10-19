@@ -19,16 +19,22 @@ for phase status and `docs/decisions/` before changing architecture.
 - Fields must stay deterministic and interpretable: each layer in `field/layers/` is
   separately inspectable, and tunables live in `layers.yaml` / `profiles.yaml`.
   Weights are hypotheses; change them with evidence (annotations, metrics) and record why.
+- Every layer is treated alike (ADR 0026): shown layers are combined as their unweighted mean
+  (`compose.combine`), in the workbench and for Populate; no layer roles, no layer vetoes a spot.
+- Keeping figures off walls is Populate's job (body centres only where the body fits); layers do not
+  offset or copy values into a one-body-radius band along walls to do it (ADR 0020).
 - Add a layer: new module in `field/layers/` exporting `LAYER = LayerDef(...)` with a documented
   `Params` dataclass and `compute(ctx, radius, activity, params) -> float32 [0,1]`; register it in
   `field/layers/__init__.py`; add its block to `layers.yaml` (tests enforce yaml == params).
   No tunable constants inside `compute`.
-- The workbench (`server.py`, `web/`) shows layers individually on furniture-free plans; there is
-  no composite or weights UI while layers are being tuned. Composition lives only in
-  `field/compose.py` (used by `ke field` and the M4 evaluation).
-- Placement seeds (`seeds/`, ADR 0010, 0016): Populate samples body centres by one layer's
-  max(value, 0.05) ^ focus, black never impossible (`placement_field` builds weights, `place` samples); no activity inference and no
-  multi-layer aggregation until requested.
+- The workbench (`server.py`, `web/`) shows layers on furniture-free plans, one at a time or several
+  through the layer filter, averaged unweighted (ADR 0018, 0026); there is no weights or blend-mode UI
+  while layers are being tuned. Weighted composition lives only in `field/compose.py` (used by
+  `ke field` and the M4 evaluation).
+- Placement seeds (`seeds/`, ADR 0010, 0016, 0018, 0026): Populate samples body centres by
+  max(value, 0.05) ^ tolerance (default 1, ADR 0021), value = the mean of the shown layers, black never
+  impossible (`placement_field` builds weights, `place` samples); no activity inference and no
+  weighted multi-layer aggregation until requested.
 - New fixture: add a spec in `synthetic/specs.py` (ground truth), run `ke fixtures`, tests
   pick it up automatically.
 - Document information lost at every conversion boundary (`SourceInfo.notes`).

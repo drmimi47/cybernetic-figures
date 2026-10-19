@@ -17,9 +17,9 @@ from .conftest import swiss_files
 # Composition probes: no activity profiles ship (ADR 0015), so these exercise the machinery a profile
 # can use (weights, a gate, a wider body, seat placement). They are test fixtures, not activities.
 PROBES = {
-    "gated": Profile(name="gated", weights={"clearance": 0.4, "circulation": 0.15}, gate=["threshold"]),
-    "views": Profile(name="views", weights={"arrival": 0.3, "outlook": 0.2, "clearance": 0.3}, gate=["threshold"]),
-    "wide": Profile(name="wide", body_radius=0.40, weights={"clearance": 0.6, "turning": 0.6}, gate=["threshold"]),
+    "gated": Profile(name="gated", weights={"clearance": 0.4, "circulation": 0.15}, gate=["clearance"]),
+    "views": Profile(name="views", weights={"circulation": 0.3, "outlook": 0.2, "clearance": 0.3}, gate=["clearance"]),
+    "wide": Profile(name="wide", body_radius=0.40, weights={"clearance": 0.6, "outlook": 0.6}, gate=["clearance"]),
     "seat": Profile(name="seat", placement="seat", body_radius=0.0),
 }
 
@@ -101,13 +101,11 @@ def test_masks_require_reachability_from_a_door(engine_for):
     assert eng.ctx.local_floor_mask(0.4).sum() > wc.sum()
 
 
-def test_threshold_gate_keeps_suitability_off_doorways(engine_for):
+def test_gate_zeroes_suitability_where_the_gate_layer_is_zero(engine_for):
     eng = engine_for("clinic_waiting")
     r = eng.compute(PROBES["views"])
-    for d in eng.ctx.doors:
-        c = shape(d.geometry).centroid
-        iy, ix = eng.grid.index(c.x, c.y)
-        assert r.suitability[max(iy - 3, 0) : iy + 4, max(ix - 3, 0) : ix + 4].max() < 0.2
+    assert (r.suitability[r.layers["clearance"] == 0] == 0).all()
+    assert r.suitability.max() == 1.0
 
 
 def _rotate_plan(plan: PlanModel, deg: float) -> PlanModel:
@@ -193,7 +191,7 @@ def test_breakdown_reports_weighted_layers(engine_for):
     r = eng.compute(p)
     b = r.breakdown(3.0, 2.0)
     assert set(b["layers"]) == set(p.weights) | set(p.gate)
-    assert b["layers"]["threshold"]["gate"]
+    assert b["layers"]["clearance"]["gate"]
     assert 0 <= b["suitability"] <= 1
 
 
@@ -203,3 +201,12 @@ def test_thin_walls_survive_coarse_grids(engine_for):
     iy, ix = eng.grid.index(4.0, 3.0)
     assert eng.ctx.wall_r[iy, ix - 1 : ix + 2].any()
     assert eng.ctx.edt_free[eng.grid.index(5.0, 4.0)] < 1.5, "hall width is bounded by the wall"
+
+
+def test_combine_averages_every_layer_alike():
+    """ADR 0026: a selection is the plain mean of its layers; no layer vetoes a spot."""
+    from kinematic_entourage.field.compose import combine
+    a, b, c = np.array([[1.0, 0.0]]), np.array([[0.0, 0.0]]), np.array([[0.5, 1.0]])
+    np.testing.assert_allclose(combine({"circulation": a, "outlook": b}), [[0.5, 0.0]])
+    np.testing.assert_allclose(combine({"circulation": a, "turning": b, "clearance": c}), [[0.5, 1 / 3]])
+    np.testing.assert_allclose(combine({"clearance": c}), c)

@@ -18,7 +18,7 @@ from ..geometry import polygons_of  # noqa: E402
 from ..model import Level  # noqa: E402
 from .compose import FieldResult  # noqa: E402
 
-CMAP = "gray"  # black = 0 -> white = 1, same as the workbench default (README "Heatmap colours")
+CMAP = "gray"  # black = 0 -> white = 1, same as the workbench default (docs/results/2026-10-18-layer-colour-and-populate-audit.md)
 WALL_FILL = "#000000"  # lowest colour of the map: walls score 0
 WALL_OUTLINE = "#000000"  # same black as 0 (workbench debug mode draws it green)
 

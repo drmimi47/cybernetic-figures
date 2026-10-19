@@ -1,6 +1,6 @@
 # 0007 Door threshold: swing zones, wall-bounded, used as a gate
 
-Status: accepted (2026-10-18). Amends 0002. Zone shape superseded by 0014 (doorway always, swing only
+Status: accepted (2026-10-18); layer removed by 0022. Amends 0002. Zone shape superseded by 0014 (doorway always, swing only
 where the plan records it; the symmetric semicircles are gone).
 
 ## Context

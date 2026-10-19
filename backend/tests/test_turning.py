@@ -1,5 +1,6 @@
 """Turning space: covered by a fitting circle or a T-shaped turn, brightest where the chair can
-turn on the spot (ADR 0008)."""
+turn on the spot (ADR 0008); doorways and narrow passages take the value of the turning space
+they lead to (ADR 0030)."""
 
 from __future__ import annotations
 
@@ -10,15 +11,21 @@ from shapely.ops import unary_union
 from kinematic_entourage.field.compose import ADULT_BODY_RADIUS, FieldEngine
 from kinematic_entourage.field.layers import load_layer_params
 from kinematic_entourage.field.layers.turning import diameter_value
-from kinematic_entourage.model import Level, PlanModel, SourceInfo, Space, Wall, to_geojson
+from kinematic_entourage.model import Level, Opening, PlanModel, SourceInfo, Space, Wall, to_geojson
 
 T = 0.2
 P = load_layer_params()["turning"]
 
 
-def _turning(floor) -> tuple[FieldEngine, np.ndarray]:
-    walls = floor.buffer(T, join_style="mitre").difference(floor)
-    lv = Level(id="0", spaces=[Space(id="s", geometry=to_geojson(floor))], walls=[Wall(id="w", geometry=to_geojson(walls))])
+def _turning(floor, doors=()) -> tuple[FieldEngine, np.ndarray]:
+    """Floor (one space per polygon) walled round; with `doors`, the floor's bounding box is walled
+    solid between the rooms and the doors are gaps cut through it."""
+    rooms = list(getattr(floor, "geoms", [floor]))
+    outer = floor.envelope if doors else floor
+    walls = outer.buffer(T, join_style="mitre").difference(unary_union([floor, *doors]))
+    lv = Level(id="0", spaces=[Space(id=f"s{i}", geometry=to_geojson(r)) for i, r in enumerate(rooms)],
+               walls=[Wall(id="w", geometry=to_geojson(walls))],
+               openings=[Opening(id=f"d{i}", kind="door", geometry=to_geojson(d), width=0.8) for i, d in enumerate(doors)])
     eng = FieldEngine(PlanModel(name="t", source=SourceInfo(kind="synthetic"), levels=[lv]), res=0.05)
     return eng, eng.layer("turning", ADULT_BODY_RADIUS, "", P)
 
@@ -49,6 +56,29 @@ def test_wide_corridor_is_white_down_its_middle():
 def test_narrow_corridor_has_no_turning_space():
     eng, v = _turning(box(0, 0, 6, 1.1))
     assert v[eng.ctx.free].max() == 0
+
+
+def test_doorway_reads_like_the_floor_beside_it():
+    """Two rooms through a 0.8 m door gap, narrower than pass_width: every chair fits a standard door,
+    so the gap is not a black neck but takes the rooms' value, less the short roll to turn beyond it."""
+    door = box(3, 1.1, 3.2, 1.9)
+    eng, v = _turning(unary_union([box(0, 0, 3, 3), box(3.2, 0, 6.2, 3)]), [door])
+    g = eng.grid
+    gap = g.rasterize(door) & eng.ctx.free
+    beside = v[g.index(2.9, 1.5)]  # room floor against the wall, at the door
+    assert v[gap].min() >= P.reposition_value * 0.85, v[gap].min()
+    assert v[g.index(3.1, 1.5)] >= beside - 0.1
+
+
+def test_narrow_passage_darkens_with_the_roll_to_a_turning_space():
+    """Two rooms joined by a 3 m passage 1.0 m wide (passes, too narrow to turn): the value falls from
+    each end toward the middle, at the repositioning rate per metre rolled, and never reaches black."""
+    eng, v = _turning(unary_union([box(0, 0, 3, 3), box(3, 1, 6, 2), box(6, 0, 9, 3)]))
+    g = eng.grid
+    along = np.array([v[g.index(x, 1.5)] for x in (3.2, 3.8, 4.5)])
+    assert along[0] > along[1] > along[2] > 0.1, along
+    rate = (1 - P.reposition_value) / (P.full_diameter / 2)
+    assert np.isclose(along[1] - along[2], rate * 0.7, atol=0.05)
 
 
 def test_t_junction_allows_a_t_turn_only():

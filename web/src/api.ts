@@ -59,21 +59,27 @@ export interface LayersRequest {
 /** A placed body centre (backend seeds/populate.py) and the layer value there. */
 export interface Placement {
   x: number; y: number; value: number
-  /** Facing direction (radians, counter-clockwise from +x) when the layer has one (outlook, arrival). */
+  /** Facing direction (radians, counter-clockwise from +x) when the layer has one (outlook). */
   heading?: number
   /** 0-1: how clearly the layer points one way here (tick length). */
   facing_confidence?: number
 }
 export interface PopulateRequest {
   plan_id: string; layer: string; res: number; body_radius: number; count: number; seed: number
-  /** Sampling weight = layer value ^ focus (ADR 0016). */
-  focus: number
+  /** Layers multiplied into `layer` before sampling (ADR 0018). */
+  blend: string[]
+  /** Sampling weight = layer value ^ tolerance (ADR 0016). */
+  tolerance: number
   layer_params: Record<string, Record<string, number>>
 }
 export interface Population {
   layer: string
+  /** Layers multiplied into `layer` for these placements. */
+  blend: string[]
   /** Body radius (m) the placements were spaced for. */
   body_radius: number
+  /** Sampling weight exponent used (ADR 0016). */
+  tolerance: number
   requested: number
   placements: Placement[]
   warnings: string[]

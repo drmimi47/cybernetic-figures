@@ -1,6 +1,6 @@
 # 0013 View layers: outlook (view out) and arrival (entrance view) replace exterior conditions
 
-Status: accepted (2026-10-18). Supersedes the exterior conditions layer of 0003. Implements the
+Status: accepted (2026-10-18); doors never stop View out's sight since 0027 (`doors_open` removed); entrances are view sources since 0029; amended by 0021 (no view / no entrance in sight reads `base` grey, 0.5). Supersedes the exterior conditions layer of 0003. Implements the
 review docs/results/2026-10-18-exterior-layer-review.md (S1-S8, S10-S11; S9 and S12 open).
 
 ## Context

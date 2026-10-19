@@ -5,28 +5,28 @@
 # Activity profiles (walking, standing_conversing, waiting, seated, wheelchair_user) were removed
 # (ADR 0015): entourage is placed by where a figure could be, not by an activity, gesture or body type.
 # Only layer-only baselines remain, for `ke field` and the evaluation (M4).
-# Layers: clearance, circulation, outlook, arrival, threshold, turning
+# Layers: clearance, circulation, outlook, turning (ADR 0022, 0024, 0026)
 # placement: floor -> body centre on free floor eroded by body_radius
-# body_radius 0.235 (9 1/4") = half the 50th-percentile adult male shoulder (bideltoid) breadth,
-#   470 mm = 1'-6 1/2" (US men 19-65, Pheasant & Haslegrave, Bodyspace); see field/compose.py ADULT_BODY_RADIUS
+# body_radius 0.2413 (9 1/2") = half a 19" (1'-7") shoulder width, middle of the adult male 18-20" range
+#   (ADR 0019); see field/compose.py ADULT_BODY_RADIUS
 
 baseline_circulation:
   description: Circulation only (room-to-room trips, ADR 0006; the deck's slide-12 spine was door-to-door).
   placement: floor
-  body_radius: 0.235
+  body_radius: 0.2413
   weights: {circulation: 1.0}
   room_prior: {}
 
 baseline_clearance:
   description: Distance from obstacles only.
   placement: floor
-  body_radius: 0.235
+  body_radius: 0.2413
   weights: {clearance: 1.0}
   room_prior: {}
 
 baseline_uniform:
   description: Uniform over feasible floor.
   placement: floor
-  body_radius: 0.235
+  body_radius: 0.2413
   weights: {}
   room_prior: {}

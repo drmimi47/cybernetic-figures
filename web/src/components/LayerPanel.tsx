@@ -10,10 +10,20 @@ interface Props {
   params: Record<string, Record<string, number>>
   overrides: Record<string, Record<string, number>>
   stats: Record<string, LayerStats>
-  display: Display
-  onDisplay: (d: Display) => void
+  /** Selected layers (averaged in the view and Populate, ADR 0026); empty = floor plan only. */
+  shown: Display[]
+  /** Select this layer alone. */
+  onSelect: (d: Display) => void
+  /** Add the layer to the selection, or remove it. */
+  onFilter: (d: Display) => void
   onParam: (layer: string, param: string, value: number | null) => void
 }
+
+// filter toggle tooltip: [add, remove]
+const TOGGLE_TITLE = [
+  'Add to the selection: averaged with the other selected layers in the view and Populate',
+  'Selected: averaged with the other selected layers (click to remove)',
+] as const
 
 export function LayerPanel(p: Props) {
   const [open, setOpen] = useState<Record<string, boolean>>({})
@@ -22,19 +32,20 @@ export function LayerPanel(p: Props) {
       {p.layers.map((l) => {
         const nOver = Object.keys(p.overrides[l.name] ?? {}).length
         const st = p.stats[l.name]
+        const on = p.shown.includes(l.name)
         return (
-          <div key={l.name} className={`layer-row ${p.display === l.name ? 'selected' : ''}`}>
+          <div key={l.name} className={`layer-row${on ? ' selected' : ''}`}>
             <div className="layer-head">
-              <input
-                type="radio"
-                name="display"
-                checked={p.display === l.name}
-                onChange={() => p.onDisplay(l.name)}
-                title="Show this layer in the viewport"
-              />
-              <button className="layer-name" onClick={() => p.onDisplay(l.name)} title={l.summary}>
+              <button className="layer-name" onClick={() => p.onSelect(l.name)} title={`${l.summary} (click to show this layer alone)`}>
                 {l.label}
               </button>
+              <label
+                className={`blend-toggle${on ? ' on' : ''}`}
+                title={TOGGLE_TITLE[on ? 1 : 0]}
+              >
+                <input type="checkbox" checked={on} onChange={() => p.onFilter(l.name)} aria-label={`filter ${l.label}`} />
+                <FilterIcon />
+              </label>
               <button className="disclosure" onClick={() => setOpen({ ...open, [l.name]: !open[l.name] })} title="Rationale and parameters">
                 {open[l.name] ? '▾' : '▸'}{nOver ? <span className="badge">{nOver}</span> : null}
               </button>
@@ -65,6 +76,15 @@ export function LayerPanel(p: Props) {
         )
       })}
     </div>
+  )
+}
+
+/** Funnel glyph; outlined when off, filled when on (index.css .blend-toggle). */
+function FilterIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+      <path d="M1.5 2h9L7 6.2V10L5 9V6.2z" strokeWidth="1.1" strokeLinejoin="round" />
+    </svg>
   )
 }
 

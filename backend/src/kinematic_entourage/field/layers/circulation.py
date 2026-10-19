@@ -1,7 +1,8 @@
 """Circulation: how much of a plan's walking passes through each cell.
 
 Model (ADR 0006). Every pair of rooms exchanges one trip, and the outside (through the
-detected entrances) counts as one more room. A trip starts at a uniformly random point on one
+detected entrances) counts as `entrance_weight` more rooms; its trips end on the outer face of the
+entrance's door gap, so they walk through the doorway (ADR 0028). A trip starts at a uniformly random point on one
 room's floor and ends at a uniformly random point on the other's, along the shortest route.
 The layer is the expected share of all trips crossing a 3'-0" gate centred on each cell.
 
@@ -16,8 +17,12 @@ This is what a walking-agent simulation with those trips converges to, computed 
 Inside a dead-end room the traffic only comes in and goes back out, so it fans out from the
 door and fades with depth. Rooms that lie between others (halls) carry through-traffic.
 
-Routes are traced for the body's centre, which keeps one body radius from walls; the value is
-then carried out to the floor the walker's body covers, so walls get no dark band of their own.
+Routes run on the whole free floor, up to the walls (ADR 0020): the body's size stays with the
+figures, whose centres Populate only places where the body fits. It enters routing twice: a
+door too narrow for the body is closed, and floor no body can reach (rooms behind such doors)
+is left out. `centering` keeps routes in corridor centres; `room_centering` bows routes through a
+room toward its middle, as people cross a room through its open centre rather than along its walls
+(ADR 0031).
 """
 
 from __future__ import annotations
@@ -30,13 +35,13 @@ from scipy import ndimage, sparse
 from scipy.sparse.linalg import spsolve_triangular
 from shapely.geometry import shape
 
-from .base import LayerDef, param, ramp
+from .base import LayerDef, lift, param, ramp
 
 # the value is the share of all trips crossing a gate this wide (a standard door), so it reads
 # the same on every plan and at every grid resolution
 GATE = 0.9144  # m (3'-0")
-# a body reaches floor this far from where its centre may stand (in body radii): the band along
-# a straight wall is one radius, a room's inside corner sqrt(2)
+# a body reaches floor this far from where its centre can get (in body radii): one radius along a
+# straight wall, sqrt(2) into a room's inside corner; slots longer than twice this are closed
 BODY_REACH = np.sqrt(2)
 # 8 neighbours (dy, dx), counter-clockwise in 45 degree steps
 _OFF = np.array([(0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1), (-1, 0), (-1, 1)])
@@ -45,29 +50,55 @@ _LEN = np.hypot(_OFF[:, 0], _OFF[:, 1])
 
 @dataclass(frozen=True)
 class Params:
-    entrance_weight: float = param(1.0, "Trips to and from the outside, relative to one room (1 = the outside counts as one more room)", "", 0.0, 5.0, 0.1)
+    entrance_weight: float = param(4.0, "Trips to and from the outside, relative to one room (4 = the outside counts as four rooms, so the entrance reads white on most plans, ADR 0024, 0028)", "", 0.0, 5.0, 0.1)
     min_room_area: float = param(0.25, "Smallest room counted as a trip end: floor area where the body fits", "m2", 0.0, 5.0, 0.05)
     centering: float = param(2.0, "Extra walking cost near walls (higher = routes keep to corridor centres)", "", 0.0, 10.0, 0.25)
     centering_range: float = param(0.5, "Gap beyond the body radius at which the extra cost vanishes", "m", 0.05, 2.0, 0.05)
+    room_centering: float = param(3.0, "Extra walking cost toward a room's edges, relative to how deep its deepest spot lies (higher = routes through a room bow further toward its middle, ADR 0031)", "", 0.0, 10.0, 0.25)
     spread: float = param(0.35, "Gaussian width of walking lanes (people do not walk one exact line)", "m", 0.0, 1.5, 0.05)
     saturation: float = param(0.3, "Share of all trips crossing a 3'-0\" gate at which the value reaches 1", "", 0.05, 1.0, 0.05)
+    base: float = param(0.0, "Value of floor no trip crosses: the trip share maps onto base-1 (0 = quiet floor is black; reasons are averaged, so it vetoes nothing, ADR 0021, 0023)", "", 0.0, 1.0, 0.05)
 
 
-def trip_rooms(ctx, passable: np.ndarray, min_area: float) -> np.ndarray:
-    """Room index per cell (-1 = no room) over the passable floor; rooms below min_area are dropped."""
+def walk_floor(ctx, radius: float) -> np.ndarray:
+    """Floor routes run on: the floor a body of `radius` reaches from wherever its centre can get
+    (`Context.floor_mask`, BODY_REACH), so the band along walls and room corners are in and long slots
+    too narrow for the body are out; minus the gaps of doors too narrow for the body (a thin wall
+    would not keep them apart)."""
     g = ctx.grid
+    centre = ctx.floor_mask(radius)
+    if not centre.any():
+        return centre
+    open_ = ctx.free & (ndimage.distance_transform_edt(~centre) * g.res <= BODY_REACH * radius + g.res)
+    status = ctx.door_status(radius)
+    for d in ctx.doors:
+        if status.get(d.id) == "too narrow":
+            open_ &= ~g.rasterize(shape(d.geometry))
+    labels, _ = ndimage.label(open_)  # 4-connected: floor touching corner to corner across a wall stays apart
+    keep = np.unique(labels[centre])
+    return np.isin(labels, keep[keep > 0])
+
+
+def trip_rooms(ctx, passable: np.ndarray, min_area: float, fits: np.ndarray | None = None) -> np.ndarray:
+    """Room index per cell (-1 = no room) over the passable floor; rooms with less than min_area of
+    floor in `fits` (default: the passable floor) are dropped."""
+    g = ctx.grid
+    fits = passable if fits is None else fits
     room = np.full(g.shape, -1, np.int32)
     n = 0
     for s in ctx.level.spaces:
         m = g.rasterize(shape(s.geometry)) & passable & (room < 0)
-        if m.any() and m.sum() * g.res**2 >= min_area:
+        if m.any() and (m & fits).sum() * g.res**2 >= min_area:
             room[m] = n
             n += 1
     return room
 
 
 def entrance_cells(ctx, passable: np.ndarray) -> np.ndarray:
-    """Passable cells in the entrance door gaps (or the nearest passable cell to each entrance)."""
+    """Where trips to the outside end: the outer face of each entrance's door gap (passable gap cells
+    within one cell of its outermost, along the entrance's outward direction), so those trips walk
+    through the whole doorway instead of stopping at the first gap cell they reach. Falls back to the
+    nearest passable cell to an entrance whose gap has none."""
     g = ctx.grid
     out = np.zeros(g.shape, bool)
     for e in ctx.entrances:
@@ -78,8 +109,23 @@ def entrance_cells(ctx, passable: np.ndarray) -> np.ndarray:
             if cell is None:
                 continue
             gap[cell] = True
-        out |= gap
+        iy, ix = np.nonzero(gap)
+        depth = (ix * e.outward[0] + iy * e.outward[1]) * g.res  # how far out each cell lies
+        face = depth >= depth.max() - g.res
+        out[iy[face], ix[face]] = True
     return out
+
+
+def room_depth(ctx, passable: np.ndarray) -> np.ndarray:
+    """How deep each passable cell lies in its room: distance to the nearest wall over the room's
+    largest, 0 at the walls and 1 at its deepest spot. Floor in no room (door gaps) reads 1."""
+    g = ctx.grid
+    depth = np.ones(g.shape)
+    for s in ctx.level.spaces:
+        m = g.rasterize(shape(s.geometry)) & passable
+        if m.any():
+            depth[m] = ctx.edt_free[m] / max(float(ctx.edt_free[m].max()), g.res)
+    return depth
 
 
 def travel_cost(passable: np.ndarray, speed: np.ndarray, source: np.ndarray, res: float) -> np.ndarray:
@@ -113,6 +159,11 @@ def downhill(c: np.ndarray, res: float):
         slope = np.stack([(c - pad[1 + dy : 1 + dy + ny, 1 + dx : 1 + dx + nx]) / (res * ln)
                           for (dy, dx), ln in zip(_OFF, _LEN)])
     slope[~np.isfinite(slope)] = -np.inf
+    # no diagonal step between two blocked side neighbours: it would cut through a wall one cell thick
+    open_ = np.isfinite(pad)
+    for k, (dy, dx) in enumerate(_OFF):
+        if dy and dx:
+            slope[k][~open_[1 + dy : 1 + dy + ny, 1 : 1 + nx] & ~open_[1 : 1 + ny, 1 + dx : 1 + dx + nx]] = -np.inf
     k1 = np.argmax(slope, 0)
     s1 = np.take_along_axis(slope, k1[None], 0)[0]
     left, right = (k1 + 1) % 8, (k1 - 1) % 8
@@ -155,26 +206,10 @@ def accumulate(c: np.ndarray, flow, weight: np.ndarray, keep: np.ndarray | None 
     return out.reshape(c.shape)
 
 
-def body_cover(ctx, passable: np.ndarray, value: np.ndarray, radius: float) -> np.ndarray:
-    """Carry each passable cell's value to the floor a body standing there covers.
-
-    Floor that no body centre reaches (along walls, in corners) takes the value of the nearest
-    passable cell, within BODY_REACH radii and only in floor connected to the passable floor.
-    """
-    g = ctx.grid
-    if not passable.any():
-        return value * passable
-    dist, (iy, ix) = ndimage.distance_transform_edt(~passable, return_indices=True)
-    lab, _ = ndimage.label(ctx.free)
-    reached = np.isin(lab, np.unique(lab[passable & (lab > 0)]))
-    band = ctx.free & reached & (dist * g.res <= BODY_REACH * radius + g.res)
-    return np.where(passable, value, np.where(band, value[iy, ix], 0.0))
-
-
 def compute(ctx, radius: float, activity: str, p: Params) -> np.ndarray:
     g = ctx.grid
-    passable = ctx.floor_mask(radius)
-    room = trip_rooms(ctx, passable, p.min_room_area)
+    passable = walk_floor(ctx, radius)
+    room = trip_rooms(ctx, passable, p.min_room_area, fits=ctx.floor_mask(radius))
     n_rooms = int(room.max()) + 1
     ent = entrance_cells(ctx, passable) if p.entrance_weight > 0 else np.zeros(g.shape, bool)
     if not ent.any() and ctx.entrances and p.entrance_weight > 0:
@@ -184,9 +219,10 @@ def compute(ctx, radius: float, activity: str, p: Params) -> np.ndarray:
                             else f"is too narrow for a {radius} m body radius; no route uses it"))
     trips = n_rooms * (n_rooms - 1) / 2 + (p.entrance_weight * n_rooms if ent.any() else 0.0)
     if trips <= 0:
-        return np.zeros(g.shape, np.float32)
+        return lift(np.zeros(g.shape), p.base, passable)
 
     cost = 1.0 + p.centering * (1.0 - ramp(ctx.edt_free, radius, radius + p.centering_range))
+    cost += p.room_centering * (1.0 - room_depth(ctx, passable))
     speed = 1.0 / np.where(passable, cost, 1.0)
     sizes = np.bincount(room[room >= 0], minlength=n_rooms)
     weight = np.where(room >= 0, 1.0 / np.maximum(sizes[room], 1), 0.0)  # each room totals one trip end
@@ -218,13 +254,13 @@ def compute(ctx, radius: float, activity: str, p: Params) -> np.ndarray:
         total = np.where(passable, ndimage.gaussian_filter(total, sigma)
                          / np.maximum(ndimage.gaussian_filter(passable.astype(float), sigma), 1e-9), 0.0)
     share = total * (GATE / g.res) / trips
-    return body_cover(ctx, passable, ramp(share, 0.0, p.saturation), radius).astype(np.float32)
+    return lift(ramp(share, 0.0, p.saturation), p.base, passable)
 
 
 LAYER = LayerDef(
     name="circulation",
     label="Circulation flow",
-    summary="Where movement concentrates: the share of all room-to-room trips (the outside counts as a room) passing each "
+    summary="Where movement concentrates: the share of all room-to-room trips (the outside counts as four rooms) passing each "
     "spot on the shortest route. White = at least 30% of trips (saturation) through a 3'-0\" width.",
     rationale="Measures routes only, not what a figure there is doing. Every room pair counts as one trip, so no room "
     "use is guessed: halls carry through-traffic, dead-end rooms fade with depth (ADR 0006).",

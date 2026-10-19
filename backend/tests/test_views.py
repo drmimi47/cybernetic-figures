@@ -1,4 +1,4 @@
-"""View layers (ADR 0013): outlook (view out) and arrival (entrance view), from geometry and heights.
+"""View out (ADR 0013): the outlook layer, from geometry and heights.
 
 view_flat: living room 6 x 6 m with a 2 m south window (x 2-4) and a free-standing half wall
 (y = 3, x 0.15-2.2, 1.1 m high); study (x 6-10, y 3-6) lit only through a 1.2 m interior window;
@@ -24,12 +24,14 @@ from .conftest import swiss_files
 
 R = ADULT_BODY_RADIUS
 RES = 0.05
-P = load_layer_params()
+# the measurements themselves: base 0, before the lift onto base-1 (ADR 0021; tested in test_layers.py)
+MEASURE = {"outlook": {"base": 0.0}}
+P = load_layer_params(overrides=MEASURE)
 EYE, EDGE = P["outlook"].eye_height, P["outlook"].open_edge
 
 
 def _eng(plan: PlanModel) -> FieldEngine:
-    return FieldEngine(plan, res=RES)
+    return FieldEngine(plan, res=RES, layer_params=P)
 
 
 @pytest.fixture(scope="module")
@@ -56,17 +58,33 @@ def _edited(flat: PlanModel, fn) -> PlanModel:
     return plan
 
 
-def test_exterior_is_replaced_by_two_view_layers():
+def test_exterior_is_replaced_by_view_out():
     assert "exterior" not in REGISTRY
-    assert REGISTRY["outlook"].label == "View out" and REGISTRY["arrival"].label == "Entrance sightline"
-    assert REGISTRY["outlook"].facing is not None and REGISTRY["arrival"].facing is not None
+    assert REGISTRY["outlook"].label == "View out" and REGISTRY["outlook"].facing is not None
+    assert {"arrival", "visibility", "sun"}.isdisjoint(REGISTRY)  # retired (ADR 0024, 0026)
 
 
-def test_windowless_room_behind_a_closed_door_sees_nothing(flat, eng):
+def test_doorways_never_stop_the_view(flat, eng):
+    """ADR 0027: sight carries on through every door gap. The windowless bath sees the living room's
+    window through its doorway, but only along the line through the gap; walls still stop it."""
+    o = eng.layer("outlook", R, "")
     bath = _region(eng, 6.2, 0.2, 9.8, 2.8)
-    assert eng.layer("outlook", R, "")[bath].max() == 0
-    opened = load_layer_params(overrides={"outlook": {"doors_open": 1.0}})["outlook"]
-    assert eng.layer("outlook", R, "", opened)[bath].max() > 0  # through its open door to the window
+    assert o[bath].max() > 0 and (o[bath] == 0).any()
+    assert "doors_open" not in {f for f in REGISTRY["outlook"].params.__dataclass_fields__}
+
+
+def test_the_entrance_is_a_view_out(flat, eng):
+    """ADR 0029: the open entrance is a sight source like a window, so the floor inside it reads bright
+    and faces out through it (west); the outside beyond it is still not see-through."""
+    see = sight.sight_mask(eng.ctx, EYE, EDGE, frozenset(sight.door_cells(eng.ctx)))
+    beyond = eng.grid.rasterize(box(-1.0, 4.4, -0.25, 5.6)) & sight.outside(eng.ctx)  # outside the entrance
+    assert beyond.any() and not see[beyond].any()
+    src = sight.outlook_sources(eng.ctx, EYE, P["outlook"].sample_spacing, EDGE)
+    assert ((np.abs(src.q[:, 0]) < 0.2) & (src.q[:, 1] > 4.5) & (src.q[:, 1] < 5.5)).any()
+    o = eng.layer("outlook", R, "")
+    assert _at(eng, o, 0.6, 5.0) > 0.9
+    f = _at(eng, eng.facing("outlook", R, ""), 0.6, 5.0)
+    assert f[0] < 0 and abs(f[1]) < abs(f[0])
 
 
 def test_interior_window_lends_a_view(flat, eng):
@@ -78,7 +96,9 @@ def test_interior_window_lends_a_view(flat, eng):
         for o in lv.openings:
             if o.kind == "window" and shape(o.geometry).centroid.x > 5.5:
                 o.sill_height = 1.8  # above eye height: no view through it
-    assert _eng(_edited(flat, raise_sill)).layer("outlook", R, "")[study].max() == 0
+    high = _eng(_edited(flat, raise_sill)).layer("outlook", R, "")[study]
+    # only the view through the doorway is left (ADR 0027): less, and none away from the door's line
+    assert high.mean() < 0.5 * eng.layer("outlook", R, "")[study].mean() and (high == 0).any()
 
 
 def test_half_wall_does_not_block_the_view(flat, eng):
@@ -108,7 +128,9 @@ def test_railed_balcony_is_open_air_from_geometry(flat, eng):
                 w.height = None
     closed = _eng(_edited(flat, walls_not_railings))
     assert not sight.open_air(closed.ctx, EYE, EDGE)[balcony].any()
-    assert closed.layer("outlook", R, "")[balcony].max() == 0
+    # walled in, it sees out only back through its doorway to the living room's window (ADR 0027)
+    walled = closed.layer("outlook", R, "")[balcony]
+    assert walled.mean() < 0.3 and (walled == 0).any()
 
 
 def test_more_window_never_less_view(flat, eng):
@@ -125,53 +147,43 @@ def test_more_window_never_less_view(flat, eng):
     assert lower.mean() < 0.005 and (base - wide).max() < 0.1 and wide.sum() > base.sum()
 
 
-def test_facing_points_at_the_view_and_the_entrance(eng):
+def test_facing_points_at_the_view(eng):
     fo = _at(eng, eng.facing("outlook", R, ""), 3.0, 1.0)
     assert fo[1] < 0 and abs(fo[0]) < abs(fo[1]) * 0.3  # south, toward the window
-    fa = _at(eng, eng.facing("arrival", R, ""), 3.0, 5.0)
-    assert fa[0] < 0 and abs(fa[1]) < abs(fa[0]) * 0.3  # west, toward the entrance
-    for name in ("outlook", "arrival"):
-        f = eng.facing(name, R, "")
-        assert np.hypot(f[..., 0], f[..., 1]).max() <= 1 + 1e-5
-        assert not f[~eng.ctx.free].any()
+    f = eng.facing("outlook", R, "")
+    assert np.hypot(f[..., 0], f[..., 1]).max() <= 1 + 1e-5
+    assert not f[~eng.ctx.free].any()
 
 
-def test_arrival_uses_detected_entrances_not_flags(flat, eng):
-    a = eng.layer("arrival", R, "")
-    assert _at(eng, a, 0.6, 5.0) > 0.9 and a[_region(eng, 6.2, 0.2, 9.8, 2.8)].max() == 0
-
+def test_view_out_ignores_exterior_flags(flat, eng):
     def flip_flags(lv):
         for o in lv.openings:
             o.exterior = not o.exterior
     other = _eng(_edited(flat, flip_flags))
-    for name in ("outlook", "arrival"):
-        assert np.array_equal(other.layer(name, R, ""), eng.layer(name, R, "")), name
+    assert np.array_equal(other.layer("outlook", R, ""), eng.layer("outlook", R, ""))
 
 
 def test_populate_returns_headings_from_facing_layers(eng):
-    res = populate(eng, "outlook", 6, R, seed=3)
-    assert res.placements and all(p.heading is not None and 0 < p.facing_confidence <= 1 for p in res.placements)
-    assert all(-math.pi <= p.heading <= math.pi for p in res.placements)
+    seen = [p for p in populate(eng, "outlook", 6, R, seed=3).placements if p.value > 0]  # no view: no heading
+    assert seen and all(p.heading is not None and 0 < p.facing_confidence <= 1 for p in seen)
+    assert all(-math.pi <= p.heading <= math.pi for p in seen)
     assert all(p.heading is None for p in populate(eng, "clearance", 4, R, seed=3).placements)
 
 
 @pytest.mark.parametrize("path", swiss_files()[::10])
-def test_swiss_balconies_are_found_and_windowless_rooms_stay_dark(path):
+def test_swiss_balconies_are_found_from_geometry(path):
     """Room types are used here only as ground truth: every balcony / loggia is open air, no other room is,
-    and windowless baths and storage rooms read (almost) 0."""
+    and the view is never stopped at a doorway (ADR 0027)."""
     from kinematic_entourage.server import without_furniture
     plan = without_furniture(PlanModel.load(path))[0]
     e = _eng(plan)
     air, o = sight.open_air(e.ctx, EYE, EDGE), e.layer("outlook", R, "")
-    ext = sight.exterior_windows(e.ctx, EYE)
     for sp in plan.levels[0].spaces:
         g = shape(sp.geometry)
         m = e.grid.rasterize(g) & e.ctx.free
         if m.sum() < 20:
             continue
         assert (air[m].mean() > 0.5) == (sp.space_type.value == "outdoor"), (path.name, sp.id, sp.space_type)
-        if sp.space_type.value in ("bath", "storage") and not any(g.distance(shape(w.geometry)) < 0.05 for w in ext):
-            assert o[m].mean() < 0.05, (path.name, sp.id)
 
 
 def test_heights_survive_ingestion(flat):

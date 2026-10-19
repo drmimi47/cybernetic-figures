@@ -8,6 +8,9 @@
 
 `compose()` is the single implementation of this formula; web/src/compose.ts mirrors it
 (tested against the API in backend/tests/test_api.py).
+
+`combine()` is the same formula with equal weights and no gates for a selection of layers, as the
+workbench shows it and Populate samples it: the plain mean, every layer treated alike (ADR 0026).
 """
 
 from __future__ import annotations
@@ -35,9 +38,9 @@ from .layers import REGISTRY, load_layer_params
 
 # Grid resolution: 1" cells (ADR 0017), fine enough to resolve furniture gaps; workbench, API and CLI share it
 DEFAULT_RES = 0.0254
-# Standing adult body radius: half the 50th-percentile adult male shoulder (bideltoid) breadth,
-# 470 mm = 1'-6 1/2" (US men 19-65, Pheasant & Haslegrave, Bodyspace), so 9 1/4". No clothing allowance.
-ADULT_BODY_RADIUS = 0.235
+# Standing adult body radius: half a 19" (1'-7", 483 mm) shoulder width, the middle of the adult male
+# 18-20" range (female 17-19"); was half the 470 mm Bodyspace 50th percentile (ADR 0019). No clothing allowance.
+ADULT_BODY_RADIUS = 0.2413
 SEAT_WALK_RADIUS = ADULT_BODY_RADIUS  # radius used for shared walking layers (e.g. circulation) in seat profiles
 
 
@@ -86,6 +89,14 @@ def compose(
     raw = raw.astype(np.float32)
     m = float(raw.max())
     return ((raw / m) if m > 0 else raw).astype(np.float32), raw
+
+
+def combine(layers: dict[str, np.ndarray]) -> np.ndarray:
+    """A selection of layers as one 0-1 raster: their unweighted mean, i.e. `compose` with equal weights
+    and no gates, unnormalised (ADR 0026). No single layer can rule a spot out."""
+    shape_ = next(iter(layers.values())).shape
+    _, raw = compose(layers, {k: 1.0 for k in layers}, [], np.ones(shape_, bool), np.ones(shape_, np.float32))
+    return raw
 
 
 @dataclass

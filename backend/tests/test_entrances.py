@@ -32,9 +32,9 @@ def _room(hall_outside: bool = False) -> Level:
                  openings=[Opening(id="d", kind="door", geometry=to_geojson(box(1.5, -0.2, 2.4, 0)), width=0.9)])
 
 
-def test_body_radius_is_half_average_adult_male_shoulder_breadth():
-    # 470 mm bideltoid breadth (50th-percentile adult male) -> 9 1/4" radius
-    assert ADULT_BODY_RADIUS == pytest.approx(0.47 / 2, abs=0.001)
+def test_body_radius_is_half_a_19_inch_shoulder_width():
+    # 19" (1'-7") shoulder width, middle of the adult male 18-20" range (ADR 0019) -> 9 1/2" radius
+    assert ADULT_BODY_RADIUS == pytest.approx(19 * 0.0254 / 2, abs=0.0005)
 
 
 @pytest.mark.parametrize("name", list(ALL_SPECS))

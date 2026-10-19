@@ -31,9 +31,10 @@ def test_lists_fixture_plans(client):
 def test_meta_exposes_layers(client):
     m = client.get("/api/meta").json()
     names = {l["name"] for l in m["layers"]}
-    assert {"clearance", "circulation", "outlook", "arrival", "threshold", "turning"} == names
-    assert {l["name"] for l in m["layers"] if l["has_facing"]} == {"outlook", "arrival"}
+    assert {"clearance", "circulation", "outlook", "turning"} == names
+    assert {l["name"] for l in m["layers"] if l["has_facing"]} == {"outlook"}
     assert all("value" in p for l in m["layers"] for p in l["params"])
+    assert not any("role" in l for l in m["layers"])  # every layer is treated alike (ADR 0026)
     assert m["body_radius"] > 0
 
 
@@ -55,7 +56,7 @@ def test_layers_match_engine_without_furniture(client):
     assert set(r["layers"]) == set(REGISTRY)
     eng = FieldEngine(server._plan("synthetic/apartment")[0], res=DEFAULT_RES)
     assert not eng.ctx.obst_r.any()
-    for name in ("clearance", "outlook", "arrival"):
+    for name in ("clearance", "outlook", "turning"):
         assert np.allclose(_f32(r["layers"][name], g), eng.layer(name, 0.3, ""), atol=1e-6), name
 
 

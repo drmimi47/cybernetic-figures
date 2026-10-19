@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Entrance, Grid, LayerData, Level, Population } from '../api'
-import { fitBox, type ViewBox } from '../geometry'
+import { fitBox, fitInto, type Inset, type ViewBox } from '../geometry'
 import { PeopleLayer } from './People'
-import { PlanOverlay, type OverlayOptions } from './PlanOverlay'
+import { PlanOverlay, SpaceLabels, type OverlayOptions } from './PlanOverlay'
 
 export interface Cell { ix: number; iy: number; x: number; y: number }
 
@@ -15,26 +15,47 @@ interface Props {
   entrances: Entrance[]
   doorStatus: LayerData['doorStatus']
   population: Population | null
+  /** Body radius to draw the people at (shoulder width being changed); default: as placed. */
+  peopleRadius?: number
   overlay: OverlayOptions
   opacity: number
   hover: Cell | null
   onHover: (c: Cell | null) => void
-  busy: boolean
-  title: string
+  /** Screen margins covered by floating HUD cards; the fitted plan stays clear of them. */
+  inset: Inset
 }
 
 export function Viewport(p: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const [vb, setVb] = useState<VB>(() => fitBox(p.grid))
+  // the fitted view (double-click returns here); the zoom readout is relative to it
+  const [home, setHome] = useState<VB>(() => fitBox(p.grid))
+  const fitted = useRef(false)
   const drag = useRef<{ x: number; y: number; vb: VB; m: DOMMatrix } | null>(null)
   const [size, setSize] = useState<[number, number]>([0, 0])
   useEffect(() => {
     const svg = svgRef.current
     if (!svg) return
+    // measure now too: the observer only reports on a rendered frame
+    const r = svg.getBoundingClientRect()
+    setSize([r.width, r.height])
     const ro = new ResizeObserver(([e]) => setSize([e.contentRect.width, e.contentRect.height]))
     ro.observe(svg)
     return () => ro.disconnect()
   }, [])
+
+  const g = p.grid
+  const fit = useCallback(() => {
+    const f = fitInto(g, size[0], size[1], p.inset)
+    setHome(f)
+    setVb(f)
+  }, [g, size, p.inset])
+  // fit once the canvas has a size
+  useEffect(() => {
+    if (fitted.current || !size[0] || !size[1]) return
+    fitted.current = true
+    fit()
+  }, [size, fit])
 
   const toSvg = useCallback((cx: number, cy: number, m?: DOMMatrix) => {
     const svg = svgRef.current!
@@ -56,7 +77,6 @@ export function Viewport(p: Props) {
     return () => svg.removeEventListener('wheel', onWheel)
   }, [toSvg])
 
-  const g = p.grid
   const onPointerMove = (e: React.PointerEvent) => {
     if (drag.current) {
       const d = drag.current
@@ -72,11 +92,10 @@ export function Viewport(p: Props) {
   }
 
   const w = g.nx * g.res, h = g.ny * g.res
-  const zoom = fitBox(g)[2] / vb[2]
+  const zoom = home[2] / vb[2]
   const pxPerM = Math.min(size[0] / vb[2], size[1] / vb[3]) // viewBox is fitted with 'meet'
   return (
     <div className="viewport">
-      <div className="viewport-title">{p.title}</div>
       <svg
         ref={svgRef}
         viewBox={vb.join(' ')}
@@ -87,8 +106,7 @@ export function Viewport(p: Props) {
         onPointerUp={() => { drag.current = null }}
         onPointerMove={onPointerMove}
         onPointerLeave={() => { if (!drag.current) p.onHover(null) }}
-        onDoubleClick={() => setVb(fitBox(g))}
-        style={{ ['--zoom' as string]: zoom }}
+        onDoubleClick={fit}
       >
         {p.image && (
           <image
@@ -103,7 +121,8 @@ export function Viewport(p: Props) {
           />
         )}
         <PlanOverlay level={p.level} entrances={p.entrances} doorStatus={p.doorStatus} options={p.overlay} />
-        {p.population && <PeopleLayer population={p.population} scale={pxPerM} />}
+        {p.overlay.labels && <SpaceLabels level={p.level} scale={pxPerM} />}
+        {p.population && <PeopleLayer population={p.population} radius={p.peopleRadius} />}
         {p.hover && (
           <rect
             className="hover-cell"
@@ -115,8 +134,7 @@ export function Viewport(p: Props) {
           />
         )}
       </svg>
-      <div className="viewport-hint">scroll to zoom · drag to pan · double-click to fit</div>
-      {p.busy && <div className="viewport-busy">computing…</div>}
+      <div className="viewport-hint mono">scroll zoom · drag pan · dbl-click fit · {zoom.toFixed(2)}×</div>
     </div>
   )
 }

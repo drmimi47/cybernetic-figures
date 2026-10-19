@@ -4,7 +4,7 @@ The workbench is for tuning layers one at a time. The server computes every laye
 plan / body radius / layer-param combination and ships them as base64 float32 rasters.
 Furniture is stripped from every plan it serves, so layers respond to walls, rooms and
 openings only. Composition into a single heatmap (field/compose.py) is not exposed here;
-`/api/populate` samples body placements from one layer at a time (seeds/, ADR 0010).
+`/api/populate` samples body placements from one layer, or several multiplied (seeds/, ADR 0010, 0018).
 """
 
 from __future__ import annotations
@@ -27,13 +27,13 @@ from .cli import load_plan
 from .field.compose import ADULT_BODY_RADIUS, DEFAULT_RES, FieldEngine
 from .field.layers import REGISTRY, load_layer_params
 from .model import PlanModel
-from .seeds import FOCUS, populate
+from .seeds import TOLERANCE, populate
 from .validate import validate
 
 ROOT = Path(os.environ.get("KE_ROOT", Path.cwd())).resolve()
 PLAN_DIRS = [("synthetic", "fixtures/synthetic", "*.ifc"), ("revit", "fixtures/revit", "*.ifc"),
              ("swiss", "fixtures/swiss", "swiss_*.json")]
-DEFAULT_BODY_RADIUS = ADULT_BODY_RADIUS  # m, half the average adult male shoulder breadth (9 1/4")
+DEFAULT_BODY_RADIUS = ADULT_BODY_RADIUS  # m, half a 19" adult shoulder width (9 1/2", ADR 0019)
 # m2: enclosed non-floor pockets smaller than this are gaps where wall pieces meet (filled for display);
 # larger ones are real voids (shafts, ducts) and stay empty
 SLIVER_AREA = 0.05
@@ -189,22 +189,27 @@ def layers(req: LayersRequest):
 class PopulateRequest(BaseModel):
     plan_id: str
     layer: str
+    # layers averaged with `layer` as the workbench shows them (ADR 0018, 0026)
+    blend: list[str] = Field(default_factory=list)
     res: float = Field(DEFAULT_RES, ge=MIN_RES, le=0.5)
     body_radius: float = Field(DEFAULT_BODY_RADIUS, ge=0.0, le=1.0)
     count: int = Field(10, ge=0, le=500)
     seed: int = Field(0, ge=0)
-    # sampling weight = max(layer value, 0.05) ** focus (ADR 0016); 1 = proportional
-    focus: float = Field(FOCUS, ge=0.0, le=8.0)
+    # sampling weight = max(layer value, 0.05) ** tolerance (ADR 0016, 0021); 1 = proportional (default)
+    tolerance: float = Field(TOLERANCE, ge=0.0, le=8.0)
     layer_params: dict[str, dict[str, float]] = Field(default_factory=dict)
 
 
 @app.post("/api/populate")
 def populate_plan(req: PopulateRequest):
-    """Place `count` non-overlapping bodies with probability proportional to max(one layer's value, 0.05)
-    ** focus (ADR 0010, 0016): black floor is unlikely, never impossible.
+    """Place `count` non-overlapping bodies with probability proportional to max(value, 0.05) ** tolerance,
+    value = one layer, or its mean with the `blend` layers (ADR 0010, 0016, 0018, 0026): black floor is
+    unlikely, never impossible.
     Same request -> same placements."""
-    if req.layer not in REGISTRY:
-        raise HTTPException(422, f"unknown layer {req.layer!r}; have {sorted(REGISTRY)}")
+    for name in [req.layer, *req.blend]:
+        if name not in REGISTRY:
+            raise HTTPException(422, f"unknown layer {name!r}; have {sorted(REGISTRY)}")
+    blend = [b for b in dict.fromkeys(req.blend) if b != req.layer]
     t0 = time.perf_counter()
     with _lock:
         eng = _engine(req.plan_id, req.res)
@@ -214,11 +219,12 @@ def populate_plan(req: PopulateRequest):
             raise HTTPException(422, str(e)) from e
         eng.ctx.warnings.clear()
         result = populate(eng, req.layer, req.count, req.body_radius, seed=req.seed, params=params[req.layer],
-                          focus=req.focus)
+                          tolerance=req.tolerance, blend=blend, blend_params={b: params[b] for b in blend})
     return {
         "layer": req.layer,
+        "blend": blend,
         "body_radius": req.body_radius,
-        "focus": req.focus,
+        "tolerance": req.tolerance,
         "requested": result.requested,
         "placements": [p.to_dict() for p in result.placements],
         "warnings": result.warnings,

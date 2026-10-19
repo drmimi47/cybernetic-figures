@@ -8,6 +8,20 @@ export function fitBox(g: Grid, pad = 0.3): ViewBox {
   return [g.x0 - pad, -(g.y0 + h) - pad, w + 2 * pad, h + 2 * pad]
 }
 
+/** Screen margins (px) kept clear of floating HUD cards when fitting the plan. */
+export interface Inset { l: number; r: number; t: number; b: number }
+
+/** viewBox with the screen's aspect that fits `fitBox(g)` into the part of a `w`×`h` px screen
+ *  left clear by `inset` (falls back to a small even margin when the screen is too narrow). */
+export function fitInto(g: Grid, w: number, h: number, inset: Inset): ViewBox {
+  const [bx, by, bw, bh] = fitBox(g)
+  let { l, r, t, b } = inset
+  if (w - l - r < 200 || h - t - b < 160) l = r = t = b = 24
+  const aw = w - l - r, ah = h - t - b
+  const s = Math.min(aw / bw, ah / bh) // px per metre
+  return [bx + bw / 2 - (l + aw / 2) / s, by + bh / 2 - (t + ah / 2) / s, w / s, h / s]
+}
+
 // World coordinates are metres with +y north; SVG y grows downward, so we negate y.
 function ringPath(ring: number[][]): string {
   return ring.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(3)},${(-y).toFixed(3)}`).join('') + 'Z'

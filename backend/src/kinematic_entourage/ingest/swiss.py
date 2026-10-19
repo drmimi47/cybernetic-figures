@@ -1,7 +1,8 @@
 """Swiss Dwellings (Archilyse, CC BY 4.0, https://zenodo.org/records/7788422) -> PlanModel.
 
-One PlanModel per apartment. Rows carry WKT polygons in a site-local metric frame
-(+x east, +y north). Losses at this boundary: no furniture (only fixed features such
+One PlanModel per apartment. Rows carry WKT polygons in a site-local metric frame (metres), not
+north-up: fitted to the dataset's per-room sun simulations, +y bearings cluster near 0 and near
+150-210 deg (ADR 0025); no location is recorded. Losses at this boundary: no furniture (only fixed features such
 as kitchens and sanitary fixtures), no door swing, no element heights beyond
 `elevation` / `height` columns (kept as `Wall.height` and window `sill_height` / `head_height`;
 in the dataset these are uniform defaults: walls 2.6 m, railings 1.0 m, windows 0.5-2.4 m).
@@ -66,7 +67,8 @@ NOTES = [
     "Swiss Dwellings contains no loose furniture (plans are used furniture-free).",
     "Windows are flagged exterior (IsExternal is not encoded); view layers find the outside from geometry instead.",
     "Element heights are the dataset's uniform defaults (walls 2.6 m, railings 1.0 m, windows 0.5-2.4 m), not surveyed.",
-    "Door operation and swing are not encoded (Opening.operation / swing = None): the doorway layer keeps only door gaps clear.",
+    "Door operation and swing are not encoded (Opening.operation / swing = None).",
+    "No site location or true north; the plan frame is not north-up (ADR 0025).",
     "Room subtype 'ROOM' is mapped to bedroom.",
 ]
 

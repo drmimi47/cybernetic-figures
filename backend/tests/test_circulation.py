@@ -9,7 +9,7 @@ from shapely.geometry import box, shape
 from kinematic_entourage.cli import load_plan
 from kinematic_entourage.field.compose import ADULT_BODY_RADIUS, FieldEngine
 from kinematic_entourage.field.layers import load_layer_params
-from kinematic_entourage.field.layers.circulation import trip_rooms
+from kinematic_entourage.field.layers.circulation import downhill, trip_rooms
 from kinematic_entourage.model import Level, Opening, PlanModel, SourceInfo, Space, Wall, to_geojson
 from kinematic_entourage.server import without_furniture
 
@@ -17,8 +17,8 @@ from .conftest import swiss_files
 
 
 def _share(eng: FieldEngine, radius: float = ADULT_BODY_RADIUS, **override) -> np.ndarray:
-    """Raw share of trips through a 3'-0" gate (saturation 1 = no clipping below 100%)."""
-    params = load_layer_params(overrides={"circulation": {"saturation": 1.0, **override}})["circulation"]
+    """Raw share of trips through a 3'-0" gate (saturation 1 = no clipping below 100%, base 0 = no lift, ADR 0021)."""
+    params = load_layer_params(overrides={"circulation": {"saturation": 1.0, "base": 0.0, **override}})["circulation"]
     return eng.layer("circulation", radius, "", params)
 
 
@@ -50,15 +50,57 @@ def test_equally_short_routes_share_the_traffic():
 
 
 
-def test_no_dark_band_along_walls():
-    """The hall's left side (x 0-1.2): the floor against the wall carries the lane's traffic, as the
-    walker's body covers it, though the body centre stays one radius off the wall."""
+def _side_doors() -> PlanModel:
+    """Two small rooms below a big one, each opening into it near a bottom corner: trips between
+    the small rooms cross the big room from one door to the other."""
+    t = 0.2
+    a, b, big = box(0, 0, 1.5, 1.5), box(3.5, 0, 5, 1.5), box(0, 1.5 + t, 5, 6.7)
+    da, db = box(0.3, 1.5, 1.2, 1.5 + t), box(3.8, 1.5, 4.7, 1.5 + t)
+    walls = box(-t, -t, 5 + t, 6.7 + t).difference(a).difference(b).difference(big).difference(da).difference(db)
+    lv = Level(id="0", spaces=[Space(id=k, geometry=to_geojson(r)) for k, r in (("a", a), ("b", b), ("big", big))],
+               walls=[Wall(id="w", geometry=to_geojson(walls))],
+               openings=[Opening(id=k, kind="door", geometry=to_geojson(d), width=0.9) for k, d in (("da", da), ("db", db))])
+    return PlanModel(name="side_doors", source=SourceInfo(kind="synthetic"), levels=[lv])
+
+
+def test_routes_through_a_room_bow_toward_its_middle():
+    """Door to door along one wall of a room: with room_centering, traffic leaves the shortest route
+    along the wall for the room's middle (ADR 0031). The room's own trips fan to both doors as well,
+    so this checks where the share moves, across the room halfway between the doors."""
+    ys = np.arange(1.75, 6.7, 0.05)
+
+    def column(k):
+        eng = FieldEngine(_side_doors(), res=0.05)
+        v = _share(eng, room_centering=k)
+        return np.array([v[eng.grid.index(2.5, y)] for y in ys])
+
+    flat, bowed = column(0.0), column(load_layer_params()["circulation"].room_centering)
+    middle = (ys > 3.2) & (ys < 5.2)  # the room's middle third, depth-wise
+    assert bowed[middle].sum() > 1.5 * flat[middle].sum()
+    assert (bowed * ys).sum() / bowed.sum() > (flat * ys).sum() / flat.sum() + 0.15
+
+
+def test_routes_run_to_the_walls():
+    """The hall's left side (x 0-1.2): values run continuously from the lane to the wall, with no seam
+    where the body-fit floor (one body radius off the wall) ends (ADR 0020)."""
     eng = FieldEngine(_ring(), res=0.05)
     v, g = _share(eng), eng.grid
-    at_wall, centre = v[g.index(0.03, 2.7)], v[g.index(0.6, 2.7)]
+    row = np.array([v[g.index(x, 2.7)] for x in np.arange(0.025, 1.2, g.res)])
     assert not eng.ctx.floor_mask(ADULT_BODY_RADIUS)[g.index(0.03, 2.7)]
-    assert 0.5 * centre < at_wall <= centre
+    assert 0.3 * row.max() < row[0] < row.max()
+    assert np.abs(np.diff(row)).max() < 0.1 * row.max()
     assert (v[eng.ctx.free] > 0).all()
+
+
+def test_no_diagonal_step_through_a_thin_wall():
+    """Floor meeting corner to corner across a one-cell wall: no trip mass crosses the corner."""
+    inf = np.inf
+    c = np.array([[5.0, inf], [inf, 0.0]])
+    cells, *_ = downhill(c, 1.0)
+    assert 0 not in cells  # cell (0, 0) has no way down
+    c = np.array([[5.0, 3.0], [inf, 0.0]])  # one side open: the diagonal is a real step
+    cells, r1, r2, _ = downhill(c, 1.0)
+    assert 0 in cells and 3 in np.concatenate([r1, r2])[np.concatenate([cells, cells]) == 0]
 
 
 def _bare(synth_plans, name: str, res: float = 0.05) -> FieldEngine:
@@ -96,7 +138,7 @@ def test_saturation_sets_the_white_point(synth_plans):
     eng = _bare(synth_plans, "apartment")
     raw = _share(eng)
     clipped = eng.layer("circulation", ADULT_BODY_RADIUS, "",
-                        load_layer_params(overrides={"circulation": {"saturation": 0.2}})["circulation"])
+                        load_layer_params(overrides={"circulation": {"saturation": 0.2, "base": 0.0}})["circulation"])
     np.testing.assert_allclose(clipped, np.clip(raw / 0.2, 0, 1), atol=1e-5)
 
 
@@ -106,6 +148,23 @@ def test_outside_weight_zero_removes_entrance_traffic(synth_plans):
     cell = eng.ctx.nearest_cell(eng.ctx.floor_mask(ADULT_BODY_RADIUS), c.x, c.y)
     with_outside, without = _share(eng)[cell], _share(eng, entrance_weight=0.0)[cell]
     assert with_outside > 2 * without
+
+
+@pytest.mark.parametrize("name", ["apartment", "view_flat"])
+def test_trips_to_the_outside_walk_through_the_entrance(synth_plans, name):
+    """ADR 0028: those trips end on the gap's outer face, so the doorway carries them all and reads at
+    least as bright as the floor just inside it (no step at the threshold)."""
+    from scipy import ndimage
+
+    from kinematic_entourage.field.layers.circulation import entrance_cells, walk_floor
+    eng = _bare(synth_plans, name)
+    share = _share(eng)
+    passable = walk_floor(eng.ctx, ADULT_BODY_RADIUS)
+    face = entrance_cells(eng.ctx, passable)
+    gap = eng.grid.rasterize(shape(eng.ctx.entrances[0].door.geometry)) & passable
+    assert face.any() and (gap & ~face).any()  # the face is part of the gap, not all of it
+    inside = ndimage.binary_dilation(gap, iterations=int(0.3 / eng.grid.res)) & passable & ~gap
+    assert share[gap].mean() >= 0.9 * share[inside].mean()
 
 
 def test_door_status_explains_unused_doors():

@@ -67,7 +67,7 @@ def cmd_layers(args) -> int:
 
     params = load_layer_params(args.layer_params)
     for name, ld in REGISTRY.items():
-        print(f"{name}  ({ld.role})  {ld.summary}")
+        print(f"{name}  {ld.summary}")
         for p in ld.schema()["params"]:
             cur = getattr(params[name], p["name"])
             print(f"    {p['name']:22s} = {cur!s:8s} {p.get('unit') or '':3s} {p['desc']}")

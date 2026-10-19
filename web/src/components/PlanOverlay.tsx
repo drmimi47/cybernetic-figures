@@ -5,6 +5,7 @@ import { labelPoint, pathD, vertices } from '../geometry'
 import type { DebugPalette } from '../materialIds'
 
 export interface OverlayOptions {
+  /** Room names (drawn by `SpaceLabels`, in the single-layer viewport only). */
   labels: boolean
   doors: boolean
   windows: boolean
@@ -93,16 +94,25 @@ function PlanOverlayImpl({ level, options, entrances, doorStatus, minimal }: Pro
           <title>{`${joints.n} wall vertices`}</title>
         </path>
       )}
-      {options.labels && !minimal && level.spaces.map((s) => {
-        const [x, y] = labelPoint(s.geometry)
-        return (
-          <text key={`t${s.id}`} x={x} y={-y} className="space-label">
-            {s.name}
-          </text>
-        )
-      })}
     </g>
   )
 }
 
 export const PlanOverlay = memo(PlanOverlayImpl)
+
+/** Room names at a fixed screen size; `scale` = screen px per metre. Text is laid out at its real
+ *  pixel size and scaled into the plan, since glyphs laid out at a sub-pixel font size (metres)
+ *  and magnified get uneven spacing. */
+function SpaceLabelsImpl({ level, scale }: { level: Level; scale: number }) {
+  const anchors = useMemo(() => level.spaces.map((s) => ({ id: s.id, name: s.name, at: labelPoint(s.geometry) })), [level])
+  if (!scale) return null
+  const k = 1 / scale
+  return (
+    <g className="space-labels">
+      {anchors.map(({ id, name, at: [x, y] }) => (
+        <text key={id} transform={`translate(${x} ${-y}) scale(${k})`} className="space-label">{name}</text>
+      ))}
+    </g>
+  )
+}
+export const SpaceLabels = memo(SpaceLabelsImpl)

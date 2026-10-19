@@ -46,8 +46,6 @@ def test_unknown_param_is_rejected():
         ("circulation", {"spread": 0.1}),
         ("outlook", {"angle_high": 40.0}),
         ("outlook", {"angle_minimum": 10.0}),
-        ("arrival", {"far_value": 0.0}),
-        ("threshold", {"fade": 0.6}),
         ("turning", {"t_turn_value": 0.3}),
     ],
 )
@@ -68,3 +66,16 @@ def test_each_layer_in_unit_range_on_its_own(engine_for, name):
     a = eng.layer(name, 0.25, "")
     assert a.dtype == np.float32 and a.shape == eng.grid.shape
     assert np.isfinite(a).all() and a.min() >= 0 and a.max() <= 1 + 1e-6
+
+
+@pytest.mark.parametrize("name", ["circulation", "outlook"])
+def test_reason_layers_lift_no_reason_to_base(engine_for, name):
+    """ADR 0021: a reason layer maps its measurement m onto base + (1 - base) * m on its floor, so floor
+    with no reason reads `base` grey; walls stay 0 (default base 0 since reasons are averaged, ADR 0023)."""
+    eng = engine_for("apartment")
+    raw = eng.layer(name, 0.25, "", load_layer_params(overrides={name: {"base": 0.0}})[name])
+    base = 0.5
+    lifted = eng.layer(name, 0.25, "", load_layer_params(overrides={name: {"base": base}})[name])
+    on = lifted > 0
+    np.testing.assert_allclose(lifted[on], base + (1 - base) * raw[on], atol=1e-6)
+    assert not lifted[~eng.ctx.free].any() and lifted[on].min() >= base - 1e-6

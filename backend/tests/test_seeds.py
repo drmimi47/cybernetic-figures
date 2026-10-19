@@ -17,7 +17,7 @@ from kinematic_entourage.field.compose import ADULT_BODY_RADIUS, FieldEngine
 from kinematic_entourage.field.grid import Grid
 from kinematic_entourage.field.layers import REGISTRY, load_layer_params
 from kinematic_entourage.model import Level, Opening, PlanModel, SourceInfo, Space, Wall, to_geojson
-from kinematic_entourage.seeds import FLOOR_VALUE, FOCUS, Placement, place, placement_field, populate, sampling_weights
+from kinematic_entourage.seeds import FLOOR_VALUE, TOLERANCE, Placement, place, placement_field, populate, sampling_weights
 from kinematic_entourage.server import without_furniture
 
 from .conftest import ROOT, swiss_files
@@ -65,12 +65,12 @@ def test_scaling_the_field_does_not_change_the_placements():
     assert xy(place(w, G, 20, 0.3, seed=3)[0]) == xy(place(w * 7, G, 20, 0.3, seed=3)[0])
 
 
-def test_focus_favours_bright_floor():
-    """Left 1, right 0.5 (equal areas): P(left) = 1 / 1.5 at focus 1, 1 / 1.25 = 0.8 at focus 2."""
+def test_tolerance_favours_bright_floor():
+    """Left 1, right 0.5 (equal areas): P(left) = 1 / 1.5 at tolerance 1, 1 / 1.25 = 0.8 at tolerance 2."""
     w = _halves(1.0, 0.5)
-    for focus, expect in ((1.0, 2 / 3), (2.0, 0.8)):
-        left = sum(place(sampling_weights(w, w > 0, focus), G, 1, 0.0, seed=s)[0][0].x < 2.0 for s in range(2000))
-        assert abs(left / 2000 - expect) < 0.03, focus
+    for tolerance, expect in ((1.0, 2 / 3), (2.0, 0.8)):
+        left = sum(place(sampling_weights(w, w > 0, tolerance), G, 1, 0.0, seed=s)[0][0].x < 2.0 for s in range(2000))
+        assert abs(left / 2000 - expect) < 0.03, tolerance
 
 
 def test_black_floor_is_unlikely_but_possible():
@@ -78,16 +78,16 @@ def test_black_floor_is_unlikely_but_possible():
     w = _halves(1.0, 0.0)
     floor = np.ones(G.shape, bool)
     floor[:5] = False
-    for focus in (0.0, 1.0, FOCUS, 4.0):
-        s = sampling_weights(w, floor, focus)
+    for tolerance in (0.0, 1.0, TOLERANCE, 4.0):
+        s = sampling_weights(w, floor, tolerance)
         assert (s[~floor] == 0).all() and (s[floor] > 0).all()
-        assert np.allclose(s[floor & (w == 0)], FLOOR_VALUE**focus)
+        assert np.allclose(s[floor & (w == 0)], FLOOR_VALUE**tolerance)
     right = sum(place(sampling_weights(w, floor), G, 1, 0.0, seed=s)[0][0].x >= 2.0 for s in range(4000))
-    assert 0 < right < 40  # expected 4000 * 0.0025 / 1.0025 = 10
+    assert 140 < right < 245  # default tolerance 1: expected 4000 * 0.05 / 1.05 = 190
     with pytest.raises(ValueError):
         sampling_weights(w, floor, -1.0)
     with pytest.raises(ValueError):
-        sampling_weights(w, floor, FOCUS, 0.0)
+        sampling_weights(w, floor, TOLERANCE, 0.0)
 
 
 def test_a_layer_at_zero_everywhere_still_populates(engine, monkeypatch):
@@ -103,16 +103,14 @@ def test_populate_reports_the_layer_value_not_the_weight(engine):
         assert p.value == pytest.approx(float(v[engine.grid.index(p.x, p.y)]))
 
 
-def test_circulation_people_stay_off_dark_floor(engine):
-    """The reported bug: circulation's dark-grey tail covers about half the floor and, sampled
-    linearly, drew about 1 person in 7 (runs/circulation_dark/). With the default focus, people on floor
-    drawn darker than 0.2 are rare, and much rarer than at focus 1."""
-    v, _ = placement_field(engine, "circulation", R)
-    def dark_share(focus):
-        vals = [p.value for s in range(40) for p in populate(engine, "circulation", 10, R, seed=s, focus=focus).placements]
-        return np.mean(np.array(vals) < 0.2)
-    linear, focused = dark_share(1.0), dark_share(FOCUS)
-    assert focused < 0.05 and focused < linear / 3, (linear, focused)
+def test_tolerance_keeps_people_on_brighter_circulation(engine):
+    """The default tolerance 1 is proportional (ADR 0021); a higher tolerance keeps people on brighter
+    floor (circulation's dark tail, runs/circulation_dark/, is where it matters most)."""
+    def placed(tolerance):
+        return np.array([p.value for s in range(40) for p in populate(engine, "circulation", 10, R, seed=s, tolerance=tolerance).placements])
+    linear, strict = placed(TOLERANCE), placed(3.0)
+    assert TOLERANCE == 1.0
+    assert strict.mean() > linear.mean() + 0.05, (linear.mean(), strict.mean())
 
 
 # --- spatial validity ----------------------------------------------------------
@@ -223,16 +221,51 @@ def test_api_populate():
     assert "activity" not in str(r) and "mix" not in r
     assert client.post("/api/populate", json=req).json()["placements"] == r["placements"]
     assert client.post("/api/populate", json={**req, "layer": "nope"}).status_code == 422
-    assert r["focus"] == FOCUS
-    assert client.post("/api/populate", json={**req, "focus": 1.0}).json()["placements"] != r["placements"]
-    assert client.post("/api/populate", json={**req, "focus": -1}).status_code == 422
+    assert r["tolerance"] == TOLERANCE
+    assert client.post("/api/populate", json={**req, "tolerance": 2.0}).json()["placements"] != r["placements"]
+    assert client.post("/api/populate", json={**req, "tolerance": -1}).status_code == 422
+
+
+# --- several layers multiplied (the workbench's multiply view, ADR 0018) ---------------------------
+def test_blended_placement_field_is_the_mean_on_the_body_floor(engine):
+    a, _ = placement_field(engine, "clearance", R)
+    b, _ = placement_field(engine, "circulation", R)
+    ab, _ = placement_field(engine, "clearance", R, blend=["circulation", "clearance"])  # repeats ignored
+    assert np.allclose(ab, (a + b) / 2)  # floor mask is 0/1, so (a·m + b·m) / 2 = mean(a, b)·m
+    with pytest.raises(ValueError):
+        placement_field(engine, "clearance", R, blend=["no_such_layer"])
+
+
+def test_blended_populate_reports_the_blended_value_and_keeps_the_first_layers_heading(engine):
+    v, _ = placement_field(engine, "outlook", R, blend=["clearance"])
+    pts = populate(engine, "outlook", 10, R, seed=3, blend=["clearance"]).placements
+    assert pts
+    for p in pts:
+        assert p.value == pytest.approx(v[engine.grid.index(p.x, p.y)])
+    assert pts != populate(engine, "outlook", 10, R, seed=3).placements
+    if engine.facing("outlook", R, "") is not None:
+        assert any(p.heading is not None for p in pts)
+
+
+def test_api_populate_blend():
+    import kinematic_entourage.server as server
+
+    server.ROOT = ROOT
+    client = TestClient(server.app)
+    req = {"plan_id": "synthetic/apartment", "layer": "clearance", "count": 8, "seed": 1}
+    one = client.post("/api/populate", json=req).json()
+    assert one["blend"] == []
+    r = client.post("/api/populate", json={**req, "blend": ["circulation", "clearance", "circulation"]}).json()
+    assert r["layer"] == "clearance" and r["blend"] == ["circulation"]
+    assert r["placements"] != one["placements"]
+    assert client.post("/api/populate", json={**req, "blend": ["nope"]}).status_code == 422
 
 
 # --- every layer: Populate draws by the same rule from what the layer shows ---------------------
 @pytest.mark.parametrize("layer", sorted(REGISTRY))
 def test_each_layer_populates_by_its_values(engine, layer):
     """Small N (bodies rarely crowd): no off-floor or overlapping placements, and the mean
-    placed value matches sampling by max(v, FLOOR_VALUE) ** FOCUS on the body-fit floor (runs/populate_audit/)."""
+    placed value matches sampling by max(v, FLOOR_VALUE) ** TOLERANCE on the body-fit floor (runs/populate_audit/)."""
     w, _ = placement_field(engine, layer, R)
     fits = engine.ctx.floor_mask(R)
     s = sampling_weights(w, fits)
@@ -247,7 +280,18 @@ def test_each_layer_populates_by_its_values(engine, layer):
         for a, b in combinations(pts, 2):
             assert np.hypot(a.x - b.x, a.y - b.y) >= 2 * R - 1e-6
     assert abs(np.mean(vals) / expected - 1) < 0.1, (np.mean(vals), expected)
-    if engine.facing(layer, R, "") is None:  # only View out and Entrance sightline give headings
+    if engine.facing(layer, R, "") is None:  # only View out gives headings
         assert all(p.heading is None for p in pts)
-    else:  # facing where the layer sees something; on its black floor (no view, entrance hidden) none
-        assert all(p.heading is not None for p in pts if p.value > 0)
+    else:  # facing where the layer sees something; on its base floor (no view, entrance hidden) none
+        base = getattr(engine.layer_params[layer], "base", 0.0)
+        assert all(p.heading is not None for p in pts if p.value > base + 1e-6)
+
+
+def test_blended_populate_samples_the_mean_of_the_shown_layers(engine):
+    """With layers blended, Populate samples their plain mean (ADR 0026), not their product."""
+    from kinematic_entourage.field.compose import combine
+    names = ("circulation", "outlook", "clearance", "turning")
+    v, _ = placement_field(engine, "circulation", R, blend=list(names[1:]))
+    want = combine({k: engine.layer(k, R, "") for k in names}) * engine.ctx.floor_mask(R)
+    np.testing.assert_allclose(want, np.mean([engine.layer(k, R, "") for k in names], 0) * engine.ctx.floor_mask(R), atol=1e-6)
+    np.testing.assert_allclose(v, want, atol=1e-6)

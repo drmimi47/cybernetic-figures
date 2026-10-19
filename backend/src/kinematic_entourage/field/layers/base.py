@@ -18,7 +18,7 @@ import dataclasses
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -42,7 +42,6 @@ class LayerDef:
     """Why it matters for placing figures, with sources where applicable."""
     params: type
     compute: Callable[["Context", float, str, Any], np.ndarray]
-    role: Literal["attractor", "penalty", "constraint", "baseline"] = "attractor"
     uses_activity: bool = False
     facing: Callable[["Context", float, str, Any], np.ndarray] | None = None
 
@@ -69,7 +68,6 @@ class LayerDef:
             "label": self.label,
             "summary": self.summary,
             "rationale": self.rationale,
-            "role": self.role,
             "uses_activity": self.uses_activity,
             "has_facing": self.facing is not None,
             "params": [
@@ -94,6 +92,12 @@ def ramp(x: np.ndarray, lo: float, hi: float) -> np.ndarray:
     if hi <= lo:
         return (x >= lo).astype(np.float32)
     return np.clip((x - lo) / (hi - lo), 0.0, 1.0)
+
+
+def lift(v: np.ndarray, base: float, where: np.ndarray) -> np.ndarray:
+    """Map a reason layer's measured 0-1 onto base-1 on `where` (0 elsewhere): with base > 0, no reason
+    there reads `base` grey instead of black (ADR 0021; default 0 since shown layers are averaged, ADR 0023, 0026)."""
+    return np.where(where, base + (1.0 - base) * v, 0.0).astype(np.float32)
 
 
 def normalize(a: np.ndarray, within: np.ndarray | None = None) -> np.ndarray:

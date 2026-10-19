@@ -1,6 +1,7 @@
 # 0016 Populate favours bright floor: chance = max(value, 0.05) ^ focus
 
-Status: accepted (2026-10-18). Amends 0010 (heatmap-driven placement).
+Status: accepted (2026-10-18). Amends 0010 (heatmap-driven placement). Amended by 0021: focus renamed
+`tolerance`, default 1 (the reason layers no longer have a dark tail).
 
 ## Context
 In the workbench, Populate on Circulation flow often put a person in a near-black corner of a
