@@ -1,0 +1,1786 @@
+{
+ "format_version": 1,
+ "name": "swiss_abc606c7ad",
+ "source": {
+  "kind": "swiss-dwellings",
+  "path": "swiss-dwellings-v3.0.0/geometries.csv#apartment_id=abc606c7adf7e7fa213d249b58c6669b",
+  "sha256": "",
+  "schema": "",
+  "authoring_app": "",
+  "notes": [
+   "Swiss Dwellings contains no loose furniture: the seated profile has no seats to use.",
+   "Windows are flagged exterior (IsExternal is not encoded); view layers find the outside from geometry instead.",
+   "Element heights are the dataset's uniform defaults (walls 2.6 m, railings 1.0 m, windows 0.5-2.4 m), not surveyed.",
+   "Door swing is not encoded; threshold zones are symmetric.",
+   "Room subtype 'ROOM' is mapped to bedroom.",
+   "Data: Swiss Dwellings v3.0.0, Archilyse AG, CC BY 4.0, doi:10.5281/zenodo.7788422"
+  ]
+ },
+ "levels": [
+  {
+   "id": "2372",
+   "name": "floor 2372",
+   "elevation": 8.7,
+   "spaces": [
+    {
+     "id": "space-0",
+     "name": "Corridor",
+     "space_type": "corridor",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         2.574,
+         2.3564
+        ],
+        [
+         2.5761,
+         2.3565
+        ],
+        [
+         2.5752,
+         2.376
+        ],
+        [
+         2.663,
+         2.3799
+        ],
+        [
+         2.6459,
+         2.7711
+        ],
+        [
+         3.8331,
+         2.8229
+        ],
+        [
+         3.8496,
+         2.4451
+        ],
+        [
+         3.8489,
+         2.445
+        ],
+        [
+         3.9189,
+         0.8413
+        ],
+        [
+         2.0627,
+         0.7602
+        ],
+        [
+         1.9941,
+         2.3311
+        ],
+        [
+         2.5628,
+         2.3559
+        ],
+        [
+         2.5876,
+         1.7887
+        ],
+        [
+         2.5988,
+         1.7892
+        ],
+        [
+         2.574,
+         2.3564
+        ]
+       ]
+      ]
+     },
+     "source_ids": [
+      "628969.0"
+     ]
+    },
+    {
+     "id": "space-1",
+     "name": "Living Dining",
+     "space_type": "living",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         2.6272,
+         4.241
+        ],
+        [
+         2.6272,
+         4.241
+        ],
+        [
+         2.6267,
+         4.253
+        ],
+        [
+         2.6147,
+         4.2524
+        ],
+        [
+         -0.0822,
+         4.1347
+        ],
+        [
+         -0.2843,
+         8.7646
+        ],
+        [
+         3.5664,
+         8.9328
+        ],
+        [
+         3.8326,
+         2.8349
+        ],
+        [
+         2.6908,
+         2.785
+        ],
+        [
+         2.6272,
+         4.241
+        ]
+       ]
+      ]
+     },
+     "source_ids": [
+      "628926.0"
+     ]
+    },
+    {
+     "id": "space-2",
+     "name": "Bedroom",
+     "space_type": "bedroom",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         3.6795,
+         8.9377
+        ],
+        [
+         6.7309,
+         9.0709
+        ],
+        [
+         6.9303,
+         4.5052
+        ],
+        [
+         3.8788,
+         4.3719
+        ],
+        [
+         3.6795,
+         8.9377
+        ]
+       ]
+      ]
+     },
+     "source_ids": [
+      "628920.0"
+     ]
+    },
+    {
+     "id": "space-3",
+     "name": "Bathroom",
+     "space_type": "bath",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         5.8982,
+         2.6264
+        ],
+        [
+         5.9002,
+         2.6265
+        ],
+        [
+         5.8988,
+         2.658
+        ],
+        [
+         3.9574,
+         2.5733
+        ],
+        [
+         3.8837,
+         4.2615
+        ],
+        [
+         6.7119,
+         4.385
+        ],
+        [
+         6.791,
+         2.5751
+        ],
+        [
+         5.9021,
+         2.5363
+        ],
+        [
+         5.8982,
+         2.6264
+        ]
+       ]
+      ]
+     },
+     "source_ids": [
+      "628949.0"
+     ]
+    },
+    {
+     "id": "space-4",
+     "name": "Balcony",
+     "space_type": "outdoor",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         5.5727,
+         11.1799
+        ],
+        [
+         5.5922,
+         10.7329
+        ],
+        [
+         5.7399,
+         10.7394
+        ],
+        [
+         5.8004,
+         9.3531
+        ],
+        [
+         -0.3136,
+         9.0862
+        ],
+        [
+         -0.3937,
+         10.9194
+        ],
+        [
+         5.5727,
+         11.1799
+        ]
+       ]
+      ]
+     },
+     "source_ids": [
+      "628959.0"
+     ]
+    },
+    {
+     "id": "space-5",
+     "name": "Kitchen",
+     "space_type": "kitchen",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         2.6454,
+         2.783
+        ],
+        [
+         2.6435,
+         2.8245
+        ],
+        [
+         -0.0199,
+         2.7082
+        ],
+        [
+         -0.0816,
+         4.1227
+        ],
+        [
+         2.6153,
+         4.2405
+        ],
+        [
+         2.6788,
+         2.7845
+        ],
+        [
+         2.6454,
+         2.783
+        ]
+       ]
+      ]
+     },
+     "source_ids": [
+      "915409.0"
+     ]
+    }
+   ],
+   "walls": [
+    {
+     "id": "wall-0",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         5.5932,
+         10.734
+        ],
+        [
+         5.5664,
+         11.3473
+        ],
+        [
+         5.8785,
+         11.361
+        ],
+        [
+         5.9053,
+         10.7476
+        ],
+        [
+         5.5932,
+         10.734
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-1",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         5.8655,
+         2.4738
+        ],
+        [
+         5.8581,
+         2.6431
+        ],
+        [
+         5.8964,
+         2.6448
+        ],
+        [
+         5.9038,
+         2.4755
+        ],
+        [
+         5.8655,
+         2.4738
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-2",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         -0.2402,
+         1.7977
+        ],
+        [
+         -0.5507,
+         8.9094
+        ],
+        [
+         -0.2921,
+         8.9207
+        ],
+        [
+         0.0184,
+         1.809
+        ],
+        [
+         -0.2402,
+         1.7977
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-3",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         6.7942,
+         2.523
+        ],
+        [
+         6.711,
+         4.4303
+        ],
+        [
+         6.7432,
+         4.4317
+        ],
+        [
+         6.8265,
+         2.5244
+        ],
+        [
+         6.7942,
+         2.523
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-4",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         5.8048,
+         9.2754
+        ],
+        [
+         5.7373,
+         10.8221
+        ],
+        [
+         5.8928,
+         10.8289
+        ],
+        [
+         5.9604,
+         9.2821
+        ],
+        [
+         5.8048,
+         9.2754
+        ]
+       ]
+      ]
+     },
+     "height": 1.0,
+     "source_ids": [
+      "RAILING"
+     ]
+    },
+    {
+     "id": "wall-5",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         2.5886,
+         1.7897
+        ],
+        [
+         2.5629,
+         2.3773
+        ],
+        [
+         2.5721,
+         2.3777
+        ],
+        [
+         2.5977,
+         1.7901
+        ],
+        [
+         2.5886,
+         1.7897
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-6",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         -0.5112,
+         8.8927
+        ],
+        [
+         -0.6022,
+         10.9754
+        ],
+        [
+         -0.3975,
+         10.9843
+        ],
+        [
+         -0.3066,
+         8.9016
+        ],
+        [
+         -0.5112,
+         8.8927
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-7",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         1.8433,
+         2.3471
+        ],
+        [
+         1.8247,
+         2.7725
+        ],
+        [
+         1.8933,
+         2.7755
+        ],
+        [
+         1.9119,
+         2.3501
+        ],
+        [
+         1.8433,
+         2.3471
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-8",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         1.8836,
+         2.3489
+        ],
+        [
+         1.8808,
+         2.4134
+        ],
+        [
+         2.6106,
+         2.4452
+        ],
+        [
+         2.6134,
+         2.3807
+        ],
+        [
+         1.8836,
+         2.3489
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-9",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         3.9277,
+         2.5413
+        ],
+        [
+         3.9264,
+         2.5709
+        ],
+        [
+         5.8979,
+         2.657
+        ],
+        [
+         5.8992,
+         2.6274
+        ],
+        [
+         3.9277,
+         2.5413
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-10",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         3.9225,
+         0.7828
+        ],
+        [
+         3.85,
+         2.4441
+        ],
+        [
+         4.0601,
+         2.4532
+        ],
+        [
+         4.1326,
+         0.792
+        ],
+        [
+         3.9225,
+         0.7828
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-11",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         3.8571,
+         2.296
+        ],
+        [
+         3.8131,
+         3.3031
+        ],
+        [
+         3.9243,
+         3.308
+        ],
+        [
+         3.9683,
+         2.3009
+        ],
+        [
+         3.8571,
+         2.296
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-12",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         3.7393,
+         4.9953
+        ],
+        [
+         3.8504,
+         5.0002
+        ],
+        [
+         3.8841,
+         4.2279
+        ],
+        [
+         3.773,
+         4.223
+        ],
+        [
+         3.7393,
+         4.9953
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-13",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         3.5643,
+         9.003
+        ],
+        [
+         3.6753,
+         9.0079
+        ],
+        [
+         3.6787,
+         8.9307
+        ],
+        [
+         3.6788,
+         8.9297
+        ],
+        [
+         3.6788,
+         8.9296
+        ],
+        [
+         3.8102,
+         5.9201
+        ],
+        [
+         3.6991,
+         5.9152
+        ],
+        [
+         3.5643,
+         9.003
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-14",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         6.9591,
+         5.7607
+        ],
+        [
+         7.7747,
+         5.7963
+        ],
+        [
+         7.7795,
+         5.6881
+        ],
+        [
+         6.9638,
+         5.6525
+        ],
+        [
+         6.9591,
+         5.7607
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-15",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         7.0217,
+         2.4346
+        ],
+        [
+         6.723,
+         9.2741
+        ],
+        [
+         6.9291,
+         9.2831
+        ],
+        [
+         7.2278,
+         2.4436
+        ],
+        [
+         7.0217,
+         2.4346
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-16",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         -0.955,
+         3.4916
+        ],
+        [
+         -0.9663,
+         3.7521
+        ],
+        [
+         -0.0934,
+         3.7903
+        ],
+        [
+         -0.082,
+         3.5297
+        ],
+        [
+         -0.955,
+         3.4916
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-17",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         3.8953,
+         2.239
+        ],
+        [
+         3.8862,
+         2.4473
+        ],
+        [
+         7.0802,
+         2.5868
+        ],
+        [
+         7.0893,
+         2.3784
+        ],
+        [
+         3.8953,
+         2.239
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-18",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         2.5934,
+         2.3778
+        ],
+        [
+         2.5748,
+         2.8032
+        ],
+        [
+         2.6433,
+         2.8062
+        ],
+        [
+         2.6619,
+         2.3808
+        ],
+        [
+         2.5934,
+         2.3778
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-19",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         -1.2127,
+         9.0459
+        ],
+        [
+         0.3404,
+         9.1137
+        ],
+        [
+         0.3544,
+         8.7935
+        ],
+        [
+         -1.1988,
+         8.7257
+        ],
+        [
+         -1.2127,
+         9.0459
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-20",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         3.6644,
+         9.2589
+        ],
+        [
+         3.6784,
+         8.9387
+        ],
+        [
+         1.467,
+         8.8421
+        ],
+        [
+         1.453,
+         9.1623
+        ],
+        [
+         3.6644,
+         9.2589
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-21",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         7.616,
+         9.4314
+        ],
+        [
+         7.63,
+         9.1112
+        ],
+        [
+         4.7765,
+         8.9866
+        ],
+        [
+         4.7625,
+         9.3068
+        ],
+        [
+         7.616,
+         9.4314
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-22",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         1.6609,
+         0.7417
+        ],
+        [
+         2.7091,
+         0.7874
+        ],
+        [
+         2.7204,
+         0.5278
+        ],
+        [
+         1.6723,
+         0.482
+        ],
+        [
+         1.6609,
+         0.7417
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-23",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         4.8181,
+         0.8795
+        ],
+        [
+         4.8294,
+         0.6199
+        ],
+        [
+         3.7404,
+         0.5723
+        ],
+        [
+         3.7291,
+         0.832
+        ],
+        [
+         4.8181,
+         0.8795
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-24",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         -1.2929,
+         10.8812
+        ],
+        [
+         -1.3003,
+         11.0505
+        ],
+        [
+         5.6334,
+         11.3532
+        ],
+        [
+         5.6408,
+         11.1839
+        ],
+        [
+         -1.2929,
+         10.8812
+        ]
+       ]
+      ]
+     },
+     "height": 1.0,
+     "source_ids": [
+      "RAILING"
+     ]
+    },
+    {
+     "id": "wall-25",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         -0.0497,
+         2.6773
+        ],
+        [
+         -0.0509,
+         2.7058
+        ],
+        [
+         2.6426,
+         2.8234
+        ],
+        [
+         2.6438,
+         2.7949
+        ],
+        [
+         -0.0497,
+         2.6773
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-26",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         2.0393,
+         0.6894
+        ],
+        [
+         1.9662,
+         2.3643
+        ],
+        [
+         1.9916,
+         2.3654
+        ],
+        [
+         2.0647,
+         0.6905
+        ],
+        [
+         2.0393,
+         0.6894
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-27",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         3.832,
+         4.2603
+        ],
+        [
+         3.8272,
+         4.3687
+        ],
+        [
+         7.0213,
+         4.5081
+        ],
+        [
+         7.026,
+         4.3997
+        ],
+        [
+         3.832,
+         4.2603
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-28",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         1.9731,
+         2.3311
+        ],
+        [
+         1.9718,
+         2.3607
+        ],
+        [
+         2.5737,
+         2.387
+        ],
+        [
+         2.575,
+         2.3574
+        ],
+        [
+         1.9731,
+         2.3311
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    },
+    {
+     "id": "wall-29",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         1.8753,
+         2.7242
+        ],
+        [
+         1.8732,
+         2.7726
+        ],
+        [
+         2.603,
+         2.8044
+        ],
+        [
+         2.6051,
+         2.756
+        ],
+        [
+         1.8753,
+         2.7242
+        ]
+       ]
+      ]
+     },
+     "height": 2.6,
+     "source_ids": [
+      "WALL"
+     ]
+    }
+   ],
+   "openings": [
+    {
+     "id": "window-0",
+     "kind": "window",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         1.4538,
+         8.8335
+        ],
+        [
+         1.4391,
+         9.1697
+        ],
+        [
+         2.5334,
+         9.2175
+        ],
+        [
+         2.5481,
+         8.8813
+        ],
+        [
+         1.4538,
+         8.8335
+        ]
+       ]
+      ]
+     },
+     "width": 1.095,
+     "exterior": true,
+     "sill_height": 0.5,
+     "head_height": 2.4,
+     "swing": null,
+     "source_ids": [
+      "WINDOW"
+     ]
+    },
+    {
+     "id": "door-1",
+     "kind": "door",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         3.6968,
+         5.9051
+        ],
+        [
+         3.8135,
+         5.9102
+        ],
+        [
+         3.8527,
+         5.0103
+        ],
+        [
+         3.7361,
+         5.0052
+        ],
+        [
+         3.6968,
+         5.9051
+        ]
+       ]
+      ]
+     },
+     "width": 0.901,
+     "exterior": false,
+     "sill_height": 0.0,
+     "head_height": 2.0,
+     "swing": null,
+     "source_ids": [
+      "DOOR"
+     ]
+    },
+    {
+     "id": "door-2",
+     "kind": "door",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         3.7706,
+         4.2129
+        ],
+        [
+         3.8873,
+         4.218
+        ],
+        [
+         3.9266,
+         3.3181
+        ],
+        [
+         3.8099,
+         3.313
+        ],
+        [
+         3.7706,
+         4.2129
+        ]
+       ]
+      ]
+     },
+     "width": 0.901,
+     "exterior": false,
+     "sill_height": 0.0,
+     "head_height": 2.0,
+     "swing": null,
+     "source_ids": [
+      "DOOR"
+     ]
+    },
+    {
+     "id": "door-3",
+     "kind": "door",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         0.3647,
+         8.7859
+        ],
+        [
+         0.35,
+         9.1222
+        ],
+        [
+         1.4427,
+         9.1699
+        ],
+        [
+         1.4574,
+         8.8337
+        ],
+        [
+         0.3647,
+         8.7859
+        ]
+       ]
+      ]
+     },
+     "width": 1.094,
+     "exterior": false,
+     "sill_height": 0.0,
+     "head_height": 2.0,
+     "swing": null,
+     "source_ids": [
+      "DOOR"
+     ]
+    },
+    {
+     "id": "door-4",
+     "kind": "door",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         2.7307,
+         0.5217
+        ],
+        [
+         2.7188,
+         0.7944
+        ],
+        [
+         3.7188,
+         0.838
+        ],
+        [
+         3.7307,
+         0.5654
+        ],
+        [
+         2.7307,
+         0.5217
+        ]
+       ]
+      ]
+     },
+     "width": 1.001,
+     "exterior": true,
+     "sill_height": 0.0,
+     "head_height": 2.0,
+     "swing": null,
+     "source_ids": [
+      "ENTRANCE_DOOR"
+     ]
+    },
+    {
+     "id": "door-5",
+     "kind": "door",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         3.6887,
+         8.9311
+        ],
+        [
+         3.674,
+         9.2673
+        ],
+        [
+         4.7522,
+         9.3144
+        ],
+        [
+         4.7669,
+         8.9782
+        ],
+        [
+         3.6887,
+         8.9311
+        ]
+       ]
+      ]
+     },
+     "width": 1.079,
+     "exterior": false,
+     "sill_height": 0.0,
+     "head_height": 2.0,
+     "swing": null,
+     "source_ids": [
+      "DOOR"
+     ]
+    },
+    {
+     "id": "window-6",
+     "kind": "window",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         4.7604,
+         8.9779
+        ],
+        [
+         4.7457,
+         9.3141
+        ],
+        [
+         5.84,
+         9.3619
+        ],
+        [
+         5.8547,
+         9.0256
+        ],
+        [
+         4.7604,
+         8.9779
+        ]
+       ]
+      ]
+     },
+     "width": 1.095,
+     "exterior": true,
+     "sill_height": 0.5,
+     "head_height": 2.4,
+     "swing": null,
+     "source_ids": [
+      "WINDOW"
+     ]
+    }
+   ],
+   "obstacles": [
+    {
+     "id": "obs-0",
+     "category": "sink",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         4.9712,
+         3.0993
+        ],
+        [
+         4.9921,
+         2.6197
+        ],
+        [
+         5.5916,
+         2.6459
+        ],
+        [
+         5.5706,
+         3.1254
+        ],
+        [
+         4.9712,
+         3.0993
+        ]
+       ]
+      ]
+     },
+     "height": 0.25,
+     "name": "Sink",
+     "source_ids": [
+      "SINK"
+     ]
+    },
+    {
+     "id": "obs-1",
+     "category": "toilet",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         6.1579,
+         4.094
+        ],
+        [
+         6.1732,
+         3.7444
+        ],
+        [
+         6.7327,
+         3.7688
+        ],
+        [
+         6.7174,
+         4.1184
+        ],
+        [
+         6.1579,
+         4.094
+        ]
+       ]
+      ]
+     },
+     "height": 0.4,
+     "name": "Toilet",
+     "source_ids": [
+      "TOILET"
+     ]
+    },
+    {
+     "id": "obs-2",
+     "category": "shower",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         5.8689,
+         3.4176
+        ],
+        [
+         5.9069,
+         2.5484
+        ],
+        [
+         6.776,
+         2.5864
+        ],
+        [
+         6.7381,
+         3.4555
+        ],
+        [
+         5.8689,
+         3.4176
+        ]
+       ]
+      ]
+     },
+     "height": 0.2,
+     "name": "Shower",
+     "source_ids": [
+      "SHOWER"
+     ]
+    },
+    {
+     "id": "obs-3",
+     "category": "counter",
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         -0.0336,
+         3.3188
+        ],
+        [
+         -0.007,
+         2.7094
+        ],
+        [
+         2.6305,
+         2.8245
+        ],
+        [
+         2.6039,
+         3.4339
+        ],
+        [
+         -0.0336,
+         3.3188
+        ]
+       ]
+      ]
+     },
+     "height": 0.9,
+     "name": "Kitchen",
+     "source_ids": [
+      "KITCHEN"
+     ]
+    }
+   ]
+  }
+ ],
+ "warnings": []
+}

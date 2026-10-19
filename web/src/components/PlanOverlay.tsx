@@ -1,0 +1,108 @@
+import { memo, useMemo } from 'react'
+import { feetInches } from '../units'
+import type { Entrance, LayerData, Level } from '../api'
+import { labelPoint, pathD, vertices } from '../geometry'
+import type { DebugPalette } from '../materialIds'
+
+export interface OverlayOptions {
+  labels: boolean
+  doors: boolean
+  windows: boolean
+  /** Debug: draws every plan feature (doors and windows regardless of their toggles) in its own
+   *  material-ID colour from `palette`. */
+  debug: boolean
+  palette?: DebugPalette
+}
+
+interface Props {
+  level: Level
+  options: OverlayOptions
+  entrances?: Entrance[]
+  doorStatus?: LayerData['doorStatus']
+  minimal?: boolean
+}
+
+// entrance arrow outside the door, pointing in (metres from the door centre along `outward`)
+const ARROW_TIP = 0.3, ARROW_BASE = 0.8, ARROW_HALF = 0.25
+
+function PlanOverlayImpl({ level, options, entrances, doorStatus, minimal }: Props) {
+  // one zero-length round-capped segment per wall vertex = a dot of constant screen size
+  const joints = useMemo(() => {
+    if (!options.debug) return null
+    const pts = vertices(level.walls.map((w) => w.geometry))
+    return { d: pts.map(([x, y]) => `M${x},${-y}h0`).join(''), n: pts.length }
+  }, [level, options.debug])
+  const entry = useMemo(() => {
+    const byId = new Map((entrances ?? []).map((e) => [e.door, e]))
+    const arrows = (entrances ?? []).flatMap((e) => {
+      const o = level.openings.find((d) => d.id === e.door)
+      if (!o) return []
+      const [cx, cy] = labelPoint(o.geometry)
+      const [nx, ny] = e.outward
+      const pt = (along: number, side: number) => `${cx + nx * along - ny * side},${-(cy + ny * along + nx * side)}`
+      return [{ id: e.door, d: `M${pt(ARROW_TIP, 0)}L${pt(ARROW_BASE, ARROW_HALF)}L${pt(ARROW_BASE, -ARROW_HALF)}Z`, inferred: e.inferred }]
+    })
+    return { byId, arrows }
+  }, [level, entrances])
+  const doors = options.doors || options.debug
+  const windows = options.windows || options.debug
+  return (
+    <g
+      className={options.debug ? 'plan-overlay debug' : 'plan-overlay'}
+      style={options.debug && options.palette ? Object.fromEntries(Object.entries(options.palette).map(([k, v]) => [`--${k}`, v])) : undefined}
+    >
+      {!minimal && level.spaces.map((s) => (
+        <path key={s.id} d={pathD(s.geometry)} className="space" vectorEffect="non-scaling-stroke" />
+      ))}
+      {/* walls = 0 on the heatmap: outline pass first, then the fill pass covers the inner half of
+          every stroke, so only the outer boundary of the joined walls shows green (no seams) */}
+      {level.walls.map((w) => (
+        <path key={`wo${w.id}`} d={pathD(w.geometry)} className="wall-outline" vectorEffect="non-scaling-stroke" />
+      ))}
+      {level.walls.map((w) => (
+        <path key={w.id} d={pathD(w.geometry)} className="wall" />
+      ))}
+      {doors && level.openings.filter((o) => o.kind === 'door' && o.swing).map((o) => (
+        <path key={`sw${o.id}`} d={pathD(o.swing!)} className="door-swing" vectorEffect="non-scaling-stroke">
+          <title>{`door swing (${o.operation})`}</title>
+        </path>
+      ))}
+      {doors && level.openings.filter((o) => o.kind === 'door').map((o) => {
+        // debug: doors no walking route can use are dashed, with the reason in the tooltip
+        const unused = options.debug ? doorStatus?.[o.id] : undefined
+        const cls = `door${entry.byId.has(o.id) ? ' entrance' : ''}${unused ? ' unused' : ''}`
+        return (
+          <path key={o.id} d={pathD(o.geometry)} className={cls} vectorEffect="non-scaling-stroke">
+            <title>{`${entry.byId.has(o.id) ? 'entrance ' : ''}door, ${feetInches(o.width)}${o.operation ? `, ${o.operation.toLowerCase().replace(/_/g, ' ')}` : ', swing not recorded'}${unused ? ` (not used by circulation: ${unused})` : ''}`}</title>
+          </path>
+        )
+      })}
+      {/* entrances are their own feature: shown whether or not doors are */}
+      {entry.arrows.map((a) => (
+        <path key={`ea${a.id}`} d={a.d} className="entrance-arrow">
+          <title>{a.inferred ? 'entrance (inferred: no door clearly opens onto undrawn ground)' : 'entrance'}</title>
+        </path>
+      ))}
+      {windows && level.openings.filter((o) => o.kind === 'window').map((o) => (
+        <path key={o.id} d={pathD(o.geometry)} className="window">
+          <title>{`${o.exterior ? 'exterior ' : ''}window, ${feetInches(o.width)}`}</title>
+        </path>
+      ))}
+      {joints && (
+        <path d={joints.d} className="wall-vertex" vectorEffect="non-scaling-stroke">
+          <title>{`${joints.n} wall vertices`}</title>
+        </path>
+      )}
+      {options.labels && !minimal && level.spaces.map((s) => {
+        const [x, y] = labelPoint(s.geometry)
+        return (
+          <text key={`t${s.id}`} x={x} y={-y} className="space-label">
+            {s.name}
+          </text>
+        )
+      })}
+    </g>
+  )
+}
+
+export const PlanOverlay = memo(PlanOverlayImpl)

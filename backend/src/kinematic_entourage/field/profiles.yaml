@@ -1,0 +1,32 @@
+# Composition profiles: S = mask * room_prior * max(0, attract - penalty) * prod(gate)   (field/compose.py)
+#   attract = weighted mean of layers with positive weight (1 if none: uniform over the mask)
+#   penalty = sum of |w| * layer for layers with negative weight
+#   gate: layers that multiply S, so suitability exists only where they are non-zero
+# Activity profiles (walking, standing_conversing, waiting, seated, wheelchair_user) were removed
+# (ADR 0015): entourage is placed by where a figure could be, not by an activity, gesture or body type.
+# Only layer-only baselines remain, for `ke field` and the evaluation (M4).
+# Layers: clearance, circulation, outlook, arrival, threshold, turning
+# placement: floor -> body centre on free floor eroded by body_radius
+# body_radius 0.235 (9 1/4") = half the 50th-percentile adult male shoulder (bideltoid) breadth,
+#   470 mm = 1'-6 1/2" (US men 19-65, Pheasant & Haslegrave, Bodyspace); see field/compose.py ADULT_BODY_RADIUS
+
+baseline_circulation:
+  description: Circulation only (room-to-room trips, ADR 0006; the deck's slide-12 spine was door-to-door).
+  placement: floor
+  body_radius: 0.235
+  weights: {circulation: 1.0}
+  room_prior: {}
+
+baseline_clearance:
+  description: Distance from obstacles only.
+  placement: floor
+  body_radius: 0.235
+  weights: {clearance: 1.0}
+  room_prior: {}
+
+baseline_uniform:
+  description: Uniform over feasible floor.
+  placement: floor
+  body_radius: 0.235
+  weights: {}
+  room_prior: {}

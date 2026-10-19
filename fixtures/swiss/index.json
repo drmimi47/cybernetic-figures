@@ -1,0 +1,427 @@
+[
+ {
+  "file": "swiss_88fb0b70d5.json",
+  "apartment_id": "88fb0b70d5203d81b360b2daf5de19a4",
+  "spaces": 4,
+  "doors": 2,
+  "features": 5,
+  "issues": []
+ },
+ {
+  "file": "swiss_991659c67f.json",
+  "apartment_id": "991659c67ff6f224caea8bc2e5636248",
+  "spaces": 6,
+  "doors": 6,
+  "features": 4,
+  "issues": []
+ },
+ {
+  "file": "swiss_d27e5bc238.json",
+  "apartment_id": "d27e5bc2388bdaed6e7c23506180b9d3",
+  "spaces": 9,
+  "doors": 9,
+  "features": 6,
+  "issues": []
+ },
+ {
+  "file": "swiss_15003b8624.json",
+  "apartment_id": "15003b86247eb1e6f03861aae06c743d",
+  "spaces": 12,
+  "doors": 17,
+  "features": 6,
+  "issues": []
+ },
+ {
+  "file": "swiss_aa97be97d4.json",
+  "apartment_id": "aa97be97d403953d80895541e5923efe",
+  "spaces": 14,
+  "doors": 15,
+  "features": 0,
+  "issues": []
+ },
+ {
+  "file": "swiss_10f4d18a23.json",
+  "apartment_id": "10f4d18a2323f73e343aa7996879a09a",
+  "spaces": 5,
+  "doors": 3,
+  "features": 4,
+  "issues": []
+ },
+ {
+  "file": "swiss_4325cb2849.json",
+  "apartment_id": "4325cb284988938072b10b2bd8d533b3",
+  "spaces": 6,
+  "doors": 3,
+  "features": 5,
+  "issues": []
+ },
+ {
+  "file": "swiss_45ed0781cb.json",
+  "apartment_id": "45ed0781cb90e7daf73f4ace0e1d764f",
+  "spaces": 7,
+  "doors": 8,
+  "features": 4,
+  "issues": [
+   "[warning] floor 47742: door door-6 touches no space"
+  ]
+ },
+ {
+  "file": "swiss_9a82359b85.json",
+  "apartment_id": "9a82359b85d61f5f634add939d5b7abe",
+  "spaces": 8,
+  "doors": 7,
+  "features": 5,
+  "issues": []
+ },
+ {
+  "file": "swiss_9cacc54db3.json",
+  "apartment_id": "9cacc54db31419df18448b919d1880a3",
+  "spaces": 11,
+  "doors": 11,
+  "features": 0,
+  "issues": []
+ },
+ {
+  "file": "swiss_f496c960f0.json",
+  "apartment_id": "f496c960f0e828486ca3eab2be3cd010",
+  "spaces": 4,
+  "doors": 3,
+  "features": 3,
+  "issues": []
+ },
+ {
+  "file": "swiss_b1dfabbffe.json",
+  "apartment_id": "b1dfabbffe7674d12e31fc737b3fc003",
+  "spaces": 6,
+  "doors": 5,
+  "features": 5,
+  "issues": [
+   "[warning] floor 15081: door door-2 touches no space"
+  ]
+ },
+ {
+  "file": "swiss_19852a5425.json",
+  "apartment_id": "19852a54250d1fa5acda2248fd0b243b",
+  "spaces": 7,
+  "doors": 8,
+  "features": 4,
+  "issues": []
+ },
+ {
+  "file": "swiss_d72fbb0bec.json",
+  "apartment_id": "d72fbb0bec88fc27d81f4aa9dba9ec1b",
+  "spaces": 12,
+  "doors": 10,
+  "features": 9,
+  "issues": []
+ },
+ {
+  "file": "swiss_3eee32c3ec.json",
+  "apartment_id": "3eee32c3ec6d00674afabd58c3d22018",
+  "spaces": 11,
+  "doors": 14,
+  "features": 8,
+  "issues": []
+ },
+ {
+  "file": "swiss_8656a49430.json",
+  "apartment_id": "8656a49430248a851527de8eac33f7b8",
+  "spaces": 5,
+  "doors": 9,
+  "features": 3,
+  "issues": [
+   "[warning] floor 11483: door door-0 touches no space",
+   "[warning] floor 11483: door door-1 touches no space",
+   "[warning] floor 11483: door door-5 touches no space"
+  ]
+ },
+ {
+  "file": "swiss_0e603bef03.json",
+  "apartment_id": "0e603bef03302e171a5e61a7d7fe8c2a",
+  "spaces": 5,
+  "doors": 5,
+  "features": 4,
+  "issues": []
+ },
+ {
+  "file": "swiss_0dab2d81e8.json",
+  "apartment_id": "0dab2d81e8d0a7b07f03adf3b4288b3e",
+  "spaces": 10,
+  "doors": 9,
+  "features": 5,
+  "issues": [
+   "[warning] floor 13573: door door-2 touches no space"
+  ]
+ },
+ {
+  "file": "swiss_1261c90e22.json",
+  "apartment_id": "1261c90e227eec2658afdf381ef639de",
+  "spaces": 12,
+  "doors": 11,
+  "features": 7,
+  "issues": []
+ },
+ {
+  "file": "swiss_036f25042c.json",
+  "apartment_id": "036f25042c8d0d7bc46d6c1ce3068296",
+  "spaces": 9,
+  "doors": 10,
+  "features": 4,
+  "issues": []
+ },
+ {
+  "file": "swiss_b287974b1c.json",
+  "apartment_id": "b287974b1c684400ed5a98fb8422815d",
+  "spaces": 5,
+  "doors": 5,
+  "features": 4,
+  "issues": [
+   "[warning] floor 15355: door door-6 touches no space"
+  ]
+ },
+ {
+  "file": "swiss_b39fec138b.json",
+  "apartment_id": "b39fec138b6583611f161517e319b18b",
+  "spaces": 7,
+  "doors": 6,
+  "features": 6,
+  "issues": []
+ },
+ {
+  "file": "swiss_0a27665d9f.json",
+  "apartment_id": "0a27665d9f6b04592d562d2dec862c26",
+  "spaces": 7,
+  "doors": 7,
+  "features": 4,
+  "issues": []
+ },
+ {
+  "file": "swiss_daa3099146.json",
+  "apartment_id": "daa3099146c6db442ffcd04f4f078df1",
+  "spaces": 9,
+  "doors": 9,
+  "features": 5,
+  "issues": []
+ },
+ {
+  "file": "swiss_8af7d4bf82.json",
+  "apartment_id": "8af7d4bf82035d0d051dab71b40fbc44",
+  "spaces": 10,
+  "doors": 14,
+  "features": 10,
+  "issues": [
+   "[warning] floor 50903: door door-7 touches no space"
+  ]
+ },
+ {
+  "file": "swiss_6302fa2568.json",
+  "apartment_id": "6302fa2568267585e6b87a006f23342a",
+  "spaces": 5,
+  "doors": 6,
+  "features": 4,
+  "issues": []
+ },
+ {
+  "file": "swiss_38ebad56e2.json",
+  "apartment_id": "38ebad56e2c6e0475ed1b25e0530d3f4",
+  "spaces": 5,
+  "doors": 4,
+  "features": 4,
+  "issues": [
+   "[warning] floor 6241: door door-8 touches no space"
+  ]
+ },
+ {
+  "file": "swiss_241b0741f6.json",
+  "apartment_id": "241b0741f6f432d93e6176a9c8c07574",
+  "spaces": 8,
+  "doors": 8,
+  "features": 7,
+  "issues": []
+ },
+ {
+  "file": "swiss_ec2b37ed0d.json",
+  "apartment_id": "ec2b37ed0d3f6dde25b52df9f88e39eb",
+  "spaces": 10,
+  "doors": 11,
+  "features": 5,
+  "issues": []
+ },
+ {
+  "file": "swiss_eb3de28d35.json",
+  "apartment_id": "eb3de28d3512d32d56f6ac0a407a077f",
+  "spaces": 10,
+  "doors": 11,
+  "features": 8,
+  "issues": []
+ },
+ {
+  "file": "swiss_5fd3777ee3.json",
+  "apartment_id": "5fd3777ee352ca3f5d318338b7d10043",
+  "spaces": 5,
+  "doors": 5,
+  "features": 4,
+  "issues": []
+ },
+ {
+  "file": "swiss_894f6867df.json",
+  "apartment_id": "894f6867df38f21a0dec13c95baf6a70",
+  "spaces": 6,
+  "doors": 6,
+  "features": 5,
+  "issues": []
+ },
+ {
+  "file": "swiss_5385e187cf.json",
+  "apartment_id": "5385e187cf8c85e8bcbc0e8517ac45e9",
+  "spaces": 8,
+  "doors": 7,
+  "features": 6,
+  "issues": []
+ },
+ {
+  "file": "swiss_00eb01f465.json",
+  "apartment_id": "00eb01f4657bb66191063b9f99f3d82e",
+  "spaces": 10,
+  "doors": 8,
+  "features": 8,
+  "issues": []
+ },
+ {
+  "file": "swiss_c00d0c5e91.json",
+  "apartment_id": "c00d0c5e917d13bc0c120f34b3766b07",
+  "spaces": 13,
+  "doors": 13,
+  "features": 5,
+  "issues": []
+ },
+ {
+  "file": "swiss_fb524e2ebf.json",
+  "apartment_id": "fb524e2ebf36480043697e54168c4d88",
+  "spaces": 3,
+  "doors": 3,
+  "features": 4,
+  "issues": [
+   "[warning] floor 47116: door door-2 touches no space"
+  ]
+ },
+ {
+  "file": "swiss_abc606c7ad.json",
+  "apartment_id": "abc606c7adf7e7fa213d249b58c6669b",
+  "spaces": 6,
+  "doors": 5,
+  "features": 4,
+  "issues": []
+ },
+ {
+  "file": "swiss_5b390b84fb.json",
+  "apartment_id": "5b390b84fbc278a5e28ff19e17b7d084",
+  "spaces": 8,
+  "doors": 8,
+  "features": 4,
+  "issues": []
+ },
+ {
+  "file": "swiss_9a82f4ac40.json",
+  "apartment_id": "9a82f4ac40812581f101b57a1755fb29",
+  "spaces": 10,
+  "doors": 8,
+  "features": 7,
+  "issues": []
+ },
+ {
+  "file": "swiss_3a8dd9c5a0.json",
+  "apartment_id": "3a8dd9c5a08bcec9b9a66ba1108c522e",
+  "spaces": 15,
+  "doors": 16,
+  "features": 10,
+  "issues": []
+ },
+ {
+  "file": "swiss_c75f4cdd2e.json",
+  "apartment_id": "c75f4cdd2e12021726740fb4c5662230",
+  "spaces": 5,
+  "doors": 6,
+  "features": 4,
+  "issues": [
+   "[warning] floor 9454: door door-0 touches no space",
+   "[warning] floor 9454: door door-5 touches no space"
+  ]
+ },
+ {
+  "file": "swiss_2699a8f4ca.json",
+  "apartment_id": "2699a8f4ca9b63ec694111e34ef043e8",
+  "spaces": 7,
+  "doors": 8,
+  "features": 4,
+  "issues": [
+   "[warning] floor 4565: door door-1 touches no space"
+  ]
+ },
+ {
+  "file": "swiss_7ee70dde26.json",
+  "apartment_id": "7ee70dde2681aefc5a41a42e2e6923d2",
+  "spaces": 8,
+  "doors": 6,
+  "features": 7,
+  "issues": []
+ },
+ {
+  "file": "swiss_ec78f00552.json",
+  "apartment_id": "ec78f00552a4d85204904d77a7a34a80",
+  "spaces": 9,
+  "doors": 8,
+  "features": 5,
+  "issues": []
+ },
+ {
+  "file": "swiss_59b1b403a4.json",
+  "apartment_id": "59b1b403a47152330747e14095c505b9",
+  "spaces": 11,
+  "doors": 11,
+  "features": 0,
+  "issues": []
+ },
+ {
+  "file": "swiss_23f5228e52.json",
+  "apartment_id": "23f5228e52d602751e36493b6c2fd95e",
+  "spaces": 5,
+  "doors": 4,
+  "features": 4,
+  "issues": []
+ },
+ {
+  "file": "swiss_3244f35813.json",
+  "apartment_id": "3244f358139ef7e4fde46f93b645300a",
+  "spaces": 7,
+  "doors": 9,
+  "features": 5,
+  "issues": [
+   "[warning] floor 11504: door door-0 touches no space"
+  ]
+ },
+ {
+  "file": "swiss_e07a58768d.json",
+  "apartment_id": "e07a58768dcc76a0630d80431401f856",
+  "spaces": 8,
+  "doors": 7,
+  "features": 5,
+  "issues": []
+ },
+ {
+  "file": "swiss_ee30a974de.json",
+  "apartment_id": "ee30a974de2a52fb7922aa3f2044d8ee",
+  "spaces": 8,
+  "doors": 8,
+  "features": 4,
+  "issues": []
+ },
+ {
+  "file": "swiss_2ba8743b3b.json",
+  "apartment_id": "2ba8743b3b744e296784664cd1fc0a3d",
+  "spaces": 11,
+  "doors": 12,
+  "features": 8,
+  "issues": []
+ }
+]

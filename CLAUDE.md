@@ -1,0 +1,37 @@
+# CLAUDE.md
+
+Architecture thesis prototype: Revit plan -> PlanModel -> layered suitability field (where a
+figure could be; no activity / gesture / body-type classification, ADR 0015) -> (later) seeds -> editable 3D rigs -> plan/section entourage. Read `docs/roadmap.md`
+for phase status and `docs/decisions/` before changing architecture.
+
+## Commands
+- `uv run pytest -q`: all tests (must pass before finishing any change)
+- `uv run ke field <plan.ifc|plan.json> --profile <name>`: compute a field and render PNGs to `runs/`
+- `uv run ke fixtures`: regenerate `fixtures/synthetic/*.ifc` from `synthetic/specs.py`
+- `uv run python scripts/compare_profiles.py <plan>`: metrics of every profile vs the circulation-only baseline
+- `uv run ke serve` + `cd web && npm run dev`: heatmap workbench (API :8000, UI :5173/5174)
+- `cd web && npx tsc -b && npx oxlint src`: type-check + lint the UI
+- uv may not be on PATH on this Windows machine: `python -m uv ...` works.
+
+## Rules
+- Everything downstream of ingestion consumes `PlanModel` only, never a source file.
+- Layers measure plan geometry only (no guessed furniture-use zones; see ADR 0003).
+- Fields must stay deterministic and interpretable: each layer in `field/layers/` is
+  separately inspectable, and tunables live in `layers.yaml` / `profiles.yaml`.
+  Weights are hypotheses; change them with evidence (annotations, metrics) and record why.
+- Add a layer: new module in `field/layers/` exporting `LAYER = LayerDef(...)` with a documented
+  `Params` dataclass and `compute(ctx, radius, activity, params) -> float32 [0,1]`; register it in
+  `field/layers/__init__.py`; add its block to `layers.yaml` (tests enforce yaml == params).
+  No tunable constants inside `compute`.
+- The workbench (`server.py`, `web/`) shows layers individually on furniture-free plans; there is
+  no composite or weights UI while layers are being tuned. Composition lives only in
+  `field/compose.py` (used by `ke field` and the M4 evaluation).
+- Placement seeds (`seeds/`, ADR 0010, 0016): Populate samples body centres by one layer's
+  max(value, 0.05) ^ focus, black never impossible (`placement_field` builds weights, `place` samples); no activity inference and no
+  multi-layer aggregation until requested.
+- New fixture: add a spec in `synthetic/specs.py` (ground truth), run `ke fixtures`, tests
+  pick it up automatically.
+- Document information lost at every conversion boundary (`SourceInfo.notes`).
+- Licensing: academic use. Never commit Mixamo raw files or SMPL-X models; Swiss
+  Dwellings subset requires attribution (fixtures/README.md).
+- `runs/` and `data/external/` are generated / downloaded; don't commit them.

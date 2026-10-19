@@ -1,0 +1,53 @@
+# Tunable parameters of every suitability layer (one block per layer module in field/layers/).
+# Values here override the documented defaults in each module's `Params` dataclass.
+# The web workbench and `ke field --layer-params FILE` can override them further.
+# Profile *weights* (how layers are mixed per activity) live in profiles.yaml.
+
+clearance:
+  saturation: 0.6          # m (2'-0") gap from the body's edge to the nearest wall at which clearance = 1
+  door_saturation: 0.15    # m (6") the same gap in a doorway: a 32" clear door is white at its centre
+  door_reach: 0.6          # m (2'-0") from a door gap, the margin widens back to saturation
+  relative: 0.5            # fraction of the best gap reachable nearby that reads fully clear (target T)
+  sharpness: 1.5           # ramp width = saturation * (target/saturation)**sharpness: small spaces turn white faster (ADR 0012)
+  context: 1.5             # m (4'-11") walking distance for the best reachable gap (0 = absolute only)
+  tight_gap: 0.3           # m (1'-0") best reachable gap below which a space cannot read fully clear
+
+circulation:
+  entrance_weight: 1.0     # outside (via the entrances) counts as this many rooms
+  min_room_area: 0.25      # m2 (2.7 ft2) of floor where the body fits, to count as a trip end
+  centering: 2.0           # extra cost near walls -> routes keep to corridor centres
+  centering_range: 0.5     # m (1'-7 3/4")
+  spread: 0.35             # m (1'-1 3/4"), gaussian width of walking lanes
+  saturation: 0.3          # share of all trips through a 3'-0" gate at which the value = 1 (was 0.5: read too grey)
+
+outlook:
+  eye_height: 1.55         # m (5'-1"), standing eye height: walls/obstacles/sills at or above it block the view
+  doors_open: 0.0          # share of interior doors open for sight (entrances closed, balcony doors glazed)
+  open_edge: 0.47          # m (1'-6 1/2"), shortest open plan edge that makes floor open-air (one shoulder breadth)
+  angle_minimum: 14.0      # deg horizontal sight angle of the outside -> 1/3 (EN 17037 view out, minimum)
+  angle_medium: 28.0       # deg -> 2/3 (EN 17037 medium)
+  angle_high: 54.0         # deg -> 1 (EN 17037 high)
+  sample_spacing: 0.1      # m, source segments along windows and open edges
+  rays: 720
+
+arrival:
+  eye_height: 1.55         # m (5'-1")
+  doors_open: 0.0          # share of interior doors open for sight
+  open_edge: 0.47          # m (1'-6 1/2"), as outlook (balcony doors onto open-air floor count as glazed)
+  near: 3.66               # m (12'-0"), Hall 1966 social distance: full value
+  far: 7.62                # m (25'-0"), Hall 1966 public distance close phase: far_value
+  far_value: 0.25
+  sample_spacing: 0.1      # m
+  rays: 720
+
+threshold:                 # Doorway clearance (ADR 0014)
+  fade: 0.3                # m (1'-0") beyond a doorway or swing to return to 1
+  swing_value: 0.5         # where a body overlaps a recorded door swing (IFC operation + placement)
+
+turning:
+  start_diameter: 1.2192   # m (4'-0"), a wheelchair's length (ADA 305.3): no credit below
+  full_diameter: 1.524     # m (5'-0", ADA 2010 304.3.1 turning circle): scores minimum_value
+  comfort_diameter: 1.7018 # m (5'-7", ICC A117.1-2017 304.3.1, 1700 mm): scores 1
+  minimum_value: 0.8       # value of the legal 5'-0" circle
+  reposition_value: 0.7    # value at a turning space's rim relative to its centre (shift first, then turn)
+  t_turn_value: 0.6        # full T-shaped turn (ADA 304.3.2): legal but a three-point turn

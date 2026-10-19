@@ -1,0 +1,35 @@
+[project]
+name = "kinematic-entourage"
+version = "0.1.0"
+description = "Spatially informed, editable architectural entourage: ingestion, spatial suitability fields, and (later) rigged figures."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "ifcopenshell>=0.8",
+    "shapely>=2.0",
+    "numpy>=2.0",
+    "scipy>=1.13",
+    "scikit-image>=0.24",
+    "pydantic>=2.7",
+    "pyyaml>=6.0",
+    "matplotlib>=3.9",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "scikit-fmm>=2025.6.23",
+]
+
+[project.scripts]
+ke = "kinematic_entourage.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["backend/src/kinematic_entourage"]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
