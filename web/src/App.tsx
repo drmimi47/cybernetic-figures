@@ -44,7 +44,8 @@ const RES = 0.0254 // m (1"), fixed grid for all layer tuning and Populate (ADR 
 const ROLLS = 15
 const rollDelay = (i: number) => 60 + 280 * (i / (ROLLS - 1)) ** 3 // ms
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-const DEFAULT_PLAN = 'swiss/swiss_1261c90e22'
+// localStorage key: the plan shown last, so the next visit opens a different one
+const LAST_PLAN = 'ke.lastPlan'
 // screen px under the floating HUD (left / right card stacks; top and bottom: the two toolbars, ADR 0048):
 // the fitted plan stays clear of them
 const HUD_INSET: Inset = { l: 368, r: 328, t: 104, b: 104 }
@@ -60,6 +61,20 @@ function toggled(s: ReadonlySet<number>, i: number): Set<number> {
   return next
 }
 
+/** A random Swiss plan to open with, other than the one shown last when there is another (no Swiss
+ *  plans: the first plan). */
+function startPlan(plans: PlanEntry[]): string | null {
+  let last: string | null = null
+  try {
+    last = localStorage.getItem(LAST_PLAN)
+  } catch {
+    // storage unavailable (private window, blocked site data): any Swiss plan will do
+  }
+  const swiss = plans.filter((p) => p.group === 'swiss')
+  const fresh = swiss.length > 1 ? swiss.filter((p) => p.id !== last) : swiss
+  return fresh.length ? fresh[Math.floor(Math.random() * fresh.length)].id : (plans[0]?.id ?? null)
+}
+
 /** Changed layer parameters as layers.yaml entries. */
 function overridesYaml(overrides: Overrides): string {
   const lines = ['# layers.yaml (changed values only)']
@@ -72,7 +87,7 @@ function overridesYaml(overrides: Overrides): string {
 export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null)
   const [plans, setPlans] = useState<PlanEntry[]>([])
-  const [planId, setPlanId] = useState(DEFAULT_PLAN)
+  const [planId, setPlanId] = useState<string | null>(null) // a random Swiss plan once the list arrives
   const [plan, setPlan] = useState<PlanResponse | null>(null)
   const [bodyRadius, setBodyRadius] = useState<number | null>(null)
   const [overrides, setOverrides] = useState<Overrides>({})
@@ -122,12 +137,21 @@ export default function App() {
       .then(([m, p]) => {
         setMeta(m)
         setPlans(p)
-        setShown(m.layers.map((l) => l.name))
-      }) // every layer visible on load
+        setShown(m.layers.map((l) => l.name)) // every layer visible on load
+        const start = startPlan(p)
+        if (start) setPlanId(start)
+        else setError('No plans found (fixtures/)')
+      })
       .catch((e) => setError(`Cannot reach the API (is \`uv run ke serve\` running?): ${e.message}`))
   }, [])
 
   useEffect(() => {
+    if (!planId) return
+    try {
+      localStorage.setItem(LAST_PLAN, planId)
+    } catch {
+      // storage unavailable: the next visit may open this plan again
+    }
     let live = true
     api
       .plan(planId)
@@ -151,11 +175,11 @@ export default function App() {
 
   // --- server layers (plan / grid / body radius / layer params) -------------
   const request = useMemo(
-    () => ({ plan_id: planId, res: RES, body_radius: radius, layer_params: overrides }),
+    () => (planId ? { plan_id: planId, res: RES, body_radius: radius, layer_params: overrides } : null),
     [planId, radius, overrides],
   )
   useEffect(() => {
-    if (!meta) return
+    if (!meta || !request) return
     const ctrl = new AbortController()
     const t = setTimeout(() => {
       setBusy(true)
@@ -379,8 +403,9 @@ export default function App() {
   // body placements sampled by every layer's mean, weighted by influence, ^ tolerance (backend seeds/,
   // ADR 0010, 0016, 0026, 0045), whichever layers are visible; each click draws a new arrangement
   const layerNames = meta?.layers.map((l) => l.name) ?? []
-  const draw = (count: number, tolerance: number, s: number, r = radius) =>
-    api.populate({
+  const draw = (count: number, tolerance: number, s: number, r = radius) => {
+    if (!planId) return Promise.reject(new Error('No plan loaded'))
+    return api.populate({
       plan_id: planId,
       layer: layerNames[0],
       blend: layerNames.slice(1),
@@ -392,6 +417,7 @@ export default function App() {
       tolerance,
       layer_params: overrides,
     })
+  }
   const populate = (count: number, tolerance: number) => {
     if (!layerNames.length) return
     setPopulating(true)
@@ -512,7 +538,7 @@ export default function App() {
         <Hud title="Kinematic Entourage" className="brand">
           <label className="field-block">
             <span className="eyebrow">plan</span>
-            <select value={planId} onChange={(e) => choosePlan(e.target.value)}>
+            <select value={planId ?? ''} onChange={(e) => choosePlan(e.target.value)}>
               {Object.entries(groups).map(([g, ps]) => (
                 <optgroup key={g} label={g}>
                   {ps.map((p) => (
