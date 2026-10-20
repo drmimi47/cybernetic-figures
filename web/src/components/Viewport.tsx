@@ -3,6 +3,7 @@ import type { Entrance, Grid, LayerData, Level, Population } from '../api'
 import { fitBox, fitInto, type Inset, type ViewBox } from '../geometry'
 import { PeopleLayer } from './People'
 import { PlanOverlay, SpaceLabels, type OverlayOptions } from './PlanOverlay'
+import type { Tool } from './Tools'
 
 export interface Cell { ix: number; iy: number; x: number; y: number }
 
@@ -16,9 +17,8 @@ const NOTCH_MIN = 40 // px: a gesture's first delta below this (or sideways) rea
 const GESTURE_GAP = 200 // ms between wheel events that start a new gesture
 const LINE_PX = 16 // px per line when the browser reports wheel lines
 const CLICK_SLOP = 4 // px a press may move and still count as a click
-// bottom-right hint: action and what it does
-const HINT: [string, string][] = [['Drag', 'pan'], ['Pinch / wheel', 'zoom'], ['Double-click', 'fit']]
-const HINT_PEOPLE: [string, string][] = [['Drag', 'pan'], ['Pinch / wheel', 'zoom'], ['Click', 'select'], ['Shift-drag', 'box select'], ['Double-click', 'fit']]
+const ZOOM_DRAG_RATE = 0.006 // zoom tool: zoom per px dragged (up / right in, down / left out; 115 px = 2x)
+const ZOOM_CLICK = 2 // zoom tool: a click zooms in this much (Alt-click out)
 
 interface Props {
   grid: Grid
@@ -29,10 +29,12 @@ interface Props {
   population: Population | null
   /** Body radius (m) to draw each placed person at. */
   radii: number[]
+  /** Per person: uses a mobility aid (ADR 0043). */
+  aids: boolean[]
   /** Placement indices selected (outlined) and overlapping a neighbour (marked). */
   selected: ReadonlySet<number>
   overlaps: ReadonlySet<number>
-  /** Placement indices not drawn (hidden in Layers > Entourage); they cannot be picked on the plan. */
+  /** Placement indices not drawn (hidden in the Seed list); they cannot be picked on the plan. */
   hidden: ReadonlySet<number>
   /** People picked by a click or a drag box (placement indices); `add` = Shift / Ctrl / Cmd held. */
   onPick: (ids: number[], add: boolean) => void
@@ -44,22 +46,26 @@ interface Props {
   onHover: (c: Cell | null) => void
   /** Screen margins covered by floating HUD cards; the fitted plan stays clear of them. */
   inset: Inset
+  /** What a left-button drag does (bottom toolbar, ADR 0048). */
+  tool: Tool
+  onTool: (t: Tool) => void
+  /** Changes when the toolbar's Fit is pressed: the plan is fitted to the screen. */
+  fitKey: number
 }
 
 export function Viewport(p: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const [vb, setVb] = useState<VB>(() => fitBox(p.grid))
-  // the fitted view (double-click returns here); the zoom readout is relative to it
-  const [home, setHome] = useState<VB>(() => fitBox(p.grid))
   const fitted = useRef(false)
-  // one press on the plan: where it started, whether it has moved past a click, and the pan it drives
-  // (null while it draws a selection box)
-  const press = useRef<{ x: number; y: number; moved: boolean; pan: { vb: VB; m: DOMMatrix } | null } | null>(null)
+  // one press on the plan: where it started, whether it has moved past a click, and what it drives: a
+  // pan or a zoom (from the view at the press), or a selection box (`box`)
+  const press = useRef<{ x: number; y: number; moved: boolean; mode: 'pan' | 'zoom' | 'box' | 'none'; vb: VB; m: DOMMatrix } | null>(null)
   const [panning, setPanning] = useState(false)
-  // selection box being dragged (Shift + drag), in SVG coordinates (y flipped), from where it started
+  // selection box being dragged (select tool), in SVG coordinates (y flipped), from where it started
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number; add: boolean; moved: boolean } | null>(null)
-  // Shift held over the plan: the cursor shows that a drag draws a box
-  const [shift, setShift] = useState(false)
+  // Space held: a drag pans with any tool; Alt held: the zoom tool zooms out (cursor)
+  const [space, setSpace] = useState(false)
+  const [alt, setAlt] = useState(false)
   const selecting = p.population !== null && p.population.placements.length > 0
   const [size, setSize] = useState<[number, number]>([0, 0])
   useEffect(() => {
@@ -76,25 +82,35 @@ export function Viewport(p: Props) {
   const g = p.grid
   const fit = useCallback(() => {
     const f = fitInto(g, size[0], size[1], p.inset)
-    setHome(f)
     setVb(f)
   }, [g, size, p.inset])
-  // keys (not while typing in a field): Esc clears the selection, Delete / Backspace deletes it,
-  // Shift + 1 fits the plan (Figma's zoom to fit)
-  const keys = useRef({ fit, selected: p.selected, onPick: p.onPick, onDelete: p.onDelete })
-  useEffect(() => { keys.current = { fit, selected: p.selected, onPick: p.onPick, onDelete: p.onDelete } })
+  // keys (not while typing in a field), as in Figma: Space held pans, V / H / Z pick the select / pan /
+  // zoom tool, Esc clears the selection (then returns to select), Delete / Backspace deletes it, Shift + 1
+  // fits the plan
+  const keys = useRef({ fit, selected: p.selected, onPick: p.onPick, onDelete: p.onDelete, tool: p.tool, onTool: p.onTool })
+  useEffect(() => { keys.current = { fit, selected: p.selected, onPick: p.onPick, onDelete: p.onDelete, tool: p.tool, onTool: p.onTool } })
   useEffect(() => {
     const typing = (e: KeyboardEvent) => e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement
     const down = (e: KeyboardEvent) => {
-      if (e.key === 'Shift') setShift(true)
+      if (e.key === 'Alt') setAlt(true)
       if (typing(e)) return
       const k = keys.current
-      if (e.key === 'Escape' && k.selected.size) k.onPick([], false)
+      // Space pans only from the page itself (pressing on the plan blurs any field): on a focused button or
+      // checkbox it keeps pressing it
+      if (e.code === 'Space') { if (e.target === document.body) { e.preventDefault(); setSpace(true) } return }
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.key === 'Escape') { if (k.selected.size) k.onPick([], false); else k.onTool('select') }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && k.selected.size) { e.preventDefault(); k.onDelete([...k.selected]) }
       else if (e.code === 'Digit1' && e.shiftKey) k.fit()
+      else if (e.code === 'KeyV' && !e.shiftKey) k.onTool('select')
+      else if (e.code === 'KeyH' && !e.shiftKey) k.onTool('pan')
+      else if (e.code === 'KeyZ' && !e.shiftKey) k.onTool('zoom')
     }
-    const up = (e: KeyboardEvent) => { if (e.key === 'Shift') setShift(false) }
-    const blur = () => setShift(false)
+    const up = (e: KeyboardEvent) => {
+      if (e.key === 'Alt') setAlt(false)
+      if (e.code === 'Space') setSpace(false)
+    }
+    const blur = () => { setSpace(false); setAlt(false) }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('blur', blur)
@@ -106,6 +122,13 @@ export function Viewport(p: Props) {
     fitted.current = true
     fit()
   }, [size, fit])
+  // the toolbar's Fit
+  const fitKey = useRef(p.fitKey)
+  useEffect(() => {
+    if (p.fitKey === fitKey.current) return
+    fitKey.current = p.fitKey
+    fit()
+  }, [p.fitKey, fit])
 
   const toSvg = useCallback((cx: number, cy: number, m?: DOMMatrix) => {
     const svg = svgRef.current!
@@ -141,41 +164,52 @@ export function Viewport(p: Props) {
     return () => svg.removeEventListener('wheel', onWheel)
   }, [toSvg])
 
-  // pointer, the same before and after Populate (Google Maps / Miro): drag pans (any button: left,
-  // right = a two-finger click on a trackpad, middle); a click on a person selects them (Shift / Ctrl /
-  // Cmd adds or removes one), a click on empty floor clears the selection; Shift + drag draws a box
-  // that selects the people in it (with Ctrl / Cmd it adds to the selection).
+  // pointer, by the bottom toolbar's tool (ADR 0048), before and after Populate alike. Select (default): a
+  // click on a person selects them (Shift / Ctrl / Cmd adds or removes one), a click on empty floor clears
+  // the selection, a drag draws a box that selects the people in it (Shift / Ctrl / Cmd adds). Pan: a
+  // drag moves the plan, as does a drag with Space held or the middle button whatever the tool. Zoom: a
+  // drag up / right zooms in at the press, down / left out; a click zooms in, Alt-click out.
+  const mode = (e: React.PointerEvent): 'pan' | 'zoom' | 'box' | 'none' => {
+    if (e.button === 1 || space) return 'pan'
+    if (e.button !== 0) return 'none'
+    if (p.tool === 'pan') return 'pan'
+    if (p.tool === 'zoom') return 'zoom'
+    return p.tool === 'select' ? 'box' : 'none'
+  }
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button === 1) e.preventDefault() // no middle-click autoscroll
-    // the plan takes the keyboard (Esc / Delete / Shift + 1), so a focused field lets go of it
+    // the plan takes the keyboard (Space / Esc / Delete / tool keys), so a focused field lets go of it
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     ;(e.target as Element).setPointerCapture(e.pointerId)
-    if (selecting && e.button === 0 && e.shiftKey) {
+    const m = mode(e)
+    press.current = { x: e.clientX, y: e.clientY, moved: false, mode: m, vb, m: svgRef.current!.getScreenCTM()! }
+    if (m === 'box' && selecting) {
       const pt = toSvg(e.clientX, e.clientY)
-      press.current = { x: e.clientX, y: e.clientY, moved: false, pan: null }
-      setBox({ x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y, add: e.ctrlKey || e.metaKey, moved: false })
-      return
+      setBox({ x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y, add: e.shiftKey || e.ctrlKey || e.metaKey, moved: false })
     }
-    press.current = { x: e.clientX, y: e.clientY, moved: false, pan: { vb, m: svgRef.current!.getScreenCTM()! } }
   }
+  // zoom the view `vb` by f about the SVG point (x, y)
+  const zoomed = ([x, y, w, h]: VB, f: number, px: number, py: number): VB => [px - (px - x) * f, py - (py - y) * f, w * f, h * f]
   const onPointerUp = (e: React.PointerEvent) => {
     const pr = press.current
     press.current = null
     setPanning(false)
     if (!pr) return
-    if (box) {
-      setBox(null)
-      if (!pr.moved) { // Shift-click: adds or removes the person under it
-        const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-person]')
-        if (hit) p.onPick([Number(hit.getAttribute('data-person'))], true)
-        return
-      }
-      const [xa, xb] = [Math.min(box.x0, box.x1), Math.max(box.x0, box.x1)]
-      const [ya, yb] = [Math.min(box.y0, box.y1), Math.max(box.y0, box.y1)]
-      p.onPick(p.population!.placements.flatMap((q, i) => (!p.hidden.has(i) && q.x >= xa && q.x <= xb && -q.y >= ya && -q.y <= yb ? [i] : [])), box.add)
+    if (pr.mode === 'zoom' && !pr.moved) { // a click with the zoom tool
+      const pt = toSvg(e.clientX, e.clientY, pr.m)
+      setVb(zoomed(pr.vb, e.altKey ? ZOOM_CLICK : 1 / ZOOM_CLICK, pt.x, pt.y))
       return
     }
-    if (pr.moved || e.button !== 0 || !selecting) return
+    if (box) {
+      setBox(null)
+      if (pr.moved) {
+        const [xa, xb] = [Math.min(box.x0, box.x1), Math.max(box.x0, box.x1)]
+        const [ya, yb] = [Math.min(box.y0, box.y1), Math.max(box.y0, box.y1)]
+        p.onPick(p.population!.placements.flatMap((q, i) => (!p.hidden.has(i) && q.x >= xa && q.x <= xb && -q.y >= ya && -q.y <= yb ? [i] : [])), box.add)
+        return
+      }
+    }
+    if (pr.moved || pr.mode !== 'box' || !selecting) return
     // a click: on a person selects them, on empty floor clears
     const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-person]')
     const add = e.shiftKey || e.ctrlKey || e.metaKey
@@ -188,14 +222,18 @@ export function Viewport(p: Props) {
     if (pr) {
       if (!pr.moved && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > CLICK_SLOP) {
         pr.moved = true
-        if (pr.pan) setPanning(true)
+        if (pr.mode === 'pan') setPanning(true)
       }
+      if (!pr.moved) return
       if (box) {
         const pt = toSvg(e.clientX, e.clientY)
-        setBox({ ...box, x1: pt.x, y1: pt.y, moved: pr.moved })
-      } else if (pr.pan && pr.moved) {
-        const a = toSvg(pr.x, pr.y, pr.pan.m), b = toSvg(e.clientX, e.clientY, pr.pan.m)
-        setVb([pr.pan.vb[0] - (b.x - a.x), pr.pan.vb[1] - (b.y - a.y), pr.pan.vb[2], pr.pan.vb[3]])
+        setBox({ ...box, x1: pt.x, y1: pt.y, moved: true })
+      } else if (pr.mode === 'pan') {
+        const a = toSvg(pr.x, pr.y, pr.m), b = toSvg(e.clientX, e.clientY, pr.m)
+        setVb([pr.vb[0] - (b.x - a.x), pr.vb[1] - (b.y - a.y), pr.vb[2], pr.vb[3]])
+      } else if (pr.mode === 'zoom') {
+        const a = toSvg(pr.x, pr.y, pr.m)
+        setVb(zoomed(pr.vb, Math.exp(-((e.clientX - pr.x) - (e.clientY - pr.y)) * ZOOM_DRAG_RATE), a.x, a.y))
       }
       return
     }
@@ -207,22 +245,20 @@ export function Viewport(p: Props) {
   }
 
   const w = g.nx * g.res, h = g.ny * g.res
-  const zoom = home[2] / vb[2]
   const pxPerM = Math.min(size[0] / vb[2], size[1] / vb[3]) // viewBox is fitted with 'meet'
   return (
     <div className="viewport">
       <svg
         ref={svgRef}
         viewBox={vb.join(' ')}
-        className={panning ? 'panning' : box || (shift && selecting) ? 'boxing' : undefined}
+        className={`tool-${space ? 'pan' : p.tool}${panning ? ' panning' : ''}${box?.moved ? ' boxing' : ''}${alt ? ' alt' : ''}`}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
         onPointerMove={onPointerMove}
-        onContextMenu={(e) => e.preventDefault()} // right / two-finger drag pans, never opens a menu
-        onMouseDown={(e) => { if (e.detail > 1) e.preventDefault() }} // a double-click fits; it selects no page text
+        onContextMenu={(e) => e.preventDefault()} // a right / two-finger click opens no menu over the plan
+        onMouseDown={(e) => { if (e.detail > 1) e.preventDefault() }} // a double-click selects no page text
         onPointerCancel={() => { press.current = null; setPanning(false); setBox(null) }}
         onPointerLeave={() => { if (!press.current) p.onHover(null) }}
-        onDoubleClick={(e) => { if (!(e.target as Element).closest('[data-person]')) fit() }}
       >
         {p.image && (
           <image
@@ -238,7 +274,7 @@ export function Viewport(p: Props) {
         )}
         <PlanOverlay level={p.level} entrances={p.entrances} doorStatus={p.doorStatus} options={p.overlay} />
         {p.overlay.labels && <SpaceLabels level={p.level} scale={pxPerM} />}
-        {p.population && <PeopleLayer population={p.population} radii={p.radii} selected={p.selected} overlaps={p.overlaps} hidden={p.hidden} pxPerM={pxPerM} />}
+        {p.population && <PeopleLayer population={p.population} radii={p.radii} aids={p.aids} selected={p.selected} overlaps={p.overlaps} hidden={p.hidden} pxPerM={pxPerM} />}
         {box?.moved && (
           <rect
             className="select-box"
@@ -258,10 +294,6 @@ export function Viewport(p: Props) {
           />
         )}
       </svg>
-      <div className="viewport-hint" title="Two-finger scroll or right-drag also pans · Shift + 1 fits · Esc clears the selection · Delete removes it">
-        {(selecting ? HINT_PEOPLE : HINT).map(([k, v]) => <span key={k}><b>{k}</b> {v}</span>)}
-        <span className="mono">{zoom.toFixed(2)}×</span>
-      </div>
     </div>
   )
 }

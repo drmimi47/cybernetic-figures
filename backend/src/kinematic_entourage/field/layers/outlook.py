@@ -30,14 +30,14 @@ from .base import LayerDef, lift, param
 
 @dataclass(frozen=True)
 class Params:
-    eye_height: float = param(1.55, "Eye height of the sight lines: walls, obstacles and window sills at or above it block the view (adult 50th percentile: about 1.50 m women, 1.63 m men)", "m", 0.8, 2.0, 0.05)
-    open_edge: float = param(0.483, "Shortest stretch of plan edge open to the outside that makes floor open-air (one shoulder breadth, 1'-7\"); shorter slits are drawing gaps", "m", 0.05, 3.0, 0.01)
-    angle_minimum: float = param(14.0, "Horizontal sight angle of the outside scoring 1/3 (EN 17037 view out: minimum)", "deg", 1.0, 90.0, 1.0)
-    angle_medium: float = param(28.0, "Horizontal sight angle scoring 2/3 (EN 17037 view out: medium)", "deg", 1.0, 120.0, 1.0)
-    angle_high: float = param(54.0, "Horizontal sight angle scoring 1 (EN 17037 view out: high)", "deg", 1.0, 180.0, 1.0)
-    sample_spacing: float = param(0.1, "Length of the source segments along windows and open edges", "m", 0.02, 0.5, 0.01)
-    rays: int = param(720, "Sight rays cast from each source point", "", 90, 2880, 90)
-    base: float = param(0.0, "Value of floor with no view out: the score maps onto base-1 (0 = no view is black; reasons are averaged, so it vetoes nothing, ADR 0021, 0023)", "", 0.0, 1.0, 0.05)
+    eye_height: float = param(1.55, "Eye height of the sight lines: walls, obstacles and window sills at or above it block the view (adult 50th percentile: about 1.50 m women, 1.63 m men)", "m", 0.8, 2.0, 0.05, label="Eye height")
+    open_edge: float = param(0.483, "Shortest stretch of plan edge open to the outside that makes floor open-air (one shoulder breadth, 1'-7\"); shorter slits are drawing gaps", "m", 0.05, 3.0, 0.01, label="Smallest opening to outside", advanced=True)
+    angle_minimum: float = param(14.0, "Horizontal sight angle of the outside scoring 1/3 (EN 17037 view out: minimum)", "deg", 1.0, 90.0, 1.0, label="Minimum view angle")
+    angle_medium: float = param(28.0, "Horizontal sight angle scoring 2/3 (EN 17037 view out: medium)", "deg", 1.0, 120.0, 1.0, label="Medium view angle")
+    angle_high: float = param(54.0, "Horizontal sight angle scoring 1 (EN 17037 view out: high)", "deg", 1.0, 180.0, 1.0, label="High view angle")
+    sample_spacing: float = param(0.1, "Length of the source segments along windows and open edges", "m", 0.02, 0.5, 0.01, label="Window sampling", advanced=True)
+    rays: int = param(720, "Sight rays cast from each source point", "", 90, 2880, 90, label="Sight rays", advanced=True)
+    base: float = param(0.0, "Value of floor with no view out: the score maps onto base-1 (0 = no view is black; reasons are averaged, so it vetoes nothing, ADR 0021, 0023)", "", 0.0, 1.0, 0.05, label="Floor with no view", advanced=True)
 
 
 def _angles(ctx, p: Params) -> tuple[np.ndarray, np.ndarray]:
@@ -87,11 +87,11 @@ def facing(ctx, radius: float, activity: str, p: Params) -> np.ndarray:
 LAYER = LayerDef(
     name="outlook",
     label="View out",
-    summary="How much outside a person sees: the horizontal angle of view through exterior windows, open "
-    "entrances and over railings. 14 / 28 / 54 deg (EN 17037 minimum / medium / high) score 1/3, 2/3 and white.",
-    rationale="People settle where they can see out (prospect-refuge, Appleton 1975). Sight is at eye height (1.55 "
-    "m): half walls, low sills, interior windows and doorways pass it; full walls and tall obstacles "
-    "block it. The outside and balconies come from geometry. Placed figures face the view (ADR 0013).",
+    summary="How much of the outside a person sees from each spot, through windows, doors and over railings.",
+    rationale="People settle where they can see out (prospect-refuge, Appleton 1975). The horizontal view angle "
+    "scores 1/3, 2/3 and white at 14 / 28 / 54 deg (EN 17037 minimum / medium / high). Sight is at eye height: "
+    "half walls, low sills, interior windows and doorways pass it; full walls and tall obstacles block it. "
+    "Placed figures face the view (ADR 0013).",
     params=Params,
     compute=compute,
     facing=facing,

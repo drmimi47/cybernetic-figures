@@ -1,8 +1,8 @@
 import type { Placement } from './api'
 import { fromIn } from './units'
 
-/** Who is placed: each user type sets a person's shoulder width (inches) (ADR 0035, 0036).
- *  Rounded typical widths, one per type; adult is ADR 0019's 19". */
+/** Participant types (ADR 0049; "user types" in ADR 0035, 0036): a seed given one becomes that participant,
+ *  sized by its shoulder width (inches). Rounded typical widths, one per type; adult is ADR 0019's 19". */
 export const USER_TYPES = [
   { id: 'child', label: 'Child', shoulder: 12 },
   { id: 'teenager', label: 'Teenager', shoulder: 16 },
@@ -11,11 +11,18 @@ export const USER_TYPES = [
 ] as const
 export type UserTypeId = (typeof USER_TYPES)[number]['id']
 
-/** No user type: the person's size is the shoulder width alone (the default, ADR 0037). */
-export const UNSPECIFIED = 'Unspecified'
+/** No participant type: the dot is a plain seed, sized by the body width alone (the default, ADR 0037,
+ *  0049); a seed may later become something other than a person. */
+export const UNSPECIFIED = 'Seed'
 
-/** Display name of a user type, or UNSPECIFIED. */
+/** Display name of a participant type, or UNSPECIFIED (a plain seed). */
 export const typeLabel = (id: UserTypeId | null) => USER_TYPES.find((t) => t.id === id)?.label ?? UNSPECIFIED
+
+/** Mobility aid: the person takes a wheelchair's clear floor space, 30" wide (ADA 2010 305.3: 30" x 48").
+ *  Bodies are circles, so the 48" length is left out; 30" still passes 32" doors and 36" routes
+ *  (ADA 404.2.3, 403.5.1), where a 48" circle would not (ADR 0043). */
+export const AID_WIDTH = 30 // in
+export const AID_RADIUS = fromIn(AID_WIDTH) / 2
 
 /** Body radius (m) of a user type. */
 export const radiusOf = (id: UserTypeId) => fromIn(USER_TYPES.find((t) => t.id === id)!.shoulder) / 2

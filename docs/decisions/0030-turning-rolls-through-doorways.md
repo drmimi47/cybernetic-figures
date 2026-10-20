@@ -1,6 +1,6 @@
 # 0030 Wheelchair turning space: doorways and passages roll to a turning space
 
-Status: accepted (2026-10-19). Amends 0008 (turning space coverage).
+Status: accepted (2026-10-19). Amends 0008 (turning space coverage). Layer removed in 0042.
 
 ## Context
 In the workbench the author saw door gaps drawn as dark necks with an hourglass of black between

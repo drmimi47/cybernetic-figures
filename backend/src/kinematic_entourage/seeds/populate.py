@@ -3,17 +3,17 @@
 No activities are inferred: a placement is a body centre, nothing more. Two parts, kept apart so
 a multi-layer field can replace the single layer later without touching the sampler:
 
-- `placement_field(engine, layer, radius, params, blend, blend_params)`: the values. One layer's
-  raster (float32 in [0, 1], absolute per-layer scale), or with `blend` that layer and the blended
-  ones averaged as the workbench shows them (`compose.combine`, ADR 0026: every layer counts
-  alike), on the floor a body of `radius` fits on and
-  can reach (`Context.floor_mask`); walls, obstacles and unreachable rooms are 0.
+- `placement_field(engine, layer, radius, params, blend, blend_params, influence)`: the values. One
+  layer's raster (float32 in [0, 1], absolute per-layer scale), or with `blend` that layer and the
+  blended ones averaged, weighted by `influence` (`compose.combine`; equal by default, ADR 0026, 0045;
+  the workbench sends every layer with its influence slider), on the floor a body of `radius` fits on
+  and can reach (`Context.floor_mask`); walls, obstacles and unreachable rooms are 0.
 - `sampling_weights(values, floor, tolerance, floor_value)`: P(cell) is proportional to
   max(value, FLOOR_VALUE) ** tolerance on that floor, 0 elsewhere (ADR 0016). No layer rules a spot
   out: black counts as FLOOR_VALUE grey, so it is rare but possible (later rigs may stand against
-  walls or anywhere a layer reads 0). The default tolerance 1 is proportional to the value: since
-  the reason layers no longer paint "no reason" black (ADR 0021) their grey floor is a real option,
-  not a dark tail; higher keeps people on the brightest floor (2 was the default, runs/focus_tuning/).
+  walls or anywhere a layer reads 0). Tolerance 1 is proportional to the value; the default 2 favours
+  the brighter floor (ADR 0047; it was 1 since ADR 0021, and 2 before that, runs/focus_tuning/), higher
+  keeps people on the brightest floor.
 - `place(weights, grid, n, min_dist, seed)`: the sampler. Weighted random sequential
   placement of hard discs: each body centre is drawn from the cells still free with
   probability proportional to the weight, then every cell closer than `min_dist` to it is
@@ -29,8 +29,8 @@ adsorption of discs jams near 55% coverage, hexagonal packing reaches 91%), so a
 retried with independent streams derived from the seed and the best run is kept; whatever is
 still missing is reported, never silently dropped.
 
-Facing: when the (first) layer publishes a facing field (`LayerDef.facing`, e.g. outlook toward the view),
-each placement carries its heading and the field's confidence there.
+Facing: from the most influential layer that publishes a facing field (`LayerDef.facing`, e.g. outlook
+toward the view; on a tie the first), each placement carries its heading and the field's confidence there.
 """
 
 from __future__ import annotations
@@ -49,10 +49,10 @@ from ..field.layers import REGISTRY
 ATTEMPTS = 5
 # consecutive rejected proposals before the cumulative weights are rebuilt over free cells
 REBUILD_AFTER = 32
-# sampling weight = max(layer value, FLOOR_VALUE) ** TOLERANCE (ADR 0016, 0021):
-# TOLERANCE 1 = proportional (default), higher = brighter floor only; FLOOR_VALUE = the grey a black spot
-# counts as, so at the defaults black is 1/20 as likely as white and mid grey 1/2
-TOLERANCE = 1.0
+# sampling weight = max(layer value, FLOOR_VALUE) ** TOLERANCE (ADR 0016, 0021, 0047):
+# TOLERANCE 1 = proportional, 2 (default) favours brighter floor, higher = brightest floor only; FLOOR_VALUE =
+# the grey a black spot counts as, so at the defaults black is 1/400 as likely as white and mid grey 1/4
+TOLERANCE = 2.0
 FLOOR_VALUE = 0.05
 
 
@@ -84,10 +84,11 @@ class PlacementResult:
 
 
 def placement_field(engine: FieldEngine, layer: str, radius: float, params=None,
-                    blend: Sequence[str] = (), blend_params: Mapping | None = None) -> tuple[np.ndarray, list[str]]:
-    """One layer's values, or it and the `blend` layers averaged (`compose.combine`, ADR 0026), on the
-    floor where a body of `radius` fits and is reachable, 0 elsewhere. `blend_params` maps a blended
-    layer to its params.
+                    blend: Sequence[str] = (), blend_params: Mapping | None = None,
+                    influence: Mapping[str, float] | None = None) -> tuple[np.ndarray, list[str]]:
+    """One layer's values, or it and the `blend` layers averaged, weighted by `influence` (0-1 per layer,
+    missing = 1; `compose.combine`, ADR 0026, 0045), on the floor where a body of `radius` fits and is
+    reachable, 0 elsewhere. `blend_params` maps a blended layer to its params.
 
     Non-finite and negative values are treated as 0, each with a warning.
     """
@@ -96,7 +97,7 @@ def placement_field(engine: FieldEngine, layer: str, radius: float, params=None,
     for name in names:
         v, more = _layer_values(engine, name, radius, params if name == layer else (blend_params or {}).get(name))
         values[name], warnings = v, warnings + more
-    return combine(values) * engine.ctx.floor_mask(radius), warnings
+    return combine(values, influence) * engine.ctx.floor_mask(radius), warnings
 
 
 def _layer_values(engine: FieldEngine, layer: str, radius: float, params) -> tuple[np.ndarray, list[str]]:
@@ -203,16 +204,24 @@ def place(weights: np.ndarray, grid: Grid, n: int, min_dist: float, seed: int | 
 
 def populate(engine: FieldEngine, layer: str, n: int, radius: float, *, seed: int | None = None,
              params=None, tolerance: float = TOLERANCE, blend: Sequence[str] = (),
-             blend_params: Mapping | None = None) -> PlacementResult:
+             blend_params: Mapping | None = None, influence: Mapping[str, float] | None = None) -> PlacementResult:
     """Place up to n non-overlapping bodies of `radius` from one layer, or from it multiplied by the
-    `blend` layers (bodies may touch, not overlap), with probability proportional to
-    max(value, FLOOR_VALUE) ** `tolerance`. Headings come from `layer`'s facing field."""
+    `blend` layers weighted by `influence` (bodies may touch, not overlap), with probability proportional
+    to max(value, FLOOR_VALUE) ** `tolerance`. Headings come from the facing field of the most
+    influential layer that has one (none from a layer at influence 0)."""
     if radius < 0:
         raise ValueError("radius must be >= 0")
-    v, warnings = placement_field(engine, layer, radius, params, blend, blend_params)
+    v, warnings = placement_field(engine, layer, radius, params, blend, blend_params, influence)
     w = sampling_weights(v, engine.ctx.floor_mask(radius), tolerance)
     pts, more = place(w, engine.grid, n, 2 * radius, seed, values=v)
-    face = engine.facing(layer, radius, "", params)
+    weight = {k: (influence or {}).get(k, 1.0) for k in [layer, *blend]}
+    face = None
+    for name in sorted(weight, key=lambda k: -weight[k]):  # stable: ties keep their order
+        if weight[name] <= 0:
+            break
+        face = engine.facing(name, radius, "", params if name == layer else (blend_params or {}).get(name))
+        if face is not None:
+            break
     if face is not None:
         pts = [with_heading(pt, face, engine.grid) for pt in pts]
     return PlacementResult(pts, n, warnings + more)

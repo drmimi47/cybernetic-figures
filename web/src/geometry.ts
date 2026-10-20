@@ -42,6 +42,28 @@ export function vertices(gs: Geometry[]): [number, number][] {
   return [...seen.values()]
 }
 
+// perimeterVertices: a vertex is on the outside of the joined geometry when any of PROBES points PROBE_R
+// (m) around it is outside every polygon (offset half a step so probes don't run along axis-aligned edges)
+const PROBES = 16, PROBE_R = 0.004
+
+/** `vertices` on the perimeter of the geometries joined: corners that fall inside another polygon, or on
+ *  a seam where two polygons meet, are dropped. */
+export function perimeterVertices(gs: Geometry[]): [number, number][] {
+  const boxes = gs.map((g) => {
+    const pts = (g.type === 'Polygon' ? g.coordinates : g.coordinates.flat()).flat()
+    return [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))]
+  })
+  const covered = (x: number, y: number) =>
+    gs.some((g, k) => x >= boxes[k][0] && x <= boxes[k][2] && y >= boxes[k][1] && y <= boxes[k][3] && contains(g, x, y))
+  return vertices(gs).filter(([x, y]) => {
+    for (let k = 0; k < PROBES; k++) {
+      const t = ((k + 0.5) / PROBES) * 2 * Math.PI
+      if (!covered(x + PROBE_R * Math.cos(t), y + PROBE_R * Math.sin(t))) return true
+    }
+    return false
+  })
+}
+
 /** Area-weighted centroid of the largest exterior ring (good enough for labels). */
 export function labelPoint(g: Geometry): [number, number] {
   const rings = g.type === 'Polygon' ? [g.coordinates[0]] : g.coordinates.map((p) => p[0])

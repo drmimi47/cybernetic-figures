@@ -18,22 +18,34 @@ export function withWallFill(values: ArrayLike<number>, domain: ArrayLike<number
   return { values: v, region }
 }
 
-/** Several layers combined as Populate samples them (backend field/compose.py `combine`, ADR 0026): their
- *  unweighted mean, every layer alike, each with its wall fill. */
-export function combineLayers(layers: ArrayLike<number>[], domain: ArrayLike<number>, fill: { cells: Int32Array; from: Int32Array }) {
+/** Weights of a mean: each layer's influence, or all alike when every influence is 0 (no layer guides). */
+const meanWeights = (influence: number[]) => (influence.some((w) => w > 0) ? influence : influence.map(() => 1))
+
+/** Several layers combined as Populate samples them (backend field/compose.py `combine`, ADR 0026, 0045):
+ *  their mean weighted by influence (0-1 each), each with its wall fill. */
+export function combineLayers(layers: ArrayLike<number>[], influence: number[], domain: ArrayLike<number>, fill: { cells: Int32Array; from: Int32Array }) {
   const filled = layers.map((l) => withWallFill(l, domain, fill))
+  const w = meanWeights(influence)
+  const total = w.reduce((a, x) => a + x, 0)
   const out = { values: new Float32Array(filled[0].values.length), region: filled[0].region }
   for (let k = 0; k < out.values.length; k++) {
     let s = 0
-    for (const l of filled) s += l.values[k]
-    out.values[k] = s / filled.length
+    for (let j = 0; j < filled.length; j++) s += w[j] * filled[j].values[k]
+    out.values[k] = s / total
   }
   return out
 }
 
-/** The same rule for one cell (inspector). */
-export function combineValues(values: number[]): number {
-  return values.reduce((a, v) => a + v, 0) / values.length
+/** The same rule for one cell (inspector). With every influence 0 Populate treats every spot alike (1). */
+export function combineValues(values: number[], influence: number[]): number {
+  if (!influence.some((w) => w > 0)) return 1
+  return values.reduce((a, v, j) => a + influence[j] * v, 0) / influence.reduce((a, x) => a + x, 0)
+}
+
+/** Opacity of layers drawn as sheets of opacity `influence` each (ADR 0045): 1 - prod(1 - w). Their colours
+ *  mix by weight (`combineLayers`), so no layer covers another. */
+export function stackOpacity(influence: number[]): number {
+  return 1 - influence.reduce((a, w) => a * (1 - w), 1)
 }
 
 /** Render a [ny, nx] row-major raster (iy = 0 at the bottom, values in [0, 1]) to a data URL. */

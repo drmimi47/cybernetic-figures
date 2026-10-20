@@ -1,6 +1,6 @@
 # 0021 Reason layers start at a base grey; Populate's focus becomes tolerance (default 1)
 
-Status: accepted (2026-10-19); base default back to 0 by 0023 (reasons averaged, not multiplied). Amends 0006 (circulation), 0013 (view layers), 0016 (focus) and 0018
+Status: accepted (2026-10-19); base default back to 0 by 0023 (reasons averaged, not multiplied); tolerance default 2 by 0047. Amends 0006 (circulation), 0013 (view layers), 0016 (focus) and 0018
 (multiply filter).
 
 ## Context

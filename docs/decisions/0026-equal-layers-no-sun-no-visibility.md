@@ -1,7 +1,7 @@
 # 0026 Every layer alike: shown layers are averaged; Sun and Visibility removed
 
 Status: accepted (2026-10-19). Supersedes 0023 (combine by role), the Visibility half of 0024 and the
-Sun layer of 0025. Restores Wheelchair turning space (0008) as an ordinary layer.
+Sun layer of 0025. Restores Wheelchair turning space (0008) as an ordinary layer. Amended by 0045: Populate samples every layer, weighted by the influence sliders (equal by default); showing a layer is the view only.
 
 ## Context
 ADR 0023 gave layers roles: Wall clearance a "fit" constraint that multiplied, Wheelchair turning space a

@@ -1,6 +1,6 @@
 # 0008 Turning space scored by the turning spaces that cover each spot
 
-Status: accepted (2026-10-18). Amends 0002. A check view under 0023; an ordinary layer again since 0026. Doorways and narrow passages roll to a turning space since 0030.
+Status: accepted (2026-10-18). Amends 0002. A check view under 0023; an ordinary layer again since 0026. Doorways and narrow passages roll to a turning space since 0030. Layer removed in 0042.
 
 ## Context
 The turning layer was `ramp(distance to the nearest wall, 2'-0", 2'-6")`: it marked where the

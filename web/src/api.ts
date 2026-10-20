@@ -21,6 +21,8 @@ export interface Issue { severity: 'error' | 'warning' | 'info'; level: string; 
 
 export interface ParamSchema {
   name: string; default: number; value: number; type: 'float' | 'int'
+  /** Plain name shown in the workbench; `desc` is its hover text. Advanced ones sit under Advanced. */
+  label: string; advanced: boolean
   desc: string; unit: string; min: number | null; max: number | null; step: number | null
 }
 export interface LayerSchema {
@@ -66,16 +68,20 @@ export interface Placement {
 }
 export interface PopulateRequest {
   plan_id: string; layer: string; res: number; body_radius: number; count: number; seed: number
-  /** Layers multiplied into `layer` before sampling (ADR 0018). */
+  /** Layers averaged with `layer` before sampling (ADR 0026); the workbench sends every layer. */
   blend: string[]
+  /** 0-1 per layer: its weight in that mean, the influence sliders (ADR 0045). */
+  influence: Record<string, number>
   /** Sampling weight = layer value ^ tolerance (ADR 0016). */
   tolerance: number
   layer_params: Record<string, Record<string, number>>
 }
 export interface Population {
   layer: string
-  /** Layers multiplied into `layer` for these placements. */
+  /** Layers averaged with `layer` for these placements. */
   blend: string[]
+  /** Each layer's influence (0-1) in that mean (ADR 0045). */
+  influence?: Record<string, number>
   /** Body radius (m) the placements were spaced for. */
   body_radius: number
   /** Sampling weight exponent used (ADR 0016). */

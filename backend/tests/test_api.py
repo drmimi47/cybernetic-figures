@@ -31,7 +31,7 @@ def test_lists_fixture_plans(client):
 def test_meta_exposes_layers(client):
     m = client.get("/api/meta").json()
     names = {l["name"] for l in m["layers"]}
-    assert {"circulation", "outlook", "turning"} == names
+    assert {"circulation", "outlook"} == names
     assert {l["name"] for l in m["layers"] if l["has_facing"]} == {"outlook"}
     assert all("value" in p for l in m["layers"] for p in l["params"])
     assert not any("role" in l for l in m["layers"])  # every layer is treated alike (ADR 0026)
@@ -56,15 +56,15 @@ def test_layers_match_engine_without_furniture(client):
     assert set(r["layers"]) == set(REGISTRY)
     eng = FieldEngine(server._plan("synthetic/apartment")[0], res=DEFAULT_RES)
     assert not eng.ctx.obst_r.any()
-    for name in ("outlook", "turning"):
+    for name in ("circulation", "outlook"):
         assert np.allclose(_f32(r["layers"][name], g), eng.layer(name, 0.3, ""), atol=1e-6), name
 
 
 def test_layer_param_override_roundtrip(client):
-    body = {"plan_id": "synthetic/apartment", "layer_params": {"turning": {"start_diameter": 1.0, "full_diameter": 1.6}}}
+    body = {"plan_id": "synthetic/apartment", "layer_params": {"circulation": {"spread": 0.2, "room_spread": 0.3}}}
     r = client.post("/api/layers", json=body).json()
-    assert r["layer_params"]["turning"]["start_diameter"] == 1.0
-    bad = client.post("/api/layers", json={**body, "layer_params": {"turning": {"bogus": 1}}})
+    assert r["layer_params"]["circulation"]["spread"] == 0.2
+    bad = client.post("/api/layers", json={**body, "layer_params": {"circulation": {"bogus": 1}}})
     assert bad.status_code == 422
 
 

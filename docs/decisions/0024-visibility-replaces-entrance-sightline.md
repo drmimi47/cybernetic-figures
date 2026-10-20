@@ -1,6 +1,6 @@
 # 0024 Visibility (isovist area) replaces Entrance sightline; the entrance weighs double in Circulation
 
-Status: accepted (2026-10-19); Visibility removed by 0026; entrance weight 2 -> 4 by 0028. Supersedes the arrival half of 0013. Amends 0006 (entrance weight).
+Status: accepted (2026-10-19); Visibility removed by 0026; entrance weight 2 -> 4 by 0028, replaced by a fixed share of trips (50%) by 0046. Supersedes the arrival half of 0013. Amends 0006 (entrance weight).
 
 ## Context
 The layer review (2026-10-19, `runs/layer_review/overlap.py`) found Entrance sightline (`arrival`) too

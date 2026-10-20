@@ -4,7 +4,7 @@
 # Profile *weights* (how layers are mixed per activity) live in profiles.yaml.
 
 circulation:
-  entrance_weight: 4.0     # outside (via the entrances) counts as this many rooms: entrance reads white (was 1, then 2; ADR 0024, 0028)
+  entrance_share: 0.5      # share of all trips to / from the outside, on any number of rooms (ADR 0046; was "the outside = 4 rooms", ADR 0024, 0028)
   min_room_area: 0.25      # m2 (2.7 ft2) of floor where the body fits, to count as a trip end
   centering: 2.0           # extra cost near walls -> routes keep to corridor centres
   centering_range: 0.5     # m (1'-7 3/4")
@@ -23,12 +23,3 @@ outlook:
   sample_spacing: 0.1      # m, source segments along windows and open edges
   rays: 720
   base: 0.0                # value of floor with no view out (ADR 0021, 0023, 0026)
-
-turning:
-  start_diameter: 1.2192   # m (4'-0"), a wheelchair's length (ADA 305.3): no credit below
-  full_diameter: 1.524     # m (5'-0", ADA 2010 304.3.1 turning circle): scores minimum_value
-  comfort_diameter: 1.7018 # m (5'-7", ICC A117.1-2017 304.3.1, 1700 mm): scores 1
-  minimum_value: 0.8       # value of the legal 5'-0" circle
-  reposition_value: 0.7    # value at a turning space's rim relative to its centre (shift first, then turn)
-  t_turn_value: 0.6        # full T-shaped turn (ADA 304.3.2): legal but a three-point turn
-  pass_width: 0.8128       # m (32", ADA 404.2.3 / 403.5.1): narrowest passage rolled through to a turning space; door gaps always pass (ADR 0030)

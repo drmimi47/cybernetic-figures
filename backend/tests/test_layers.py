@@ -15,8 +15,11 @@ from kinematic_entourage.field.layers import REGISTRY, load_layer_params
 def test_every_layer_is_documented():
     for name, ld in REGISTRY.items():
         assert ld.name == name and ld.label and ld.summary and ld.rationale
+        assert len(ld.summary) <= 110, f"{name}: the workbench description should be one short sentence"
         for f in dataclasses.fields(ld.params):
             assert f.metadata.get("desc"), f"{name}.{f.name} lacks a description"
+            label = f.metadata.get("label")
+            assert label and "_" not in label and len(label) <= 30, f"{name}.{f.name} needs a plain label"
 
 
 def test_layers_yaml_matches_registry():
@@ -36,7 +39,7 @@ def test_yaml_values_equal_documented_defaults():
 
 def test_unknown_param_is_rejected():
     with pytest.raises(ValueError):
-        load_layer_params(overrides={"turning": {"nope": 1}})
+        load_layer_params(overrides={"circulation": {"nope": 1}})
 
 
 @pytest.mark.parametrize(
@@ -45,7 +48,6 @@ def test_unknown_param_is_rejected():
         ("circulation", {"spread": 0.1}),
         ("outlook", {"angle_high": 40.0}),
         ("outlook", {"angle_minimum": 10.0}),
-        ("turning", {"t_turn_value": 0.3}),
     ],
 )
 def test_param_override_changes_only_that_layer(engine_for, profiles, layer, override):

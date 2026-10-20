@@ -171,12 +171,25 @@ def test_rooms_off_a_busy_hall_are_not_cut_off_at_their_doors():
             assert v[eng.grid.rasterize(shape(d.geometry))].mean() >= 0.55, d.id
 
 
-def test_outside_weight_zero_removes_entrance_traffic(synth_plans):
+def test_entrance_share_zero_removes_entrance_traffic(synth_plans):
     eng = _bare(synth_plans, "apartment")
     c = shape(eng.ctx.entrances[0].door.geometry).centroid
     cell = eng.ctx.nearest_cell(eng.ctx.floor_mask(ADULT_BODY_RADIUS), c.x, c.y)
-    with_outside, without = _share(eng)[cell], _share(eng, entrance_weight=0.0)[cell]
+    with_outside, without = _share(eng)[cell], _share(eng, entrance_share=0.0)[cell]
     assert with_outside > 2 * without
+
+
+@pytest.mark.parametrize("n", [1, 2, 3, 9, 15, 60])
+@pytest.mark.parametrize("share", [0.25, 0.5, 0.9])
+def test_outside_trips_are_a_fixed_share_of_all_trips(n, share):
+    """ADR 0046: the outside's share of trips no longer shrinks as rooms are added (it was 2w / (n - 1 + 2w)
+    for "the outside = w rooms": 80% on 3 rooms, 36% on 15, 12% on 60). One room: every trip is outside."""
+    from kinematic_entourage.field.layers.circulation import outside_per_room
+    pairs, out = n * (n - 1) / 2, n * outside_per_room(n, share)
+    assert out / (pairs + out) == pytest.approx(share if n > 1 else 1.0)
+    assert outside_per_room(n, 0.0) == 0.0
+    if n == 9:  # 50% is the old 4 rooms on a 9-room plan
+        assert outside_per_room(n, 0.5) == pytest.approx(4.0)
 
 
 @pytest.mark.parametrize("name", ["apartment", "view_flat"])

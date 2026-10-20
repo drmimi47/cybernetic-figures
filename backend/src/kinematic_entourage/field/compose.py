@@ -9,8 +9,9 @@
 `compose()` is the single implementation of this formula; web/src/compose.ts mirrors it
 (tested against the API in backend/tests/test_api.py).
 
-`combine()` is the same formula with equal weights and no gates for a selection of layers, as the
-workbench shows it and Populate samples it: the plain mean, every layer treated alike (ADR 0026).
+`combine()` is the same formula with no gates for a selection of layers, as the workbench shows it and
+Populate samples it: their mean weighted by the workbench's influence sliders (ADR 0045), every layer
+alike (the plain mean) by default (ADR 0026).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from importlib import resources
 from pathlib import Path
@@ -91,11 +93,16 @@ def compose(
     return ((raw / m) if m > 0 else raw).astype(np.float32), raw
 
 
-def combine(layers: dict[str, np.ndarray]) -> np.ndarray:
-    """A selection of layers as one 0-1 raster: their unweighted mean, i.e. `compose` with equal weights
-    and no gates, unnormalised (ADR 0026). No single layer can rule a spot out."""
+def combine(layers: dict[str, np.ndarray], influence: Mapping[str, float] | None = None) -> np.ndarray:
+    """A selection of layers as one 0-1 raster: their mean weighted by `influence` (0-1 per layer, missing
+    = 1, ADR 0045), i.e. `compose` with those weights and no gates, unnormalised. Equal influence is the
+    plain mean (ADR 0026); only the ratio matters, and with every influence 0 no layer guides (every spot
+    alike, 1). No single layer can rule a spot out."""
+    weights = {k: float((influence or {}).get(k, 1.0)) for k in layers}
+    if any(not np.isfinite(w) or w < 0 for w in weights.values()):
+        raise ValueError(f"layer influence must be >= 0, got {weights}")
     shape_ = next(iter(layers.values())).shape
-    _, raw = compose(layers, {k: 1.0 for k in layers}, [], np.ones(shape_, bool), np.ones(shape_, np.float32))
+    _, raw = compose(layers, weights, [], np.ones(shape_, bool), np.ones(shape_, np.float32))
     return raw
 
 

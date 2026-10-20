@@ -48,7 +48,7 @@ class Context:
                ground in front of an entrance counts as open (0 off the free cells)
     seat_r     seat furniture footprints (placement surface for seated figures)
     memo       per-context cache for layers that compute several outputs at once (field/sight.py)
-               or do not depend on the body radius (turning)
+               or do not depend on the body radius
     """
 
     def __init__(self, level: Level, grid: Grid):

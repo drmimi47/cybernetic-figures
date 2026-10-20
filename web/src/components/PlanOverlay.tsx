@@ -1,18 +1,33 @@
 import { memo, useMemo } from 'react'
 import { feetInches } from '../units'
 import type { Entrance, LayerData, Level } from '../api'
-import { labelPoint, pathD, vertices } from '../geometry'
-import type { DebugPalette } from '../materialIds'
+import { labelPoint, pathD, perimeterVertices } from '../geometry'
+import { hueColour, type DebugPalette, type FeatureHues } from '../materialIds'
 
 export interface OverlayOptions {
   /** Room names (drawn by `SpaceLabels`, in the single-layer viewport only). */
   labels: boolean
   doors: boolean
   windows: boolean
-  /** Debug: draws every plan feature (doors and windows regardless of their toggles) in its own
+  /** The entrance arrow (triangle outside each entrance door, pointing in). */
+  entrance: boolean
+  /** Debug: draws every plan feature (doors, windows and entrances regardless of their toggles) in its own
    *  material-ID colour from `palette`. */
   debug: boolean
   palette?: DebugPalette
+  /** Door, window and entrance colours dealt by their Display chips, used outside debug view. */
+  hues?: FeatureHues
+}
+
+/** CSS variables for the overlay's colours: the debug palette, or the chips' door / window / entrance hues. */
+function overlayColours(o: OverlayOptions): Record<string, string> | undefined {
+  if (o.debug) return o.palette ? Object.fromEntries(Object.entries(o.palette).map(([k, v]) => [`--${k}`, v])) : undefined
+  const vars: Record<string, string> = {}
+  for (const f of ['door', 'window', 'entrance'] as const) {
+    const h = o.hues?.[f]
+    if (h !== undefined) vars[`--${f}`] = hueColour(h)
+  }
+  return vars
 }
 
 interface Props {
@@ -27,10 +42,11 @@ interface Props {
 const ARROW_TIP = 0.3, ARROW_BASE = 0.8, ARROW_HALF = 0.25
 
 function PlanOverlayImpl({ level, options, entrances, doorStatus, minimal }: Props) {
-  // one zero-length round-capped segment per wall vertex = a dot of constant screen size
+  // one zero-length round-capped segment per wall vertex on the outside of the joined walls (corners
+  // inside another wall or on a seam between two are left out) = a dot of constant screen size
   const joints = useMemo(() => {
     if (!options.debug) return null
-    const pts = vertices(level.walls.map((w) => w.geometry))
+    const pts = perimeterVertices(level.walls.map((w) => w.geometry))
     return { d: pts.map(([x, y]) => `M${x},${-y}h0`).join(''), n: pts.length }
   }, [level, options.debug])
   const entry = useMemo(() => {
@@ -47,10 +63,11 @@ function PlanOverlayImpl({ level, options, entrances, doorStatus, minimal }: Pro
   }, [level, entrances])
   const doors = options.doors || options.debug
   const windows = options.windows || options.debug
+  const arrows = options.entrance || options.debug
   return (
     <g
       className={options.debug ? 'plan-overlay debug' : 'plan-overlay'}
-      style={options.debug && options.palette ? Object.fromEntries(Object.entries(options.palette).map(([k, v]) => [`--${k}`, v])) : undefined}
+      style={overlayColours(options)}
     >
       {!minimal && level.spaces.map((s) => (
         <path key={s.id} d={pathD(s.geometry)} className="space" vectorEffect="non-scaling-stroke" />
@@ -79,7 +96,7 @@ function PlanOverlayImpl({ level, options, entrances, doorStatus, minimal }: Pro
         )
       })}
       {/* entrances are their own feature: shown whether or not doors are */}
-      {entry.arrows.map((a) => (
+      {arrows && entry.arrows.map((a) => (
         <path key={`ea${a.id}`} d={a.d} className="entrance-arrow">
           <title>{a.inferred ? 'entrance (inferred: no door clearly opens onto undrawn ground)' : 'entrance'}</title>
         </path>
@@ -91,7 +108,7 @@ function PlanOverlayImpl({ level, options, entrances, doorStatus, minimal }: Pro
       ))}
       {joints && (
         <path d={joints.d} className="wall-vertex" vectorEffect="non-scaling-stroke">
-          <title>{`${joints.n} wall vertices`}</title>
+          <title>{`${joints.n} wall vertices on the wall perimeter`}</title>
         </path>
       )}
     </g>

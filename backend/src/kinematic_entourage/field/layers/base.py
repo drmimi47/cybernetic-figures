@@ -27,9 +27,13 @@ if TYPE_CHECKING:
     from ..grid import Grid
 
 
-def param(default: float | int, desc: str, unit: str = "", lo: float | None = None, hi: float | None = None, step: float | None = None):
-    """Declare a tunable layer parameter with UI metadata."""
-    return dataclasses.field(default=default, metadata={"desc": desc, "unit": unit, "min": lo, "max": hi, "step": step})
+def param(default: float | int, desc: str, unit: str = "", lo: float | None = None, hi: float | None = None,
+          step: float | None = None, *, label: str, advanced: bool = False):
+    """Declare a tunable layer parameter with UI metadata: `label` is the plain name the workbench shows
+    (it should need no description; `desc` is the hover text and the developer's note), `advanced`
+    tucks it under the layer's Advanced section. Unit "share" is a 0-1 fraction shown as a percentage."""
+    return dataclasses.field(default=default, metadata={"desc": desc, "label": label, "advanced": advanced,
+                                                        "unit": unit, "min": lo, "max": hi, "step": step})
 
 
 @dataclass(frozen=True)
@@ -37,7 +41,7 @@ class LayerDef:
     name: str
     label: str
     summary: str
-    """What the layer measures (one sentence)."""
+    """What the layer shows, in one short plain sentence (the workbench's description)."""
     rationale: str
     """Why it matters for placing figures, with sources where applicable."""
     params: type

@@ -5,7 +5,7 @@
 # Activity profiles (walking, standing_conversing, waiting, seated, wheelchair_user) were removed
 # (ADR 0015): entourage is placed by where a figure could be, not by an activity, gesture or body type.
 # Only layer-only baselines remain, for `ke field` and the evaluation (M4).
-# Layers: circulation, outlook, turning (ADR 0022, 0024, 0026, 0034)
+# Layers: circulation, outlook (ADR 0022, 0024, 0026, 0034, 0042)
 # placement: floor -> body centre on free floor eroded by body_radius
 # body_radius 0.2413 (9 1/2") = half a 19" (1'-7") shoulder width, middle of the adult male 18-20" range
 #   (ADR 0019); see field/compose.py ADULT_BODY_RADIUS

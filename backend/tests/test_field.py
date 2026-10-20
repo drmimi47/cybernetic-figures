@@ -17,9 +17,9 @@ from .conftest import swiss_files
 # Composition probes: no activity profiles ship (ADR 0015), so these exercise the machinery a profile
 # can use (weights, a gate, a wider body, seat placement). They are test fixtures, not activities.
 PROBES = {
-    "gated": Profile(name="gated", weights={"turning": 0.4, "circulation": 0.15}, gate=["turning"]),
-    "views": Profile(name="views", weights={"circulation": 0.3, "outlook": 0.2, "turning": 0.3}, gate=["turning"]),
-    "wide": Profile(name="wide", body_radius=0.40, weights={"turning": 0.6, "outlook": 0.6}, gate=["turning"]),
+    "gated": Profile(name="gated", weights={"outlook": 0.4, "circulation": 0.15}, gate=["outlook"]),
+    "views": Profile(name="views", weights={"circulation": 0.3, "outlook": 0.5}, gate=["outlook"]),
+    "wide": Profile(name="wide", body_radius=0.40, weights={"circulation": 0.6, "outlook": 0.6}, gate=["outlook"]),
     "seat": Profile(name="seat", placement="seat", body_radius=0.0),
 }
 
@@ -104,7 +104,7 @@ def test_masks_require_reachability_from_a_door(engine_for):
 def test_gate_zeroes_suitability_where_the_gate_layer_is_zero(engine_for):
     eng = engine_for("clinic_waiting")
     r = eng.compute(PROBES["views"])
-    assert (r.suitability[r.layers["turning"] == 0] == 0).all()
+    assert (r.suitability[r.layers["outlook"] == 0] == 0).all()
     assert r.suitability.max() == 1.0
 
 
@@ -122,8 +122,8 @@ def test_rotation_stability(synth_plans, profiles, profile):
     """Rotating the plan by 30 deg should rotate the field (up to rasterisation effects)."""
     plan = synth_plans["apartment"]
     prof = profiles.get(profile) or PROBES[profile]
-    # 0.05 m (about the workbench's 2"): door gaps and the turning layer's partial circles are
-    # only a few cells deep, so coarser grids measure rasterisation rather than the field
+    # 0.05 m (about the workbench's 2"): door gaps are only a few cells deep, so coarser grids
+    # measure rasterisation rather than the field
     a = FieldEngine(plan, res=0.05).compute(prof)
     rot = _rotate_plan(plan, 30)
     b = FieldEngine(rot, res=0.05).compute(prof)
@@ -143,8 +143,8 @@ def test_rotation_stability(synth_plans, profiles, profile):
 
 def test_resolution_stability(synth_plans):
     plan = synth_plans["apartment"]
-    # 2" (0.05 m, the workbench grid before ADR 0017) vs twice as coarse; at 0.2 m door gaps and the turning layer's
-    # partial circles fall below a cell (gate alone: corr 0.58 at 0.1 vs 0.2, 0.99 at 0.05 vs 0.1)
+    # 2" (0.05 m, the workbench grid before ADR 0017) vs twice as coarse; at 0.2 m door gaps fall
+    # below a cell
     fine = FieldEngine(plan, res=0.05).compute(PROBES["gated"])
     coarse = FieldEngine(plan, res=0.1).compute(PROBES["gated"])
     X, Y = coarse.grid.centers()
@@ -191,7 +191,7 @@ def test_breakdown_reports_weighted_layers(engine_for):
     r = eng.compute(p)
     b = r.breakdown(3.0, 2.0)
     assert set(b["layers"]) == set(p.weights) | set(p.gate)
-    assert b["layers"]["turning"]["gate"]
+    assert b["layers"]["outlook"]["gate"]
     assert 0 <= b["suitability"] <= 1
 
 
@@ -208,5 +208,12 @@ def test_combine_averages_every_layer_alike():
     from kinematic_entourage.field.compose import combine
     a, b, c = np.array([[1.0, 0.0]]), np.array([[0.0, 0.0]]), np.array([[0.5, 1.0]])
     np.testing.assert_allclose(combine({"circulation": a, "outlook": b}), [[0.5, 0.0]])
-    np.testing.assert_allclose(combine({"circulation": a, "turning": b, "outlook": c}), [[0.5, 1 / 3]])
-    np.testing.assert_allclose(combine({"turning": c}), c)
+    np.testing.assert_allclose(combine({"circulation": a, "outlook": c}), [[0.75, 0.5]])
+    np.testing.assert_allclose(combine({"outlook": c}), c)
+    # influence weights the mean (ADR 0045): only the ratio matters; all 0 = no layer guides
+    np.testing.assert_allclose(combine({"circulation": a, "outlook": c}, {"outlook": 0.5}), [[(1 + 0.25) / 1.5, 1 / 3]], rtol=1e-6)
+    np.testing.assert_allclose(combine({"circulation": a, "outlook": c}, {"circulation": 0.2, "outlook": 0.2}), [[0.75, 0.5]])
+    np.testing.assert_allclose(combine({"circulation": a, "outlook": c}, {"outlook": 0}), a)
+    np.testing.assert_allclose(combine({"circulation": a, "outlook": c}, {"circulation": 0, "outlook": 0}), [[1, 1]])
+    with pytest.raises(ValueError):
+        combine({"outlook": c}, {"outlook": -1})
