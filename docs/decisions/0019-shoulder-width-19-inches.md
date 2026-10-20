@@ -1,6 +1,6 @@
 # 0019 Body size: 19" (1'-7") shoulder width
 
-Status: accepted (2026-10-19). Amends 0005 (body radius) and 0013 (`open_edge`).
+Status: accepted (2026-10-19). Amends 0005 (body radius) and 0013 (`open_edge`). Slider F / M bands and ticks removed (2026-10-20).
 
 ## Context
 ADR 0005 set the body radius to 9 1/4", half the 470 mm (1'-6 1/2") 50th-percentile adult male

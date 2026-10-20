@@ -29,55 +29,98 @@ export function UserType({ value, selected, onChange }: {
   )
 }
 
-/** Layers > Entourage: one row per placed person (its user type, shoulder width and layer value).
- *  Click selects a person, Ctrl / Cmd-click toggles one, Shift-click selects a range; the selection is
- *  the plan's (ADR 0036, 0037). */
-export function EntourageList({ population, types, radii, selected, onRow }: {
+/** Layers > Entourage: one row per placed person (its user type), with a visibility and a delete
+ *  button. Click selects a person, Ctrl / Cmd-click toggles one, Shift-click selects a range; the
+ *  selection is the plan's (ADR 0036, 0037, 0040). */
+export function EntourageList({ population, types, selected, hidden, onRow, onVisible, onDelete }: {
   population: Population
   types: (UserTypeId | null)[]
-  radii: number[]
   selected: ReadonlySet<number>
+  /** People not drawn on the plan. */
+  hidden: ReadonlySet<number>
   onRow: (i: number, how: 'one' | 'toggle' | 'range') => void
+  onVisible: (i: number) => void
+  onDelete: (i: number) => void
 }) {
   if (!population.placements.length) return <p className="muted hint mono">nobody placed</p>
   return (
     <div className="entourage-list" role="listbox" aria-multiselectable>
-      {population.placements.map((p, i) => (
-        <button
-          key={i} role="option" aria-selected={selected.has(i)} className={`entourage-row${selected.has(i) ? ' selected' : ''}`}
-          onClick={(e) => onRow(i, e.shiftKey ? 'range' : e.ctrlKey || e.metaKey ? 'toggle' : 'one')}
-          title="Click to select · Ctrl / Cmd-click to add or remove · Shift-click for a range"
-        >
-          <span className="mono idx">{String(i + 1).padStart(2, '0')}</span>
-          <span className="who">{typeLabel(types[i])}</span>
-          <span className="mono">{feetInches(2 * radii[i])}</span>
-          <span className="mono muted">{p.value.toFixed(2)}</span>
-        </button>
-      ))}
+      {population.placements.map((_, i) => {
+        const off = hidden.has(i)
+        const how = (e: React.MouseEvent | React.KeyboardEvent) => (e.shiftKey ? 'range' : e.ctrlKey || e.metaKey ? 'toggle' : 'one')
+        return (
+          <div
+            key={i} role="option" tabIndex={0} aria-selected={selected.has(i)}
+            className={`entourage-row${selected.has(i) ? ' selected' : ''}${off ? ' hidden' : ''}`}
+            onClick={(e) => onRow(i, how(e))}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRow(i, how(e)) } }}
+            title="Click to select · Ctrl / Cmd-click to add or remove · Shift-click for a range"
+          >
+            <span className="mono idx">{String(i + 1).padStart(2, '0')}</span>
+            <span className="who">{typeLabel(types[i])}</span>
+            <button
+              className={`row-btn${off ? ' off' : ''}`} aria-pressed={!off} aria-label={off ? 'Show person' : 'Hide person'}
+              title={off ? 'Show on the plan' : 'Hide from the plan'}
+              onClick={(e) => { e.stopPropagation(); onVisible(i) }}
+            >
+              <EyeIcon off={off} />
+            </button>
+            <button
+              className="row-btn delete" aria-label="Delete person" title="Delete from the arrangement"
+              onClick={(e) => { e.stopPropagation(); onDelete(i) }}
+            >
+              <TrashIcon />
+            </button>
+          </div>
+        )
+      })}
     </div>
   )
 }
 
+/** Eye in the line weight of the other icons; struck through when the person is hidden. */
+function EyeIcon({ off }: { off: boolean }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+      <path d="M1.2 7C2.6 4.4 4.6 3 7 3s4.4 1.4 5.8 4C11.4 9.6 9.4 11 7 11S2.6 9.6 1.2 7z" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
+      <circle cx="7" cy="7" r="1.8" fill="none" stroke="currentColor" strokeWidth="1.1" />
+      {off && <path d="M2.5 11.5l9-9" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />}
+    </svg>
+  )
+}
+
+/** Bin in the line weight of the other icons. */
+function TrashIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+      <path d="M2.5 3.8h9M5.6 3.8V2.5h2.8v1.3M3.7 3.8l.6 7.7h5.4l.6-7.7M5.9 6v3.6M8.1 6v3.6" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 // A person is a dot of one size on screen at every zoom (DOT px radius), in the accent blue with a
-// white halo (colours in index.css); their body size is in Layers > Entourage and the Population card
+// white halo (colours in index.css); their body size is in the tooltip and the Population card
 // (ADR 0038).
 const DOT = 5 // px, dot radius on screen
 const SWATCH = 12 // px, legend dot diameter
 
 /** Placed people as dots of one screen size (SVG, y flipped; `pxPerM` converts the size into plan
- *  units at the current zoom). Selected people are ringed, people whose body (its radius in `radii`)
- *  overlaps another's are marked. `data-person` is the placement index, for picking. */
-function PeopleLayerImpl({ population, radii, selected, overlaps, pxPerM }: {
+ *  units at the current zoom), `hidden` people left out. Selected people are ringed, people whose body
+ *  (its radius in `radii`) overlaps another's are marked. `data-person` is the placement index, for
+ *  picking. */
+function PeopleLayerImpl({ population, radii, selected, overlaps, hidden, pxPerM }: {
   population: Population
   radii: number[]
   selected: ReadonlySet<number>
   overlaps: ReadonlySet<number>
+  hidden: ReadonlySet<number>
   pxPerM: number
 }) {
   const r = DOT / Math.max(pxPerM, 1e-9)
   return (
     <g className="people">
       {population.placements.map((p, i) => {
+        if (hidden.has(i)) return null
         const random = p.heading == null
         const cls = `person${selected.has(i) ? ' selected' : ''}${overlaps.has(i) ? ' overlap' : ''}`
         return (
@@ -145,13 +188,15 @@ function DiceIcon() {
 }
 
 /** Population card body (right HUD stack): what the last Populate placed. Rigs come later. */
-export function PopulationStats({ population, layerLabel, types, overlaps }: {
+export function PopulationStats({ population, layerLabel, types, overlaps, hidden }: {
   population: Population
   layerLabel: (id: string) => string
   /** User type per placement (null: Unspecified). */
   types: (UserTypeId | null)[]
   /** People whose body overlaps another's after re-typing. */
   overlaps: number
+  /** People hidden from the plan. */
+  hidden: number
 }) {
   const placed = population.placements.length
   const mix = USER_TYPES.map((t) => [t.label, types.filter((x) => x === t.id).length] as const).filter(([, k]) => k > 0)
@@ -164,7 +209,7 @@ export function PopulationStats({ population, layerLabel, types, overlaps }: {
           <circle r={SWATCH / 2} className="marker" />
         </svg>
         <span className="mono big">{placed}</span>
-        <span className="muted">{placed === 1 ? 'person' : 'people'} placed{placed < population.requested ? ` of ${population.requested}` : ''}</span>
+        <span className="muted">{placed === 1 ? 'person' : 'people'} placed{placed < population.requested ? ` of ${population.requested}` : ''}{hidden ? ` · ${hidden} hidden` : ''}</span>
       </div>
       <div className="kv" title="Shown layers averaged (ADR 0026)"><span>layers</span><span>{[population.layer, ...(population.blend ?? [])].map(layerLabel).join(', ')}</span></div>
       <div className="kv"><span>mean value</span><span className="mono">{Number.isFinite(mean) ? mean.toFixed(2) : '–'}</span></div>

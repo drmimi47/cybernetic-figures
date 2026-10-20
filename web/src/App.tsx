@@ -68,6 +68,8 @@ export default function App() {
   // and unselected (ADR 0036, 0037)
   const [custom, setCustom] = useState<{ of: Population | null; people: Record<number, Person> }>({ of: null, people: {} })
   const [picked, setPicked] = useState<{ of: Population | null; ids: Set<number>; anchor: number | null }>({ of: null, ids: new Set(), anchor: null })
+  // people hidden from the plan in Layers > Entourage, for one drawn arrangement (ADR 0040)
+  const [hiddenOf, setHiddenOf] = useState<{ of: Population | null; ids: Set<number> }>({ of: null, ids: new Set() })
   // shoulder width being dragged for the selected people only (the others keep theirs)
   const [selPreview, setSelPreview] = useState<number | null>(null)
 
@@ -120,6 +122,7 @@ export default function App() {
   const population = drawn && (drawn.settings === settings || carrying) && shown.length ? drawn.population : null
   const people = population && custom.of === population ? custom.people : NO_PEOPLE
   const selected = population && picked.of === population ? picked.ids : NO_IDS
+  const hidden = population && hiddenOf.of === population ? hiddenOf.ids : NO_IDS
   // per person: their own radius if customised, else the arrangement's (or a shoulder width being dragged)
   const radii = useMemo(() => (population
     ? population.placements.map((_, i) => (selPreview !== null && selected.has(i) ? selPreview
@@ -127,9 +130,10 @@ export default function App() {
     : []), [population, people, selected, selPreview, previewRadius])
   const types = useMemo(() => (population ? population.placements.map((_, i) => (people[i] ? people[i].type : defaultType)) : []),
     [population, people, defaultType])
-  // only customised people can overlap (Populate spaces everyone for the arrangement's body)
-  const overlaps = useMemo(() => (population && Object.keys(people).length ? overlapping(population.placements, radii) : NO_IDS),
-    [population, people, radii])
+  // only customised people can overlap (Populate spaces everyone for the arrangement's body); hidden
+  // people are left out
+  const overlaps = useMemo(() => (population && Object.keys(people).length ? overlapping(population.placements, radii, hidden) : NO_IDS),
+    [population, people, radii, hidden])
   // what the Population panel edits: the selected people, or (none selected) the arrangement / next Populate
   const sel = [...selected]
   const selTypes = sel.map((i) => types[i])
@@ -164,6 +168,31 @@ export default function App() {
       else next.add(i)
     } else next = new Set([i])
     setPicked({ of: population, ids: next, anchor: how === 'range' ? anchor : i })
+  }
+  // Layers > Entourage: show / hide one person on the plan
+  const toggleVisible = (i: number) => {
+    if (!population) return
+    const next = new Set(hidden)
+    if (next.has(i)) next.delete(i)
+    else next.add(i)
+    setHiddenOf({ of: population, ids: next })
+  }
+  // delete people from the arrangement (a row's bin, or Delete with people selected); the others keep
+  // their type, size, selection and visibility (renumbered). A shoulder-width redraw then places the
+  // remaining count.
+  const deletePeople = (ids: number[]) => {
+    if (!population || !drawn || !ids.length) return
+    const gone = new Set(ids)
+    const keep = population.placements.flatMap((_, k) => (gone.has(k) ? [] : [k]))
+    const at = new Map(keep.map((k, j) => [k, j])) // old index -> new
+    const next: Population = { ...population, requested: keep.length, placements: keep.map((k) => population.placements[k]) }
+    const moved = (s: ReadonlySet<number>) => new Set([...s].flatMap((k) => (at.has(k) ? [at.get(k)!] : [])))
+    const kept: Record<number, Person> = {}
+    for (const [k, v] of Object.entries(people)) if (at.has(+k)) kept[at.get(+k)!] = v
+    setCustom({ of: next, people: kept })
+    setPicked({ of: next, ids: moved(selected), anchor: picked.anchor !== null && at.has(picked.anchor) ? at.get(picked.anchor)! : null })
+    setHiddenOf({ of: next, ids: moved(hidden) })
+    setDrawn({ ...drawn, population: next })
   }
   const customise = (f: (i: number) => Person) => {
     if (!population || !selected.size) return
@@ -279,7 +308,9 @@ export default function App() {
             radii={radii}
             selected={selected}
             overlaps={overlaps}
+            hidden={hidden}
             onPick={pick}
+            onDelete={deletePeople}
             overlay={overlay}
             opacity={opacity}
             hover={hover}
@@ -294,7 +325,7 @@ export default function App() {
       </main>
 
       <div className="hud-stack left">
-        <Hud title="Kinematic Entourage" aside={<>1″ grid</>} className="brand">
+        <Hud title="Kinematic Entourage" className="brand">
           <label className="field-block">
             <span className="eyebrow">plan</span>
             <select value={planId} onChange={(e) => choosePlan(e.target.value)}>
@@ -327,7 +358,7 @@ export default function App() {
               {population && <span className="mono readout">{selected.size ? `${selected.size} of ` : ''}{population.placements.length}</span>}
             </div>
             {population
-              ? <EntourageList population={population} types={types} radii={radii} selected={selected} onRow={pickRow} />
+              ? <EntourageList population={population} types={types} selected={selected} hidden={hidden} onRow={pickRow} onVisible={toggleVisible} onDelete={(i) => deletePeople([i])} />
               : <p className="muted hint mono">Populate to place people</p>}
           </div>
         </Hud>
@@ -356,11 +387,10 @@ export default function App() {
         </Hud>
         {data && (
           <Hud title="Population" aside={roll ? `roll ${roll.step}/${roll.of}` : null} className="population-card">
-            {sel.length > 0 && <div className="editing mono">editing {sel.length} selected · click empty floor to edit everyone</div>}
             <UserType value={typeValue} selected={sel.length} onChange={chooseType} />
             <ShoulderWidth radius={widthValue} onRadius={chooseWidth} onPreview={sel.length ? setSelPreview : setPreviewRadius} />
             {population
-              ? <PopulationStats population={population} layerLabel={label} types={types} overlaps={overlaps.size} />
+              ? <PopulationStats population={population} layerLabel={label} types={types} overlaps={overlaps.size} hidden={hidden.size} />
               : <p className="muted hint mono">Populate to place people</p>}
           </Hud>
         )}
