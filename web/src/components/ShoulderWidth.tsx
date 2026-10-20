@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { feetInches, fromIn, toIn } from '../units'
 
-// slider range and step, inches of shoulder width (ADR 0019): small adult to large adult
-const MIN = 14, MAX = 24, STEP = 0.5
+// slider range and step, inches of shoulder width (ADR 0019): a child (ADR 0035) to a large adult
+const MIN = 10, MAX = 24, STEP = 0.5
 // adult shoulder-width ranges marked under the track, inches
 const BANDS = [
   { id: 'female', label: 'F', from: 17, to: 19, title: 'Adult female shoulder width 17"-19"' },

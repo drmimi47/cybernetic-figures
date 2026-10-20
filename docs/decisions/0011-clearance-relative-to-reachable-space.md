@@ -1,6 +1,6 @@
 # 0011 Clearance relative to the space reachable nearby
 
-Status: accepted (2026-10-18). Amends 0005. Ramp width amended by 0012.
+Status: accepted (2026-10-18). Amends 0005. Ramp width amended by 0012. Superseded by 0034 (layer removed).
 
 ## Context
 Clearance was `ramp(g, 0, 2'-0")` with g = distance from the body's edge to the nearest wall

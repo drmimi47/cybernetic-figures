@@ -15,8 +15,13 @@ interface Props {
   entrances: Entrance[]
   doorStatus: LayerData['doorStatus']
   population: Population | null
-  /** Body radius to draw the people at (shoulder width being changed); default: as placed. */
-  peopleRadius?: number
+  /** Body radius (m) to draw each placed person at. */
+  radii: number[]
+  /** Placement indices selected (outlined) and overlapping a neighbour (marked). */
+  selected: ReadonlySet<number>
+  overlaps: ReadonlySet<number>
+  /** People picked by a click or a drag box (placement indices); `add` = Shift / Ctrl / Cmd held. */
+  onPick: (ids: number[], add: boolean) => void
   overlay: OverlayOptions
   opacity: number
   hover: Cell | null
@@ -32,6 +37,18 @@ export function Viewport(p: Props) {
   const [home, setHome] = useState<VB>(() => fitBox(p.grid))
   const fitted = useRef(false)
   const drag = useRef<{ x: number; y: number; vb: VB; m: DOMMatrix } | null>(null)
+  // selection box being dragged, in SVG coordinates (y flipped), from where the drag started
+  const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number; add: boolean; moved: boolean } | null>(null)
+  // Space held: left-drag pans even while people are on the plan
+  const space = useRef(false)
+  useEffect(() => {
+    const typing = (e: KeyboardEvent) => e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement
+    const down = (e: KeyboardEvent) => { if (e.code === 'Space' && !typing(e)) { space.current = true; e.preventDefault() } }
+    const up = (e: KeyboardEvent) => { if (e.code === 'Space') space.current = false }
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up) }
+  }, [])
   const [size, setSize] = useState<[number, number]>([0, 0])
   useEffect(() => {
     const svg = svgRef.current
@@ -77,7 +94,41 @@ export function Viewport(p: Props) {
     return () => svg.removeEventListener('wheel', onWheel)
   }, [toSvg])
 
+  // with people on the plan, left-drag selects (click a person, or drag a box); right drag (a
+  // two-finger click and drag on a trackpad), middle drag or Space + drag pans. Without people,
+  // left-drag pans too.
+  const selecting = p.population !== null && p.population.placements.length > 0
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.button === 1) e.preventDefault() // no middle-click autoscroll: middle-drag pans
+    ;(e.target as Element).setPointerCapture(e.pointerId)
+    const add = e.shiftKey || e.ctrlKey || e.metaKey
+    if (selecting && e.button === 0 && !space.current) {
+      const hit = (e.target as Element).closest('[data-person]')
+      if (hit) { p.onPick([Number(hit.getAttribute('data-person'))], add); return }
+      const pt = toSvg(e.clientX, e.clientY)
+      setBox({ x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y, add, moved: false })
+      return
+    }
+    drag.current = { x: e.clientX, y: e.clientY, vb, m: svgRef.current!.getScreenCTM()! }
+  }
+  const onPointerUp = () => {
+    drag.current = null
+    if (!box) return
+    setBox(null)
+    if (!box.moved) { if (!box.add) p.onPick([], false); return } // a click on empty floor clears
+    const [xa, xb] = [Math.min(box.x0, box.x1), Math.max(box.x0, box.x1)]
+    const [ya, yb] = [Math.min(box.y0, box.y1), Math.max(box.y0, box.y1)]
+    const ids = p.population!.placements.flatMap((q, i) => (q.x >= xa && q.x <= xb && -q.y >= ya && -q.y <= yb ? [i] : []))
+    p.onPick(ids, box.add)
+  }
+
   const onPointerMove = (e: React.PointerEvent) => {
+    if (box) {
+      const pt = toSvg(e.clientX, e.clientY)
+      const px = Math.hypot(pt.x - box.x0, pt.y - box.y0) * pxPerM
+      setBox({ ...box, x1: pt.x, y1: pt.y, moved: box.moved || px > 3 })
+      return
+    }
     if (drag.current) {
       const d = drag.current
       const a = toSvg(d.x, d.y, d.m), b = toSvg(e.clientX, e.clientY, d.m)
@@ -99,12 +150,11 @@ export function Viewport(p: Props) {
       <svg
         ref={svgRef}
         viewBox={vb.join(' ')}
-        onPointerDown={(e) => {
-          (e.target as Element).setPointerCapture(e.pointerId)
-          drag.current = { x: e.clientX, y: e.clientY, vb, m: svgRef.current!.getScreenCTM()! }
-        }}
-        onPointerUp={() => { drag.current = null }}
+        className={selecting ? 'selecting' : undefined}
+        onPointerDown={onPointerDown}
+        onPointerUp={onPointerUp}
         onPointerMove={onPointerMove}
+        onContextMenu={(e) => e.preventDefault()} // right / two-finger drag pans, never opens a menu
         onPointerLeave={() => { if (!drag.current) p.onHover(null) }}
         onDoubleClick={fit}
       >
@@ -122,7 +172,15 @@ export function Viewport(p: Props) {
         )}
         <PlanOverlay level={p.level} entrances={p.entrances} doorStatus={p.doorStatus} options={p.overlay} />
         {p.overlay.labels && <SpaceLabels level={p.level} scale={pxPerM} />}
-        {p.population && <PeopleLayer population={p.population} radius={p.peopleRadius} />}
+        {p.population && <PeopleLayer population={p.population} radii={p.radii} selected={p.selected} overlaps={p.overlaps} pxPerM={pxPerM} />}
+        {box?.moved && (
+          <rect
+            className="select-box"
+            x={Math.min(box.x0, box.x1)} y={Math.min(box.y0, box.y1)}
+            width={Math.abs(box.x1 - box.x0)} height={Math.abs(box.y1 - box.y0)}
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
         {p.hover && (
           <rect
             className="hover-cell"
@@ -134,7 +192,9 @@ export function Viewport(p: Props) {
           />
         )}
       </svg>
-      <div className="viewport-hint mono">scroll zoom · drag pan · dbl-click fit · {zoom.toFixed(2)}×</div>
+      <div className="viewport-hint mono">
+        {selecting ? 'click / drag select people · two-finger or right-drag pan' : 'drag pan'} · scroll zoom · dbl-click fit · {zoom.toFixed(2)}×
+      </div>
     </div>
   )
 }

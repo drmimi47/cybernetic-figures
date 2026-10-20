@@ -17,15 +17,15 @@ from .conftest import swiss_files
 # Composition probes: no activity profiles ship (ADR 0015), so these exercise the machinery a profile
 # can use (weights, a gate, a wider body, seat placement). They are test fixtures, not activities.
 PROBES = {
-    "gated": Profile(name="gated", weights={"clearance": 0.4, "circulation": 0.15}, gate=["clearance"]),
-    "views": Profile(name="views", weights={"circulation": 0.3, "outlook": 0.2, "clearance": 0.3}, gate=["clearance"]),
-    "wide": Profile(name="wide", body_radius=0.40, weights={"clearance": 0.6, "outlook": 0.6}, gate=["clearance"]),
+    "gated": Profile(name="gated", weights={"turning": 0.4, "circulation": 0.15}, gate=["turning"]),
+    "views": Profile(name="views", weights={"circulation": 0.3, "outlook": 0.2, "turning": 0.3}, gate=["turning"]),
+    "wide": Profile(name="wide", body_radius=0.40, weights={"turning": 0.6, "outlook": 0.6}, gate=["turning"]),
     "seat": Profile(name="seat", placement="seat", body_radius=0.0),
 }
 
 
 def test_no_activity_profiles_ship(profiles):
-    assert set(profiles) == {"baseline_circulation", "baseline_clearance", "baseline_uniform"}
+    assert set(profiles) == {"baseline_circulation", "baseline_uniform"}
 
 
 @pytest.mark.parametrize("name", list(ALL_SPECS))
@@ -104,7 +104,7 @@ def test_masks_require_reachability_from_a_door(engine_for):
 def test_gate_zeroes_suitability_where_the_gate_layer_is_zero(engine_for):
     eng = engine_for("clinic_waiting")
     r = eng.compute(PROBES["views"])
-    assert (r.suitability[r.layers["clearance"] == 0] == 0).all()
+    assert (r.suitability[r.layers["turning"] == 0] == 0).all()
     assert r.suitability.max() == 1.0
 
 
@@ -122,7 +122,7 @@ def test_rotation_stability(synth_plans, profiles, profile):
     """Rotating the plan by 30 deg should rotate the field (up to rasterisation effects)."""
     plan = synth_plans["apartment"]
     prof = profiles.get(profile) or PROBES[profile]
-    # 0.05 m (about the workbench's 2"): the doorway zone (ADR 0014) and small-room clearance ramps are
+    # 0.05 m (about the workbench's 2"): door gaps and the turning layer's partial circles are
     # only a few cells deep, so coarser grids measure rasterisation rather than the field
     a = FieldEngine(plan, res=0.05).compute(prof)
     rot = _rotate_plan(plan, 30)
@@ -143,8 +143,8 @@ def test_rotation_stability(synth_plans, profiles, profile):
 
 def test_resolution_stability(synth_plans):
     plan = synth_plans["apartment"]
-    # 2" (0.05 m, the workbench grid before ADR 0017) vs twice as coarse; at 0.2 m the ~0.5 m doorway zone (ADR 0014) and
-    # small-room clearance ramps fall below a cell (gate alone: corr 0.58 at 0.1 vs 0.2, 0.99 at 0.05 vs 0.1)
+    # 2" (0.05 m, the workbench grid before ADR 0017) vs twice as coarse; at 0.2 m door gaps and the turning layer's
+    # partial circles fall below a cell (gate alone: corr 0.58 at 0.1 vs 0.2, 0.99 at 0.05 vs 0.1)
     fine = FieldEngine(plan, res=0.05).compute(PROBES["gated"])
     coarse = FieldEngine(plan, res=0.1).compute(PROBES["gated"])
     X, Y = coarse.grid.centers()
@@ -191,7 +191,7 @@ def test_breakdown_reports_weighted_layers(engine_for):
     r = eng.compute(p)
     b = r.breakdown(3.0, 2.0)
     assert set(b["layers"]) == set(p.weights) | set(p.gate)
-    assert b["layers"]["clearance"]["gate"]
+    assert b["layers"]["turning"]["gate"]
     assert 0 <= b["suitability"] <= 1
 
 
@@ -208,5 +208,5 @@ def test_combine_averages_every_layer_alike():
     from kinematic_entourage.field.compose import combine
     a, b, c = np.array([[1.0, 0.0]]), np.array([[0.0, 0.0]]), np.array([[0.5, 1.0]])
     np.testing.assert_allclose(combine({"circulation": a, "outlook": b}), [[0.5, 0.0]])
-    np.testing.assert_allclose(combine({"circulation": a, "turning": b, "clearance": c}), [[0.5, 1 / 3]])
-    np.testing.assert_allclose(combine({"clearance": c}), c)
+    np.testing.assert_allclose(combine({"circulation": a, "turning": b, "outlook": c}), [[0.5, 1 / 3]])
+    np.testing.assert_allclose(combine({"turning": c}), c)

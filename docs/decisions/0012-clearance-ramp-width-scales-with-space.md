@@ -1,6 +1,6 @@
 # 0012 Clearance: the black-to-white ramp gets shorter in smaller spaces
 
-Status: accepted (2026-10-18). Amends 0011.
+Status: accepted (2026-10-18). Amends 0011. Superseded by 0034 (layer removed).
 
 ## Context
 After ADR 0011, small rooms still showed a dark perimeter. Two bands hug every wall:

@@ -11,8 +11,9 @@ is inferred (a flagged exterior door first, then the most one-sided, then the on
 plan's outline) and a warning is recorded.
 
 The undrawn ground in front of an entrance is an *apron*: open ground, not a wall. The
-context counts it as free space when measuring distances, so clearance stays open across
-the doorway instead of reading the plan's outer edge as an obstacle there.
+context counts it as free space when measuring distances, so the floor stays open across
+the doorway (a body fits it, routes widen through it) instead of reading the plan's outer edge
+as an obstacle there.
 """
 
 from __future__ import annotations

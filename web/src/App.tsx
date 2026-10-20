@@ -8,14 +8,19 @@ import { Hud } from './components/Hud'
 import { Inspector } from './components/Inspector'
 import { LayerGrid } from './components/LayerGrid'
 import { LayerPanel, type Display } from './components/LayerPanel'
-import { PopulateBar, PopulationStats } from './components/People'
+import { EntourageList, PopulateBar, PopulationStats, UserType } from './components/People'
 import { ShoulderWidth } from './components/ShoulderWidth'
 import type { OverlayOptions } from './components/PlanOverlay'
 import { Viewport, type Cell } from './components/Viewport'
+import { overlapping, radiusOf, type UserTypeId } from './userTypes'
 import './index.css'
 
 type Overrides = Record<string, Record<string, number>>
 
+/** A person customised in the Population panel (ADR 0036, 0037). */
+interface Person { type: UserTypeId | null; radius: number }
+const NO_PEOPLE: Record<number, Person> = {}
+const NO_IDS: ReadonlySet<number> = new Set()
 const RES = 0.0254 // m (1"), fixed grid for all layer tuning and Populate (ADR 0017)
 // dice: arrangements played in a row, and the pause before each (fast at first, slowing to the last)
 const ROLLS = 15
@@ -56,6 +61,15 @@ export default function App() {
   const [seed, setSeed] = useState(0)
   // dice progress (arrangement i of n) while rolling
   const [roll, setRoll] = useState<{ step: number; of: number } | null>(null)
+  // user type of the people placed, null = Unspecified: the shoulder width alone (ADR 0037)
+  const [defaultType, setDefaultType] = useState<UserTypeId | null>(null)
+  // people customised one by one (index -> type and body radius) and the people selected (on the plan
+  // or in Layers > Entourage), both belonging to one drawn arrangement: a new one starts uncustomised
+  // and unselected (ADR 0036, 0037)
+  const [custom, setCustom] = useState<{ of: Population | null; people: Record<number, Person> }>({ of: null, people: {} })
+  const [picked, setPicked] = useState<{ of: Population | null; ids: Set<number>; anchor: number | null }>({ of: null, ids: new Set(), anchor: null })
+  // shoulder width being dragged for the selected people only (the others keep theirs)
+  const [selPreview, setSelPreview] = useState<number | null>(null)
 
   // --- bootstrap -------------------------------------------------------------
   useEffect(() => {
@@ -104,11 +118,72 @@ export default function App() {
   const settingsFor = (r: number) => JSON.stringify([overrides, r])
   const settings = settingsFor(radius)
   const population = drawn && (drawn.settings === settings || carrying) && shown.length ? drawn.population : null
+  const people = population && custom.of === population ? custom.people : NO_PEOPLE
+  const selected = population && picked.of === population ? picked.ids : NO_IDS
+  // per person: their own radius if customised, else the arrangement's (or a shoulder width being dragged)
+  const radii = useMemo(() => (population
+    ? population.placements.map((_, i) => (selPreview !== null && selected.has(i) ? selPreview
+      : people[i]?.radius ?? previewRadius ?? population.body_radius))
+    : []), [population, people, selected, selPreview, previewRadius])
+  const types = useMemo(() => (population ? population.placements.map((_, i) => (people[i] ? people[i].type : defaultType)) : []),
+    [population, people, defaultType])
+  // only customised people can overlap (Populate spaces everyone for the arrangement's body)
+  const overlaps = useMemo(() => (population && Object.keys(people).length ? overlapping(population.placements, radii) : NO_IDS),
+    [population, people, radii])
+  // what the Population panel edits: the selected people, or (none selected) the arrangement / next Populate
+  const sel = [...selected]
+  const selTypes = sel.map((i) => types[i])
+  const typeValue = !sel.length ? defaultType : selTypes.every((t) => t === selTypes[0]) ? selTypes[0] : 'mixed'
+  const widthValue = sel.length ? radii[sel[0]] : radius
 
   const level = plan?.plan.levels[0]
   const roomName = hover && level ? level.spaces.find((s) => contains(s.geometry, hover.x, hover.y))?.name ?? null : null
 
   // --- actions ---------------------------------------------------------------
+  // plan: a click or a drag box (add = Shift / Ctrl / Cmd held; a single person then toggles)
+  const pick = (ids: number[], add: boolean) => {
+    if (!population) return
+    const next = new Set(add ? selected : [])
+    for (const i of ids) {
+      if (add && ids.length === 1 && next.has(i)) next.delete(i)
+      else next.add(i)
+    }
+    setPicked({ of: population, ids: next, anchor: ids.length === 1 ? ids[0] : picked.anchor })
+  }
+  // Layers > Entourage rows: one, toggle (Ctrl / Cmd) or a range from the last row clicked (Shift)
+  const pickRow = (i: number, how: 'one' | 'toggle' | 'range') => {
+    if (!population) return
+    const anchor = picked.of === population ? picked.anchor : null
+    let next: Set<number>
+    if (how === 'range' && anchor !== null) {
+      next = new Set()
+      for (let k = Math.min(anchor, i); k <= Math.max(anchor, i); k++) next.add(k)
+    } else if (how === 'toggle') {
+      next = new Set(selected)
+      if (next.has(i)) next.delete(i)
+      else next.add(i)
+    } else next = new Set([i])
+    setPicked({ of: population, ids: next, anchor: how === 'range' ? anchor : i })
+  }
+  const customise = (f: (i: number) => Person) => {
+    if (!population || !selected.size) return
+    const next = { ...people }
+    for (const i of selected) next[i] = f(i)
+    setCustom({ of: population, people: next })
+  }
+  // user type: for the selected people (a type sets its width; Unspecified keeps theirs), or for the
+  // arrangement and next Populate (a type sets the shoulder width; Unspecified keeps it)
+  const chooseType = (id: UserTypeId | null) => {
+    if (selected.size) { customise((i) => ({ type: id, radius: id ? radiusOf(id) : radii[i] })); return }
+    setDefaultType(id)
+    if (id) changeRadius(radiusOf(id))
+  }
+  // shoulder width let go: for the selected people (Unspecified at that width), or for everyone
+  const chooseWidth = (r: number) => {
+    if (selected.size) { customise(() => ({ type: null, radius: r })); setSelPreview(null); return }
+    setDefaultType(null)
+    changeRadius(r)
+  }
   const setParam = (layer: string, param: string, value: number | null) => {
     setOverrides((o) => {
       const next = { ...o, [layer]: { ...(o[layer] ?? {}) } }
@@ -201,7 +276,10 @@ export default function App() {
             entrances={data.entrances}
             doorStatus={data.doorStatus}
             population={population}
-            peopleRadius={previewRadius ?? undefined}
+            radii={radii}
+            selected={selected}
+            overlaps={overlaps}
+            onPick={pick}
             overlay={overlay}
             opacity={opacity}
             hover={hover}
@@ -225,22 +303,33 @@ export default function App() {
               ))}
             </select>
           </label>
-          <ShoulderWidth radius={radius} onRadius={changeRadius} onPreview={setPreviewRadius} />
           {plan?.issues.filter((i) => i.severity !== 'info').map((i) => <div key={i.message} className={`issue ${i.severity}`}>{i.message}</div>)}
         </Hud>
-        <Hud title="Heatmap layers" aside={busy ? <span className="busy"><i />computing</span> : shown.length > 1 ? `${shown.length} averaged` : null} className="layers">
-          {meta && data ? (
-            <LayerPanel
-              layers={meta.layers}
-              params={data.layerParams}
-              overrides={overrides}
-              stats={data.stats}
-              shown={shown}
-              onSelect={select}
-              onFilter={toggleFilter}
-              onParam={setParam}
-            />
-          ) : <p className="muted hint mono">waiting for field…</p>}
+        <Hud title="Layers" aside={busy ? <span className="busy"><i />computing</span> : null} className="layers">
+          <div className="panel-section">
+            <div className="section-head"><span className="eyebrow">heatmap</span>{shown.length > 1 && <span className="mono readout">{shown.length} averaged</span>}</div>
+            {meta && data ? (
+              <LayerPanel
+                layers={meta.layers}
+                params={data.layerParams}
+                overrides={overrides}
+                stats={data.stats}
+                shown={shown}
+                onSelect={select}
+                onFilter={toggleFilter}
+                onParam={setParam}
+              />
+            ) : <p className="muted hint mono">waiting for field…</p>}
+          </div>
+          <div className="panel-section">
+            <div className="section-head">
+              <span className="eyebrow">entourage</span>
+              {population && <span className="mono readout">{selected.size ? `${selected.size} of ` : ''}{population.placements.length}</span>}
+            </div>
+            {population
+              ? <EntourageList population={population} types={types} radii={radii} selected={selected} onRow={pickRow} />
+              : <p className="muted hint mono">Populate to place people</p>}
+          </div>
         </Hud>
       </div>
 
@@ -265,9 +354,14 @@ export default function App() {
         <Hud title="Cell inspector" aside={hover ? `${hover.ix}, ${hover.iy}` : '—'} className="inspect">
           <Inspector cell={hover} layers={meta?.layers ?? []} data={data} shown={shown} roomName={roomName} />
         </Hud>
-        {population && (
+        {data && (
           <Hud title="Population" aside={roll ? `roll ${roll.step}/${roll.of}` : null} className="population-card">
-            <PopulationStats population={population} layerLabel={label} />
+            {sel.length > 0 && <div className="editing mono">editing {sel.length} selected · click empty floor to edit everyone</div>}
+            <UserType value={typeValue} selected={sel.length} onChange={chooseType} />
+            <ShoulderWidth radius={widthValue} onRadius={chooseWidth} onPreview={sel.length ? setSelPreview : setPreviewRadius} />
+            {population
+              ? <PopulationStats population={population} layerLabel={label} types={types} overlaps={overlaps.size} />
+              : <p className="muted hint mono">Populate to place people</p>}
           </Hud>
         )}
       </div>

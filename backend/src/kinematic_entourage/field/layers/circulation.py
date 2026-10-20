@@ -22,7 +22,10 @@ figures, whose centres Populate only places where the body fits. It enters routi
 door too narrow for the body is closed, and floor no body can reach (rooms behind such doors)
 is left out. `centering` keeps routes in corridor centres; `room_centering` bows routes through a
 room toward its middle, as people cross a room through its open centre rather than along its walls
-(ADR 0031).
+(ADR 0031). Lanes are `spread` wide where the floor is tight (doors, halls, along walls) and widen
+with the room around them, by `room_spread` of the distance to the nearest wall, so a route through
+a big room balloons into it and the trips gathering from all over a room fan out; the 3'-0" gate
+widens with the lane, so a wide lane is as bright as a narrow one carrying as many trips (ADR 0032).
 """
 
 from __future__ import annotations
@@ -46,6 +49,11 @@ BODY_REACH = np.sqrt(2)
 # 8 neighbours (dy, dx), counter-clockwise in 45 degree steps
 _OFF = np.array([(0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1), (-1, 0), (-1, 1)])
 _LEN = np.hypot(_OFF[:, 0], _OFF[:, 1])
+# the value reaches 1 - WHITE_GAP at `saturation`: 1 - exp(-SOFT x share / saturation)
+WHITE_GAP = 0.05
+SOFT = -np.log(WHITE_GAP)
+# ratio between the lane widths blurred and interpolated between (display scale, not a tunable)
+LANE_STEP = 1.5
 
 
 @dataclass(frozen=True)
@@ -55,8 +63,9 @@ class Params:
     centering: float = param(2.0, "Extra walking cost near walls (higher = routes keep to corridor centres)", "", 0.0, 10.0, 0.25)
     centering_range: float = param(0.5, "Gap beyond the body radius at which the extra cost vanishes", "m", 0.05, 2.0, 0.05)
     room_centering: float = param(3.0, "Extra walking cost toward a room's edges, relative to how deep its deepest spot lies (higher = routes through a room bow further toward its middle, ADR 0031)", "", 0.0, 10.0, 0.25)
-    spread: float = param(0.35, "Gaussian width of walking lanes (people do not walk one exact line)", "m", 0.0, 1.5, 0.05)
-    saturation: float = param(0.3, "Share of all trips crossing a 3'-0\" gate at which the value reaches 1", "", 0.05, 1.0, 0.05)
+    spread: float = param(0.35, "Gaussian width of walking lanes where the floor is tight: doors, halls, along walls (people do not walk one exact line)", "m", 0.0, 1.5, 0.05)
+    room_spread: float = param(0.4, "Lane width per metre of floor to the nearest wall, where wider than spread: lanes balloon into big rooms and fan out where a room's trips gather (ADR 0032)", "", 0.0, 1.0, 0.05)
+    saturation: float = param(0.3, "Share of all trips crossing a 3'-0\" gate at which the value reaches 0.95 (approached gradually, ADR 0033)", "", 0.05, 1.0, 0.05)
     base: float = param(0.0, "Value of floor no trip crosses: the trip share maps onto base-1 (0 = quiet floor is black; reasons are averaged, so it vetoes nothing, ADR 0021, 0023)", "", 0.0, 1.0, 0.05)
 
 
@@ -114,6 +123,41 @@ def entrance_cells(ctx, passable: np.ndarray) -> np.ndarray:
         face = depth >= depth.max() - g.res
         out[iy[face], ix[face]] = True
     return out
+
+
+def soft_white(share: np.ndarray, saturation: float) -> np.ndarray:
+    """Share of trips -> 0-1, rising steeply from 0 and approaching white gradually: 1 - WHITE_GAP at
+    `saturation` (ADR 0033). A linear ramp clipped there flattened every busy hall to one white
+    plateau, ending in a hard edge where a lane branches off it into a room."""
+    return 1.0 - np.exp(-SOFT * np.maximum(share, 0.0) / max(saturation, 1e-9))
+
+
+def lanes(ctx, total: np.ndarray, passable: np.ndarray, p: Params) -> np.ndarray:
+    """Spread routes into lanes: each cell's traffic spreads as a gaussian of width
+    max(spread, room_spread x its distance to the nearest wall), so lanes stay narrow at doors and
+    along walls and widen in open floor. Widths vary by source cell: its traffic is split between
+    blurs at LANE_STEP-spaced widths, each normalised by the floor under its kernel (as one fixed
+    `spread` blur was), so walls do not dim the lanes beside them; a kernel no wider than half the
+    distance to the wall barely reaches it, so wide lanes do not bleed into the next room. Traffic in
+    a wider lane is counted over a gate widened in proportion (the 3'-0" GATE where lanes are
+    narrowest), so a lane ballooning into a room keeps its brightness instead of fading (ADR 0032)."""
+    g = ctx.grid
+    if p.spread <= 0 and p.room_spread <= 0:
+        return total
+    width = np.maximum(p.spread, p.room_spread * ctx.edt_free) / g.res  # in cells
+    floor = passable.astype(float)
+    lo = max(float(width[passable].min()), 0.5) if passable.any() else 0.5
+    hi = max(float(width[passable].max()), lo) if passable.any() else lo
+    levels = lo * LANE_STEP ** np.arange(int(np.ceil(np.log(hi / lo) / np.log(LANE_STEP) - 1e-9)) + 1)
+    k = np.clip(np.log(np.maximum(width, lo) / lo) / np.log(LANE_STEP), 0, len(levels) - 1)  # fractional level
+    out = np.zeros(g.shape)
+    for i, sigma in enumerate(levels):
+        share = np.clip(1 - np.abs(k - i), 0, 1)  # linear split between the two nearest levels
+        mass = total * share * passable
+        if mass.any():
+            # the gate widens with the lane: a lane spread wider over open floor keeps its brightness
+            out += (sigma / levels[0]) * ndimage.gaussian_filter(mass, sigma) / np.maximum(ndimage.gaussian_filter(floor, sigma), 1e-9)
+    return out * passable
 
 
 def room_depth(ctx, passable: np.ndarray) -> np.ndarray:
@@ -248,20 +292,17 @@ def compute(ctx, radius: float, activity: str, p: Params) -> np.ndarray:
         c = travel_cost(passable, speed, ent, g.res)
         total += p.entrance_weight * accumulate(c, downhill(c, g.res), np.where(ent, 0.0, weight))
 
-    if p.spread > 0:
-        # normalised by the passable floor under the kernel, so walls do not dim the lanes beside them
-        sigma = p.spread / g.res
-        total = np.where(passable, ndimage.gaussian_filter(total, sigma)
-                         / np.maximum(ndimage.gaussian_filter(passable.astype(float), sigma), 1e-9), 0.0)
+    total = lanes(ctx, total, passable, p)
     share = total * (GATE / g.res) / trips
-    return lift(ramp(share, 0.0, p.saturation), p.base, passable)
+    return lift(soft_white(share, p.saturation), p.base, passable)
 
 
 LAYER = LayerDef(
     name="circulation",
     label="Circulation flow",
     summary="Where movement concentrates: the share of all room-to-room trips (the outside counts as four rooms) passing each "
-    "spot on the shortest route. White = at least 30% of trips (saturation) through a 3'-0\" width.",
+    "spot on the shortest route. Near white = 30% of trips (saturation) through a 3'-0\" width, "
+    "wider where lanes balloon into open rooms.",
     rationale="Measures routes only, not what a figure there is doing. Every room pair counts as one trip, so no room "
     "use is guessed: halls carry through-traffic, dead-end rooms fade with depth (ADR 0006).",
     params=Params,

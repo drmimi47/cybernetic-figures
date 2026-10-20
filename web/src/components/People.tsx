@@ -1,52 +1,90 @@
 import { memo, useState } from 'react'
 import type { Population } from '../api'
 import { feetInches } from '../units'
+import { typeLabel, UNSPECIFIED, USER_TYPES, type UserTypeId } from '../userTypes'
 
 // backend seeds/populate.py TOLERANCE (ADR 0016, 0021)
 const TOLERANCE = 1
 
-// A person is a chevron (arrowhead) in map units: its back corners span the shoulder width
-// (2 x body radius), the tip points the way they face, and a notch cut into the back makes the
-// direction read at a glance. A thin dark stroke and a white halo keep it readable on black and
-// white heatmap alike (colours in index.css).
-const DEPTH = 1.5 // tip to back corners, in body radii (corners 0.5 behind the centre, tip 1 ahead)
-const NOTCH = 0.5 // how far the back notch cuts in, in body radii (reaches the body centre)
-const SWATCH = 12 // px, legend chevron width
-
-/** Chevron path for a body at (x, y) facing `heading` (radians CCW from +x), y flipped like the plan. */
-function chevronPath(x: number, y: number, r: number, heading: number): string {
-  const [fx, fy] = [Math.cos(heading), -Math.sin(heading)] // forward, in SVG coordinates
-  const [sx, sy] = [-fy, fx] // sideways
-  const back = (DEPTH - 1) * r
-  const [bx, by] = [x - fx * back, y - fy * back]
-  const [nx, ny] = [bx + fx * NOTCH * r, by + fy * NOTCH * r]
-  return `M${x + fx * r} ${y + fy * r}L${bx + sx * r} ${by + sy * r}L${nx} ${ny}L${bx - sx * r} ${by - sy * r}Z`
+/** User type picker for the selected people, or (none selected) the whole arrangement and the next
+ *  Populate. Unspecified = no type: the size is the shoulder width alone (ADR 0037). */
+export function UserType({ value, selected, onChange }: {
+  /** The type shown: one type, null (Unspecified), or 'mixed' (the selected people differ). */
+  value: UserTypeId | null | 'mixed'
+  /** How many people are selected (0: the arrangement / next Populate). */
+  selected: number
+  onChange: (id: UserTypeId | null) => void
+}) {
+  return (
+    <label className="field-block" title={selected
+      ? 'User type of the selected people: a type redraws them at its shoulder width where they stand; Unspecified keeps their width'
+      : 'User type of the people placed: a type sets the shoulder width; Unspecified (default) uses the shoulder width below. Select people on the plan or in Layers > Entourage to type them one by one'}>
+      <span className="eyebrow">user type</span>
+      <select value={value ?? ''} onChange={(e) => onChange((e.target.value || null) as UserTypeId | null)}>
+        <option value="">{UNSPECIFIED}</option>
+        {USER_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label} ({t.shoulder}")</option>)}
+        {value === 'mixed' && <option value="mixed">Mixed</option>}
+      </select>
+    </label>
+  )
 }
 
-/** Heading for a placement the layer gives no direction to: random but fixed per spot (hash of its
- *  position), so a chevron does not spin on re-render or zoom. */
-function randomHeading(x: number, y: number): number {
-  let h = Math.imul(Math.round(x * 1e4) | 0, 0x9e3779b1) ^ Math.imul(Math.round(y * 1e4) | 0, 0x85ebca77)
-  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d)
-  h ^= h >>> 12
-  return ((h >>> 0) / 2 ** 32) * 2 * Math.PI
+/** Layers > Entourage: one row per placed person (its user type, shoulder width and layer value).
+ *  Click selects a person, Ctrl / Cmd-click toggles one, Shift-click selects a range; the selection is
+ *  the plan's (ADR 0036, 0037). */
+export function EntourageList({ population, types, radii, selected, onRow }: {
+  population: Population
+  types: (UserTypeId | null)[]
+  radii: number[]
+  selected: ReadonlySet<number>
+  onRow: (i: number, how: 'one' | 'toggle' | 'range') => void
+}) {
+  if (!population.placements.length) return <p className="muted hint mono">nobody placed</p>
+  return (
+    <div className="entourage-list" role="listbox" aria-multiselectable>
+      {population.placements.map((p, i) => (
+        <button
+          key={i} role="option" aria-selected={selected.has(i)} className={`entourage-row${selected.has(i) ? ' selected' : ''}`}
+          onClick={(e) => onRow(i, e.shiftKey ? 'range' : e.ctrlKey || e.metaKey ? 'toggle' : 'one')}
+          title="Click to select · Ctrl / Cmd-click to add or remove · Shift-click for a range"
+        >
+          <span className="mono idx">{String(i + 1).padStart(2, '0')}</span>
+          <span className="who">{typeLabel(types[i])}</span>
+          <span className="mono">{feetInches(2 * radii[i])}</span>
+          <span className="mono muted">{p.value.toFixed(2)}</span>
+        </button>
+      ))}
+    </div>
+  )
 }
 
-/** Placed bodies as shoulder-wide chevrons pointing where they face (SVG, y flipped), drawn at
- *  `radius` if given (the shoulder width being dragged), else the radius they were placed with. Facing comes
- *  from the layer where it has one (View out); elsewhere it is random. */
-function PeopleLayerImpl({ population, radius }: { population: Population; radius?: number }) {
-  const r = radius ?? population.body_radius
+// A person is a dot of one size on screen at every zoom (DOT px radius), in the accent blue with a
+// white halo (colours in index.css); their body size is in Layers > Entourage and the Population card
+// (ADR 0038).
+const DOT = 5 // px, dot radius on screen
+const SWATCH = 12 // px, legend dot diameter
+
+/** Placed people as dots of one screen size (SVG, y flipped; `pxPerM` converts the size into plan
+ *  units at the current zoom). Selected people are ringed, people whose body (its radius in `radii`)
+ *  overlaps another's are marked. `data-person` is the placement index, for picking. */
+function PeopleLayerImpl({ population, radii, selected, overlaps, pxPerM }: {
+  population: Population
+  radii: number[]
+  selected: ReadonlySet<number>
+  overlaps: ReadonlySet<number>
+  pxPerM: number
+}) {
+  const r = DOT / Math.max(pxPerM, 1e-9)
   return (
     <g className="people">
       {population.placements.map((p, i) => {
         const random = p.heading == null
-        const d = chevronPath(p.x, -p.y, r, random ? randomHeading(p.x, p.y) : p.heading!)
+        const cls = `person${selected.has(i) ? ' selected' : ''}${overlaps.has(i) ? ' overlap' : ''}`
         return (
-          <g key={i} className={`person${random ? ' random' : ''}`}>
-            <path d={d} className="marker-halo" vectorEffect="non-scaling-stroke" />
-            <path d={d} className="marker" vectorEffect="non-scaling-stroke" />
-            <title>{`value ${p.value.toFixed(2)}, ` + (random ? 'facing random (the layer gives no direction here)'
+          <g key={i} className={cls} data-person={i}>
+            <circle cx={p.x} cy={-p.y} r={r} className="marker-halo" vectorEffect="non-scaling-stroke" />
+            <circle cx={p.x} cy={-p.y} r={r} className="marker" vectorEffect="non-scaling-stroke" />
+            <title>{`shoulder width ${feetInches(2 * radii[i])}, value ${p.value.toFixed(2)}, ` + (random ? 'facing random (the layer gives no direction here)'
               : `facing ${Math.round((p.heading! * 180) / Math.PI)}° (confidence ${(p.facing_confidence ?? 0).toFixed(2)})`)}</title>
           </g>
         )
@@ -107,14 +145,23 @@ function DiceIcon() {
 }
 
 /** Population card body (right HUD stack): what the last Populate placed. Rigs come later. */
-export function PopulationStats({ population, layerLabel }: { population: Population; layerLabel: (id: string) => string }) {
+export function PopulationStats({ population, layerLabel, types, overlaps }: {
+  population: Population
+  layerLabel: (id: string) => string
+  /** User type per placement (null: Unspecified). */
+  types: (UserTypeId | null)[]
+  /** People whose body overlaps another's after re-typing. */
+  overlaps: number
+}) {
   const placed = population.placements.length
+  const mix = USER_TYPES.map((t) => [t.label, types.filter((x) => x === t.id).length] as const).filter(([, k]) => k > 0)
+  const unspecified = types.filter((x) => x === null).length
   const mean = placed ? population.placements.reduce((a, p) => a + p.value, 0) / placed : NaN
   return (
     <div className="population">
       <div className="population-count">
         <svg className="swatch" width={SWATCH + 4} height={SWATCH + 4} viewBox={`${-(SWATCH + 4) / 2} ${-(SWATCH + 4) / 2} ${SWATCH + 4} ${SWATCH + 4}`}>
-          <path d={chevronPath(0, SWATCH / 8, SWATCH / 2, Math.PI / 2)} className="marker" />
+          <circle r={SWATCH / 2} className="marker" />
         </svg>
         <span className="mono big">{placed}</span>
         <span className="muted">{placed === 1 ? 'person' : 'people'} placed{placed < population.requested ? ` of ${population.requested}` : ''}</span>
@@ -122,8 +169,10 @@ export function PopulationStats({ population, layerLabel }: { population: Popula
       <div className="kv" title="Shown layers averaged (ADR 0026)"><span>layers</span><span>{[population.layer, ...(population.blend ?? [])].map(layerLabel).join(', ')}</span></div>
       <div className="kv"><span>mean value</span><span className="mono">{Number.isFinite(mean) ? mean.toFixed(2) : '–'}</span></div>
       <div className="kv"><span>tolerance</span><span className="mono">{population.tolerance}</span></div>
-      <div className="kv"><span>shoulder width</span><span className="mono">{feetInches(2 * population.body_radius)}</span></div>
+      <div className="kv"><span>user types</span><span>{[...mix.map(([l, k]) => `${l} ${k}`), ...(unspecified ? [`${UNSPECIFIED} ${unspecified}`] : [])].join(' · ') || '–'}</span></div>
+      <div className="kv" title="Shoulder width the arrangement was spaced for"><span>placed at</span><span className="mono">{feetInches(2 * population.body_radius)}</span></div>
       <div className="kv"><span>rig</span><span className="muted">–</span></div>
+      {overlaps > 0 && <div className="populate-warn">{overlaps} {overlaps === 1 ? 'person overlaps' : 'people overlap'} a neighbour at the assigned size (marked red); Populate again to respace</div>}
       {population.warnings.map((w) => <div key={w} className="populate-warn">{w}</div>)}
     </div>
   )

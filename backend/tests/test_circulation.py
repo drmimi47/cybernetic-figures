@@ -9,7 +9,7 @@ from shapely.geometry import box, shape
 from kinematic_entourage.cli import load_plan
 from kinematic_entourage.field.compose import ADULT_BODY_RADIUS, FieldEngine
 from kinematic_entourage.field.layers import load_layer_params
-from kinematic_entourage.field.layers.circulation import downhill, trip_rooms
+from kinematic_entourage.field.layers.circulation import SOFT, downhill, soft_white, trip_rooms
 from kinematic_entourage.model import Level, Opening, PlanModel, SourceInfo, Space, Wall, to_geojson
 from kinematic_entourage.server import without_furniture
 
@@ -17,9 +17,10 @@ from .conftest import swiss_files
 
 
 def _share(eng: FieldEngine, radius: float = ADULT_BODY_RADIUS, **override) -> np.ndarray:
-    """Raw share of trips through a 3'-0" gate (saturation 1 = no clipping below 100%, base 0 = no lift, ADR 0021)."""
+    """Raw share of trips through a 3'-0" gate: the soft white point inverted (ADR 0033), at base 0 (no lift, ADR 0021)."""
     params = load_layer_params(overrides={"circulation": {"saturation": 1.0, "base": 0.0, **override}})["circulation"]
-    return eng.layer("circulation", radius, "", params)
+    v = eng.layer("circulation", radius, "", params).astype(float)
+    return -np.log1p(-np.minimum(v, 1 - 1e-7)) / SOFT
 
 
 def _ring() -> PlanModel:
@@ -80,6 +81,20 @@ def test_routes_through_a_room_bow_toward_its_middle():
     assert (bowed * ys).sum() / bowed.sum() > (flat * ys).sum() / flat.sum() + 0.15
 
 
+def test_lanes_balloon_into_a_room_without_fading():
+    """In the big room crossed between two doors: with room_spread the traffic covers more of the
+    room's open floor (1 m or more from its walls), at no loss of brightness there (the gate widens
+    with the lane, ADR 0032)."""
+    def big_room(k):
+        eng = FieldEngine(_side_doors(), res=0.05)
+        v = _share(eng, room_spread=k)
+        return v[eng.grid.rasterize(box(0, 1.7, 5, 6.7)) & (eng.ctx.edt_free >= 1.0)]
+
+    narrow, wide = big_room(0.0), big_room(load_layer_params()["circulation"].room_spread)
+    assert (wide >= 0.1).sum() > 1.3 * (narrow >= 0.1).sum(), ((wide >= 0.1).sum(), (narrow >= 0.1).sum())
+    assert wide.max() >= 0.9 * narrow.max()
+
+
 def test_routes_run_to_the_walls():
     """The hall's left side (x 0-1.2): values run continuously from the lane to the wall, with no seam
     where the body-fit floor (one body radius off the wall) ends (ADR 0020)."""
@@ -137,9 +152,23 @@ def test_share_does_not_depend_on_grid_resolution(synth_plans):
 def test_saturation_sets_the_white_point(synth_plans):
     eng = _bare(synth_plans, "apartment")
     raw = _share(eng)
-    clipped = eng.layer("circulation", ADULT_BODY_RADIUS, "",
-                        load_layer_params(overrides={"circulation": {"saturation": 0.2, "base": 0.0}})["circulation"])
-    np.testing.assert_allclose(clipped, np.clip(raw / 0.2, 0, 1), atol=1e-5)
+    soft = eng.layer("circulation", ADULT_BODY_RADIUS, "",
+                     load_layer_params(overrides={"circulation": {"saturation": 0.2, "base": 0.0}})["circulation"])
+    np.testing.assert_allclose(soft, soft_white(raw, 0.2), atol=1e-4)
+    assert np.isclose(soft_white(np.array(0.2), 0.2), 0.95) and soft_white(np.array(0.0), 0.2) == 0
+
+
+def test_rooms_off_a_busy_hall_are_not_cut_off_at_their_doors():
+    """ADR 0033, swiss_3eee32c3ec: the hall carries far more than the white point, each side room's door
+    only that room's trips. Under the linear clip the doors read 0.32-0.63 below a flat white hall (a
+    step at every jamb); with the soft white point they read light."""
+    from .conftest import SWISS_DIR
+
+    eng = FieldEngine(without_furniture(load_plan(SWISS_DIR / "swiss_3eee32c3ec.json"))[0], res=0.0508)
+    v = eng.layer("circulation", ADULT_BODY_RADIUS, "", load_layer_params()["circulation"])
+    for d in eng.ctx.doors:
+        if d.id in ("door-4", "door-6", "door-13", "door-14", "door-17"):  # the side rooms' doors on the hall
+            assert v[eng.grid.rasterize(shape(d.geometry))].mean() >= 0.55, d.id
 
 
 def test_outside_weight_zero_removes_entrance_traffic(synth_plans):

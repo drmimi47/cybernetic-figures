@@ -167,7 +167,7 @@ def test_populate_returns_headings_from_facing_layers(eng):
     seen = [p for p in populate(eng, "outlook", 6, R, seed=3).placements if p.value > 0]  # no view: no heading
     assert seen and all(p.heading is not None and 0 < p.facing_confidence <= 1 for p in seen)
     assert all(-math.pi <= p.heading <= math.pi for p in seen)
-    assert all(p.heading is None for p in populate(eng, "clearance", 4, R, seed=3).placements)
+    assert all(p.heading is None for p in populate(eng, "turning", 4, R, seed=3).placements)
 
 
 @pytest.mark.parametrize("path", swiss_files()[::10])

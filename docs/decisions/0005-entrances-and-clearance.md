@@ -1,6 +1,6 @@
 # 0005 Entrances, open aprons and the clearance layer
 
-Status: accepted (2026-10-18). Amends 0002. Clearance margin amended by 0011.
+Status: accepted (2026-10-18). Amends 0002. Clearance margin amended by 0011. The clearance layer is removed by 0034; entrances and aprons stay.
 
 ## Context
 The clearance layer was reviewed in the workbench on furniture-free plans. Three problems:

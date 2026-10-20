@@ -92,7 +92,7 @@ def test_black_floor_is_unlikely_but_possible():
 
 def test_a_layer_at_zero_everywhere_still_populates(engine, monkeypatch):
     monkeypatch.setattr(engine, "layer", lambda *a, **k: np.zeros(engine.grid.shape, np.float32))
-    res = populate(engine, "clearance", 10, R, seed=0)
+    res = populate(engine, "turning", 10, R, seed=0)
     fits = engine.ctx.floor_mask(R)
     assert len(res.placements) == 10 and all(fits[engine.grid.index(p.x, p.y)] and p.value == 0 for p in res.placements)
 
@@ -115,7 +115,7 @@ def test_tolerance_keeps_people_on_brighter_circulation(engine):
 
 # --- spatial validity ----------------------------------------------------------
 def test_placements_are_on_reachable_floor_and_never_on_walls(engine):
-    res = populate(engine, "clearance", 30, R, seed=4)
+    res = populate(engine, "turning", 30, R, seed=4)
     floor = engine.ctx.floor_mask(R)
     assert len(res.placements) == 30
     for p in res.placements:
@@ -135,8 +135,8 @@ def test_no_duplicate_cells_with_zero_radius():
 
 
 def test_placement_field_is_the_layer_on_the_body_floor(engine):
-    w, warnings = placement_field(engine, "clearance", R, load_layer_params()["clearance"])
-    layer = engine.layer("clearance", R, "", load_layer_params()["clearance"])
+    w, warnings = placement_field(engine, "turning", R, load_layer_params()["turning"])
+    layer = engine.layer("turning", R, "", load_layer_params()["turning"])
     floor = engine.ctx.floor_mask(R)
     assert not warnings
     assert np.array_equal(w[floor], layer[floor].astype(np.float64)) and (w[~floor] == 0).all()
@@ -159,7 +159,7 @@ def test_a_full_room_places_fewer_and_says_so():
                walls=[Wall(id="w", geometry=to_geojson(walls))],
                openings=[Opening(id="d", kind="door", geometry=to_geojson(box(0.6, -0.2, 1.5, 0)), width=0.9)])
     eng = FieldEngine(PlanModel(name="tiny", source=SourceInfo(kind="synthetic"), levels=[lv]), res=0.05)
-    res = populate(eng, "clearance", 40, R, seed=0)
+    res = populate(eng, "turning", 40, R, seed=0)
     assert 0 < len(res.placements) < 40 and any("only" in w and "fit without overlap" in w for w in res.warnings)
 
 
@@ -177,14 +177,14 @@ def test_invalid_values_are_rejected_or_sanitised(engine, monkeypatch):
         place(-_halves(1.0, 1.0), G, 3, 0.0)
     with pytest.raises(ValueError):
         place(_halves(1.0, 1.0), G, -1, 0.0)
-    layer = engine.layer("clearance", R, "", load_layer_params()["clearance"]).copy()
+    layer = engine.layer("turning", R, "", load_layer_params()["turning"]).copy()
     floor_cells = np.argwhere(engine.ctx.floor_mask(R))[:5]
     for iy, ix in floor_cells[:3]:
         layer[iy, ix] = np.nan
     for iy, ix in floor_cells[3:]:
         layer[iy, ix] = -1.0
     monkeypatch.setattr(engine, "layer", lambda *a, **k: layer)
-    w, warnings = placement_field(engine, "clearance", R)
+    w, warnings = placement_field(engine, "turning", R)
     assert np.isfinite(w).all() and (w >= 0).all()
     assert any("non-finite" in m for m in warnings) and any("negative" in m for m in warnings)
 
@@ -196,9 +196,9 @@ def test_unknown_layer_is_an_error(engine):
 
 # --- reproducibility -------------------------------------------------------------
 def test_same_seed_same_placements_other_seed_differs(engine):
-    a = populate(engine, "clearance", 15, R, seed=9).placements
-    assert a == populate(engine, "clearance", 15, R, seed=9).placements
-    assert a != populate(engine, "clearance", 15, R, seed=10).placements
+    a = populate(engine, "turning", 15, R, seed=9).placements
+    assert a == populate(engine, "turning", 15, R, seed=9).placements
+    assert a != populate(engine, "turning", 15, R, seed=10).placements
 
 
 # --- obsolete activity classifications are gone ----------------------------------
@@ -214,9 +214,9 @@ def test_api_populate():
 
     server.ROOT = ROOT
     client = TestClient(server.app)
-    req = {"plan_id": "synthetic/apartment", "layer": "clearance", "count": 8, "seed": 1}
+    req = {"plan_id": "synthetic/apartment", "layer": "turning", "count": 8, "seed": 1}
     r = client.post("/api/populate", json=req).json()
-    assert len(r["placements"]) == 8 and r["requested"] == 8 and r["layer"] == "clearance"
+    assert len(r["placements"]) == 8 and r["requested"] == 8 and r["layer"] == "turning"
     assert set(r["placements"][0]) == {"x", "y", "value"}
     assert "activity" not in str(r) and "mix" not in r
     assert client.post("/api/populate", json=req).json()["placements"] == r["placements"]
@@ -228,17 +228,17 @@ def test_api_populate():
 
 # --- several layers multiplied (the workbench's multiply view, ADR 0018) ---------------------------
 def test_blended_placement_field_is_the_mean_on_the_body_floor(engine):
-    a, _ = placement_field(engine, "clearance", R)
+    a, _ = placement_field(engine, "turning", R)
     b, _ = placement_field(engine, "circulation", R)
-    ab, _ = placement_field(engine, "clearance", R, blend=["circulation", "clearance"])  # repeats ignored
+    ab, _ = placement_field(engine, "turning", R, blend=["circulation", "turning"])  # repeats ignored
     assert np.allclose(ab, (a + b) / 2)  # floor mask is 0/1, so (a·m + b·m) / 2 = mean(a, b)·m
     with pytest.raises(ValueError):
-        placement_field(engine, "clearance", R, blend=["no_such_layer"])
+        placement_field(engine, "turning", R, blend=["no_such_layer"])
 
 
 def test_blended_populate_reports_the_blended_value_and_keeps_the_first_layers_heading(engine):
-    v, _ = placement_field(engine, "outlook", R, blend=["clearance"])
-    pts = populate(engine, "outlook", 10, R, seed=3, blend=["clearance"]).placements
+    v, _ = placement_field(engine, "outlook", R, blend=["turning"])
+    pts = populate(engine, "outlook", 10, R, seed=3, blend=["turning"]).placements
     assert pts
     for p in pts:
         assert p.value == pytest.approx(v[engine.grid.index(p.x, p.y)])
@@ -252,11 +252,11 @@ def test_api_populate_blend():
 
     server.ROOT = ROOT
     client = TestClient(server.app)
-    req = {"plan_id": "synthetic/apartment", "layer": "clearance", "count": 8, "seed": 1}
+    req = {"plan_id": "synthetic/apartment", "layer": "turning", "count": 8, "seed": 1}
     one = client.post("/api/populate", json=req).json()
     assert one["blend"] == []
-    r = client.post("/api/populate", json={**req, "blend": ["circulation", "clearance", "circulation"]}).json()
-    assert r["layer"] == "clearance" and r["blend"] == ["circulation"]
+    r = client.post("/api/populate", json={**req, "blend": ["circulation", "turning", "circulation"]}).json()
+    assert r["layer"] == "turning" and r["blend"] == ["circulation"]
     assert r["placements"] != one["placements"]
     assert client.post("/api/populate", json={**req, "blend": ["nope"]}).status_code == 422
 
@@ -290,7 +290,7 @@ def test_each_layer_populates_by_its_values(engine, layer):
 def test_blended_populate_samples_the_mean_of_the_shown_layers(engine):
     """With layers blended, Populate samples their plain mean (ADR 0026), not their product."""
     from kinematic_entourage.field.compose import combine
-    names = ("circulation", "outlook", "clearance", "turning")
+    names = ("circulation", "outlook", "turning")
     v, _ = placement_field(engine, "circulation", R, blend=list(names[1:]))
     want = combine({k: engine.layer(k, R, "") for k in names}) * engine.ctx.floor_mask(R)
     np.testing.assert_allclose(want, np.mean([engine.layer(k, R, "") for k in names], 0) * engine.ctx.floor_mask(R), atol=1e-6)

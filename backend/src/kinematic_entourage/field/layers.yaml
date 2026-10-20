@@ -3,23 +3,15 @@
 # The web workbench and `ke field --layer-params FILE` can override them further.
 # Profile *weights* (how layers are mixed per activity) live in profiles.yaml.
 
-clearance:
-  saturation: 0.6          # m (2'-0") gap from the body's edge to the nearest wall at which clearance = 1
-  door_saturation: 0.15    # m (6") the same gap in a doorway: a 32" clear door is white at its centre
-  door_reach: 0.6          # m (2'-0") from a door gap, the margin widens back to saturation
-  relative: 0.5            # fraction of the best gap reachable nearby that reads fully clear (target T)
-  sharpness: 1.5           # ramp width = saturation * (target/saturation)**sharpness: small spaces turn white faster (ADR 0012)
-  context: 1.5             # m (4'-11") walking distance for the best reachable gap (0 = absolute only)
-  tight_gap: 0.3           # m (1'-0") best reachable gap below which a space cannot read fully clear
-
 circulation:
   entrance_weight: 4.0     # outside (via the entrances) counts as this many rooms: entrance reads white (was 1, then 2; ADR 0024, 0028)
   min_room_area: 0.25      # m2 (2.7 ft2) of floor where the body fits, to count as a trip end
   centering: 2.0           # extra cost near walls -> routes keep to corridor centres
   centering_range: 0.5     # m (1'-7 3/4")
   room_centering: 3.0      # extra cost toward a room's edges, relative to its deepest spot: routes bow to the middle (ADR 0031)
-  spread: 0.35             # m (1'-1 3/4"), gaussian width of walking lanes
-  saturation: 0.3          # share of all trips through a 3'-0" gate at which the value = 1 (was 0.5: read too grey)
+  spread: 0.35             # m (1'-1 3/4"), gaussian width of walking lanes where the floor is tight (doors, halls, walls)
+  room_spread: 0.4         # lane width per metre to the nearest wall (where wider than spread): lanes balloon into rooms (ADR 0032)
+  saturation: 0.3          # share of all trips through a 3'-0" gate at which the value = 0.95, approached gradually (ADR 0033; was a linear clip at 1)
   base: 0.0                # value of floor no trip crosses (ADR 0021; 0 since shown layers are averaged, ADR 0023, 0026)
 
 outlook:

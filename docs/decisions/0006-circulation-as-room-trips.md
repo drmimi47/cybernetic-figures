@@ -1,6 +1,6 @@
 # 0006 Circulation as room-to-room trips
 
-Status: accepted (2026-10-18). Amends 0002. Amended by 0021: floor no trip crosses reads `base` grey (0.5), not black. Routes bow through rooms toward their middle since 0031.
+Status: accepted (2026-10-18). Amends 0002. Amended by 0021: floor no trip crosses reads `base` grey (0.5), not black. Routes bow through rooms toward their middle since 0031. Lanes widen with the room around them since 0032. Soft white point since 0033.
 
 ## Context
 The circulation layer traced one least-cost route between every pair of doors and normalised by

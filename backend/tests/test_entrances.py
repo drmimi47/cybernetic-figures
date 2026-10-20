@@ -1,4 +1,4 @@
-"""Entrance detection, the open apron in front of it, and clearance across the doorway."""
+"""Entrance detection, the open apron in front of it, and open floor across the doorway."""
 
 from __future__ import annotations
 
@@ -9,17 +9,12 @@ from shapely.geometry import Point, box, shape
 from kinematic_entourage.cli import load_plan
 from kinematic_entourage.field.compose import ADULT_BODY_RADIUS, FieldEngine
 from kinematic_entourage.field.entrances import find_entrances
-from kinematic_entourage.field.layers import load_layer_params
 from kinematic_entourage.model import Level, Opening, PlanModel, SourceInfo, Space, Wall, to_geojson
 from kinematic_entourage.server import without_furniture
 from kinematic_entourage.synthetic.specs import ALL_SPECS
 from kinematic_entourage.validate import walkable_region
 
 from .conftest import swiss_files
-
-
-def _clearance(eng: FieldEngine, radius: float = ADULT_BODY_RADIUS) -> np.ndarray:
-    return eng.layer("clearance", radius, "", load_layer_params()["clearance"])
 
 
 def _room(hall_outside: bool = False) -> Level:
@@ -78,42 +73,28 @@ def test_level_without_a_one_sided_door_still_gets_an_inferred_entrance():
     assert [e.door.id for e in entrances] == ["d"] and entrances[0].inferred and warnings
 
 
-def test_clearance_stays_open_across_the_entrance():
-    """The undrawn ground beyond the door is open: the doorway is limited by its jambs only."""
+def test_floor_stays_open_across_the_entrance():
+    """The undrawn ground beyond the door is open: distances in the doorway are limited by its jambs only."""
     plan = PlanModel(name="room", source=SourceInfo(kind="synthetic"), levels=[_room()])
     eng = FieldEngine(plan, res=0.05)
-    cl, g = _clearance(eng), eng.grid
-    r, sat = ADULT_BODY_RADIUS, load_layer_params()["clearance"].saturation
+    edt, g = eng.ctx.edt_free, eng.grid
     assert eng.ctx.apron_r.any()
     # door centre, outer half of the gap: the nearest obstacles are the jambs 0.45 m away
-    expected = (0.45 - g.res - r) / sat
-    assert cl[g.index(1.95, -0.15)] >= expected - 1e-3 > 0
-    # in front of the door the doorway reads as open: brighter than the mirrored spot by the solid north wall
-    assert cl[g.index(1.95, 0.6)] > cl[g.index(1.95, 2.4)] + 0.1
+    assert edt[g.index(1.95, -0.15)] >= 0.45 - g.res - 1e-3
+    # in front of the door the doorway reads as open: more room than the mirrored spot by the solid north wall
+    assert edt[g.index(1.95, 0.6)] > edt[g.index(1.95, 2.4)] + 0.05
     # the entrance is reachable: the floor mask starts in the doorway
-    assert eng.ctx.floor_mask(r)[g.index(1.95, -0.1)]
+    assert eng.ctx.floor_mask(ADULT_BODY_RADIUS)[g.index(1.95, -0.1)]
 
 
-
-def test_doorway_has_a_smaller_margin_than_walls():
-    """Interior 0.9 m door between room and hall: white along its centre line, though the same
-    distance from a plain wall is grey; touching a jamb is still black."""
-    plan = PlanModel(name="room", source=SourceInfo(kind="synthetic"), levels=[_room(hall_outside=True)])
-    eng = FieldEngine(plan, res=0.05)
-    cl, g = _clearance(eng), eng.grid
-    assert cl[g.index(1.95, -0.1)] >= 0.99  # door centre, 0.45 m from each jamb
-    assert cl[g.index(0.9, 0.45)] < 0.5  # 0.45 m from the south wall, away from the door
-    assert cl[g.index(1.55, -0.1)] == 0  # the body would overlap the jamb
-
-
-def test_entrance_gap_is_open_on_every_swiss_plan():
+def test_a_body_fits_the_entrance_gap_on_every_swiss_plan():
     for f in swiss_files():
         plan, _ = without_furniture(load_plan(f))
         eng = FieldEngine(plan, res=0.05)
-        cl = _clearance(eng)
+        fits = eng.ctx.local_floor_mask(ADULT_BODY_RADIUS)
         for e in eng.ctx.entrances:
             gap = eng.grid.rasterize(shape(e.door.geometry)) & eng.ctx.free
-            assert cl[gap].max() > 0, (f.stem, e.door.id)
+            assert (fits & gap).any(), (f.stem, e.door.id)
 
 
 def test_hairline_gaps_between_spaces_are_closed():

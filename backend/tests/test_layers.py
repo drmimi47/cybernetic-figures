@@ -42,7 +42,6 @@ def test_unknown_param_is_rejected():
 @pytest.mark.parametrize(
     "layer, override",
     [
-        ("clearance", {"saturation": 1.5}),
         ("circulation", {"spread": 0.1}),
         ("outlook", {"angle_high": 40.0}),
         ("outlook", {"angle_minimum": 10.0}),

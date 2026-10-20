@@ -8,12 +8,12 @@ from pathlib import Path
 
 import yaml
 
-from . import circulation, clearance, outlook, turning
+from . import circulation, outlook, turning
 from .base import LayerDef
 
 REGISTRY: dict[str, LayerDef] = {
     m.LAYER.name: m.LAYER
-    for m in (clearance, circulation, outlook, turning)
+    for m in (circulation, outlook, turning)
 }
 
 
