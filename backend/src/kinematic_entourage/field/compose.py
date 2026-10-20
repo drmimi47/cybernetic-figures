@@ -1,17 +1,15 @@
 """Compose layers into one suitability field per profile (profiles.yaml; activity profiles removed, ADR 0015).
 
-    S_a = mask_a * prior_a * max(0, attract_a - penalty_a) * prod_g L_g, rescaled to max 1
-    attract_a = sum_k w_k L_k / sum_k w_k      over layers with w_k > 0 (1 if there are none:
-                                               uniform over the mask)
-    penalty_a = sum_k |w_k| L_k                over layers with w_k < 0
-    L_g                                        gate layers (anchor-bound activities)
+    S = mask * prior * max(0, attract - penalty) * prod_g L_g, rescaled to max 1
+    attract = sum_k w_k L_k / sum_k w_k      over layers with w_k > 0 (1 if there are none:
+                                             uniform over the mask)
+    penalty = sum_k |w_k| L_k                over layers with w_k < 0
+    L_g                                      gate layers: S exists only where they are non-zero
 
-`compose()` is the single implementation of this formula; web/src/compose.ts mirrors it
-(tested against the API in backend/tests/test_api.py).
-
-`combine()` is the same formula with no gates for a selection of layers, as the workbench shows it and
-Populate samples it: their mean weighted by the workbench's influence sliders (ADR 0045), every layer
-alike (the plain mean) by default (ADR 0026).
+`compose()` is the single implementation of this formula. `combine()` is the same formula with no
+gates for a selection of layers, as the workbench shows it and Populate samples it: their mean
+weighted by the workbench's influence sliders (ADR 0045), every layer alike (the plain mean) by
+default (ADR 0026); web/src/colormap.ts mirrors it for display.
 """
 
 from __future__ import annotations
@@ -162,25 +160,25 @@ class FieldEngine:
         self.timings: dict[str, float] = {"context": time.perf_counter() - t0}
         self._cache: dict[tuple, np.ndarray] = {}
 
-    def layer(self, name: str, radius: float, activity: str, params=None) -> np.ndarray:
-        ld = REGISTRY[name]
+    def layer(self, name: str, radius: float, params=None) -> np.ndarray:
+        """The layer's raster for a body of `radius` (`params` default: the engine's)."""
         p = params if params is not None else self.layer_params[name]
-        key = (name, round(radius, 4), activity if ld.uses_activity else None, p)
+        key = (name, round(radius, 4), p)
         if key not in self._cache:
             t0 = time.perf_counter()
-            self._cache[key] = ld.compute(self.ctx, radius, activity, p)
-            self.timings[f"{name}@{radius:.2f}" + (f":{activity}" if ld.uses_activity else "")] = time.perf_counter() - t0
+            self._cache[key] = REGISTRY[name].compute(self.ctx, radius, p)
+            self.timings[f"{name}@{radius:.2f}"] = time.perf_counter() - t0
         return self._cache[key]
 
-    def facing(self, name: str, radius: float, activity: str, params=None) -> np.ndarray | None:
+    def facing(self, name: str, radius: float, params=None) -> np.ndarray | None:
         """The layer's facing field (ny, nx, 2; length = confidence), or None if it has none."""
-        ld = REGISTRY[name]
-        if ld.facing is None:
+        facing = REGISTRY[name].facing
+        if facing is None:
             return None
         p = params if params is not None else self.layer_params[name]
-        key = ("facing", name, round(radius, 4), activity if ld.uses_activity else None, p)
+        key = ("facing", name, round(radius, 4), p)
         if key not in self._cache:
-            self._cache[key] = ld.facing(self.ctx, radius, activity, p)
+            self._cache[key] = facing(self.ctx, radius, p)
         return self._cache[key]
 
     def room_prior(self, profile: Profile) -> np.ndarray:
@@ -203,7 +201,7 @@ class FieldEngine:
         radius = profile.walk_radius
         mask = ctx.placement_mask(profile.placement, radius)
         names = list(REGISTRY) if all_layers else list(dict.fromkeys([*profile.weights, *profile.gate]))
-        layers = {k: self.layer(k, radius, profile.name, params[k]) for k in names}
+        layers = {k: self.layer(k, radius, params[k]) for k in names}
         prior = self.room_prior(profile)
         s, _ = compose(layers, profile.weights, profile.gate, mask, prior)
         if s.max() == 0:

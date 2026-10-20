@@ -25,6 +25,7 @@ from shapely.ops import unary_union
 from kinematic_entourage.cli import load_plan
 from kinematic_entourage.field.compose import DEFAULT_RES, FieldEngine, load_profiles
 
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("plan")
@@ -53,31 +54,32 @@ def main() -> int:
         s = r.suitability
         total = float(s.sum()) or 1.0
         common = r.mask & base.mask
-        corr = float(np.corrcoef(s[common], base.suitability[common])[0, 1]) if common.sum() > 2 and s[common].std() > 0 else None
+        corr = (
+            float(np.corrcoef(s[common], base.suitability[common])[0, 1])
+            if common.sum() > 2 and s[common].std() > 0
+            else None
+        )
         top = (s >= np.quantile(s[r.mask], 0.9)) & r.mask
-        rows.append({
-            "profile": name,
-            "corr_with_circulation": None if corr is None else round(corr, 3),
-            "mass_near_doors": round(float(s[near_doors].sum()) / total, 3),
-            "top10_in_corridor": round(float((top & corridor).sum()) / max(int(top.sum()), 1), 3),
-            "mass_share": {k: round(float(s[m].sum()) / total, 3) for k, m in type_r.items()},
-        })
+        rows.append(
+            {
+                "profile": name,
+                "corr_with_circulation": None if corr is None else round(corr, 3),
+                "mass_near_doors": round(float(s[near_doors].sum()) / total, 3),
+                "top10_in_corridor": round(float((top & corridor).sum()) / max(int(top.sum()), 1), 3),
+                "mass_share": {k: round(float(s[m].sum()) / total, 3) for k, m in type_r.items()},
+            }
+        )
     print(json.dumps({"plan": plan.name, "grid": g.to_dict(), "compute_s": round(elapsed, 3), "rows": rows}, indent=1))
 
     if args.figure:
-        import matplotlib
+        from matplotlib.figure import Figure
 
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
+        from kinematic_entourage.field.render import draw_field, draw_plan, obstacle_fill
 
-        from kinematic_entourage.field.render import _show, draw_plan
-
-        names = list(results)
-        fig, axes = plt.subplots(1, len(names), figsize=(5 * len(names), 4.6), dpi=120)
-        for ax, n in zip(axes, names):
-            r = results[n]
-            _show(ax, r, r.suitability, r.mask)
-            draw_plan(ax, lv, labels=False, obstacle_fill="none" if r.profile.placement == "seat" else "#ffffff")
+        fig = Figure(figsize=(5 * len(results), 4.6), dpi=120)
+        for ax, (n, r) in zip(fig.subplots(1, len(results), squeeze=False)[0], results.items(), strict=True):
+            draw_field(ax, r, r.suitability, r.mask)
+            draw_plan(ax, lv, labels=False, obstacle_fill=obstacle_fill(r))
             ax.set_title(n.replace("_", " "), fontsize=11)
         fig.tight_layout()
         fig.savefig(args.figure)

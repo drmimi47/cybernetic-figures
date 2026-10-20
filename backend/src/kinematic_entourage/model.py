@@ -183,7 +183,7 @@ class PlanModel(BaseModel):
         Path(path).write_text(self.to_json(), encoding="utf-8")
 
     @classmethod
-    def load(cls, path: str | Path) -> "PlanModel":
+    def load(cls, path: str | Path) -> PlanModel:
         return cls.model_validate_json(Path(path).read_text(encoding="utf-8"))
 
     def content_hash(self) -> str:

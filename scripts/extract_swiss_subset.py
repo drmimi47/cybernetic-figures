@@ -68,7 +68,7 @@ def main() -> int:
 
     # stratify by number of habitable rooms (1, 2, 3, 4, 5+)
     strata: dict[int, list] = defaultdict(list)
-    for n_rooms, h, aid in sorted(candidates):
+    for n_rooms, _, aid in sorted(candidates):
         strata[min(n_rooms, 5)].append(aid)
     order = []
     while len(order) < args.n and any(strata.values()):
@@ -84,14 +84,16 @@ def main() -> int:
         path = args.out / f"{plan.name}.json"
         plan.save(path)
         lv = plan.levels[0]
-        index.append({
-            "file": path.name,
-            "apartment_id": aid,
-            "spaces": len(lv.spaces),
-            "doors": sum(o.kind == "door" for o in lv.openings),
-            "features": len(lv.obstacles),
-            "issues": issues,
-        })
+        index.append(
+            {
+                "file": path.name,
+                "apartment_id": aid,
+                "spaces": len(lv.spaces),
+                "doors": sum(o.kind == "door" for o in lv.openings),
+                "features": len(lv.obstacles),
+                "issues": issues,
+            }
+        )
         print(path, issues or "", file=sys.stderr)
     (args.out / "index.json").write_text(json.dumps(index, indent=1))
     print(f"wrote {len(index)} plans to {args.out}", file=sys.stderr)

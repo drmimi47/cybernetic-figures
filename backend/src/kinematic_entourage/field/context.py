@@ -10,14 +10,12 @@ from shapely.ops import unary_union
 
 from ..geometry import centre_line, polygons_of
 from ..model import SEAT_CATEGORIES, Level, Obstacle
-from ..validate import walkable_region
+from ..validate import DOOR_TOUCH, walkable_region
 from .entrances import find_entrances
 from .grid import Grid
 
 # an obstacle belongs to this level's analysis if this share of it lies on walkable floor
 OBSTACLE_OVERLAP = 0.3
-# a door this close to a space touches it (as in validate.py)
-DOOR_TOUCH = 0.05
 # a wall part this close to its bounding rectangle gets a one-cell core when thinner than a cell
 RECTANGULAR = 0.9
 
@@ -47,8 +45,7 @@ class Context:
     edt_free   distance (m) from each free cell to the nearest wall/obstacle/outside, where the
                ground in front of an entrance counts as open (0 off the free cells)
     seat_r     seat furniture footprints (placement surface for seated figures)
-    memo       per-context cache for layers that compute several outputs at once (field/sight.py)
-               or do not depend on the body radius
+    memo       per-context cache (`cached`)
     """
 
     def __init__(self, level: Level, grid: Grid):
@@ -77,20 +74,24 @@ class Context:
         self.seat_r = g.rasterize(unary_union(seats)) if seats else np.zeros(g.shape, bool)
         self.doors = [o for o in level.openings if o.kind == "door"]
         self.windows = [o for o in level.openings if o.kind == "window"]
-        self._see: dict[float, np.ndarray] = {}
-        self._reach: dict[float, np.ndarray] = {}
         self.memo: dict = {}
 
-    # --- sight -----------------------------------------------------------------
+    def cached(self, key, build):
+        """`build()`, computed once per key for this context: for results that do not depend on the body
+        radius, or that one computation yields together (field/sight.py)."""
+        if key not in self.memo:
+            self.memo[key] = build()
+        return self.memo[key]
+
     def see_through(self, tall_height: float) -> np.ndarray:
         """Room floor not covered by obstacles at least `tall_height` high (unknown height = tall)."""
-        key = round(tall_height, 3)
-        if key not in self._see:
-            tall = [p for o, p in self.obstacles if (o.height if o.height is not None else 99.0) >= tall_height]
-            self._see[key] = self.room_floor & ~self.grid.rasterize(unary_union(tall) if tall else Polygon())
-        return self._see[key]
 
-    # --- placement masks -------------------------------------------------------
+        def build():
+            tall = [p for o, p in self.obstacles if (o.height if o.height is not None else 99.0) >= tall_height]
+            return self.room_floor & ~self.grid.rasterize(unary_union(tall) if tall else Polygon())
+
+        return self.cached(("see_through", round(tall_height, 3)), build)
+
     def nearest_cell(self, mask: np.ndarray, x: float, y: float, max_dist: float = 0.8):
         """Nearest True cell of `mask` to world point (x, y) within max_dist, deterministic."""
         g = self.grid
@@ -117,28 +118,24 @@ class Context:
         Reachability is from the entrances when any is passable, else from any door; a level
         without passable doors keeps the local mask (with a warning).
         """
-        key = round(radius, 4)
-        if key in self._reach:
-            return self._reach[key]
-        local = self.local_floor_mask(radius)
-        labels, _ = ndimage.label(local, structure=np.ones((3, 3), bool))
-        ext = [e.door for e in self.entrances]
-        out = local
-        for group in (ext, self.doors):
-            seeds = set()
-            for d in group:
-                c = shape(d.geometry).centroid
-                e = self.nearest_cell(local, c.x, c.y)
-                if e is not None and labels[e]:
-                    seeds.add(int(labels[e]))
-            if seeds:
-                out = np.isin(labels, sorted(seeds))
-                break
-        else:
+
+        def build():
+            local = self.local_floor_mask(radius)
+            labels, _ = ndimage.label(local, structure=np.ones((3, 3), bool))
+            for group in ([e.door for e in self.entrances], self.doors):
+                seeds = set()
+                for d in group:
+                    c = shape(d.geometry).centroid
+                    cell = self.nearest_cell(local, c.x, c.y)
+                    if cell is not None and labels[cell]:
+                        seeds.add(int(labels[cell]))
+                if seeds:
+                    return np.isin(labels, sorted(seeds))
             if self.doors:
                 self.warnings.append(f"no door passable at body radius {radius} m; reachability not enforced")
-        self._reach[key] = out
-        return out
+            return local
+
+        return self.cached(("floor_mask", round(radius, 4)), build)
 
     def door_status(self, radius: float) -> dict[str, str]:
         """Doors no walking route can use, with the reason: 'no room' (the door touches no space,

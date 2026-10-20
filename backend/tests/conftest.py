@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -40,7 +40,7 @@ def profiles():
     return load_profiles()
 
 
-@lru_cache(maxsize=None)
+@cache
 def _engine(key: str, res: float, plan_json: str) -> FieldEngine:
     return FieldEngine(PlanModel.model_validate_json(plan_json), res=res)
 

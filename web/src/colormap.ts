@@ -8,7 +8,11 @@ export const gradientCss = 'linear-gradient(to right, #000000, #ffffff)'
 
 /** A layer as drawn: the room floor plus wall cells filled from their nearest floor cell (`LayerData.wallFill`),
  *  so the heatmap runs under the drawn walls without gaps. Returns values and the region to paint. */
-export function withWallFill(values: ArrayLike<number>, domain: ArrayLike<number>, fill: { cells: Int32Array; from: Int32Array }) {
+export function withWallFill(
+  values: ArrayLike<number>,
+  domain: ArrayLike<number>,
+  fill: { cells: Int32Array; from: Int32Array },
+) {
   const v = Float32Array.from(values)
   const region = Uint8Array.from(domain)
   for (let k = 0; k < fill.cells.length; k++) {
@@ -23,7 +27,12 @@ const meanWeights = (influence: number[]) => (influence.some((w) => w > 0) ? inf
 
 /** Several layers combined as Populate samples them (backend field/compose.py `combine`, ADR 0026, 0045):
  *  their mean weighted by influence (0-1 each), each with its wall fill. */
-export function combineLayers(layers: ArrayLike<number>[], influence: number[], domain: ArrayLike<number>, fill: { cells: Int32Array; from: Int32Array }) {
+export function combineLayers(
+  layers: ArrayLike<number>[],
+  influence: number[],
+  domain: ArrayLike<number>,
+  fill: { cells: Int32Array; from: Int32Array },
+) {
   const filled = layers.map((l) => withWallFill(l, domain, fill))
   const w = meanWeights(influence)
   const total = w.reduce((a, x) => a + x, 0)
@@ -49,7 +58,12 @@ export function stackOpacity(influence: number[]): number {
 }
 
 /** Render a [ny, nx] row-major raster (iy = 0 at the bottom, values in [0, 1]) to a data URL. */
-export function rasterToDataURL(values: ArrayLike<number>, region: ArrayLike<number> | null, nx: number, ny: number): string {
+export function rasterToDataURL(
+  values: ArrayLike<number>,
+  region: ArrayLike<number> | null,
+  nx: number,
+  ny: number,
+): string {
   const canvas = document.createElement('canvas')
   canvas.width = nx
   canvas.height = ny
@@ -60,9 +74,15 @@ export function rasterToDataURL(values: ArrayLike<number>, region: ArrayLike<num
     for (let ix = 0; ix < nx; ix++) {
       const i = iy * nx + ix
       const o = (row * nx + ix) * 4
-      if (region && !region[i]) { img.data[o + 3] = 0; continue }
+      if (region && !region[i]) {
+        img.data[o + 3] = 0
+        continue
+      }
       const v = grey(values[i])
-      img.data[o] = v; img.data[o + 1] = v; img.data[o + 2] = v; img.data[o + 3] = 255
+      img.data[o] = v
+      img.data[o + 1] = v
+      img.data[o + 2] = v
+      img.data[o + 3] = 255
     }
   }
   ctx.putImageData(img, 0, 0)

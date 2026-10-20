@@ -19,7 +19,7 @@ from .conftest import swiss_files
 def _share(eng: FieldEngine, radius: float = ADULT_BODY_RADIUS, **override) -> np.ndarray:
     """Raw share of trips through a 3'-0" gate: the soft white point inverted (ADR 0033), at base 0 (no lift, ADR 0021)."""
     params = load_layer_params(overrides={"circulation": {"saturation": 1.0, "base": 0.0, **override}})["circulation"]
-    v = eng.layer("circulation", radius, "", params).astype(float)
+    v = eng.layer("circulation", radius, params).astype(float)
     return -np.log1p(-np.minimum(v, 1 - 1e-7)) / SOFT
 
 
@@ -29,16 +29,26 @@ def _ring() -> PlanModel:
     The left and right routes from the entrance to the room are equally short.
     """
     t = 0.2
-    walls = (box(-t, -t, 6 + t, 7 + t).difference(box(0, 0, 6, 7))
-             .union(box(1.2, 1.2, 4.8, 4.2)).union(box(0, 5.2, 6, 5.2 + t)))
+    walls = (
+        box(-t, -t, 6 + t, 7 + t)
+        .difference(box(0, 0, 6, 7))
+        .union(box(1.2, 1.2, 4.8, 4.2))
+        .union(box(0, 5.2, 6, 5.2 + t))
+    )
     ent, door = box(2.55, -t, 3.45, 0), box(2.55, 5.2, 3.45, 5.2 + t)
     walls = walls.difference(ent).difference(door)
-    lv = Level(id="0",
-               spaces=[Space(id="hall", geometry=to_geojson(box(0, 0, 6, 5.2).difference(box(1.2, 1.2, 4.8, 4.2)))),
-                       Space(id="room", geometry=to_geojson(box(0, 5.2 + t, 6, 7)))],
-               walls=[Wall(id="w", geometry=to_geojson(walls))],
-               openings=[Opening(id="ent", kind="door", geometry=to_geojson(ent), width=0.9),
-                         Opening(id="door", kind="door", geometry=to_geojson(door), width=0.9)])
+    lv = Level(
+        id="0",
+        spaces=[
+            Space(id="hall", geometry=to_geojson(box(0, 0, 6, 5.2).difference(box(1.2, 1.2, 4.8, 4.2)))),
+            Space(id="room", geometry=to_geojson(box(0, 5.2 + t, 6, 7))),
+        ],
+        walls=[Wall(id="w", geometry=to_geojson(walls))],
+        openings=[
+            Opening(id="ent", kind="door", geometry=to_geojson(ent), width=0.9),
+            Opening(id="door", kind="door", geometry=to_geojson(door), width=0.9),
+        ],
+    )
     return PlanModel(name="ring", source=SourceInfo(kind="synthetic"), levels=[lv])
 
 
@@ -50,7 +60,6 @@ def test_equally_short_routes_share_the_traffic():
     assert left == pytest.approx(right, rel=0.1)
 
 
-
 def _side_doors() -> PlanModel:
     """Two small rooms below a big one, each opening into it near a bottom corner: trips between
     the small rooms cross the big room from one door to the other."""
@@ -58,9 +67,12 @@ def _side_doors() -> PlanModel:
     a, b, big = box(0, 0, 1.5, 1.5), box(3.5, 0, 5, 1.5), box(0, 1.5 + t, 5, 6.7)
     da, db = box(0.3, 1.5, 1.2, 1.5 + t), box(3.8, 1.5, 4.7, 1.5 + t)
     walls = box(-t, -t, 5 + t, 6.7 + t).difference(a).difference(b).difference(big).difference(da).difference(db)
-    lv = Level(id="0", spaces=[Space(id=k, geometry=to_geojson(r)) for k, r in (("a", a), ("b", b), ("big", big))],
-               walls=[Wall(id="w", geometry=to_geojson(walls))],
-               openings=[Opening(id=k, kind="door", geometry=to_geojson(d), width=0.9) for k, d in (("da", da), ("db", db))])
+    lv = Level(
+        id="0",
+        spaces=[Space(id=k, geometry=to_geojson(r)) for k, r in (("a", a), ("b", b), ("big", big))],
+        walls=[Wall(id="w", geometry=to_geojson(walls))],
+        openings=[Opening(id=k, kind="door", geometry=to_geojson(d), width=0.9) for k, d in (("da", da), ("db", db))],
+    )
     return PlanModel(name="side_doors", source=SourceInfo(kind="synthetic"), levels=[lv])
 
 
@@ -85,6 +97,7 @@ def test_lanes_balloon_into_a_room_without_fading():
     """In the big room crossed between two doors: with room_spread the traffic covers more of the
     room's open floor (1 m or more from its walls), at no loss of brightness there (the gate widens
     with the lane, ADR 0032)."""
+
     def big_room(k):
         eng = FieldEngine(_side_doors(), res=0.05)
         v = _share(eng, room_spread=k)
@@ -152,8 +165,11 @@ def test_share_does_not_depend_on_grid_resolution(synth_plans):
 def test_saturation_sets_the_white_point(synth_plans):
     eng = _bare(synth_plans, "apartment")
     raw = _share(eng)
-    soft = eng.layer("circulation", ADULT_BODY_RADIUS, "",
-                     load_layer_params(overrides={"circulation": {"saturation": 0.2, "base": 0.0}})["circulation"])
+    soft = eng.layer(
+        "circulation",
+        ADULT_BODY_RADIUS,
+        load_layer_params(overrides={"circulation": {"saturation": 0.2, "base": 0.0}})["circulation"],
+    )
     np.testing.assert_allclose(soft, soft_white(raw, 0.2), atol=1e-4)
     assert np.isclose(soft_white(np.array(0.2), 0.2), 0.95) and soft_white(np.array(0.0), 0.2) == 0
 
@@ -165,7 +181,7 @@ def test_rooms_off_a_busy_hall_are_not_cut_off_at_their_doors():
     from .conftest import SWISS_DIR
 
     eng = FieldEngine(without_furniture(load_plan(SWISS_DIR / "swiss_3eee32c3ec.json"))[0], res=0.0508)
-    v = eng.layer("circulation", ADULT_BODY_RADIUS, "", load_layer_params()["circulation"])
+    v = eng.layer("circulation", ADULT_BODY_RADIUS, load_layer_params()["circulation"])
     for d in eng.ctx.doors:
         if d.id in ("door-4", "door-6", "door-13", "door-14", "door-17"):  # the side rooms' doors on the hall
             assert v[eng.grid.rasterize(shape(d.geometry))].mean() >= 0.55, d.id
@@ -185,6 +201,7 @@ def test_outside_trips_are_a_fixed_share_of_all_trips(n, share):
     """ADR 0046: the outside's share of trips no longer shrinks as rooms are added (it was 2w / (n - 1 + 2w)
     for "the outside = w rooms": 80% on 3 rooms, 36% on 15, 12% on 60). One room: every trip is outside."""
     from kinematic_entourage.field.layers.circulation import outside_per_room
+
     pairs, out = n * (n - 1) / 2, n * outside_per_room(n, share)
     assert out / (pairs + out) == pytest.approx(share if n > 1 else 1.0)
     assert outside_per_room(n, 0.0) == 0.0
@@ -199,6 +216,7 @@ def test_trips_to_the_outside_walk_through_the_entrance(synth_plans, name):
     from scipy import ndimage
 
     from kinematic_entourage.field.layers.circulation import entrance_cells, walk_floor
+
     eng = _bare(synth_plans, name)
     share = _share(eng)
     passable = walk_floor(eng.ctx, ADULT_BODY_RADIUS)

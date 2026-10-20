@@ -2,15 +2,13 @@
 
 - IfcWall with extruded footprint, voided by IfcOpeningElement, filled by IfcDoor/IfcWindow
 - IfcSpace (Name = room number, LongName = room name) aggregated under the storey
-- Furniture as IfcFurniture / IfcSanitaryTerminal / IfcElectricAppliance / IfcPlant-like proxies
+- Furniture as IfcFurniture / IfcSanitaryTerminal / IfcElectricAppliance; plants as IfcBuildingElementProxy
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-import ifcopenshell
-import numpy as np
 import ifcopenshell.api.aggregate
 import ifcopenshell.api.context
 import ifcopenshell.api.feature
@@ -20,10 +18,11 @@ import ifcopenshell.api.pset
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
 import ifcopenshell.api.unit
+import numpy as np
 from ifcopenshell.util.shape_builder import ShapeBuilder
 from shapely.geometry import Polygon
 
-from .specs import PlanSpec, _wall_frame, derived_rooms, furniture_polygon, opening_polygon, wall_polygon
+from .specs import PlanSpec, derived_rooms, furniture_polygon, opening_polygon, wall_frame, wall_polygon
 
 # category -> (IFC class, PredefinedType)
 _FURNITURE_CLASS = {
@@ -100,12 +99,17 @@ def write_ifc(spec: PlanSpec, path: str | Path) -> Path:
             el.OverallWidth, el.OverallHeight = o.width, o.head
             el.OperationType = o.operation
             # IFC door placement: local x along the width, +y the side the panels open to, z up
-            (ax, ay), (ux, uy), (nx, ny), _ = _wall_frame(spec.walls[o.wall])
+            (ax, ay), (ux, uy), (nx, ny), _ = wall_frame(spec.walls[o.wall])
             s = o.swing
-            m = np.array([[s * ux, s * nx, 0, ax + ux * o.at], [s * uy, s * ny, 0, ay + uy * o.at],
-                          [0, 0, 1, 0], [0, 0, 0, 1]], float)
+            m = np.array(
+                [[s * ux, s * nx, 0, ax + ux * o.at], [s * uy, s * ny, 0, ay + uy * o.at], [0, 0, 1, 0], [0, 0, 0, 1]],
+                float,
+            )
             t = spec.walls[o.wall].t
-            curve = sb.polyline([(-o.width / 2, -t / 2), (o.width / 2, -t / 2), (o.width / 2, t / 2), (-o.width / 2, t / 2)], closed=True)
+            curve = sb.polyline(
+                [(-o.width / 2, -t / 2), (o.width / 2, -t / 2), (o.width / 2, t / 2), (-o.width / 2, t / 2)],
+                closed=True,
+            )
             rep = sb.get_representation(body, [sb.extrude(curve, magnitude=o.head)])
             ifcopenshell.api.geometry.assign_representation(f, product=el, representation=rep)
             ifcopenshell.api.geometry.edit_object_placement(f, product=el, matrix=m)
@@ -113,7 +117,9 @@ def write_ifc(spec: PlanSpec, path: str | Path) -> Path:
             el = ifcopenshell.api.root.create_entity(f, ifc_class="IfcWindow", name=f"Window {i}")
             el.OverallWidth, el.OverallHeight = o.width, o.head - o.sill
             give_shape(el, opening_polygon(spec, o), o.sill, o.head - o.sill)
-        pset = ifcopenshell.api.pset.add_pset(f, product=el, name="Pset_DoorCommon" if o.kind == "door" else "Pset_WindowCommon")
+        pset = ifcopenshell.api.pset.add_pset(
+            f, product=el, name="Pset_DoorCommon" if o.kind == "door" else "Pset_WindowCommon"
+        )
         ifcopenshell.api.pset.edit_pset(f, pset=pset, properties={"IsExternal": bool(o.exterior)})
         ifcopenshell.api.feature.add_filling(f, opening=op, element=el)
         contained.append(el)
@@ -129,7 +135,7 @@ def write_ifc(spec: PlanSpec, path: str | Path) -> Path:
     if spaces:
         ifcopenshell.api.aggregate.assign_object(f, products=spaces, relating_object=storey)
 
-    for i, fu in enumerate(spec.furniture):
+    for fu in spec.furniture:
         cls, ptype = _FURNITURE_CLASS.get(fu.category, ("IfcBuildingElementProxy", None))
         el = ifcopenshell.api.root.create_entity(f, ifc_class=cls, predefined_type=ptype, name=fu.name or fu.category)
         el.ObjectType = fu.category if ptype in (None, "USERDEFINED") else el.ObjectType

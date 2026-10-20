@@ -42,7 +42,10 @@ _OBSTACLE_KEYWORDS: list[tuple[str, OC]] = [
     (r"\bbed\b|bed[-_ ]|^bed|crib|bunk", OC.bed),
     (r"refrigerator|fridge|range|oven|stove|cooktop|dishwasher|washer|dryer|appliance", OC.appliance),
     (r"shel(f|ves|ving)|bookcase|bookshelf|rack", OC.shelf),
-    (r"cabinet|wardrobe|dresser|nightstand|night stand|closet|storage|locker|credenza|cupboard|filecabinet", OC.cabinet),
+    (
+        r"cabinet|wardrobe|dresser|nightstand|night stand|closet|storage|locker|credenza|cupboard|filecabinet",
+        OC.cabinet,
+    ),
     (r"plant|planter|tree|pot\b", OC.plant),
     (r"column|pillar|pier", OC.column),
     (r"stair|step|ramp", OC.stair),

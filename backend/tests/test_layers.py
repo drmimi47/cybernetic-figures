@@ -34,7 +34,7 @@ def test_yaml_values_equal_documented_defaults():
     """layers.yaml currently restates the defaults; edits there are the tuning surface."""
     params = load_layer_params()
     for name, ld in REGISTRY.items():
-        assert params[name] == ld.default_params(), name
+        assert params[name] == ld.params(), name
 
 
 def test_unknown_param_is_rejected():
@@ -64,7 +64,7 @@ def test_param_override_changes_only_that_layer(engine_for, profiles, layer, ove
 @pytest.mark.parametrize("name", list(REGISTRY))
 def test_each_layer_in_unit_range_on_its_own(engine_for, name):
     eng = engine_for("apartment")
-    a = eng.layer(name, 0.25, "")
+    a = eng.layer(name, 0.25)
     assert a.dtype == np.float32 and a.shape == eng.grid.shape
     assert np.isfinite(a).all() and a.min() >= 0 and a.max() <= 1 + 1e-6
 
@@ -74,9 +74,9 @@ def test_reason_layers_lift_no_reason_to_base(engine_for, name):
     """ADR 0021: a reason layer maps its measurement m onto base + (1 - base) * m on its floor, so floor
     with no reason reads `base` grey; walls stay 0 (default base 0 since reasons are averaged, ADR 0023)."""
     eng = engine_for("apartment")
-    raw = eng.layer(name, 0.25, "", load_layer_params(overrides={name: {"base": 0.0}})[name])
+    raw = eng.layer(name, 0.25, load_layer_params(overrides={name: {"base": 0.0}})[name])
     base = 0.5
-    lifted = eng.layer(name, 0.25, "", load_layer_params(overrides={name: {"base": base}})[name])
+    lifted = eng.layer(name, 0.25, load_layer_params(overrides={name: {"base": base}})[name])
     on = lifted > 0
     np.testing.assert_allclose(lifted[on], base + (1 - base) * raw[on], atol=1e-6)
     assert not lifted[~eng.ctx.free].any() and lifted[on].min() >= base - 1e-6

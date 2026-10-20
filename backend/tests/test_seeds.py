@@ -8,7 +8,6 @@ from itertools import combinations
 
 import numpy as np
 import pytest
-from fastapi.testclient import TestClient
 from shapely.geometry import box
 
 from kinematic_entourage import seeds
@@ -17,10 +16,18 @@ from kinematic_entourage.field.compose import ADULT_BODY_RADIUS, FieldEngine
 from kinematic_entourage.field.grid import Grid
 from kinematic_entourage.field.layers import REGISTRY, load_layer_params
 from kinematic_entourage.model import Level, Opening, PlanModel, SourceInfo, Space, Wall, to_geojson
-from kinematic_entourage.seeds import FLOOR_VALUE, TOLERANCE, Placement, place, placement_field, populate, sampling_weights
+from kinematic_entourage.seeds import (
+    FLOOR_VALUE,
+    TOLERANCE,
+    Placement,
+    place,
+    placement_field,
+    populate,
+    sampling_weights,
+)
 from kinematic_entourage.server import without_furniture
 
-from .conftest import ROOT, swiss_files
+from .conftest import swiss_files
 
 R = ADULT_BODY_RADIUS
 G = Grid(0.0, 0.0, 0.1, 40, 20)  # 4 x 2 m
@@ -60,8 +67,10 @@ def test_zero_weight_cells_are_never_chosen():
 
 def test_scaling_the_field_does_not_change_the_placements():
     w = _halves(1.0, 0.25)
+
     def xy(pts):
         return [(p.x, p.y) for p in pts]
+
     assert xy(place(w, G, 20, 0.3, seed=3)[0]) == xy(place(w * 7, G, 20, 0.3, seed=3)[0])
 
 
@@ -107,12 +116,24 @@ def test_populate_reports_the_layer_value_not_the_weight(engine):
 
 def test_tolerance_keeps_people_on_brighter_circulation(engine):
     """Tolerance 1 is proportional; the default 2 (ADR 0047) and higher keep people on brighter floor
-    (circulation's dark tail, runs/circulation_dark/, is where it matters most)."""
+    (circulation's dark tail is where it matters most, ADR 0016)."""
+
     def placed(tolerance):
-        return np.array([p.value for s in range(40) for p in populate(engine, "circulation", 10, R, seed=s, tolerance=tolerance).placements])
+        return np.array(
+            [
+                p.value
+                for s in range(40)
+                for p in populate(engine, "circulation", 10, R, seed=s, tolerance=tolerance).placements
+            ]
+        )
+
     linear, default, strict = placed(1.0), placed(TOLERANCE), placed(3.0)
     assert TOLERANCE == 2.0
-    assert default.mean() > linear.mean() and strict.mean() > linear.mean() + 0.05, (linear.mean(), default.mean(), strict.mean())
+    assert default.mean() > linear.mean() and strict.mean() > linear.mean() + 0.05, (
+        linear.mean(),
+        default.mean(),
+        strict.mean(),
+    )
 
 
 # --- spatial validity ----------------------------------------------------------
@@ -138,7 +159,7 @@ def test_no_duplicate_cells_with_zero_radius():
 
 def test_placement_field_is_the_layer_on_the_body_floor(engine):
     w, warnings = placement_field(engine, "outlook", R, load_layer_params()["outlook"])
-    layer = engine.layer("outlook", R, "", load_layer_params()["outlook"])
+    layer = engine.layer("outlook", R, load_layer_params()["outlook"])
     floor = engine.ctx.floor_mask(R)
     assert not warnings
     assert np.array_equal(w[floor], layer[floor].astype(np.float64)) and (w[~floor] == 0).all()
@@ -157,9 +178,12 @@ def test_more_than_the_valid_cells_is_reported():
 
 def test_a_full_room_places_fewer_and_says_so():
     walls = box(-0.2, -0.2, 2.2, 2.2).difference(box(0, 0, 2, 2)).difference(box(0.6, -0.2, 1.5, 0))
-    lv = Level(id="0", spaces=[Space(id="r", geometry=to_geojson(box(0, 0, 2, 2)))],
-               walls=[Wall(id="w", geometry=to_geojson(walls))],
-               openings=[Opening(id="d", kind="door", geometry=to_geojson(box(0.6, -0.2, 1.5, 0)), width=0.9)])
+    lv = Level(
+        id="0",
+        spaces=[Space(id="r", geometry=to_geojson(box(0, 0, 2, 2)))],
+        walls=[Wall(id="w", geometry=to_geojson(walls))],
+        openings=[Opening(id="d", kind="door", geometry=to_geojson(box(0.6, -0.2, 1.5, 0)), width=0.9)],
+    )
     eng = FieldEngine(PlanModel(name="tiny", source=SourceInfo(kind="synthetic"), levels=[lv]), res=0.05)
     res = populate(eng, "circulation", 40, R, seed=0)
     assert 0 < len(res.placements) < 40 and any("only" in w and "fit without overlap" in w for w in res.warnings)
@@ -179,7 +203,7 @@ def test_invalid_values_are_rejected_or_sanitised(engine, monkeypatch):
         place(-_halves(1.0, 1.0), G, 3, 0.0)
     with pytest.raises(ValueError):
         place(_halves(1.0, 1.0), G, -1, 0.0)
-    layer = engine.layer("outlook", R, "", load_layer_params()["outlook"]).copy()
+    layer = engine.layer("outlook", R, load_layer_params()["outlook"]).copy()
     floor_cells = np.argwhere(engine.ctx.floor_mask(R))[:5]
     for iy, ix in floor_cells[:3]:
         layer[iy, ix] = np.nan
@@ -211,24 +235,7 @@ def test_no_activity_classification_remains():
     assert not resources.files("kinematic_entourage.seeds").joinpath("occupancy.yaml").is_file()
 
 
-def test_api_populate():
-    import kinematic_entourage.server as server
-
-    server.ROOT = ROOT
-    client = TestClient(server.app)
-    req = {"plan_id": "synthetic/apartment", "layer": "circulation", "count": 8, "seed": 1}
-    r = client.post("/api/populate", json=req).json()
-    assert len(r["placements"]) == 8 and r["requested"] == 8 and r["layer"] == "circulation"
-    assert set(r["placements"][0]) == {"x", "y", "value"}
-    assert "activity" not in str(r) and "mix" not in r
-    assert client.post("/api/populate", json=req).json()["placements"] == r["placements"]
-    assert client.post("/api/populate", json={**req, "layer": "nope"}).status_code == 422
-    assert r["tolerance"] == TOLERANCE
-    assert client.post("/api/populate", json={**req, "tolerance": 1.0}).json()["placements"] != r["placements"]
-    assert client.post("/api/populate", json={**req, "tolerance": -1}).status_code == 422
-
-
-# --- several layers multiplied (the workbench's multiply view, ADR 0018) ---------------------------
+# --- several layers averaged (ADR 0018, 0026, 0045) -----------------------------------------------
 def test_blended_placement_field_is_the_mean_on_the_body_floor(engine):
     a, _ = placement_field(engine, "outlook", R)
     b, _ = placement_field(engine, "circulation", R)
@@ -245,35 +252,15 @@ def test_blended_populate_reports_the_blended_value_and_keeps_the_first_layers_h
     for p in pts:
         assert p.value == pytest.approx(v[engine.grid.index(p.x, p.y)])
     assert pts != populate(engine, "outlook", 10, R, seed=3).placements
-    if engine.facing("outlook", R, "") is not None:
+    if engine.facing("outlook", R) is not None:
         assert any(p.heading is not None for p in pts)
-
-
-def test_api_populate_blend():
-    import kinematic_entourage.server as server
-
-    server.ROOT = ROOT
-    client = TestClient(server.app)
-    req = {"plan_id": "synthetic/apartment", "layer": "circulation", "count": 8, "seed": 1}
-    one = client.post("/api/populate", json=req).json()
-    assert one["blend"] == []
-    r = client.post("/api/populate", json={**req, "blend": ["outlook", "circulation", "outlook"]}).json()
-    assert r["layer"] == "circulation" and r["blend"] == ["outlook"]
-    assert r["placements"] != one["placements"]
-    assert client.post("/api/populate", json={**req, "blend": ["nope"]}).status_code == 422
-    # influence (ADR 0045): echoed per layer, 0 drops a layer's say, out of range or unknown = 422
-    w = client.post("/api/populate", json={**req, "blend": ["outlook"], "influence": {"outlook": 0}}).json()
-    assert w["influence"] == {"circulation": 1.0, "outlook": 0.0}
-    assert [(p["x"], p["y"]) for p in w["placements"]] == [(p["x"], p["y"]) for p in one["placements"]]
-    assert client.post("/api/populate", json={**req, "influence": {"circulation": 1.5}}).status_code == 422
-    assert client.post("/api/populate", json={**req, "influence": {"outlook": 0.5}}).status_code == 422
 
 
 # --- every layer: Populate draws by the same rule from what the layer shows ---------------------
 @pytest.mark.parametrize("layer", sorted(REGISTRY))
 def test_each_layer_populates_by_its_values(engine, layer):
     """Small N (bodies rarely crowd): no off-floor or overlapping placements, and the mean
-    placed value matches sampling by max(v, FLOOR_VALUE) ** TOLERANCE on the body-fit floor (runs/populate_audit/)."""
+    placed value matches sampling by max(v, FLOOR_VALUE) ** TOLERANCE on the body-fit floor."""
     w, _ = placement_field(engine, layer, R)
     fits = engine.ctx.floor_mask(R)
     s = sampling_weights(w, fits)
@@ -288,7 +275,7 @@ def test_each_layer_populates_by_its_values(engine, layer):
         for a, b in combinations(pts, 2):
             assert np.hypot(a.x - b.x, a.y - b.y) >= 2 * R - 1e-6
     assert abs(np.mean(vals) / expected - 1) < 0.1, (np.mean(vals), expected)
-    if engine.facing(layer, R, "") is None:  # only View out gives headings
+    if engine.facing(layer, R) is None:  # only View out gives headings
         assert all(p.heading is None for p in pts)
     else:  # facing where the layer sees something; on its base floor (no view, entrance hidden) none
         base = getattr(engine.layer_params[layer], "base", 0.0)
@@ -298,20 +285,25 @@ def test_each_layer_populates_by_its_values(engine, layer):
 def test_blended_populate_samples_the_mean_of_the_shown_layers(engine):
     """With layers blended, Populate samples their plain mean (ADR 0026), not their product."""
     from kinematic_entourage.field.compose import combine
+
     names = ("circulation", "outlook")
     v, _ = placement_field(engine, "circulation", R, blend=list(names[1:]))
-    want = combine({k: engine.layer(k, R, "") for k in names}) * engine.ctx.floor_mask(R)
-    np.testing.assert_allclose(want, np.mean([engine.layer(k, R, "") for k in names], 0) * engine.ctx.floor_mask(R), atol=1e-6)
+    want = combine({k: engine.layer(k, R) for k in names}) * engine.ctx.floor_mask(R)
+    np.testing.assert_allclose(
+        want, np.mean([engine.layer(k, R) for k in names], 0) * engine.ctx.floor_mask(R), atol=1e-6
+    )
     np.testing.assert_allclose(v, want, atol=1e-6)
 
 
 def test_influence_weights_the_mean_and_picks_the_heading_layer(engine):
     """Influence sliders (ADR 0045): the field is the influence-weighted mean; headings come from the most
     influential layer with a facing field, none once its influence is 0."""
-    raw = {k: engine.layer(k, R, "") for k in ("circulation", "outlook")}
+    raw = {k: engine.layer(k, R) for k in ("circulation", "outlook")}
     v, _ = placement_field(engine, "circulation", R, blend=["outlook"], influence={"circulation": 0.25})
-    np.testing.assert_allclose(v, (0.25 * raw["circulation"] + raw["outlook"]) / 1.25 * engine.ctx.floor_mask(R), atol=1e-6)
-    if engine.facing("outlook", R, "") is None:
+    np.testing.assert_allclose(
+        v, (0.25 * raw["circulation"] + raw["outlook"]) / 1.25 * engine.ctx.floor_mask(R), atol=1e-6
+    )
+    if engine.facing("outlook", R) is None:
         return
     pts = populate(engine, "circulation", 10, R, seed=3, blend=["outlook"]).placements
     assert any(p.heading is not None for p in pts)

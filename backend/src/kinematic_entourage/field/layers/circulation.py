@@ -59,15 +59,91 @@ LANE_STEP = 1.5
 
 @dataclass(frozen=True)
 class Params:
-    entrance_share: float = param(0.5, "Share of all trips that go to or from the outside, on every plan whatever its number of rooms (0.5 matches the old 'outside = 4 rooms' on a 9-room plan, ADR 0024, 0028, 0046)", "share", 0.0, 0.95, 0.05, label="Entrance traffic")
-    min_room_area: float = param(0.25, "Smallest room counted as a trip end: floor area where the body fits", "m2", 0.0, 5.0, 0.05, label="Smallest room counted", advanced=True)
-    centering: float = param(2.0, "Extra walking cost near walls (higher = routes keep to corridor centres)", "", 0.0, 10.0, 0.25, label="Keep away from walls")
-    centering_range: float = param(0.5, "Gap beyond the body radius at which the extra cost vanishes", "m", 0.05, 2.0, 0.05, label="Wall avoidance distance", advanced=True)
-    room_centering: float = param(3.0, "Extra walking cost toward a room's edges, relative to how deep its deepest spot lies (higher = routes through a room bow further toward its middle, ADR 0031)", "", 0.0, 10.0, 0.25, label="Pull through room centres")
-    spread: float = param(0.35, "Gaussian width of walking lanes where the floor is tight: doors, halls, along walls (people do not walk one exact line)", "m", 0.0, 1.5, 0.05, label="Path width")
-    room_spread: float = param(0.4, "Lane width per metre of floor to the nearest wall, where wider than spread: lanes balloon into big rooms and fan out where a room's trips gather (ADR 0032)", "", 0.0, 1.0, 0.05, label="Widen in open rooms")
-    saturation: float = param(0.3, "Share of all trips crossing a 3'-0\" gate at which the value reaches 0.95 (approached gradually, ADR 0033)", "share", 0.05, 1.0, 0.05, label="White at", advanced=True)
-    base: float = param(0.0, "Value of floor no trip crosses: the trip share maps onto base-1 (0 = quiet floor is black; reasons are averaged, so it vetoes nothing, ADR 0021, 0023)", "", 0.0, 1.0, 0.05, label="Floor with no traffic", advanced=True)
+    entrance_share: float = param(
+        0.5,
+        "Share of all trips that go to or from the outside, on every plan whatever its number of rooms (0.5 matches the old 'outside = 4 rooms' on a 9-room plan, ADR 0024, 0028, 0046)",
+        "share",
+        0.0,
+        0.95,
+        0.05,
+        label="Entrance traffic",
+    )
+    min_room_area: float = param(
+        0.25,
+        "Smallest room counted as a trip end: floor area where the body fits",
+        "m2",
+        0.0,
+        5.0,
+        0.05,
+        label="Smallest room counted",
+        advanced=True,
+    )
+    centering: float = param(
+        2.0,
+        "Extra walking cost near walls (higher = routes keep to corridor centres)",
+        "",
+        0.0,
+        10.0,
+        0.25,
+        label="Keep away from walls",
+    )
+    centering_range: float = param(
+        0.5,
+        "Gap beyond the body radius at which the extra cost vanishes",
+        "m",
+        0.05,
+        2.0,
+        0.05,
+        label="Wall avoidance distance",
+        advanced=True,
+    )
+    room_centering: float = param(
+        3.0,
+        "Extra walking cost toward a room's edges, relative to how deep its deepest spot lies (higher = routes through a room bow further toward its middle, ADR 0031)",
+        "",
+        0.0,
+        10.0,
+        0.25,
+        label="Pull through room centres",
+    )
+    spread: float = param(
+        0.35,
+        "Gaussian width of walking lanes where the floor is tight: doors, halls, along walls (people do not walk one exact line)",
+        "m",
+        0.0,
+        1.5,
+        0.05,
+        label="Path width",
+    )
+    room_spread: float = param(
+        0.4,
+        "Lane width per metre of floor to the nearest wall, where wider than spread: lanes balloon into big rooms and fan out where a room's trips gather (ADR 0032)",
+        "",
+        0.0,
+        1.0,
+        0.05,
+        label="Widen in open rooms",
+    )
+    saturation: float = param(
+        0.3,
+        "Share of all trips crossing a 3'-0\" gate at which the value reaches 0.95 (approached gradually, ADR 0033)",
+        "share",
+        0.05,
+        1.0,
+        0.05,
+        label="White at",
+        advanced=True,
+    )
+    base: float = param(
+        0.0,
+        "Value of floor no trip crosses: the trip share maps onto base-1 (0 = quiet floor is black; reasons are averaged, so it vetoes nothing, ADR 0021, 0023)",
+        "",
+        0.0,
+        1.0,
+        0.05,
+        label="Floor with no traffic",
+        advanced=True,
+    )
 
 
 def walk_floor(ctx, radius: float) -> np.ndarray:
@@ -157,7 +233,11 @@ def lanes(ctx, total: np.ndarray, passable: np.ndarray, p: Params) -> np.ndarray
         mass = total * share * passable
         if mass.any():
             # the gate widens with the lane: a lane spread wider over open floor keeps its brightness
-            out += (sigma / levels[0]) * ndimage.gaussian_filter(mass, sigma) / np.maximum(ndimage.gaussian_filter(floor, sigma), 1e-9)
+            out += (
+                (sigma / levels[0])
+                * ndimage.gaussian_filter(mass, sigma)
+                / np.maximum(ndimage.gaussian_filter(floor, sigma), 1e-9)
+            )
     return out * passable
 
 
@@ -201,8 +281,12 @@ def downhill(c: np.ndarray, res: float):
     ny, nx = c.shape
     pad = np.pad(c, 1, constant_values=np.inf)
     with np.errstate(invalid="ignore"):
-        slope = np.stack([(c - pad[1 + dy : 1 + dy + ny, 1 + dx : 1 + dx + nx]) / (res * ln)
-                          for (dy, dx), ln in zip(_OFF, _LEN)])
+        slope = np.stack(
+            [
+                (c - pad[1 + dy : 1 + dy + ny, 1 + dx : 1 + dx + nx]) / (res * ln)
+                for (dy, dx), ln in zip(_OFF, _LEN, strict=True)
+            ]
+        )
     slope[~np.isfinite(slope)] = -np.inf
     # no diagonal step between two blocked side neighbours: it would cut through a wall one cell thick
     open_ = np.isfinite(pad)
@@ -260,7 +344,7 @@ def outside_per_room(n_rooms: int, share: float) -> float:
     return share * (n_rooms - 1) / (2 * (1 - share)) if n_rooms > 1 else 1.0
 
 
-def compute(ctx, radius: float, activity: str, p: Params) -> np.ndarray:
+def compute(ctx, radius: float, p: Params) -> np.ndarray:
     g = ctx.grid
     passable = walk_floor(ctx, radius)
     room = trip_rooms(ctx, passable, p.min_room_area, fits=ctx.floor_mask(radius))
@@ -269,8 +353,14 @@ def compute(ctx, radius: float, activity: str, p: Params) -> np.ndarray:
     if not ent.any() and ctx.entrances and p.entrance_share > 0:
         ctx.warnings.append(f"circulation: no entrance is passable at body radius {radius} m")
     for door, why in ctx.door_status(radius).items():
-        ctx.warnings.append(f"circulation: door {door} " + ("touches no room; ignored" if why == "no room"
-                            else f"is too narrow for a {radius} m body radius; no route uses it"))
+        ctx.warnings.append(
+            f"circulation: door {door} "
+            + (
+                "touches no room; ignored"
+                if why == "no room"
+                else f"is too narrow for a {radius} m body radius; no route uses it"
+            )
+        )
     outside = outside_per_room(n_rooms, p.entrance_share) if ent.any() else 0.0
     trips = n_rooms * (n_rooms - 1) / 2 + outside * n_rooms
     if trips <= 0:

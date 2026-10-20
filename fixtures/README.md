@@ -15,7 +15,7 @@ IfcSanitaryTerminal). Room polygons derived from the spec are the test ground tr
 | furnished_room | seats (seated mask), tables and shelves as obstacles |
 | two_rooms | interior vs exterior doors |
 | apartment | replica of the deck's slide-12 two-bedroom plan |
-| clinic_waiting | waiting / wheelchair profiles (slides 14, 17) |
+| clinic_waiting | waiting room: entrance, reception, perimeter and back-to-back seating (slides 14, 17) |
 | view_flat | view layers (ADR 0013): half wall, interior window, windowless bath, railed balcony |
 
 ## swiss/ (real apartments, CC BY 4.0)

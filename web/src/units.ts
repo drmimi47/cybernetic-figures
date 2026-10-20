@@ -2,8 +2,6 @@
 export const M_PER_FT = 0.3048
 const M_PER_IN = 0.0254
 
-export const toFt = (m: number) => m / M_PER_FT
-export const fromFt = (ft: number) => ft * M_PER_FT
 export const toIn = (m: number) => m / M_PER_IN
 export const fromIn = (inch: number) => inch * M_PER_IN
 

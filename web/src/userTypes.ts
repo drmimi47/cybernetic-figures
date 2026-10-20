@@ -29,14 +29,21 @@ export const radiusOf = (id: UserTypeId) => fromIn(USER_TYPES.find((t) => t.id =
 
 /** People whose bodies overlap another's (centre distance < sum of radii); `skip` people (hidden) are
  *  left out. */
-export function overlapping(placements: Placement[], radii: number[], skip: ReadonlySet<number> = new Set()): Set<number> {
+export function overlapping(
+  placements: Placement[],
+  radii: number[],
+  skip: ReadonlySet<number> = new Set(),
+): Set<number> {
   const out = new Set<number>()
   for (let i = 0; i < placements.length; i++) {
     if (skip.has(i)) continue
     for (let j = i + 1; j < placements.length; j++) {
       if (skip.has(j)) continue
       const d = Math.hypot(placements[i].x - placements[j].x, placements[i].y - placements[j].y)
-      if (d < radii[i] + radii[j] - 1e-6) { out.add(i); out.add(j) }
+      if (d < radii[i] + radii[j] - 1e-6) {
+        out.add(i)
+        out.add(j)
+      }
     }
   }
   return out

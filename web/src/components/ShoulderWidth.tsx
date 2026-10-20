@@ -2,12 +2,19 @@ import { useState } from 'react'
 import { feetInches, fromIn, toIn } from '../units'
 
 // slider range and step, inches of shoulder width (ADR 0019): a child (ADR 0035) to a large adult
-const MIN = 10, MAX = 24, STEP = 0.5
+const MIN = 10,
+  MAX = 24,
+  STEP = 0.5
 
 /** Body size set as shoulder width (2 x the body radius the server takes). Dragging moves the
  *  readout and previews the size (`onPreview`, e.g. the placed people resize); the new size is sent
  *  (and the layers recomputed) when the slider is let go. */
-export function ShoulderWidth({ radius, onRadius, onPreview, locked }: {
+export function ShoulderWidth({
+  radius,
+  onRadius,
+  onPreview,
+  locked,
+}: {
   radius: number
   onRadius: (m: number) => void
   /** Body radius (m) while dragging. */
@@ -24,12 +31,25 @@ export function ShoulderWidth({ radius, onRadius, onPreview, locked }: {
     onRadius(fromIn(draft) / 2)
   }
   return (
-    <label className="slider-row shoulder" title="Body width of the seeds (a participant's shoulder width); the seeds resize as you drag, the layers and placements update when you let go">
+    <label
+      className="slider-row shoulder"
+      title="Body width of the seeds (a participant's shoulder width); the seeds resize as you drag, the layers and placements update when you let go"
+    >
       <span className="eyebrow">{locked ? 'clear width' : 'body width'}</span>
       <input
-        disabled={!!locked} type="range" min={MIN} max={MAX} step={STEP} value={width}
-        onChange={(e) => { setDraft(+e.target.value); onPreview?.(fromIn(+e.target.value) / 2) }}
-        onPointerUp={commit} onKeyUp={commit} onBlur={commit}
+        disabled={!!locked}
+        type="range"
+        min={MIN}
+        max={MAX}
+        step={STEP}
+        value={width}
+        onChange={(e) => {
+          setDraft(+e.target.value)
+          onPreview?.(fromIn(+e.target.value) / 2)
+        }}
+        onPointerUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
       />
       <span className="mono readout">{feetInches(fromIn(width))}</span>
     </label>

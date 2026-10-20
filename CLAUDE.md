@@ -11,6 +11,8 @@ for phase status and `docs/decisions/` before changing architecture.
 - `uv run python scripts/compare_profiles.py <plan>`: metrics of every profile vs the circulation-only baseline
 - `uv run ke serve` + `cd web && npm run dev`: heatmap workbench (API :8000, UI :5173/5174)
 - `cd web && npx tsc -b && npx oxlint src`: type-check + lint the UI
+- `uv run ruff check backend scripts` + `uv run ruff format backend scripts`: lint + format Python (config in pyproject.toml)
+- `cd web && npm run format`: format the UI (Prettier, `.prettierrc.json`)
 - uv may not be on PATH on this Windows machine: `python -m uv ...` works.
 
 ## Rules
@@ -24,7 +26,7 @@ for phase status and `docs/decisions/` before changing architecture.
 - Keeping figures off walls is Populate's job (body centres only where the body fits); layers do not
   offset or copy values into a one-body-radius band along walls to do it (ADR 0020).
 - Add a layer: new module in `field/layers/` exporting `LAYER = LayerDef(...)` (one-sentence `summary`) with a
-  documented `Params` dataclass (each `param` has a plain `label` for the workbench, ADR 0044) and `compute(ctx, radius, activity, params) -> float32 [0,1]`; register it in
+  documented `Params` dataclass (each `param` has a plain `label` for the workbench, ADR 0044) and `compute(ctx, radius, params) -> float32 [0,1]` (optionally `facing(ctx, radius, params)`); register it in
   `field/layers/__init__.py`; add its block to `layers.yaml` (tests enforce yaml == params).
   No tunable constants inside `compute`.
 - The workbench (`server.py`, `web/`) shows layers on furniture-free plans; each layer's eye only shows or

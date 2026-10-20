@@ -23,18 +23,26 @@ export function materialIdPalette(): DebugPalette {
 export type FeatureHues = Partial<Record<'door' | 'window' | 'entrance' | 'person', number>>
 // hues of the undealt defaults (index.css --door / --entrance orange, --accent blue; windows are grey) and
 // of the overlap red
-export const DEFAULT_HUE: FeatureHues = { door: 20, entrance: 20, person: 210 }
-export const OVERLAP_HUE = 0
+const DEFAULT_HUE: FeatureHues = { door: 20, entrance: 20, person: 210 }
+const OVERLAP_HUE = 0
 // a dealt hue stays this far (degrees) from the others on the plan, so doors, windows and people stay told apart
 const CLEAR = 30
 
 const hueGap = (a: number, b: number) => Math.min(Math.abs(a - b) % 360, 360 - (Math.abs(a - b) % 360))
 
 /** A random fully saturated hue at least CLEAR degrees from each of `others`. */
-export function featureHue(others: number[]): number {
+function featureHue(others: number[]): number {
   let h = Math.random() * 360
   for (let k = 0; k < 64 && others.some((o) => hueGap(h, o) < CLEAR); k++) h = Math.random() * 360
   return h
+}
+
+/** A new hue for `f`, clear of the other features' hues and the people's; for people also clear of the
+ *  overlap red (their previous hue is among the others, so each arrangement visibly changes colour). */
+export function dealHue(f: keyof FeatureHues, hues: FeatureHues = {}): number {
+  const features = (['door', 'window', 'entrance'] as const).filter((g) => g !== f)
+  const others = features.flatMap((g) => hues[g] ?? DEFAULT_HUE[g] ?? [])
+  return featureHue([...others, hues.person ?? DEFAULT_HUE.person!, ...(f === 'person' ? [OVERLAP_HUE] : [])])
 }
 
 /** The CSS colour of a dealt hue (dark enough to read on the white plan and the light heatmap). */

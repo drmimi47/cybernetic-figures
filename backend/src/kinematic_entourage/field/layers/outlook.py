@@ -30,14 +30,75 @@ from .base import LayerDef, lift, param
 
 @dataclass(frozen=True)
 class Params:
-    eye_height: float = param(1.55, "Eye height of the sight lines: walls, obstacles and window sills at or above it block the view (adult 50th percentile: about 1.50 m women, 1.63 m men)", "m", 0.8, 2.0, 0.05, label="Eye height")
-    open_edge: float = param(0.483, "Shortest stretch of plan edge open to the outside that makes floor open-air (one shoulder breadth, 1'-7\"); shorter slits are drawing gaps", "m", 0.05, 3.0, 0.01, label="Smallest opening to outside", advanced=True)
-    angle_minimum: float = param(14.0, "Horizontal sight angle of the outside scoring 1/3 (EN 17037 view out: minimum)", "deg", 1.0, 90.0, 1.0, label="Minimum view angle")
-    angle_medium: float = param(28.0, "Horizontal sight angle scoring 2/3 (EN 17037 view out: medium)", "deg", 1.0, 120.0, 1.0, label="Medium view angle")
-    angle_high: float = param(54.0, "Horizontal sight angle scoring 1 (EN 17037 view out: high)", "deg", 1.0, 180.0, 1.0, label="High view angle")
-    sample_spacing: float = param(0.1, "Length of the source segments along windows and open edges", "m", 0.02, 0.5, 0.01, label="Window sampling", advanced=True)
-    rays: int = param(720, "Sight rays cast from each source point", "", 90, 2880, 90, label="Sight rays", advanced=True)
-    base: float = param(0.0, "Value of floor with no view out: the score maps onto base-1 (0 = no view is black; reasons are averaged, so it vetoes nothing, ADR 0021, 0023)", "", 0.0, 1.0, 0.05, label="Floor with no view", advanced=True)
+    eye_height: float = param(
+        1.55,
+        "Eye height of the sight lines: walls, obstacles and window sills at or above it block the view (adult 50th percentile: about 1.50 m women, 1.63 m men)",
+        "m",
+        0.8,
+        2.0,
+        0.05,
+        label="Eye height",
+    )
+    open_edge: float = param(
+        0.483,
+        "Shortest stretch of plan edge open to the outside that makes floor open-air (one shoulder breadth, 1'-7\"); shorter slits are drawing gaps",
+        "m",
+        0.05,
+        3.0,
+        0.01,
+        label="Smallest opening to outside",
+        advanced=True,
+    )
+    angle_minimum: float = param(
+        14.0,
+        "Horizontal sight angle of the outside scoring 1/3 (EN 17037 view out: minimum)",
+        "deg",
+        1.0,
+        90.0,
+        1.0,
+        label="Minimum view angle",
+    )
+    angle_medium: float = param(
+        28.0,
+        "Horizontal sight angle scoring 2/3 (EN 17037 view out: medium)",
+        "deg",
+        1.0,
+        120.0,
+        1.0,
+        label="Medium view angle",
+    )
+    angle_high: float = param(
+        54.0,
+        "Horizontal sight angle scoring 1 (EN 17037 view out: high)",
+        "deg",
+        1.0,
+        180.0,
+        1.0,
+        label="High view angle",
+    )
+    sample_spacing: float = param(
+        0.1,
+        "Length of the source segments along windows and open edges",
+        "m",
+        0.02,
+        0.5,
+        0.01,
+        label="Window sampling",
+        advanced=True,
+    )
+    rays: int = param(
+        720, "Sight rays cast from each source point", "", 90, 2880, 90, label="Sight rays", advanced=True
+    )
+    base: float = param(
+        0.0,
+        "Value of floor with no view out: the score maps onto base-1 (0 = no view is black; reasons are averaged, so it vetoes nothing, ADR 0021, 0023)",
+        "",
+        0.0,
+        1.0,
+        0.05,
+        label="Floor with no view",
+        advanced=True,
+    )
 
 
 def _angles(ctx, p: Params) -> tuple[np.ndarray, np.ndarray]:
@@ -46,7 +107,7 @@ def _angles(ctx, p: Params) -> tuple[np.ndarray, np.ndarray]:
     see = sight.sight_mask(ctx, p.eye_height, p.open_edge, frozenset(sight.door_cells(ctx)))
     src = sight.outlook_sources(ctx, p.eye_height, p.sample_spacing, p.open_edge)
     ang = np.zeros(g.shape)
-    vec = np.zeros(g.shape + (2,))
+    vec = np.zeros((*g.shape, 2))
     for j, (sl, vis, dy, dx, r) in enumerate(sight.visibility(ctx, see, src.q, int(p.rays))):
         # exact angle subtended by the source segment a-b at each cell centre c = q + (dx, dy)
         ax, ay = src.a[j, 0] - src.q[j, 0] - dx, src.a[j, 1] - src.q[j, 1] - dy
@@ -54,8 +115,8 @@ def _angles(ctx, p: Params) -> tuple[np.ndarray, np.ndarray]:
         a = np.arctan2(np.abs(ax * by - ay * bx), ax * bx + ay * by) * vis
         rr = np.maximum(r, 1e-9)
         ang[sl] += a
-        vec[sl + (0,)] -= a * dx / rr
-        vec[sl + (1,)] -= a * dy / rr
+        vec[(*sl, 0)] -= a * dx / rr
+        vec[(*sl, 1)] -= a * dy / rr
     return ang, vec
 
 
@@ -66,21 +127,23 @@ def measure(ctx, p: Params) -> tuple[np.ndarray, np.ndarray]:
 
     def build():
         ang, vec = _angles(ctx, p)
-        value = np.interp(np.degrees(ang), [0.0, p.angle_minimum, p.angle_medium, p.angle_high], [0.0, 1 / 3, 2 / 3, 1.0])
+        value = np.interp(
+            np.degrees(ang), [0.0, p.angle_minimum, p.angle_medium, p.angle_high], [0.0, 1 / 3, 2 / 3, 1.0]
+        )
         norm = np.hypot(vec[..., 0], vec[..., 1])
         coherence = np.where(ang > 0, norm / np.maximum(ang, 1e-12), 0.0)
         facing = vec / np.maximum(norm, 1e-12)[..., None] * (value * coherence)[..., None]
         free = ctx.free
         return (value * free).astype(np.float32), (facing * free[..., None]).astype(np.float32)
 
-    return sight._memo(ctx, ("outlook", p), build)
+    return ctx.cached(("outlook", p), build)
 
 
-def compute(ctx, radius: float, activity: str, p: Params) -> np.ndarray:
+def compute(ctx, radius: float, p: Params) -> np.ndarray:
     return lift(measure(ctx, p)[0], p.base, ctx.free)
 
 
-def facing(ctx, radius: float, activity: str, p: Params) -> np.ndarray:
+def facing(ctx, radius: float, p: Params) -> np.ndarray:
     return measure(ctx, p)[1]
 
 

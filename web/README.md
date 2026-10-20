@@ -1,32 +1,21 @@
-# React + TypeScript + Vite
+# Heatmap workbench
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + TypeScript + Vite UI for tuning the field's layers and placing seeds on furniture-free plans.
+It talks to the backend API (`uv run ke serve`, port 8000), which Vite proxies under `/api`.
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm install
+npm run dev           # http://localhost:5173
+npx tsc -b            # type-check
+npm run lint          # oxlint
+npm run format        # Prettier (npm run format:check to verify)
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+| file              | role                                                                          |
+| ----------------- | ----------------------------------------------------------------------------- |
+| `src/App.tsx`     | state: plan, layer parameters, influence, the drawn arrangement and its edits |
+| `src/api.ts`      | typed client for `backend/src/kinematic_entourage/server.py`                  |
+| `src/colormap.ts` | layer combination (mirrors `field/compose.py` `combine`) and raster rendering |
+| `src/components/` | viewport, plan overlay, panels, toolbars, icons                               |
+
+See the root `README.md` and `CLAUDE.md` for the project rules.

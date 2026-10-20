@@ -12,7 +12,7 @@ Current focus (per author, 2026-10-17): **heatmap quality** first; everything af
 |---|---|---|
 | M0 Foundations | git, uv env (py3.12), docs, web shell | done |
 | M1 Fixtures + ingestion | synthetic IFC (7), Swiss Dwellings (50), IFC/Swiss -> PlanModel, validation | done; Revit plans pending |
-| M2 Heatmap v1 | 9 layers, 6 profiles + 3 baselines, CLI, invariants | done; now 6 layers + 3 baselines, activity profiles removed (ADR 0015) |
+| M2 Heatmap v1 | 9 layers, 6 profiles + 3 baselines, CLI, invariants | done; now 2 layers (circulation, outlook) + 2 baselines, activity profiles removed (ADR 0015) |
 | M3 Heatmap workbench | web viewer: layers, hover breakdown, weight sliders, A/B, annotation mode | core done (2026-10-17); A/B + annotation mode next |
 | M4 Evaluation + tuning | annotation benchmark, saliency metrics vs baselines, fitted weights | after M3 |
 | B Seeds + rigs | Poisson-disk seeds, MPFB2/Quaternius rig in three.js, plan SVG | seeds prototyped in the workbench: Populate samples from the displayed layer (ADR 0010, 2026-10-18); rigs planned |

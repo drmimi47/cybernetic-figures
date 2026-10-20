@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from kinematic_entourage.seeds import TOLERANCE
+
 from .conftest import ROOT
 
 
@@ -30,11 +32,10 @@ def test_lists_fixture_plans(client):
 
 def test_meta_exposes_layers(client):
     m = client.get("/api/meta").json()
-    names = {l["name"] for l in m["layers"]}
-    assert {"circulation", "outlook"} == names
-    assert {l["name"] for l in m["layers"] if l["has_facing"]} == {"outlook"}
-    assert all("value" in p for l in m["layers"] for p in l["params"])
-    assert not any("role" in l for l in m["layers"])  # every layer is treated alike (ADR 0026)
+    assert {layer["name"] for layer in m["layers"]} == {"circulation", "outlook"}
+    assert {layer["name"] for layer in m["layers"] if layer["has_facing"]} == {"outlook"}
+    assert all("value" in p for layer in m["layers"] for p in layer["params"])
+    assert not any("role" in layer for layer in m["layers"])  # every layer is treated alike (ADR 0026)
     assert m["body_radius"] > 0
 
 
@@ -57,7 +58,7 @@ def test_layers_match_engine_without_furniture(client):
     eng = FieldEngine(server._plan("synthetic/apartment")[0], res=DEFAULT_RES)
     assert not eng.ctx.obst_r.any()
     for name in ("circulation", "outlook"):
-        assert np.allclose(_f32(r["layers"][name], g), eng.layer(name, 0.3, ""), atol=1e-6), name
+        assert np.allclose(_f32(r["layers"][name], g), eng.layer(name, 0.3), atol=1e-6), name
 
 
 def test_layer_param_override_roundtrip(client):
@@ -78,9 +79,14 @@ def test_wall_fill_reaches_the_wall_centre_and_never_the_outside(client):
     from kinematic_entourage.server import wall_fill
 
     outer = box(-0.2, -0.2, 4.2, 2.2).difference(box(0, 0, 4, 2))
-    lv = Level(id="0", spaces=[Space(id="a", geometry=to_geojson(box(0, 0, 2, 2))),
-                               Space(id="b", geometry=to_geojson(box(2.1, 0, 4, 2)))],
-               walls=[Wall(id="o", geometry=to_geojson(outer)), Wall(id="p", geometry=to_geojson(box(2, 0, 2.1, 2)))])
+    lv = Level(
+        id="0",
+        spaces=[
+            Space(id="a", geometry=to_geojson(box(0, 0, 2, 2))),
+            Space(id="b", geometry=to_geojson(box(2.1, 0, 4, 2))),
+        ],
+        walls=[Wall(id="o", geometry=to_geojson(outer)), Wall(id="p", geometry=to_geojson(box(2, 0, 2.1, 2)))],
+    )
     eng = FieldEngine(PlanModel(name="fill", source=SourceInfo(kind="synthetic"), levels=[lv]), res=0.02)
     cells, src = wall_fill(eng.ctx)
     ctx, g = eng.ctx, eng.grid
@@ -94,3 +100,32 @@ def test_wall_fill_reaches_the_wall_centre_and_never_the_outside(client):
     ext = ~part & ((x < 0) | (x > 4) | (y < 0) | (y > 2))
     depth = np.maximum.reduce([-x[ext], x[ext] - 4, -y[ext], y[ext] - 2])
     assert ext.any() and depth.max() <= 0.1 + g.res  # exterior walls: inner half only
+
+
+def test_api_populate(client):
+    req = {"plan_id": "synthetic/apartment", "layer": "circulation", "count": 8, "seed": 1}
+    r = client.post("/api/populate", json=req).json()
+    assert len(r["placements"]) == 8 and r["requested"] == 8 and r["layer"] == "circulation"
+    assert set(r["placements"][0]) == {"x", "y", "value"}
+    assert "activity" not in str(r) and "mix" not in r
+    assert client.post("/api/populate", json=req).json()["placements"] == r["placements"]
+    assert client.post("/api/populate", json={**req, "layer": "nope"}).status_code == 422
+    assert r["tolerance"] == TOLERANCE
+    assert client.post("/api/populate", json={**req, "tolerance": 1.0}).json()["placements"] != r["placements"]
+    assert client.post("/api/populate", json={**req, "tolerance": -1}).status_code == 422
+
+
+def test_api_populate_blend(client):
+    req = {"plan_id": "synthetic/apartment", "layer": "circulation", "count": 8, "seed": 1}
+    one = client.post("/api/populate", json=req).json()
+    assert one["blend"] == []
+    r = client.post("/api/populate", json={**req, "blend": ["outlook", "circulation", "outlook"]}).json()
+    assert r["layer"] == "circulation" and r["blend"] == ["outlook"]
+    assert r["placements"] != one["placements"]
+    assert client.post("/api/populate", json={**req, "blend": ["nope"]}).status_code == 422
+    # influence (ADR 0045): echoed per layer, 0 drops a layer's say, out of range or unknown = 422
+    w = client.post("/api/populate", json={**req, "blend": ["outlook"], "influence": {"outlook": 0}}).json()
+    assert w["influence"] == {"circulation": 1.0, "outlook": 0.0}
+    assert [(p["x"], p["y"]) for p in w["placements"]] == [(p["x"], p["y"]) for p in one["placements"]]
+    assert client.post("/api/populate", json={**req, "influence": {"circulation": 1.5}}).status_code == 422
+    assert client.post("/api/populate", json={**req, "influence": {"outlook": 0.5}}).status_code == 422

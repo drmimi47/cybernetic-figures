@@ -1,7 +1,6 @@
 """Place N people where one heatmap layer, or several averaged, is high (ADR 0010, 0018, 0026).
 
-No activities are inferred: a placement is a body centre, nothing more. Two parts, kept apart so
-a multi-layer field can replace the single layer later without touching the sampler:
+No activities are inferred: a placement is a body centre, nothing more. Three parts, kept apart:
 
 - `placement_field(engine, layer, radius, params, blend, blend_params, influence)`: the values. One
   layer's raster (float32 in [0, 1], absolute per-layer scale), or with `blend` that layer and the
@@ -12,8 +11,8 @@ a multi-layer field can replace the single layer later without touching the samp
   max(value, FLOOR_VALUE) ** tolerance on that floor, 0 elsewhere (ADR 0016). No layer rules a spot
   out: black counts as FLOOR_VALUE grey, so it is rare but possible (later rigs may stand against
   walls or anywhere a layer reads 0). Tolerance 1 is proportional to the value; the default 2 favours
-  the brighter floor (ADR 0047; it was 1 since ADR 0021, and 2 before that, runs/focus_tuning/), higher
-  keeps people on the brightest floor.
+  the brighter floor (ADR 0047; it was 1 since ADR 0021, and 2 before that, ADR 0016), higher keeps
+  people on the brightest floor.
 - `place(weights, grid, n, min_dist, seed)`: the sampler. Weighted random sequential
   placement of hard discs: each body centre is drawn from the cells still free with
   probability proportional to the weight, then every cell closer than `min_dist` to it is
@@ -83,28 +82,39 @@ class PlacementResult:
     warnings: list[str] = field(default_factory=list)
 
 
-def placement_field(engine: FieldEngine, layer: str, radius: float, params=None,
-                    blend: Sequence[str] = (), blend_params: Mapping | None = None,
-                    influence: Mapping[str, float] | None = None) -> tuple[np.ndarray, list[str]]:
+def placement_field(
+    engine: FieldEngine,
+    layer: str,
+    radius: float,
+    params=None,
+    blend: Sequence[str] = (),
+    blend_params: Mapping | None = None,
+    influence: Mapping[str, float] | None = None,
+) -> tuple[np.ndarray, list[str]]:
     """One layer's values, or it and the `blend` layers averaged, weighted by `influence` (0-1 per layer,
     missing = 1; `compose.combine`, ADR 0026, 0045), on the floor where a body of `radius` fits and is
     reachable, 0 elsewhere. `blend_params` maps a blended layer to its params.
 
     Non-finite and negative values are treated as 0, each with a warning.
     """
-    names = [layer, *(b for b in dict.fromkeys(blend) if b != layer)]
+    params_of = {**(blend_params or {}), layer: params}
     values, warnings = {}, []
-    for name in names:
-        v, more = _layer_values(engine, name, radius, params if name == layer else (blend_params or {}).get(name))
-        values[name], warnings = v, warnings + more
+    for name in _layer_names(layer, blend):
+        values[name], more = _layer_values(engine, name, radius, params_of.get(name))
+        warnings += more
     return combine(values, influence) * engine.ctx.floor_mask(radius), warnings
+
+
+def _layer_names(layer: str, blend: Sequence[str]) -> list[str]:
+    """`layer`, then the blended layers in order, each once."""
+    return list(dict.fromkeys([layer, *blend]))
 
 
 def _layer_values(engine: FieldEngine, layer: str, radius: float, params) -> tuple[np.ndarray, list[str]]:
     """A layer's raster with non-finite and negative cells set to 0 (each reported)."""
     if layer not in REGISTRY:
         raise ValueError(f"unknown layer {layer!r}; have {sorted(REGISTRY)}")
-    raw = np.asarray(engine.layer(layer, radius, "", params), dtype=np.float64)
+    raw = np.asarray(engine.layer(layer, radius, params), dtype=np.float64)
     warnings = []
     bad = ~np.isfinite(raw)
     if bad.any():
@@ -115,8 +125,9 @@ def _layer_values(engine: FieldEngine, layer: str, radius: float, params) -> tup
     return np.where(bad | neg, 0.0, raw), warnings
 
 
-def sampling_weights(values: np.ndarray, floor: np.ndarray, tolerance: float = TOLERANCE,
-                     floor_value: float = FLOOR_VALUE) -> np.ndarray:
+def sampling_weights(
+    values: np.ndarray, floor: np.ndarray, tolerance: float = TOLERANCE, floor_value: float = FLOOR_VALUE
+) -> np.ndarray:
     """max(value, floor_value) ** tolerance on `floor` (where a body fits), 0 elsewhere: every spot a body
     fits on stays possible, black included (tolerance 0 = every spot equally)."""
     if tolerance < 0:
@@ -165,8 +176,9 @@ def _run(w: np.ndarray, n: int, stencil: np.ndarray, rng: np.random.Generator) -
     return out
 
 
-def place(weights: np.ndarray, grid: Grid, n: int, min_dist: float, seed: int | None = None,
-          values: np.ndarray | None = None) -> tuple[list[Placement], list[str]]:
+def place(
+    weights: np.ndarray, grid: Grid, n: int, min_dist: float, seed: int | None = None, values: np.ndarray | None = None
+) -> tuple[list[Placement], list[str]]:
     """Up to n body centres drawn with probability proportional to `weights` (>= 0, 0 = invalid),
     no two closer than `min_dist`. Deterministic for a given seed. Each placement reports
     `values` at its cell (default: the weight)."""
@@ -194,18 +206,30 @@ def place(weights: np.ndarray, grid: Grid, n: int, min_dist: float, seed: int | 
         if len(best) >= n:
             break
     if len(best) < n:
-        warnings.append(f"only {len(best)} of {n} fit without overlap (best of {ATTEMPTS} random sequential "
-                        f"runs at {min_dist:.3f} m spacing; a denser arrangement may exist)")
+        warnings.append(
+            f"only {len(best)} of {n} fit without overlap (best of {ATTEMPTS} random sequential "
+            f"runs at {min_dist:.3f} m spacing; a denser arrangement may exist)"
+        )
     X, Y = grid.centers()
     val = w if values is None else np.asarray(values)
     pts = [Placement(float(X.flat[i]), float(Y.flat[i]), float(val.flat[i])) for i in best]
     return pts, warnings
 
 
-def populate(engine: FieldEngine, layer: str, n: int, radius: float, *, seed: int | None = None,
-             params=None, tolerance: float = TOLERANCE, blend: Sequence[str] = (),
-             blend_params: Mapping | None = None, influence: Mapping[str, float] | None = None) -> PlacementResult:
-    """Place up to n non-overlapping bodies of `radius` from one layer, or from it multiplied by the
+def populate(
+    engine: FieldEngine,
+    layer: str,
+    n: int,
+    radius: float,
+    *,
+    seed: int | None = None,
+    params=None,
+    tolerance: float = TOLERANCE,
+    blend: Sequence[str] = (),
+    blend_params: Mapping | None = None,
+    influence: Mapping[str, float] | None = None,
+) -> PlacementResult:
+    """Place up to n non-overlapping bodies of `radius` from one layer, or from its mean with the
     `blend` layers weighted by `influence` (bodies may touch, not overlap), with probability proportional
     to max(value, FLOOR_VALUE) ** `tolerance`. Headings come from the facing field of the most
     influential layer that has one (none from a layer at influence 0)."""
@@ -214,17 +238,21 @@ def populate(engine: FieldEngine, layer: str, n: int, radius: float, *, seed: in
     v, warnings = placement_field(engine, layer, radius, params, blend, blend_params, influence)
     w = sampling_weights(v, engine.ctx.floor_mask(radius), tolerance)
     pts, more = place(w, engine.grid, n, 2 * radius, seed, values=v)
-    weight = {k: (influence or {}).get(k, 1.0) for k in [layer, *blend]}
-    face = None
-    for name in sorted(weight, key=lambda k: -weight[k]):  # stable: ties keep their order
-        if weight[name] <= 0:
-            break
-        face = engine.facing(name, radius, "", params if name == layer else (blend_params or {}).get(name))
-        if face is not None:
-            break
+    face = _facing(engine, radius, _layer_names(layer, blend), {**(blend_params or {}), layer: params}, influence or {})
     if face is not None:
         pts = [with_heading(pt, face, engine.grid) for pt in pts]
     return PlacementResult(pts, n, warnings + more)
+
+
+def _facing(engine: FieldEngine, radius: float, names: list[str], params_of: Mapping, influence: Mapping[str, float]):
+    """The facing field of the most influential layer that has one (on a tie the first), or None."""
+    for name in sorted(names, key=lambda k: -influence.get(k, 1.0)):  # stable: ties keep their order
+        if influence.get(name, 1.0) <= 0:
+            return None
+        face = engine.facing(name, radius, params_of.get(name))
+        if face is not None:
+            return face
+    return None
 
 
 def with_heading(pt: Placement, face: np.ndarray, grid: Grid) -> Placement:

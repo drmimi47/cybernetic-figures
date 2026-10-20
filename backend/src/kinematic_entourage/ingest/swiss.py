@@ -10,25 +10,25 @@ in the dataset these are uniform defaults: walls 2.6 m, railings 1.0 m, windows 
 
 from __future__ import annotations
 
-import math
 from collections.abc import Iterable
 
 from shapely import wkt
 from shapely.ops import unary_union
 
-from ..geometry import polygons_of
+from ..geometry import long_side, polygons_of
 from ..model import (
     Level,
     Obstacle,
-    ObstacleCategory as OC,
     Opening,
     PlanModel,
     SourceInfo,
     Space,
-    SpaceType as ST,
     Wall,
+    shape,
     to_geojson,
 )
+from ..model import ObstacleCategory as OC
+from ..model import SpaceType as ST
 
 AREA_TYPES: dict[str, ST | None] = {
     "LIVING_ROOM": ST.living,
@@ -82,12 +82,6 @@ def _num(v) -> float | None:
     return round(x, 3) if x > 0 else None
 
 
-def _long_side(poly) -> float:
-    r = poly.minimum_rotated_rectangle
-    c = list(r.exterior.coords)
-    return max(math.dist(c[i], c[i + 1]) for i in range(len(c) - 1))
-
-
 def plan_from_rows(apartment_id: str, rows: Iterable[dict], name: str | None = None) -> PlanModel:
     rows = list(rows)
     if not rows:
@@ -117,53 +111,83 @@ def plan_from_rows(apartment_id: str, rows: Iterable[dict], name: str | None = N
             if st is None:
                 skipped[sub] = skipped.get(sub, 0) + 1
                 continue
-            spaces.append(Space(id=f"space-{len(spaces)}", name=sub.replace("_", " ").title(), space_type=st,
-                                geometry=to_geojson(g), source_ids=[r["area_id"]]))
+            spaces.append(
+                Space(
+                    id=f"space-{len(spaces)}",
+                    name=sub.replace("_", " ").title(),
+                    space_type=st,
+                    geometry=to_geojson(g),
+                    source_ids=[r["area_id"]],
+                )
+            )
         elif et == "separator":
-            walls.append(Wall(id=f"wall-{len(walls)}", geometry=to_geojson(g), height=_num(r.get("height")),
-                              source_ids=[sub]))
+            walls.append(
+                Wall(id=f"wall-{len(walls)}", geometry=to_geojson(g), height=_num(r.get("height")), source_ids=[sub])
+            )
         elif et == "opening":
             if abs(float(r["elevation"]) - elev) > 1.5 and sub != "WINDOW":
                 continue
             kind = "window" if sub == "WINDOW" else "door"
             sill = max(float(r["elevation"]) - elev, 0.0) if kind == "window" else 0.0
             height = _num(r.get("height"))
-            openings.append(Opening(id=f"{kind}-{len(openings)}", kind=kind, geometry=to_geojson(g),
-                                    width=round(_long_side(g), 3), exterior=sub in ("ENTRANCE_DOOR", "WINDOW"),
-                                    sill_height=round(sill, 3), head_height=round(sill + height, 3) if height else None,
-                                    source_ids=[sub]))
+            openings.append(
+                Opening(
+                    id=f"{kind}-{len(openings)}",
+                    kind=kind,
+                    geometry=to_geojson(g),
+                    width=round(long_side(g), 3),
+                    exterior=sub in ("ENTRANCE_DOOR", "WINDOW"),
+                    sill_height=round(sill, 3),
+                    head_height=round(sill + height, 3) if height else None,
+                    source_ids=[sub],
+                )
+            )
         elif et == "feature":
             cat = FEATURE_TYPES.get(sub, OC.other)
             if cat is None:
                 continue
-            obstacles.append(Obstacle(id=f"obs-{len(obstacles)}", category=cat, geometry=to_geojson(g),
-                                      height=float(r["height"] or 0) or None, name=sub.title(), source_ids=[sub]))
+            obstacles.append(
+                Obstacle(
+                    id=f"obs-{len(obstacles)}",
+                    category=cat,
+                    geometry=to_geojson(g),
+                    height=float(r["height"] or 0) or None,
+                    name=sub.title(),
+                    source_ids=[sub],
+                )
+            )
     if skipped:
         warnings.append(f"skipped non-walkable areas: {skipped}")
 
     # Archilyse door polygons cover the wall gap; make sure walls don't cover it
-    door_union = unary_union([_s(o.geometry) for o in openings if o.kind == "door"])
+    door_union = unary_union([shape(o.geometry) for o in openings if o.kind == "door"])
     if not door_union.is_empty:
         cut = []
         for w in walls:
-            g = _s(w.geometry).difference(door_union.buffer(0.01))
+            g = shape(w.geometry).difference(door_union.buffer(0.01))
             for p in polygons_of(g):
-                cut.append(Wall(id=f"wall-{len(cut)}", geometry=to_geojson(p), height=w.height, source_ids=w.source_ids))
+                cut.append(
+                    Wall(id=f"wall-{len(cut)}", geometry=to_geojson(p), height=w.height, source_ids=w.source_ids)
+                )
         walls = cut
 
     first = rows[0]
-    level = Level(id=str(first.get("floor_id", "0")), name=f"floor {first.get('floor_id', '')}", elevation=elev,
-                  spaces=spaces, walls=walls, openings=openings, obstacles=obstacles)
+    level = Level(
+        id=str(first.get("floor_id", "0")),
+        name=f"floor {first.get('floor_id', '')}",
+        elevation=elev,
+        spaces=spaces,
+        walls=walls,
+        openings=openings,
+        obstacles=obstacles,
+    )
     return PlanModel(
         name=name or f"swiss_{apartment_id[:10]}",
-        source=SourceInfo(kind="swiss-dwellings", path=f"swiss-dwellings-v3.0.0/geometries.csv#apartment_id={apartment_id}",
-                          notes=NOTES + ["Data: Swiss Dwellings v3.0.0, Archilyse AG, CC BY 4.0, doi:10.5281/zenodo.7788422"]),
+        source=SourceInfo(
+            kind="swiss-dwellings",
+            path=f"swiss-dwellings-v3.0.0/geometries.csv#apartment_id={apartment_id}",
+            notes=[*NOTES, "Data: Swiss Dwellings v3.0.0, Archilyse AG, CC BY 4.0, doi:10.5281/zenodo.7788422"],
+        ),
         levels=[level],
         warnings=warnings,
     )
-
-
-def _s(g):
-    from shapely.geometry import shape
-
-    return shape(g)

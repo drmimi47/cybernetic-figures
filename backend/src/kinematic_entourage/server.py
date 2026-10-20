@@ -4,7 +4,8 @@ The workbench is for tuning layers one at a time. The server computes every laye
 plan / body radius / layer-param combination and ships them as base64 float32 rasters.
 Furniture is stripped from every plan it serves, so layers respond to walls, rooms and
 openings only. Composition into a single heatmap (field/compose.py) is not exposed here;
-`/api/populate` samples body placements from one layer, or several multiplied (seeds/, ADR 0010, 0018).
+`/api/populate` samples body placements from the layers' mean weighted by influence (seeds/, ADR 0010,
+0026, 0045).
 """
 
 from __future__ import annotations
@@ -31,9 +32,11 @@ from .seeds import TOLERANCE, populate
 from .validate import validate
 
 ROOT = Path(os.environ.get("KE_ROOT", Path.cwd())).resolve()
-PLAN_DIRS = [("synthetic", "fixtures/synthetic", "*.ifc"), ("revit", "fixtures/revit", "*.ifc"),
-             ("swiss", "fixtures/swiss", "swiss_*.json")]
-DEFAULT_BODY_RADIUS = ADULT_BODY_RADIUS  # m, half a 19" adult shoulder width (9 1/2", ADR 0019)
+PLAN_DIRS = [
+    ("synthetic", "fixtures/synthetic", "*.ifc"),
+    ("revit", "fixtures/revit", "*.ifc"),
+    ("swiss", "fixtures/swiss", "swiss_*.json"),
+]
 # m2: enclosed non-floor pockets smaller than this are gaps where wall pieces meet (filled for display);
 # larger ones are real voids (shafts, ducts) and stay empty
 SLIVER_AREA = 0.05
@@ -86,6 +89,14 @@ def _engine(plan_id: str, res: float) -> FieldEngine:
     return eng
 
 
+def _layer_params(overrides: dict) -> dict:
+    """Layer params with a request's overrides; unknown or mistyped ones are a 422."""
+    try:
+        return load_layer_params(overrides=overrides)
+    except (ValueError, TypeError) as e:
+        raise HTTPException(422, str(e)) from e
+
+
 def _b64(a: np.ndarray, dtype: str) -> str:
     return base64.b64encode(np.ascontiguousarray(a, dtype=dtype).tobytes()).decode()
 
@@ -125,16 +136,21 @@ def _stats(a: np.ndarray, region: np.ndarray) -> dict:
 
 @app.get("/api/plans")
 def plans():
-    return [{"id": pid, "group": pid.split("/")[0], "name": pid.split("/", 1)[1], "file": str(p.relative_to(ROOT))}
-            for pid, p in _discover().items()]
+    return [
+        {"id": pid, "group": pid.split("/")[0], "name": pid.split("/", 1)[1], "file": str(p.relative_to(ROOT))}
+        for pid, p in _discover().items()
+    ]
 
 
 @app.get("/api/plans/{plan_id:path}")
 def plan(plan_id: str):
     with _lock:
         pm, n_furniture = _plan(plan_id)
-    return {"plan": pm.model_dump(mode="json", by_alias=True), "issues": [i.__dict__ for i in validate(pm)],
-            "furniture_ignored": n_furniture}
+    return {
+        "plan": pm.model_dump(mode="json", by_alias=True),
+        "issues": [asdict(i) for i in validate(pm)],
+        "furniture_ignored": n_furniture,
+    }
 
 
 @app.get("/api/meta")
@@ -146,27 +162,24 @@ def meta():
         for p in sch["params"]:
             p["value"] = getattr(params[name], p["name"])
         layers.append(sch)
-    return {"layers": layers, "body_radius": DEFAULT_BODY_RADIUS}
+    return {"layers": layers, "body_radius": ADULT_BODY_RADIUS}
 
 
 class LayersRequest(BaseModel):
     plan_id: str
     res: float = Field(DEFAULT_RES, ge=MIN_RES, le=0.5)
-    body_radius: float = Field(DEFAULT_BODY_RADIUS, ge=0.0, le=1.0)
+    body_radius: float = Field(ADULT_BODY_RADIUS, ge=0.0, le=1.0)
     layer_params: dict[str, dict[str, float]] = Field(default_factory=dict)
 
 
 @app.post("/api/layers")
 def layers(req: LayersRequest):
     t0 = time.perf_counter()
+    params = _layer_params(req.layer_params)
     with _lock:
         eng = _engine(req.plan_id, req.res)
-        try:
-            params = load_layer_params(overrides=req.layer_params)
-        except (ValueError, TypeError) as e:
-            raise HTTPException(422, str(e)) from e
         eng.ctx.warnings.clear()
-        out = {name: eng.layer(name, req.body_radius, "", params[name]) for name in REGISTRY}
+        out = {name: eng.layer(name, req.body_radius, params[name]) for name in REGISTRY}
         warnings = list(dict.fromkeys(eng.ctx.entrance_warnings + eng.ctx.warnings))
     g, domain = eng.grid, eng.ctx.room_floor
     fill, fill_from = wall_fill(eng.ctx)
@@ -194,7 +207,7 @@ class PopulateRequest(BaseModel):
     # 0-1 per layer (missing = 1): its weight in that mean, the workbench's influence sliders (ADR 0045)
     influence: dict[str, float] = Field(default_factory=dict)
     res: float = Field(DEFAULT_RES, ge=MIN_RES, le=0.5)
-    body_radius: float = Field(DEFAULT_BODY_RADIUS, ge=0.0, le=1.0)
+    body_radius: float = Field(ADULT_BODY_RADIUS, ge=0.0, le=1.0)
     count: int = Field(10, ge=0, le=500)
     seed: int = Field(0, ge=0)
     # sampling weight = max(layer value, 0.05) ** tolerance (ADR 0016, 0021, 0047); 2 = default, 1 = proportional
@@ -218,16 +231,22 @@ def populate_plan(req: PopulateRequest):
         if not 0 <= w <= 1:
             raise HTTPException(422, f"influence of {name!r} must be within 0-1, got {w}")
     t0 = time.perf_counter()
+    params = _layer_params(req.layer_params)
     with _lock:
         eng = _engine(req.plan_id, req.res)
-        try:
-            params = load_layer_params(overrides=req.layer_params)
-        except (ValueError, TypeError) as e:
-            raise HTTPException(422, str(e)) from e
         eng.ctx.warnings.clear()
-        result = populate(eng, req.layer, req.count, req.body_radius, seed=req.seed, params=params[req.layer],
-                          tolerance=req.tolerance, blend=blend, blend_params={b: params[b] for b in blend},
-                          influence=req.influence)
+        result = populate(
+            eng,
+            req.layer,
+            req.count,
+            req.body_radius,
+            seed=req.seed,
+            params=params[req.layer],
+            tolerance=req.tolerance,
+            blend=blend,
+            blend_params={b: params[b] for b in blend},
+            influence=req.influence,
+        )
     return {
         "layer": req.layer,
         "blend": blend,

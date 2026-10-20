@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 from shapely import affinity
 from shapely.geometry import shape
+from shapely.ops import unary_union
 
 from kinematic_entourage.field.compose import FieldEngine, Profile
-from kinematic_entourage.field.layers import load_layer_params
 from kinematic_entourage.model import SEAT_CATEGORIES, PlanModel, to_geojson
 from kinematic_entourage.synthetic.specs import ALL_SPECS
 
@@ -57,7 +57,7 @@ def test_corridor_circulation_peaks_on_centre_line(engine_for, profiles):
     eng = engine_for("corridor")
     circ = eng.compute(profiles["baseline_circulation"]).suitability
     g = eng.grid
-    xs, ys = g.centers()
+    _, ys = g.centers()
     centre_y = 0.9
     # cross sections away from the doors
     for x in np.arange(2.0, 10.01, 1.0):
@@ -72,11 +72,7 @@ def test_seat_placement_mass_is_on_seats(engine_for):
     eng = engine_for("furnished_room")
     r = eng.compute(PROBES["seat"])
     lv = eng.level
-    seats = eng.grid.rasterize(
-        __import__("shapely.ops", fromlist=["unary_union"]).unary_union(
-            [shape(o.geometry) for o in lv.obstacles if o.category in SEAT_CATEGORIES]
-        )
-    )
+    seats = eng.grid.rasterize(unary_union([shape(o.geometry) for o in lv.obstacles if o.category in SEAT_CATEGORIES]))
     assert r.suitability.sum() > 0
     assert r.suitability[~seats].sum() == 0
 
@@ -170,8 +166,8 @@ def test_one_inch_grid_agrees_with_two_inch(synth_plans):
     iy = ((Y - fine.grid.y0) / fine.grid.res).astype(int).clip(0, fine.grid.ny - 1)
     both = coarse.ctx.room_floor & fine.ctx.room_floor[iy, ix]
     for name in REGISTRY:
-        a = coarse.layer(name, ADULT_BODY_RADIUS, "")[both]
-        b = fine.layer(name, ADULT_BODY_RADIUS, "")[iy, ix][both]
+        a = coarse.layer(name, ADULT_BODY_RADIUS)[both]
+        b = fine.layer(name, ADULT_BODY_RADIUS)[iy, ix][both]
         assert np.abs(a - b).mean() < 0.03, name
 
 
@@ -206,13 +202,18 @@ def test_thin_walls_survive_coarse_grids(engine_for):
 def test_combine_averages_every_layer_alike():
     """ADR 0026: a selection is the plain mean of its layers; no layer vetoes a spot."""
     from kinematic_entourage.field.compose import combine
+
     a, b, c = np.array([[1.0, 0.0]]), np.array([[0.0, 0.0]]), np.array([[0.5, 1.0]])
     np.testing.assert_allclose(combine({"circulation": a, "outlook": b}), [[0.5, 0.0]])
     np.testing.assert_allclose(combine({"circulation": a, "outlook": c}), [[0.75, 0.5]])
     np.testing.assert_allclose(combine({"outlook": c}), c)
     # influence weights the mean (ADR 0045): only the ratio matters; all 0 = no layer guides
-    np.testing.assert_allclose(combine({"circulation": a, "outlook": c}, {"outlook": 0.5}), [[(1 + 0.25) / 1.5, 1 / 3]], rtol=1e-6)
-    np.testing.assert_allclose(combine({"circulation": a, "outlook": c}, {"circulation": 0.2, "outlook": 0.2}), [[0.75, 0.5]])
+    np.testing.assert_allclose(
+        combine({"circulation": a, "outlook": c}, {"outlook": 0.5}), [[(1 + 0.25) / 1.5, 1 / 3]], rtol=1e-6
+    )
+    np.testing.assert_allclose(
+        combine({"circulation": a, "outlook": c}, {"circulation": 0.2, "outlook": 0.2}), [[0.75, 0.5]]
+    )
     np.testing.assert_allclose(combine({"circulation": a, "outlook": c}, {"outlook": 0}), a)
     np.testing.assert_allclose(combine({"circulation": a, "outlook": c}, {"circulation": 0, "outlook": 0}), [[1, 1]])
     with pytest.raises(ValueError):
