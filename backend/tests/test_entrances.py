@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import numpy as np
 import pytest
 from shapely.geometry import Point, box, shape
 
@@ -23,13 +22,17 @@ def _room(hall_outside: bool = False) -> Level:
     spaces = [Space(id="room", geometry=to_geojson(box(0, 0, 4, 3)))]
     if hall_outside:
         spaces.append(Space(id="hall", geometry=to_geojson(box(0, -2.2, 4, -0.2))))
-    return Level(id="0", spaces=spaces, walls=[Wall(id="w", geometry=to_geojson(walls))],
-                 openings=[Opening(id="d", kind="door", geometry=to_geojson(box(1.5, -0.2, 2.4, 0)), width=0.9)])
+    return Level(
+        id="0",
+        spaces=spaces,
+        walls=[Wall(id="w", geometry=to_geojson(walls))],
+        openings=[Opening(id="d", kind="door", geometry=to_geojson(box(1.5, -0.2, 2.4, 0)), width=0.9)],
+    )
 
 
 def test_body_radius_is_half_a_19_inch_shoulder_width():
     # 19" (1'-7") shoulder width, middle of the adult male 18-20" range (ADR 0019) -> 9 1/2" radius
-    assert ADULT_BODY_RADIUS == pytest.approx(19 * 0.0254 / 2, abs=0.0005)
+    assert pytest.approx(19 * 0.0254 / 2, abs=0.0005) == ADULT_BODY_RADIUS
 
 
 @pytest.mark.parametrize("name", list(ALL_SPECS))
@@ -99,8 +102,13 @@ def test_a_body_fits_the_entrance_gap_on_every_swiss_plan():
 
 def test_hairline_gaps_between_spaces_are_closed():
     """Two rooms whose polygons miss each other by 2 cm (no wall between) form one walkable region."""
-    lv = Level(id="0", spaces=[Space(id="a", geometry=to_geojson(box(0, 0, 3, 3))),
-                               Space(id="b", geometry=to_geojson(box(3.02, 0, 6, 3)))])
+    lv = Level(
+        id="0",
+        spaces=[
+            Space(id="a", geometry=to_geojson(box(0, 0, 3, 3))),
+            Space(id="b", geometry=to_geojson(box(3.02, 0, 6, 3))),
+        ],
+    )
     walk = walkable_region(lv)
     assert walk.geom_type == "Polygon"
     assert walk.area == pytest.approx(3 * 3 + 2.98 * 3 + 0.02 * 3, abs=0.01)

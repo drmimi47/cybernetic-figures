@@ -30,7 +30,8 @@ from ..model import Level, Opening
 
 # depth of the strip probed on each side of a door, beyond its wall faces
 PROBE_DEPTH = 0.3  # m (1'-0")
-# a door is one-sided when the floor share of its two probe strips differs by this much
+# a door is one-sided when the floor share of its two probe strips differs by this much (windows: when
+# the outside covers at least this share on one side and less on the other, field/sight.py)
 ONE_SIDED = 0.5
 # open ground assumed in front of an entrance: ADA 404.2.4 maneuvering clearance depth
 APRON_DEPTH = 1.525  # m (5'-0")
@@ -65,11 +66,13 @@ def door_axes(gap: BaseGeometry):
     return (c.x, c.y), (ux, uy), (-uy, ux), width, thick
 
 
-def _strip(c, u, n, width: float, start: float, depth: float) -> Polygon:
+def probe_strip(c, u, n, width: float, start: float, depth: float) -> Polygon:
     """Rectangle `width` wide along u, from `start` to `start + depth` along n from centre c."""
     hw = width / 2
-    pts = [(c[0] + u[0] * a + n[0] * b, c[1] + u[1] * a + n[1] * b)
-           for a, b in ((-hw, start), (hw, start), (hw, start + depth), (-hw, start + depth))]
+    pts = [
+        (c[0] + u[0] * a + n[0] * b, c[1] + u[1] * a + n[1] * b)
+        for a, b in ((-hw, start), (hw, start), (hw, start + depth), (-hw, start + depth))
+    ]
     return Polygon(pts)
 
 
@@ -88,7 +91,7 @@ def find_entrances(level: Level, walls: BaseGeometry | None = None) -> tuple[lis
         c, u, n, width, thick = ax
         share = []
         for s in (1, -1):
-            probe = _strip(c, u, (n[0] * s, n[1] * s), width * 0.8, thick / 2, PROBE_DEPTH)
+            probe = probe_strip(c, u, (n[0] * s, n[1] * s), width * 0.8, thick / 2, PROBE_DEPTH)
             share.append(probe.intersection(spaces).area / probe.area)
         if share[0] != share[1]:
             out = 1 if share[0] < share[1] else -1  # the emptier side is outside
@@ -110,6 +113,6 @@ def find_entrances(level: Level, walls: BaseGeometry | None = None) -> tuple[lis
 
     entrances = []
     for _, d, c, u, n, width, thick, _ in chosen:
-        apron = _strip(c, u, n, width, thick / 2, APRON_DEPTH).difference(drawn)
+        apron = probe_strip(c, u, n, width, thick / 2, APRON_DEPTH).difference(drawn)
         entrances.append(Entrance(door=d, outward=n, apron=apron, inferred=inferred))
     return entrances, warnings

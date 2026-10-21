@@ -27,7 +27,9 @@ def test_openings_and_obstacles_match_spec(synth_plans, name):
     spec, lv = ALL_SPECS[name], synth_plans[name].levels[0]
     doors = [o for o in lv.openings if o.kind == "door"]
     assert len(doors) == sum(o.kind == "door" for o in spec.openings)
-    assert sorted(round(d.width, 2) for d in doors) == sorted(round(o.width, 2) for o in spec.openings if o.kind == "door")
+    assert sorted(round(d.width, 2) for d in doors) == sorted(
+        round(o.width, 2) for o in spec.openings if o.kind == "door"
+    )
     assert sum(d.exterior for d in doors) == sum(o.exterior for o in spec.openings if o.kind == "door")
     assert len(lv.obstacles) == len(spec.furniture)
     assert sorted(o.category.value for o in lv.obstacles) == sorted(f.category for f in spec.furniture)

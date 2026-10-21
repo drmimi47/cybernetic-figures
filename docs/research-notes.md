@@ -30,7 +30,7 @@ Verified from primary pages unless marked *unverified*. Licences matter: use is 
 | Swiss Dwellings v3.0.0 (zenodo 7788422) | CC BY 4.0 | 50-plan real subset |
 | MSD (4TU) | see record | fixtures stripped; not used |
 | CubiCasa5K | CC BY-NC (*unverified here*) | raster path, Phase E |
-| Shapely, NumPy, SciPy, scikit-image | BSD | geometry + fields |
+| Shapely, NumPy, SciPy, scikit-fmm | BSD | geometry + fields |
 | recast-navigation-js | MIT | browser navmesh (optional) |
 | three-edge-projection | MIT | plan/section linework from rigs (spike in B) |
 | MPFB2 / MakeHuman assets | CC0 (code GPL/AGPL) | parametric bodies |

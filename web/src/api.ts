@@ -1,39 +1,111 @@
 // Typed client for the workbench API (backend/src/kinematic_entourage/server.py).
 
 export type Geometry =
-  | { type: 'Polygon'; coordinates: number[][][] }
-  | { type: 'MultiPolygon'; coordinates: number[][][][] }
+  { type: 'Polygon'; coordinates: number[][][] } | { type: 'MultiPolygon'; coordinates: number[][][][] }
 
-export interface PlanEntry { id: string; group: string; name: string; file: string }
+export interface PlanEntry {
+  id: string
+  group: string
+  name: string
+  file: string
+}
 
-export interface Space { id: string; name: string; space_type: string; geometry: Geometry }
-export interface Wall { id: string; geometry: Geometry }
+export interface Space {
+  id: string
+  name: string
+  space_type: string
+  geometry: Geometry
+}
+export interface Wall {
+  id: string
+  geometry: Geometry
+}
 export interface Opening {
-  id: string; kind: 'door' | 'window'; geometry: Geometry; width: number; exterior: boolean
+  id: string
+  kind: 'door' | 'window'
+  geometry: Geometry
+  width: number
+  exterior: boolean
   /** IFC door operation (e.g. SINGLE_SWING_LEFT, SLIDING_TO_LEFT); null when the source does not say. */
   operation?: string | null
   /** Floor swept by the door leaves, when the source records the swing. */
   swing?: Geometry | null
 }
-export interface Level { id: string; name: string; spaces: Space[]; walls: Wall[]; openings: Opening[] }
-export interface PlanModel { name: string; levels: Level[]; warnings: string[]; source: { kind: string; notes: string[] } }
-export interface Issue { severity: 'error' | 'warning' | 'info'; level: string; message: string }
+export interface Level {
+  id: string
+  name: string
+  spaces: Space[]
+  walls: Wall[]
+  openings: Opening[]
+}
+export interface PlanModel {
+  name: string
+  levels: Level[]
+  warnings: string[]
+  source: { kind: string; notes: string[] }
+}
+export interface Issue {
+  severity: 'error' | 'warning' | 'info'
+  level: string
+  message: string
+}
 
 export interface ParamSchema {
-  name: string; default: number; value: number; type: 'float' | 'int'
-  desc: string; unit: string; min: number | null; max: number | null; step: number | null
+  name: string
+  default: number
+  value: number
+  type: 'float' | 'int'
+  /** Plain name shown in the workbench; `desc` is its hover text. Advanced ones sit under Advanced. */
+  label: string
+  advanced: boolean
+  desc: string
+  unit: string
+  min: number | null
+  max: number | null
+  step: number | null
 }
 export interface LayerSchema {
-  name: string; label: string; summary: string; rationale: string
+  name: string
+  label: string
+  summary: string
+  rationale: string
+  /** Default influence 0-1, until the slider is moved (ADR 0045, 0051). */
+  influence: number
+  /** The geometry behind the layer's values it can draw (ADR 0052): its toggle's label, and how many to draw
+   *  by default when the viewer chooses the number (sampled trips; 0 = fixed). */
+  lines: { label: string; count: number } | null
   params: ParamSchema[]
 }
-export interface Meta { layers: LayerSchema[]; body_radius: number }
-export interface PlanResponse { plan: PlanModel; issues: Issue[] }
+export interface Meta {
+  layers: LayerSchema[]
+  body_radius: number
+}
+export interface PlanResponse {
+  plan: PlanModel
+  issues: Issue[]
+  /** The floor the layers are computed on: rooms and the gaps of the doors that touch them, minus walls. */
+  walkable?: Geometry
+}
 
-export interface Grid { x0: number; y0: number; res: number; nx: number; ny: number }
+export interface Grid {
+  x0: number
+  y0: number
+  res: number
+  nx: number
+  ny: number
+}
 /** A door onto undrawn ground (backend field/entrances.py); `outward` points out of the plan. */
-export interface Entrance { door: string; outward: [number, number]; inferred: boolean }
-export interface LayerStats { min: number; max: number; mean: number; nonzero: number }
+export interface Entrance {
+  door: string
+  outward: [number, number]
+  inferred: boolean
+}
+export interface LayerStats {
+  min: number
+  max: number
+  mean: number
+  nonzero: number
+}
 
 export interface LayerData {
   grid: Grid
@@ -52,30 +124,52 @@ export interface LayerData {
 }
 
 export interface LayersRequest {
-  plan_id: string; res: number; body_radius: number
+  plan_id: string
+  res: number
+  body_radius: number
   layer_params: Record<string, Record<string, number>>
 }
 
 /** A placed body centre (backend seeds/populate.py) and the layer value there. */
+/** /api/lines: polylines in plan metres, [x, y] points (ADR 0052). */
+export type Polyline = [number, number][]
+
+export interface LinesRequest extends LayersRequest {
+  layer: string
+  count: number
+  seed: number
+}
+
 export interface Placement {
-  x: number; y: number; value: number
-  /** Facing direction (radians, counter-clockwise from +x) when the layer has one (outlook). */
+  x: number
+  y: number
+  value: number
+  /** Facing direction (radians, counter-clockwise from +x) when the layer has one (exterior_visibility). */
   heading?: number
   /** 0-1: how clearly the layer points one way here (tick length). */
   facing_confidence?: number
 }
 export interface PopulateRequest {
-  plan_id: string; layer: string; res: number; body_radius: number; count: number; seed: number
-  /** Layers multiplied into `layer` before sampling (ADR 0018). */
+  plan_id: string
+  layer: string
+  res: number
+  body_radius: number
+  count: number
+  seed: number
+  /** Layers averaged with `layer` before sampling (ADR 0026); the workbench sends every layer. */
   blend: string[]
+  /** 0-1 per layer: its weight in that mean, the influence sliders (ADR 0045). */
+  influence: Record<string, number>
   /** Sampling weight = layer value ^ tolerance (ADR 0016). */
   tolerance: number
   layer_params: Record<string, Record<string, number>>
 }
 export interface Population {
   layer: string
-  /** Layers multiplied into `layer` for these placements. */
+  /** Layers averaged with `layer` for these placements. */
   blend: string[]
+  /** Each layer's influence (0-1) in that mean (ADR 0045). */
+  influence?: Record<string, number>
   /** Body radius (m) the placements were spaced for. */
   body_radius: number
   /** Sampling weight exponent used (ADR 0016). */
@@ -85,14 +179,43 @@ export interface Population {
   warnings: string[]
 }
 
+/** /api/layers as sent: rasters base64-encoded (uint8 domain, little-endian int32 / float32). */
+interface RawLayers {
+  grid: Grid
+  body_radius: number
+  layer_params: Record<string, Record<string, number>>
+  domain: string
+  wall_fill: { cells: string; from: string }
+  entrances: Entrance[]
+  door_status: LayerData['doorStatus']
+  layers: Record<string, string>
+  stats: Record<string, LayerStats>
+  warnings: string[]
+  elapsed_s: number
+}
+
 async function json<T>(r: Response): Promise<T> {
   if (!r.ok) {
     let msg = `${r.status} ${r.statusText}`
-    try { const b = await r.json(); msg = typeof b.detail === 'string' ? b.detail : JSON.stringify(b.detail) } catch { /* not json */ }
+    try {
+      const b = await r.json()
+      msg = typeof b.detail === 'string' ? b.detail : JSON.stringify(b.detail)
+    } catch {
+      /* not json */
+    }
     throw new Error(msg)
   }
   return r.json() as Promise<T>
 }
+
+const get = <T>(url: string) => fetch(url).then((r) => json<T>(r))
+const post = <T>(url: string, body: unknown, signal?: AbortSignal) =>
+  fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  }).then((r) => json<T>(r))
 
 function bytes(b64: string): Uint8Array {
   const bin = atob(b64)
@@ -103,24 +226,53 @@ function bytes(b64: string): Uint8Array {
 const f32 = (b64: string) => new Float32Array(bytes(b64).buffer)
 const i32 = (b64: string) => new Int32Array(bytes(b64).buffer)
 
+/** Display > FOV (ADR 0060), per cell for an eye at `eyeHeight` (m), every door open: 0 stops sight, 1 is
+ *  seen across, 2 is the open air around the plan; [iy, ix], y up, row-major. */
+export interface Sight {
+  grid: Grid
+  eyeHeight: number
+  see: Uint8Array
+}
+
+/** Where the Move tool may put a body of `bodyRadius` (m), by Populate's rule (ADR 0064): 1 where it fits clear
+ *  of walls and is reached from the entrance, else 0; [iy, ix], y up, row-major. */
+export interface Fits {
+  grid: Grid
+  bodyRadius: number
+  fits: Uint8Array
+}
+
 export const api = {
-  plans: () => fetch('/api/plans').then((r) => json<PlanEntry[]>(r)),
-  plan: (id: string) => fetch(`/api/plans/${id}`).then((r) => json<PlanResponse>(r)),
-  meta: () => fetch('/api/meta').then((r) => json<Meta>(r)),
-  populate: (req: PopulateRequest) => fetch('/api/populate', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req),
-  }).then((r) => json<Population>(r)),
+  plans: () => get<PlanEntry[]>('/api/plans'),
+  plan: (id: string) => get<PlanResponse>(`/api/plans/${id}`),
+  meta: () => get<Meta>('/api/meta'),
+  populate: (req: PopulateRequest) => post<Population>('/api/populate', req),
+  sight: (planId: string, eyeHeight: number) =>
+    post<{ grid: Grid; eye_height: number; see: string }>('/api/sight', {
+      plan_id: planId,
+      eye_height: eyeHeight,
+    }).then((d): Sight => ({ grid: d.grid, eyeHeight: d.eye_height, see: bytes(d.see) })),
+  fits: (planId: string, res: number, bodyRadius: number) =>
+    post<{ grid: Grid; body_radius: number; fits: string }>('/api/fits', {
+      plan_id: planId,
+      res,
+      body_radius: bodyRadius,
+    }).then((d): Fits => ({ grid: d.grid, bodyRadius: d.body_radius, fits: bytes(d.fits) })),
+  lines: (req: LinesRequest, signal?: AbortSignal) =>
+    post<{ lines: Polyline[] }>('/api/lines', req, signal).then((d) => d.lines),
   async layers(req: LayersRequest, signal?: AbortSignal): Promise<LayerData> {
-    const r = await fetch('/api/layers', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req), signal,
-    })
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const d = await json<any>(r)
-    const layers: Record<string, Float32Array> = {}
-    for (const [k, v] of Object.entries(d.layers as Record<string, string>)) layers[k] = f32(v)
+    const d = await post<RawLayers>('/api/layers', req, signal)
     return {
-      grid: d.grid, bodyRadius: d.body_radius, layerParams: d.layer_params,
-      domain: bytes(d.domain), wallFill: { cells: i32(d.wall_fill.cells), from: i32(d.wall_fill.from) }, entrances: d.entrances, doorStatus: d.door_status, layers, stats: d.stats, warnings: d.warnings,
+      grid: d.grid,
+      bodyRadius: d.body_radius,
+      layerParams: d.layer_params,
+      domain: bytes(d.domain),
+      wallFill: { cells: i32(d.wall_fill.cells), from: i32(d.wall_fill.from) },
+      entrances: d.entrances,
+      doorStatus: d.door_status,
+      layers: Object.fromEntries(Object.entries(d.layers).map(([k, v]) => [k, f32(v)])),
+      stats: d.stats,
+      warnings: d.warnings,
       elapsed: d.elapsed_s,
     }
   },

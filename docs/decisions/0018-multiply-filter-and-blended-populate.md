@@ -1,6 +1,6 @@
 # 0018 Layer filter: several layers multiplied, in the view and in Populate
 
-Status: accepted (2026-10-19). Amends 0010 (heatmap-driven placement) and 0016 (focus). Amended by 0023 (combine by role) and 0026: shown layers are averaged, not multiplied.
+Status: accepted (2026-10-19). Amends 0010 (heatmap-driven placement) and 0016 (focus). Amended by 0023 (combine by role) and 0026: shown layers are averaged, not multiplied. Amended by 0045: the filter is an eye (view only); Populate samples every layer by influence. The all-layers view was removed by 0047.
 Amended by 0021: reason layers start at `base` grey, so a multiply no longer goes mostly black; focus is now `tolerance`.
 
 ## Context

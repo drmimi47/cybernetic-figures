@@ -52,8 +52,10 @@ def section(verts: np.ndarray, faces: np.ndarray, z: float) -> BaseGeometry:
     for i, j in ((0, 1), (1, 2), (2, 0)):
         vi, vj, di, dj = tri[:, i], tri[:, j], d[:, i], d[:, j]
         # canonical edge order so shared edges produce bit-identical points
-        swap = (vi[:, 0] > vj[:, 0]) | ((vi[:, 0] == vj[:, 0]) & (vi[:, 1] > vj[:, 1])) | (
-            (vi[:, 0] == vj[:, 0]) & (vi[:, 1] == vj[:, 1]) & (vi[:, 2] > vj[:, 2])
+        swap = (
+            (vi[:, 0] > vj[:, 0])
+            | ((vi[:, 0] == vj[:, 0]) & (vi[:, 1] > vj[:, 1]))
+            | ((vi[:, 0] == vj[:, 0]) & (vi[:, 1] == vj[:, 1]) & (vi[:, 2] > vj[:, 2]))
         )
         a = np.where(swap[:, None], vj, vi)
         b = np.where(swap[:, None], vi, vj)
@@ -88,6 +90,12 @@ def polygons_of(geom: BaseGeometry) -> list[Polygon]:
     if geom.is_empty:
         return []
     return [g for g in getattr(geom, "geoms", [geom]) if isinstance(g, Polygon) and g.area > 0]
+
+
+def long_side(geom: BaseGeometry) -> float:
+    """Longest side of the geometry's minimum rotated rectangle (e.g. a door gap's width)."""
+    c = list(geom.minimum_rotated_rectangle.exterior.coords)
+    return max((math.dist(c[i], c[i + 1]) for i in range(len(c) - 1)), default=0.0)
 
 
 def centre_line(poly: BaseGeometry) -> tuple[LineString, float] | None:

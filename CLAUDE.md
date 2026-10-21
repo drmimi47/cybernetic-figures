@@ -8,9 +8,11 @@ for phase status and `docs/decisions/` before changing architecture.
 - `uv run pytest -q`: all tests (must pass before finishing any change)
 - `uv run ke field <plan.ifc|plan.json> --profile <name>`: compute a field and render PNGs to `runs/`
 - `uv run ke fixtures`: regenerate `fixtures/synthetic/*.ifc` from `synthetic/specs.py`
-- `uv run python scripts/compare_profiles.py <plan>`: metrics of every profile vs the circulation-only baseline
+- `uv run python scripts/compare_profiles.py <plan>`: metrics of every profile vs the Path Activity-only baseline
 - `uv run ke serve` + `cd web && npm run dev`: heatmap workbench (API :8000, UI :5173/5174)
 - `cd web && npx tsc -b && npx oxlint src`: type-check + lint the UI
+- `uv run ruff check backend scripts` + `uv run ruff format backend scripts`: lint + format Python (config in pyproject.toml)
+- `cd web && npm run format`: format the UI (Prettier, `.prettierrc.json`)
 - uv may not be on PATH on this Windows machine: `python -m uv ...` works.
 
 ## Rules
@@ -19,22 +21,23 @@ for phase status and `docs/decisions/` before changing architecture.
 - Fields must stay deterministic and interpretable: each layer in `field/layers/` is
   separately inspectable, and tunables live in `layers.yaml` / `profiles.yaml`.
   Weights are hypotheses; change them with evidence (annotations, metrics) and record why.
-- Every layer is treated alike (ADR 0026): shown layers are combined as their unweighted mean
-  (`compose.combine`), in the workbench and for Populate; no layer roles, no layer vetoes a spot.
+- Every layer is treated alike (ADR 0026): layers are combined as their mean (`compose.combine`), weighted only
+  by the workbench's influence sliders (default 100%, Exterior Visibility 75%: `LayerDef.influence`, ADR 0045, 0051); no layer roles, no layer vetoes a spot.
 - Keeping figures off walls is Populate's job (body centres only where the body fits); layers do not
   offset or copy values into a one-body-radius band along walls to do it (ADR 0020).
-- Add a layer: new module in `field/layers/` exporting `LAYER = LayerDef(...)` with a documented
-  `Params` dataclass and `compute(ctx, radius, activity, params) -> float32 [0,1]`; register it in
+- Add a layer: new module in `field/layers/` exporting `LAYER = LayerDef(...)` (one-sentence `summary`) with a
+  documented `Params` dataclass (each `param` has a plain `label` for the workbench, ADR 0044) and `compute(ctx, radius, params) -> float32 [0,1]` (optionally `facing(ctx, radius, params)`, and `lines(ctx, radius, params,
+  count, seed)`: the geometry behind its values, drawn from the real computation, display only, ADR 0052); register it in
   `field/layers/__init__.py`; add its block to `layers.yaml` (tests enforce yaml == params).
   No tunable constants inside `compute`.
-- The workbench (`server.py`, `web/`) shows layers on furniture-free plans, one at a time or several
-  through the layer filter, averaged unweighted (ADR 0018, 0026); there is no weights or blend-mode UI
-  while layers are being tuned. Weighted composition lives only in `field/compose.py` (used by
-  `ke field` and the M4 evaluation).
+- The workbench (`server.py`, `web/`) shows layers on furniture-free plans; each layer's eye only shows or
+  hides it, and its influence slider sets its weight in Populate and its opacity (ADR 0045). No other
+  weights or blend-mode UI while layers are being tuned. Profile weights live only in `field/compose.py`
+  (used by `ke field` and the M4 evaluation).
 - Placement seeds (`seeds/`, ADR 0010, 0016, 0018, 0026): Populate samples body centres by
-  max(value, 0.05) ^ tolerance (default 1, ADR 0021), value = the mean of the shown layers, black never
-  impossible (`placement_field` builds weights, `place` samples); no activity inference and no
-  weighted multi-layer aggregation until requested.
+  max(value, 0.05) ^ tolerance (default 1.5, ADR 0021, 0047, 0051), value = every layer's mean weighted by influence
+  (ADR 0045), shown or not, black never impossible (`placement_field` builds weights, `place` samples);
+  no activity inference.
 - New fixture: add a spec in `synthetic/specs.py` (ground truth), run `ke fixtures`, tests
   pick it up automatically.
 - Document information lost at every conversion boundary (`SourceInfo.notes`).

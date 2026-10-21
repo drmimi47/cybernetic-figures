@@ -1,6 +1,6 @@
 # 0028 Trips to the outside walk through the entrance
 
-Status: accepted (2026-10-19). Amends 0006 (circulation as room trips) and 0024 (entrance weight).
+Status: accepted (2026-10-19). Amends 0006 (circulation as room trips) and 0024 (entrance weight). Entrance weight 4 replaced by a fixed 50% share of trips by 0046.
 
 ## Context
 The author saw a hard line at the entrance in Circulation flow: grey floor ending in a stepped edge

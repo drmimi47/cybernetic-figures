@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from typing import Literal
 
+from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
-from shapely.affinity import rotate as _rotate
 from shapely.ops import polygonize, unary_union
 
 XY = tuple[float, float]
@@ -33,7 +34,7 @@ class OpeningSpec:
     at: float
     """Distance along the wall from `a` to the opening centre."""
     width: float = 0.9
-    kind: str = "door"  # door | window
+    kind: Literal["door", "window"] = "door"
     exterior: bool = False
     sill: float = 0.0
     head: float = 2.1
@@ -84,7 +85,8 @@ def wall_polygon(w: WallSpec) -> Polygon:
     return LineString([w.a, w.b]).buffer(w.t / 2, cap_style="square", join_style="mitre")
 
 
-def _wall_frame(w: WallSpec):
+def wall_frame(w: WallSpec):
+    """(start, unit vector along the wall, its left normal, length)."""
     (ax, ay), (bx, by) = w.a, w.b
     length = math.hypot(bx - ax, by - ay)
     ux, uy = (bx - ax) / length, (by - ay) / length
@@ -93,7 +95,7 @@ def _wall_frame(w: WallSpec):
 
 def opening_polygon(spec: PlanSpec, o: OpeningSpec, extra_depth: float = 0.0) -> Polygon:
     w = spec.walls[o.wall]
-    (ax, ay), (ux, uy), (nx, ny), _ = _wall_frame(w)
+    (ax, ay), (ux, uy), (nx, ny), _ = wall_frame(w)
     cx, cy = ax + ux * o.at, ay + uy * o.at
     hw, hd = o.width / 2, w.t / 2 + extra_depth
     pts = [
@@ -111,7 +113,7 @@ def furniture_polygon(f: FurnitureSpec) -> Polygon:
         return Point(cx, cy).buffer(min(f.size) / 2, quad_segs=8)
     w, d = f.size
     poly = box(cx - w / 2, cy - d / 2, cx + w / 2, cy + d / 2)
-    return _rotate(poly, f.rot, origin=(cx, cy)) if f.rot else poly
+    return rotate(poly, f.rot, origin=(cx, cy)) if f.rot else poly
 
 
 def derived_rooms(spec: PlanSpec) -> dict[str, Polygon]:
@@ -151,7 +153,7 @@ def corridor() -> PlanSpec:
     walls = _rect_walls(0, 0, 12, 1.8, t=0.2)
     return PlanSpec(
         name="corridor",
-        description="12 m x 1.6 m clear corridor, a door at each end. Circulation should peak on the centre line.",
+        description="12 m x 1.6 m clear corridor, a door at each end. Path Activity should peak on the centre line.",
         walls=walls,
         openings=[
             OpeningSpec(wall=1, at=0.9, width=1.0, exterior=True),  # east end
@@ -214,7 +216,7 @@ def furnished_room() -> PlanSpec:
 
 
 def two_rooms() -> PlanSpec:
-    walls = _rect_walls(0, 0, 9, 5, t=0.25) + [WallSpec((4.5, 0), (4.5, 5), 0.15)]
+    walls = [*_rect_walls(0, 0, 9, 5, t=0.25), WallSpec((4.5, 0), (4.5, 5), 0.15)]
     return PlanSpec(
         name="two_rooms",
         description="Office + meeting room connected by an interior door; exterior door into the office.",
@@ -238,7 +240,8 @@ def two_rooms() -> PlanSpec:
 
 def apartment() -> PlanSpec:
     """Replica of the 2-bedroom plan used on slides 12-13 of the project deck."""
-    walls = _rect_walls(0, 0, 11, 8, t=0.3) + [
+    walls = [
+        *_rect_walls(0, 0, 11, 8, t=0.3),
         WallSpec((4.0, 0), (4.0, 8)),  # 4  bedrooms | hall
         WallSpec((0, 4.2), (4.0, 4.2)),  # 5  bedroom | bedroom
         WallSpec((4.0, 5.6), (6.6, 5.6)),  # 6  bath south
@@ -311,11 +314,18 @@ def apartment() -> PlanSpec:
 
 
 def clinic_waiting() -> PlanSpec:
-    """Small clinic waiting room (entrance sightline, view out and turning space; slides 14 and 17)."""
-    west_chairs = [FurnitureSpec("chair", (0.48, y), (0.5, 0.5), rot=-90, name="Waiting chair") for y in (1.4, 1.95, 2.5, 3.05, 3.6)]
-    east_chairs = [FurnitureSpec("chair", (8.52, y), (0.5, 0.5), rot=90, name="Waiting chair") for y in (1.4, 1.95, 2.5, 3.05, 3.6)]
+    """Small clinic waiting room: entrance, reception and perimeter seating (slides 14 and 17)."""
+    west_chairs = [
+        FurnitureSpec("chair", (0.48, y), (0.5, 0.5), rot=-90, name="Waiting chair")
+        for y in (1.4, 1.95, 2.5, 3.05, 3.6)
+    ]
+    east_chairs = [
+        FurnitureSpec("chair", (8.52, y), (0.5, 0.5), rot=90, name="Waiting chair") for y in (1.4, 1.95, 2.5, 3.05, 3.6)
+    ]
     mid_s = [FurnitureSpec("chair", (x, 3.3), (0.5, 0.5), name="Waiting chair") for x in (3.6, 4.15, 4.7, 5.25)]
-    mid_n = [FurnitureSpec("chair", (x, 3.8), (0.5, 0.5), rot=180, name="Waiting chair") for x in (3.6, 4.15, 4.7, 5.25)]
+    mid_n = [
+        FurnitureSpec("chair", (x, 3.8), (0.5, 0.5), rot=180, name="Waiting chair") for x in (3.6, 4.15, 4.7, 5.25)
+    ]
     return PlanSpec(
         name="clinic_waiting",
         description="9 x 7 m waiting room: entrance south, exam door north-east, reception desk, perimeter and back-to-back seating.",
@@ -342,7 +352,8 @@ def clinic_waiting() -> PlanSpec:
 
 def view_flat() -> PlanSpec:
     """Views without flags or room types: interior window, half walls, a railed balcony (ADR 0013)."""
-    walls = _rect_walls(0, 0, 10, 6, t=0.3) + [
+    walls = [
+        *_rect_walls(0, 0, 10, 6, t=0.3),
         WallSpec((6, 0), (6, 6)),  # 4 living | study and bath
         WallSpec((6, 3), (10, 3)),  # 5 study | bath
         WallSpec((0.15, 3.0), (2.2, 3.0), t=0.1, h=1.1),  # 6 half wall inside the living room
@@ -360,7 +371,9 @@ def view_flat() -> PlanSpec:
             OpeningSpec(wall=0, at=3.0, width=2.0, kind="window", sill=0.9, exterior=True),  # living, south
             OpeningSpec(wall=4, at=4.0, width=1.2, kind="window", sill=0.9),  # interior window living | study
             OpeningSpec(wall=4, at=5.3, width=0.8, swing=-1),  # living -> study, opens into the study
-            OpeningSpec(wall=4, at=1.5, width=0.8, operation="SINGLE_SWING_RIGHT", swing=-1),  # living -> bath, into the bath
+            OpeningSpec(
+                wall=4, at=1.5, width=0.8, operation="SINGLE_SWING_RIGHT", swing=-1
+            ),  # living -> bath, into the bath
             OpeningSpec(wall=2, at=5.5, width=0.9),  # living -> balcony (north wall runs east -> west)
         ],
         rooms=[
@@ -372,4 +385,9 @@ def view_flat() -> PlanSpec:
     )
 
 
-ALL_SPECS = {s.name: s for s in (f() for f in (corridor, single_room, l_room, furnished_room, two_rooms, apartment, clinic_waiting, view_flat))}
+ALL_SPECS = {
+    s.name: s
+    for s in (
+        f() for f in (corridor, single_room, l_room, furnished_room, two_rooms, apartment, clinic_waiting, view_flat)
+    )
+}

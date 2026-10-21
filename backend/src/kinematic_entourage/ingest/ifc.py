@@ -18,7 +18,6 @@ Plan rules (see docs/decisions/0001-ifc-ingestion-boundary.md):
 
 from __future__ import annotations
 
-from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -32,7 +31,7 @@ from shapely.geometry import Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
-from ..geometry import EMPTY, polygons_of, projected_footprint, section
+from ..geometry import EMPTY, long_side, polygons_of, projected_footprint, section
 from ..model import (
     Level,
     Obstacle,
@@ -42,6 +41,7 @@ from ..model import (
     Space,
     Wall,
     file_sha256,
+    shape,
     to_geojson,
 )
 from .classify import classify_obstacle, classify_space
@@ -235,9 +235,17 @@ def ingest_ifc(path: str | Path) -> PlanModel:
         if fp.is_empty:
             continue
         name = sp.LongName or sp.Name or ""
-        st = classify_space(sp.LongName, sp.Name, sp.ObjectType, getattr(sp, "PredefinedType", None) and str(sp.PredefinedType))
+        st = classify_space(
+            sp.LongName, sp.Name, sp.ObjectType, getattr(sp, "PredefinedType", None) and str(sp.PredefinedType)
+        )
         lv.spaces.append(
-            Space(id=f"space-{len(lv.spaces)}", name=name, space_type=st, geometry=to_geojson(fp), source_ids=[sp.GlobalId])
+            Space(
+                id=f"space-{len(lv.spaces)}",
+                name=name,
+                space_type=st,
+                geometry=to_geojson(fp),
+                source_ids=[sp.GlobalId],
+            )
         )
 
     # --- openings -----------------------------------------------------------
@@ -300,17 +308,19 @@ def ingest_ifc(path: str | Path) -> PlanModel:
         wall_union = unary_union([g for _, g, _ in acc.walls]) if acc.walls else EMPTY
         if not acc.spaces:
             acc.spaces = _derive_spaces(wall_union, [g for _, g, _, _ in acc.openings])
-            warnings.append(f"Level {name}: no IfcSpace; rooms derived from wall enclosures (export Rooms for better results).")
-        space_union = unary_union([_shape(s.geometry) for s in acc.spaces])
+            warnings.append(
+                f"Level {name}: no IfcSpace; rooms derived from wall enclosures (export Rooms for better results)."
+            )
+        space_union = unary_union([shape(s.geometry) for s in acc.spaces])
         ops: list[Opening] = []
         for d, fp, sill, head in acc.openings:
             gap = fp.difference(space_union)
             gap = gap if gap.area > 0.25 * fp.area else fp
-            width = d.OverallWidth * scale if getattr(d, "OverallWidth", None) else _long_side(gap)
+            width = d.OverallWidth * scale if getattr(d, "OverallWidth", None) else long_side(gap)
             kind = "door" if d.is_a("IfcDoor") else "window"
             is_ext = _is_external(d)
             if is_ext is None:
-                touching = sum(1 for s in acc.spaces if _shape(s.geometry).distance(gap) < 0.05)
+                touching = sum(1 for s in acc.spaces if shape(s.geometry).distance(gap) < 0.05)
                 is_ext = touching <= 1
             operation = _operation(d) if kind == "door" else None
             swing = None
@@ -340,25 +350,29 @@ def ingest_ifc(path: str | Path) -> PlanModel:
                 name=name or "",
                 elevation=round(acc.elevation, 4),
                 spaces=acc.spaces,
-                walls=[Wall(id=f"wall-{i}", geometry=to_geojson(g), height=h, source_ids=[gid]) for i, (gid, g, h) in enumerate(acc.walls)],
+                walls=[
+                    Wall(id=f"wall-{i}", geometry=to_geojson(g), height=h, source_ids=[gid])
+                    for i, (gid, g, h) in enumerate(acc.walls)
+                ],
                 openings=ops,
                 obstacles=acc.obstacles,
             )
         )
     if unknown_swing:
-        warnings.append(f"{unknown_swing} door(s) without a usable operation type or placement: only their doorway is kept "
-                        "clear (set the door families' swing in Revit, docs/revit-export-checklist.md).")
+        warnings.append(
+            f"{unknown_swing} door(s) without a usable operation type or placement: only their doorway is kept "
+            "clear (set the door families' swing in Revit, docs/revit-export-checklist.md)."
+        )
     if not out_levels:
         raise ValueError(f"{path}: no levels with walls or spaces found")
 
-    app = ""
-    try:
-        app = f.by_type("IfcApplication")[0].ApplicationFullName
-    except Exception:
-        pass
+    apps = f.by_type("IfcApplication")
+    app = (apps[0].ApplicationFullName or "") if apps else ""
     return PlanModel(
         name=path.stem,
-        source=SourceInfo(kind="ifc", path=str(path), sha256=file_sha256(path), schema=f.schema, authoring_app=app or "", notes=notes),
+        source=SourceInfo(
+            kind="ifc", path=str(path), sha256=file_sha256(path), schema=f.schema, authoring_app=app, notes=notes
+        ),
         levels=out_levels,
         warnings=warnings,
     )
@@ -372,12 +386,6 @@ def _is_external(el) -> bool | None:
         if v is not None:
             return bool(v)
     return None
-
-
-def _shape(g):
-    from shapely.geometry import shape
-
-    return shape(g)
 
 
 def _operation(d) -> str | None:
@@ -416,15 +424,6 @@ def _swing(gap: BaseGeometry, operation: str, placement) -> BaseGeometry | None:
         arc = h + share * width * (np.cos(t) * closed + np.sin(t) * opened)
         polys.append(Polygon([tuple(h), *map(tuple, arc)]))
     return unary_union(polys)
-
-
-def _long_side(geom: BaseGeometry) -> float:
-    r = geom.minimum_rotated_rectangle
-    xs = list(r.exterior.coords)
-    import math
-
-    sides = [math.dist(xs[i], xs[i + 1]) for i in range(len(xs) - 1)]
-    return max(sides) if sides else 0.0
 
 
 def _derive_spaces(walls: BaseGeometry, openings: list[BaseGeometry]) -> list[Space]:

@@ -1,11 +1,11 @@
 """`ke` command line.
 
-    ke fixtures                       regenerate synthetic IFC fixtures
-    ke ingest PLAN [-o plan.json]     IFC/JSON -> PlanModel JSON + validation report
-    ke field PLAN [--profile P ...]   compute fields, write run dirs with PNG previews
-    ke profiles                       list composition profiles
-    ke layers                         list layers, their rationale and tunable params
-    ke serve                          heatmap workbench API (http://127.0.0.1:8000)
+ke fixtures                       regenerate synthetic IFC fixtures
+ke ingest PLAN [-o plan.json]     IFC/JSON -> PlanModel JSON + validation report
+ke field PLAN [--profile P ...]   compute fields, write run dirs with PNG previews
+ke profiles                       list composition profiles
+ke layers                         list layers, their rationale and tunable params
+ke serve                          heatmap workbench API (http://127.0.0.1:8000)
 """
 
 from __future__ import annotations
@@ -141,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("field", help="compute suitability fields")
     p.add_argument("plan")
     p.add_argument("--profile", nargs="+", default=["all"], help="profile name(s) or 'all'")
-    p.add_argument("--res", type=float, default=None, help="grid resolution in metres (default 0.0254 = 1\")")
+    p.add_argument("--res", type=float, default=None, help='grid resolution in metres (default 0.0254 = 1")')
     p.add_argument("--level", help="level name or id (default: first)")
     p.add_argument("--out", default="runs")
     p.add_argument("--profiles", help="alternative profiles.yaml")

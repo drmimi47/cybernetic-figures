@@ -18,7 +18,7 @@ class Grid:
     ny: int
 
     @classmethod
-    def around(cls, geom: BaseGeometry, res: float, pad: float = 0.5) -> "Grid":
+    def around(cls, geom: BaseGeometry, res: float, pad: float = 0.5) -> Grid:
         minx, miny, maxx, maxy = geom.bounds
         # snap origin to a multiple of res so results are stable under small bound changes
         x0 = np.floor((minx - pad) / res) * res
@@ -53,9 +53,6 @@ class Grid:
         ix = int(np.clip((x - self.x0) / self.res, 0, self.nx - 1))
         iy = int(np.clip((y - self.y0) / self.res, 0, self.ny - 1))
         return iy, ix
-
-    def world(self, iy: float, ix: float) -> tuple[float, float]:
-        return self.x0 + (ix + 0.5) * self.res, self.y0 + (iy + 0.5) * self.res
 
     def to_dict(self) -> dict:
         return asdict(self)

@@ -1,7 +1,7 @@
 # 0041 One set of plan controls, before and after Populate
 
 Status: accepted (2026-10-20). Supersedes the panning of 0036 and 0039 (left drag selected while people
-were shown; right / Space drag panned).
+were shown; right / Space drag panned). The bottom-right hint and zoom readout were removed on 2026-10-20 to make room for the Cell inspector; the controls are unchanged. Pointer controls superseded by 0048 (select tool by default, Pan / Zoom / Fit toolbar); the wheel and trackpad handling stays.
 
 ## Context
 Left drag panned an empty plan, but drew a selection box once people were placed. Panning then moved to
