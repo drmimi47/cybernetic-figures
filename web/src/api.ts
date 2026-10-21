@@ -69,6 +69,11 @@ export interface LayerSchema {
   label: string
   summary: string
   rationale: string
+  /** Default influence 0-1, until the slider is moved (ADR 0045, 0051). */
+  influence: number
+  /** The geometry behind the layer's values it can draw (ADR 0052): its toggle's label, and how many to draw
+   *  by default when the viewer chooses the number (sampled trips; 0 = fixed). */
+  lines: { label: string; count: number } | null
   params: ParamSchema[]
 }
 export interface Meta {
@@ -78,6 +83,8 @@ export interface Meta {
 export interface PlanResponse {
   plan: PlanModel
   issues: Issue[]
+  /** The floor the layers are computed on: rooms and the gaps of the doors that touch them, minus walls. */
+  walkable?: Geometry
 }
 
 export interface Grid {
@@ -124,11 +131,20 @@ export interface LayersRequest {
 }
 
 /** A placed body centre (backend seeds/populate.py) and the layer value there. */
+/** /api/lines: polylines in plan metres, [x, y] points (ADR 0052). */
+export type Polyline = [number, number][]
+
+export interface LinesRequest extends LayersRequest {
+  layer: string
+  count: number
+  seed: number
+}
+
 export interface Placement {
   x: number
   y: number
   value: number
-  /** Facing direction (radians, counter-clockwise from +x) when the layer has one (outlook). */
+  /** Facing direction (radians, counter-clockwise from +x) when the layer has one (exterior_visibility). */
   heading?: number
   /** 0-1: how clearly the layer points one way here (tick length). */
   facing_confidence?: number
@@ -210,11 +226,40 @@ function bytes(b64: string): Uint8Array {
 const f32 = (b64: string) => new Float32Array(bytes(b64).buffer)
 const i32 = (b64: string) => new Int32Array(bytes(b64).buffer)
 
+/** Display > FOV (ADR 0060), per cell for an eye at `eyeHeight` (m), every door open: 0 stops sight, 1 is
+ *  seen across, 2 is the open air around the plan; [iy, ix], y up, row-major. */
+export interface Sight {
+  grid: Grid
+  eyeHeight: number
+  see: Uint8Array
+}
+
+/** Where the Move tool may put a body of `bodyRadius` (m), by Populate's rule (ADR 0064): 1 where it fits clear
+ *  of walls and is reached from the entrance, else 0; [iy, ix], y up, row-major. */
+export interface Fits {
+  grid: Grid
+  bodyRadius: number
+  fits: Uint8Array
+}
+
 export const api = {
   plans: () => get<PlanEntry[]>('/api/plans'),
   plan: (id: string) => get<PlanResponse>(`/api/plans/${id}`),
   meta: () => get<Meta>('/api/meta'),
   populate: (req: PopulateRequest) => post<Population>('/api/populate', req),
+  sight: (planId: string, eyeHeight: number) =>
+    post<{ grid: Grid; eye_height: number; see: string }>('/api/sight', {
+      plan_id: planId,
+      eye_height: eyeHeight,
+    }).then((d): Sight => ({ grid: d.grid, eyeHeight: d.eye_height, see: bytes(d.see) })),
+  fits: (planId: string, res: number, bodyRadius: number) =>
+    post<{ grid: Grid; body_radius: number; fits: string }>('/api/fits', {
+      plan_id: planId,
+      res,
+      body_radius: bodyRadius,
+    }).then((d): Fits => ({ grid: d.grid, bodyRadius: d.body_radius, fits: bytes(d.fits) })),
+  lines: (req: LinesRequest, signal?: AbortSignal) =>
+    post<{ lines: Polyline[] }>('/api/lines', req, signal).then((d) => d.lines),
   async layers(req: LayersRequest, signal?: AbortSignal): Promise<LayerData> {
     const d = await post<RawLayers>('/api/layers', req, signal)
     return {

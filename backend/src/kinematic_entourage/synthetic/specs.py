@@ -153,7 +153,7 @@ def corridor() -> PlanSpec:
     walls = _rect_walls(0, 0, 12, 1.8, t=0.2)
     return PlanSpec(
         name="corridor",
-        description="12 m x 1.6 m clear corridor, a door at each end. Circulation should peak on the centre line.",
+        description="12 m x 1.6 m clear corridor, a door at each end. Path Activity should peak on the centre line.",
         walls=walls,
         openings=[
             OpeningSpec(wall=1, at=0.9, width=1.0, exterior=True),  # east end

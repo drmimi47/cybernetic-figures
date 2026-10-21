@@ -1,4 +1,4 @@
-"""View out: how much of the outside a person sees from each cell (ADR 0013).
+"""Exterior Visibility (`exterior_visibility`): how much of the outside a person sees from each cell (ADR 0013).
 
 For every cell, the horizontal angle of open air it sees: the sum, over sight sources it has a
 clear line to (field/sight.py: exterior windows, entrances and open edges such as a balcony railing), of
@@ -14,7 +14,7 @@ would face), with length = value x coherence (1 when every visible source lies i
 
 Doors: every door gap, entrances included, is see-through: sight carries on through doorways as
 if the doors stood open (ADR 0027), so a room without its own window still sees out through the
-next room's. An entrance is a view out like a window: its open doorway is a sight source (ADR 0029).
+next room's. An entrance is a view to the outside like a window: its open doorway is a sight source (ADR 0029).
 The outside around the plan is not see-through, so views do not wrap round it.
 """
 
@@ -26,6 +26,13 @@ import numpy as np
 
 from .. import sight
 from .base import LayerDef, lift, param
+
+# drawn sight lines (`lines`, display only): sources at least this far apart (m), and rays per source,
+# every rays / RAYS_SHOWN-th of the layer's own; rays shorter than BLOCKED (m) end in the window's own
+# reveal or the wall beside it (a window's outward rays stop at its outer face)
+SOURCE_GAP = 0.5
+RAYS_SHOWN = 72
+BLOCKED = 0.3
 
 
 @dataclass(frozen=True)
@@ -91,7 +98,7 @@ class Params:
     )
     base: float = param(
         0.0,
-        "Value of floor with no view out: the score maps onto base-1 (0 = no view is black; reasons are averaged, so it vetoes nothing, ADR 0021, 0023)",
+        "Value of floor with no view of the outside: the score maps onto base-1 (0 = no view is black; reasons are averaged, so it vetoes nothing, ADR 0021, 0023)",
         "",
         0.0,
         1.0,
@@ -105,7 +112,7 @@ def _angles(ctx, p: Params) -> tuple[np.ndarray, np.ndarray]:
     """(angle in radians, sum of angle x unit vector to the source), with every door open."""
     g = ctx.grid
     see = sight.sight_mask(ctx, p.eye_height, p.open_edge, frozenset(sight.door_cells(ctx)))
-    src = sight.outlook_sources(ctx, p.eye_height, p.sample_spacing, p.open_edge)
+    src = sight.exterior_visibility_sources(ctx, p.eye_height, p.sample_spacing, p.open_edge)
     ang = np.zeros(g.shape)
     vec = np.zeros((*g.shape, 2))
     for j, (sl, vis, dy, dx, r) in enumerate(sight.visibility(ctx, see, src.q, int(p.rays))):
@@ -123,7 +130,7 @@ def _angles(ctx, p: Params) -> tuple[np.ndarray, np.ndarray]:
 def measure(ctx, p: Params) -> tuple[np.ndarray, np.ndarray]:
     """(value, facing) for the layer; cached on the context."""
     if not 0 < p.angle_minimum < p.angle_medium < p.angle_high:
-        raise ValueError("outlook: need 0 < angle_minimum < angle_medium < angle_high")
+        raise ValueError("exterior_visibility: need 0 < angle_minimum < angle_medium < angle_high")
 
     def build():
         ang, vec = _angles(ctx, p)
@@ -136,7 +143,36 @@ def measure(ctx, p: Params) -> tuple[np.ndarray, np.ndarray]:
         free = ctx.free
         return (value * free).astype(np.float32), (facing * free[..., None]).astype(np.float32)
 
-    return ctx.cached(("outlook", p), build)
+    return ctx.cached(("exterior_visibility", p), build)
+
+
+def lines(ctx, radius: float, p: Params, count: int = 0, seed: int = 0) -> list[list[tuple[float, float]]]:
+    """The layer's own sight rays (ADR 0052): from its sources (exterior windows, entrances, open edges)
+    thinned to SOURCE_GAP apart, every rays / RAYS_SHOWN-th of its rays, each from the source to where the
+    layer's ray march stops (`sight.march_rays`), across the same sight mask with every door open. The
+    ends of one source's rays outline its isovist. `count` and `seed` are unused: nothing is sampled."""
+    g = ctx.grid
+    see = sight.sight_mask(ctx, p.eye_height, p.open_edge, frozenset(sight.door_cells(ctx)))
+    q = sight.exterior_visibility_sources(ctx, p.eye_height, p.sample_spacing, p.open_edge).q
+    keep: list[int] = []
+    for j, pt in enumerate(q):
+        if all(np.hypot(*(pt - q[k])) >= SOURCE_GAP for k in keep):
+            keep.append(j)
+    if not keep:
+        return []
+    q = q[keep]
+    rays = int(p.rays)
+    dist = sight.march_rays(
+        see, g, (q[:, 1] - g.y0) / g.res - 0.5, (q[:, 0] - g.x0) / g.res - 0.5, rays, np.hypot(g.nx, g.ny) * g.res
+    )
+    shown = np.arange(0, rays, max(1, rays // RAYS_SHOWN))
+    ang = (shown + 0.5) * 2 * np.pi / rays  # the layer's ray directions (`sight.visibility`)
+    out = []
+    for (x, y), d in zip(q, dist[:, shown], strict=True):
+        for a, r in zip(ang, d, strict=True):
+            if r > BLOCKED:
+                out.append([(round(x, 3), round(y, 3)), (round(x + r * np.cos(a), 3), round(y + r * np.sin(a), 3))])
+    return out
 
 
 def compute(ctx, radius: float, p: Params) -> np.ndarray:
@@ -148,8 +184,8 @@ def facing(ctx, radius: float, p: Params) -> np.ndarray:
 
 
 LAYER = LayerDef(
-    name="outlook",
-    label="View out",
+    name="exterior_visibility",
+    label="Exterior Visibility",
     summary="How much of the outside a person sees from each spot, through windows, doors and over railings.",
     rationale="People settle where they can see out (prospect-refuge, Appleton 1975). The horizontal view angle "
     "scores 1/3, 2/3 and white at 14 / 28 / 54 deg (EN 17037 minimum / medium / high). Sight is at eye height: "
@@ -158,4 +194,7 @@ LAYER = LayerDef(
     params=Params,
     compute=compute,
     facing=facing,
+    influence=0.75,
+    lines=lines,
+    lines_label="Show Exterior Visibility",
 )

@@ -10,7 +10,7 @@ from shapely.ops import unary_union
 
 from ..geometry import centre_line, polygons_of
 from ..model import SEAT_CATEGORIES, Level, Obstacle
-from ..validate import DOOR_TOUCH, walkable_region
+from ..validate import room_doors, walkable_region
 from .entrances import find_entrances
 from .grid import Grid
 
@@ -38,7 +38,7 @@ def thin_wall_cores(level: Level, res: float, walls: list | None = None) -> Base
 
 class Context:
     """
-    walkable   spaces + door gaps
+    walkable   spaces + the gaps of doors that touch them (a door touching no space is ignored)
     free       walkable minus walls and obstacles
     entrances  doors onto undrawn ground (field/entrances.py); always >= 1 when the level has doors
     apron_r    undrawn ground in front of the entrances: open, not an obstacle
@@ -73,6 +73,7 @@ class Context:
         seats = [p for o, p in self.obstacles if o.category in SEAT_CATEGORIES]
         self.seat_r = g.rasterize(unary_union(seats)) if seats else np.zeros(g.shape, bool)
         self.doors = [o for o in level.openings if o.kind == "door"]
+        self.room_door_ids = {o.id for o in room_doors(level)}
         self.windows = [o for o in level.openings if o.kind == "window"]
         self.memo: dict = {}
 
@@ -112,43 +113,64 @@ class Context:
         """Cells where a body of `radius` fits, ignoring whether it can get there."""
         return self.free & (self.edt_free >= radius - 1e-6)
 
-    def floor_mask(self, radius: float) -> np.ndarray:
+    def floor_mask(self, radius: float, sideways: float = 0.0) -> np.ndarray:
         """Cells where a body fits *and* that are reachable from a door at that body size.
 
         Reachability is from the entrances when any is passable, else from any door; a level
-        without passable doors keeps the local mask (with a warning).
+        without passable doors keeps the local mask (with a warning). With `sideways` > 0 the body
+        also gets through a room's doors too narrow for it face on but at least `sideways` of its
+        width wide (`sideways_doors`), so the rooms behind them are reachable.
         """
 
         def build():
             local = self.local_floor_mask(radius)
-            labels, _ = ndimage.label(local, structure=np.ones((3, 3), bool))
+            reach = local.copy()
+            if sideways > 0:
+                # the body turned sideways (narrower) links the floor on either side of such a door
+                thin = self.local_floor_mask(sideways * radius)
+                for d in self.sideways_doors(radius, sideways):
+                    reach |= thin & self.grid.rasterize(shape(d.geometry).buffer(radius + 2 * self.grid.res))
+            labels, _ = ndimage.label(reach, structure=np.ones((3, 3), bool))
             for group in ([e.door for e in self.entrances], self.doors):
                 seeds = set()
                 for d in group:
                     c = shape(d.geometry).centroid
-                    cell = self.nearest_cell(local, c.x, c.y)
+                    cell = self.nearest_cell(reach, c.x, c.y)
                     if cell is not None and labels[cell]:
                         seeds.add(int(labels[cell]))
                 if seeds:
-                    return np.isin(labels, sorted(seeds))
+                    return local & np.isin(labels, sorted(seeds))
             if self.doors:
                 self.warnings.append(f"no door passable at body radius {radius} m; reachability not enforced")
             return local
 
-        return self.cached(("floor_mask", round(radius, 4)), build)
+        return self.cached(("floor_mask", round(radius, 4), round(sideways, 4)), build)
 
-    def door_status(self, radius: float) -> dict[str, str]:
+    def door_fits(self, door, radius: float) -> bool:
+        """Whether a body of `radius` fits in `door`'s gap."""
+        return bool((self.grid.rasterize(shape(door.geometry)) & self.local_floor_mask(radius)).any())
+
+    def sideways_doors(self, radius: float, sideways: float) -> list:
+        """A room's doors too narrow for a body of `radius` face on that it passes turned sideways: at
+        least `sideways` of its width (its depth, as a share of its breadth) fits through."""
+        if sideways <= 0:
+            return []
+        return [
+            d
+            for d in self.doors
+            if d.id in self.room_door_ids and not self.door_fits(d, radius) and self.door_fits(d, sideways * radius)
+        ]
+
+    def door_status(self, radius: float, sideways: float = 0.0) -> dict[str, str]:
         """Doors no walking route can use, with the reason: 'no room' (the door touches no space,
         e.g. a neighbouring unit's door in Swiss Dwellings) or 'too narrow' (the body does not fit
-        through it at this radius). Usable doors are left out."""
-        spaces = [shape(s.geometry) for s in self.level.spaces]
-        local = self.local_floor_mask(radius)
+        through it at this radius, nor, with `sideways` > 0, turned sideways). Usable doors are
+        left out."""
         out = {}
         for d in self.doors:
-            g = shape(d.geometry)
-            if not any(p.distance(g) < DOOR_TOUCH for p in spaces):
+            if d.id not in self.room_door_ids:
                 out[d.id] = "no room"
-            elif not (self.grid.rasterize(g) & local).any():
+            elif not self.door_fits(d, radius) and not (sideways > 0 and self.door_fits(d, sideways * radius)):
                 out[d.id] = "too narrow"
         return out
 

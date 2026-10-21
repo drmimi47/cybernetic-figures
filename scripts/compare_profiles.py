@@ -1,4 +1,4 @@
-"""Compare every profile in profiles.yaml against the circulation-only baseline (deck slide 12).
+"""Compare every profile in profiles.yaml against the Path Activity-only baseline (deck slide 12).
 
 Activity profiles were removed (ADR 0015); only layer-only baselines ship, so this compares those
 until profiles are added again.
@@ -7,7 +7,7 @@ Usage:
     uv run python scripts/compare_profiles.py fixtures/synthetic/apartment.ifc \
         [--figure runs/apartment_profiles.png]
 
-Prints, per profile: Pearson correlation with the circulation-only field, share of mass
+Prints, per profile: Pearson correlation with the Path Activity-only field, share of mass
 within 0.9 m of a door, share of the top-10% cells that fall in corridors, and mass share
 per room type. Mass shares matter because seeds will be sampled in proportion to S.
 """
@@ -47,7 +47,7 @@ def main() -> int:
     type_r = {k: g.rasterize(unary_union(v)) for k, v in by_type.items()}
     near_doors = g.rasterize(unary_union([shape(d.geometry).buffer(0.9) for d in eng.ctx.doors]))
     corridor = type_r.get("corridor", np.zeros(g.shape, bool))
-    base = results["baseline_circulation"]
+    base = results["baseline_path_activity"]
 
     rows = []
     for name, r in results.items():
@@ -63,7 +63,7 @@ def main() -> int:
         rows.append(
             {
                 "profile": name,
-                "corr_with_circulation": None if corr is None else round(corr, 3),
+                "corr_with_path_activity": None if corr is None else round(corr, 3),
                 "mass_near_doors": round(float(s[near_doors].sum()) / total, 3),
                 "top10_in_corridor": round(float((top & corridor).sum()) / max(int(top.sum()), 1), 3),
                 "mass_share": {k: round(float(s[m].sum()) / total, 3) for k, m in type_r.items()},

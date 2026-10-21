@@ -1,4 +1,4 @@
-"""Circulation as room-to-room trips (ADR 0006)."""
+"""Path Activity as room-to-room trips (ADR 0006)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from shapely.geometry import box, shape
 from kinematic_entourage.cli import load_plan
 from kinematic_entourage.field.compose import ADULT_BODY_RADIUS, FieldEngine
 from kinematic_entourage.field.layers import load_layer_params
-from kinematic_entourage.field.layers.circulation import SOFT, downhill, soft_white, trip_rooms
+from kinematic_entourage.field.layers.path_activity import SOFT, downhill, soft_white, trip_rooms, trips
 from kinematic_entourage.model import Level, Opening, PlanModel, SourceInfo, Space, Wall, to_geojson
 from kinematic_entourage.server import without_furniture
 
@@ -18,8 +18,10 @@ from .conftest import swiss_files
 
 def _share(eng: FieldEngine, radius: float = ADULT_BODY_RADIUS, **override) -> np.ndarray:
     """Raw share of trips through a 3'-0" gate: the soft white point inverted (ADR 0033), at base 0 (no lift, ADR 0021)."""
-    params = load_layer_params(overrides={"circulation": {"saturation": 1.0, "base": 0.0, **override}})["circulation"]
-    v = eng.layer("circulation", radius, params).astype(float)
+    params = load_layer_params(overrides={"path_activity": {"saturation": 1.0, "base": 0.0, **override}})[
+        "path_activity"
+    ]
+    v = eng.layer("path_activity", radius, params).astype(float)
     return -np.log1p(-np.minimum(v, 1 - 1e-7)) / SOFT
 
 
@@ -87,7 +89,7 @@ def test_routes_through_a_room_bow_toward_its_middle():
         v = _share(eng, room_centering=k)
         return np.array([v[eng.grid.index(2.5, y)] for y in ys])
 
-    flat, bowed = column(0.0), column(load_layer_params()["circulation"].room_centering)
+    flat, bowed = column(0.0), column(load_layer_params()["path_activity"].room_centering)
     middle = (ys > 3.2) & (ys < 5.2)  # the room's middle third, depth-wise
     assert bowed[middle].sum() > 1.5 * flat[middle].sum()
     assert (bowed * ys).sum() / bowed.sum() > (flat * ys).sum() / flat.sum() + 0.15
@@ -103,7 +105,7 @@ def test_lanes_balloon_into_a_room_without_fading():
         v = _share(eng, room_spread=k)
         return v[eng.grid.rasterize(box(0, 1.7, 5, 6.7)) & (eng.ctx.edt_free >= 1.0)]
 
-    narrow, wide = big_room(0.0), big_room(load_layer_params()["circulation"].room_spread)
+    narrow, wide = big_room(0.0), big_room(load_layer_params()["path_activity"].room_spread)
     assert (wide >= 0.1).sum() > 1.3 * (narrow >= 0.1).sum(), ((wide >= 0.1).sum(), (narrow >= 0.1).sum())
     assert wide.max() >= 0.9 * narrow.max()
 
@@ -136,6 +138,31 @@ def _bare(synth_plans, name: str, res: float = 0.05) -> FieldEngine:
     return FieldEngine(without_furniture(synth_plans[name])[0], res=res)
 
 
+MM = (-0.001, 0.0, 0.001)
+
+
+def test_drawn_trips_follow_the_layers_routes(synth_plans):
+    """Lines (ADR 0052): sampled trips traced down the layer's own cost fields run on its walk floor, from a
+    room to another room or the entrance, over brighter floor than the average; same seed, same trips."""
+    eng = _bare(synth_plans, "apartment")
+    g, R = eng.grid, ADULT_BODY_RADIUS
+    drawn = eng.lines("path_activity", R, count=30, seed=7)
+    assert 0 < len(drawn) <= 30 and all(len(line) >= 2 for line in drawn)
+    assert drawn == eng.lines("path_activity", R, count=30, seed=7)
+    assert drawn != eng.lines("path_activity", R, count=30, seed=8)
+    t = trips(eng.ctx, R, eng.layer_params["path_activity"])
+    v = eng.layer("path_activity", R)
+    on = []
+    for line in drawn:
+        cells = [g.index(x, y) for x, y in line]
+        # on the walk floor, give or take the millimetre the coordinates are rounded to
+        assert all(any(t.passable[g.index(x + dx, y + dy)] for dx in MM for dy in MM) for x, y in line)
+        assert t.room[cells[0]] >= 0
+        assert t.room[cells[-1]] >= 0 or t.ent[cells[-1]]
+        on += [v[c] for c in cells]
+    assert np.mean(on) > 1.5 * v[t.passable].mean()
+
+
 def test_dead_end_room_fades_with_depth(synth_plans):
     """Apartment bedroom 2 (x 0-4, y 0-4.2, door on its east wall at y 3.4): bright at the door, dim deep inside."""
     eng = _bare(synth_plans, "apartment")
@@ -166,9 +193,9 @@ def test_saturation_sets_the_white_point(synth_plans):
     eng = _bare(synth_plans, "apartment")
     raw = _share(eng)
     soft = eng.layer(
-        "circulation",
+        "path_activity",
         ADULT_BODY_RADIUS,
-        load_layer_params(overrides={"circulation": {"saturation": 0.2, "base": 0.0}})["circulation"],
+        load_layer_params(overrides={"path_activity": {"saturation": 0.2, "base": 0.0}})["path_activity"],
     )
     np.testing.assert_allclose(soft, soft_white(raw, 0.2), atol=1e-4)
     assert np.isclose(soft_white(np.array(0.2), 0.2), 0.95) and soft_white(np.array(0.0), 0.2) == 0
@@ -181,7 +208,7 @@ def test_rooms_off_a_busy_hall_are_not_cut_off_at_their_doors():
     from .conftest import SWISS_DIR
 
     eng = FieldEngine(without_furniture(load_plan(SWISS_DIR / "swiss_3eee32c3ec.json"))[0], res=0.0508)
-    v = eng.layer("circulation", ADULT_BODY_RADIUS, load_layer_params()["circulation"])
+    v = eng.layer("path_activity", ADULT_BODY_RADIUS, load_layer_params()["path_activity"])
     for d in eng.ctx.doors:
         if d.id in ("door-4", "door-6", "door-13", "door-14", "door-17"):  # the side rooms' doors on the hall
             assert v[eng.grid.rasterize(shape(d.geometry))].mean() >= 0.55, d.id
@@ -200,7 +227,7 @@ def test_entrance_share_zero_removes_entrance_traffic(synth_plans):
 def test_outside_trips_are_a_fixed_share_of_all_trips(n, share):
     """ADR 0046: the outside's share of trips no longer shrinks as rooms are added (it was 2w / (n - 1 + 2w)
     for "the outside = w rooms": 80% on 3 rooms, 36% on 15, 12% on 60). One room: every trip is outside."""
-    from kinematic_entourage.field.layers.circulation import outside_per_room
+    from kinematic_entourage.field.layers.path_activity import outside_per_room
 
     pairs, out = n * (n - 1) / 2, n * outside_per_room(n, share)
     assert out / (pairs + out) == pytest.approx(share if n > 1 else 1.0)
@@ -215,7 +242,7 @@ def test_trips_to_the_outside_walk_through_the_entrance(synth_plans, name):
     least as bright as the floor just inside it (no step at the threshold)."""
     from scipy import ndimage
 
-    from kinematic_entourage.field.layers.circulation import entrance_cells, walk_floor
+    from kinematic_entourage.field.layers.path_activity import entrance_cells, walk_floor
 
     eng = _bare(synth_plans, name)
     share = _share(eng)
@@ -236,3 +263,31 @@ def test_door_status_explains_unused_doors():
     # a body wider than every door fits through none of those that touch rooms
     big = eng.ctx.door_status(0.6)
     assert {k for k, v in big.items() if v == "too narrow"}
+
+
+def test_narrow_doors_are_passed_sideways():
+    """ADR 0062: swiss_5fd3777ee3's kitchen has one door, 42 cm wide: narrower than an adult across the
+    shoulders (48 cm), wider than one turned sideways (0.65 of that). Walked through sideways, the kitchen
+    exchanges trips like any room; with `sideways` 0 the door is closed and the kitchen black."""
+    plan, _ = without_furniture(load_plan(next(f for f in swiss_files() if f.stem == "swiss_5fd3777ee3")))
+    eng = FieldEngine(plan, res=0.05)
+    ctx = eng.ctx
+    kitchen = eng.grid.rasterize(shape(next(s for s in ctx.level.spaces if s.name == "Kitchen").geometry))
+
+    def layer(**override):
+        return eng.layer(
+            "path_activity",
+            ADULT_BODY_RADIUS,
+            load_layer_params(overrides={"path_activity": override})["path_activity"],
+        )
+
+    assert layer(sideways=0.0)[kitchen].max() == 0
+    assert layer()[kitchen].mean() > 0.3
+    assert [d.id for d in ctx.sideways_doors(ADULT_BODY_RADIUS, 0.65)] == ["door-2"]
+    assert ctx.door_status(ADULT_BODY_RADIUS).get("door-2") == "too narrow"
+    assert "door-2" not in ctx.door_status(ADULT_BODY_RADIUS, 0.65)
+    # the kitchen's floor is reachable sideways, and only then
+    assert not (ctx.floor_mask(ADULT_BODY_RADIUS) & kitchen).any()
+    assert (ctx.floor_mask(ADULT_BODY_RADIUS, 0.65) & kitchen).any()
+    # too narrow even sideways for a body much wider (0.65 x 0.8 m > 42 cm)
+    assert ctx.door_status(0.4, 0.65).get("door-2") == "too narrow"

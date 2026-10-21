@@ -8,10 +8,10 @@ from pathlib import Path
 
 import yaml
 
-from . import circulation, outlook
+from . import exterior_visibility, path_activity
 from .base import LayerDef
 
-REGISTRY: dict[str, LayerDef] = {m.LAYER.name: m.LAYER for m in (circulation, outlook)}
+REGISTRY: dict[str, LayerDef] = {m.LAYER.name: m.LAYER for m in (path_activity, exterior_visibility)}
 
 
 def load_layer_params(path: str | Path | None = None, overrides: dict | None = None) -> dict:

@@ -1,4 +1,4 @@
-"""Sight at standing eye height, used by the View out layer `outlook` (ADR 0013).
+"""Sight at standing eye height, used by the Exterior Visibility layer `exterior_visibility` (ADR 0013).
 
 What a standing person can see across, from plan geometry and heights only:
 
@@ -6,7 +6,7 @@ What a standing person can see across, from plan geometry and heights only:
   than eye height (railings, half walls, parapets: `Wall.height`); windows whose sill is
   below eye height (`Opening.sill_height`; unknown = transparent), interior windows included.
 - **Opaque**: walls and obstacles of unknown height or at least eye height; door gaps, except
-  doors that stand open for the layer (`open_doors`; View out opens them all, ADR 0027) and doors
+  doors that stand open for the layer (`open_doors`; Exterior Visibility opens them all, ADR 0027) and doors
   onto open-air floor, which are taken to be glazed.
 - **Outside**: undrawn ground connected to the edge of the grid. Undrawn holes inside the plan
   (shafts, stair voids) are not outside.
@@ -16,7 +16,7 @@ What a standing person can see across, from plan geometry and heights only:
 Views to the outside start at **sources**, short segments on the boundary between the plan and
 the outside through which the outside can be seen:
 - each exterior window (one side outside, the other not), along its centre line;
-- each entrance, along its door gap's centre line: the doorway is a view out like a window (ADR 0029);
+- each entrance, along its door gap's centre line: the doorway is a view to the outside like a window (ADR 0029);
 - the plan outline where its inside is open-air floor or a low wall (a balcony's railing).
 A window onto a balcony is not a source: the view passes through it and across the balcony to
 the railing, where the source is.
@@ -202,14 +202,14 @@ def exterior_windows(ctx, eye_height: float) -> list:
     return found
 
 
-def outlook_sources(ctx, eye_height: float, spacing: float, min_edge: float) -> Sources:
+def exterior_visibility_sources(ctx, eye_height: float, spacing: float, min_edge: float) -> Sources:
     """Exterior windows and entrances (centre lines) and open edges of the outline (open-air floor, low walls)."""
 
     def build():
         g = ctx.grid
         qs, as_, bs = [], [], []
-        # exterior windows, and entrances: their doors stand open for View out's sight (ADR 0027), so the
-        # doorway is a view out like a window
+        # exterior windows, and entrances: their doors stand open for Exterior Visibility's sight (ADR 0027), so the
+        # doorway is a view to the outside like a window
         gaps = [o.geometry for o in exterior_windows(ctx, eye_height)] + [e.door.geometry for e in ctx.entrances]
         for gap in gaps:
             cl = centre_line(shape(gap))
@@ -243,7 +243,9 @@ def outlook_sources(ctx, eye_height: float, spacing: float, min_edge: float) -> 
             return Sources(z, z, z)
         return Sources(np.concatenate(qs), np.concatenate(as_), np.concatenate(bs))
 
-    return ctx.cached(("outlook_sources", round(eye_height, 3), round(spacing, 4), round(min_edge, 3)), build)
+    return ctx.cached(
+        ("exterior_visibility_sources", round(eye_height, 3), round(spacing, 4), round(min_edge, 3)), build
+    )
 
 
 def visibility(ctx, see: np.ndarray, q: np.ndarray, rays: int):

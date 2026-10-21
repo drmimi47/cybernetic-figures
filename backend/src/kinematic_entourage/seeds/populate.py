@@ -4,14 +4,14 @@ No activities are inferred: a placement is a body centre, nothing more. Three pa
 
 - `placement_field(engine, layer, radius, params, blend, blend_params, influence)`: the values. One
   layer's raster (float32 in [0, 1], absolute per-layer scale), or with `blend` that layer and the
-  blended ones averaged, weighted by `influence` (`compose.combine`; equal by default, ADR 0026, 0045;
-  the workbench sends every layer with its influence slider), on the floor a body of `radius` fits on
+  blended ones averaged, weighted by `influence` (`compose.combine`; a layer left out has its default
+  `LayerDef.influence`, ADR 0026, 0045, 0051; the workbench sends every layer with its influence slider), on the floor a body of `radius` fits on
   and can reach (`Context.floor_mask`); walls, obstacles and unreachable rooms are 0.
 - `sampling_weights(values, floor, tolerance, floor_value)`: P(cell) is proportional to
   max(value, FLOOR_VALUE) ** tolerance on that floor, 0 elsewhere (ADR 0016). No layer rules a spot
   out: black counts as FLOOR_VALUE grey, so it is rare but possible (later rigs may stand against
-  walls or anywhere a layer reads 0). Tolerance 1 is proportional to the value; the default 2 favours
-  the brighter floor (ADR 0047; it was 1 since ADR 0021, and 2 before that, ADR 0016), higher keeps
+  walls or anywhere a layer reads 0). Tolerance 1 is proportional to the value; the default 1.5 favours
+  the brighter floor (ADR 0051; 2 in ADR 0047, 1 since ADR 0021, and 2 before that, ADR 0016), higher keeps
   people on the brightest floor.
 - `place(weights, grid, n, min_dist, seed)`: the sampler. Weighted random sequential
   placement of hard discs: each body centre is drawn from the cells still free with
@@ -28,7 +28,7 @@ adsorption of discs jams near 55% coverage, hexagonal packing reaches 91%), so a
 retried with independent streams derived from the seed and the best run is kept; whatever is
 still missing is reported, never silently dropped.
 
-Facing: from the most influential layer that publishes a facing field (`LayerDef.facing`, e.g. outlook
+Facing: from the most influential layer that publishes a facing field (`LayerDef.facing`, e.g. exterior_visibility
 toward the view; on a tie the first), each placement carries its heading and the field's confidence there.
 """
 
@@ -48,10 +48,10 @@ from ..field.layers import REGISTRY
 ATTEMPTS = 5
 # consecutive rejected proposals before the cumulative weights are rebuilt over free cells
 REBUILD_AFTER = 32
-# sampling weight = max(layer value, FLOOR_VALUE) ** TOLERANCE (ADR 0016, 0021, 0047):
-# TOLERANCE 1 = proportional, 2 (default) favours brighter floor, higher = brightest floor only; FLOOR_VALUE =
-# the grey a black spot counts as, so at the defaults black is 1/400 as likely as white and mid grey 1/4
-TOLERANCE = 2.0
+# sampling weight = max(layer value, FLOOR_VALUE) ** TOLERANCE (ADR 0016, 0021, 0047, 0051):
+# TOLERANCE 1 = proportional, 1.5 (default) favours brighter floor, higher = brightest floor only; FLOOR_VALUE =
+# the grey a black spot counts as, so at the defaults black is about 1/89 as likely as white and mid grey 1/2.8
+TOLERANCE = 1.5
 FLOOR_VALUE = 0.05
 
 
@@ -92,7 +92,7 @@ def placement_field(
     influence: Mapping[str, float] | None = None,
 ) -> tuple[np.ndarray, list[str]]:
     """One layer's values, or it and the `blend` layers averaged, weighted by `influence` (0-1 per layer,
-    missing = 1; `compose.combine`, ADR 0026, 0045), on the floor where a body of `radius` fits and is
+    missing = the layer's default, `layer_influence`; `compose.combine`, ADR 0026, 0045), on the floor where a body of `radius` fits and is
     reachable, 0 elsewhere. `blend_params` maps a blended layer to its params.
 
     Non-finite and negative values are treated as 0, each with a warning.
@@ -102,7 +102,12 @@ def placement_field(
     for name in _layer_names(layer, blend):
         values[name], more = _layer_values(engine, name, radius, params_of.get(name))
         warnings += more
-    return combine(values, influence) * engine.ctx.floor_mask(radius), warnings
+    return combine(values, layer_influence(list(values), influence)) * engine.ctx.floor_mask(radius), warnings
+
+
+def layer_influence(names: Sequence[str], influence: Mapping[str, float] | None = None) -> dict[str, float]:
+    """Each layer's influence: the given one, else the layer's default (`LayerDef.influence`, ADR 0051)."""
+    return {k: float((influence or {}).get(k, REGISTRY[k].influence)) for k in names}
 
 
 def _layer_names(layer: str, blend: Sequence[str]) -> list[str]:
@@ -238,7 +243,8 @@ def populate(
     v, warnings = placement_field(engine, layer, radius, params, blend, blend_params, influence)
     w = sampling_weights(v, engine.ctx.floor_mask(radius), tolerance)
     pts, more = place(w, engine.grid, n, 2 * radius, seed, values=v)
-    face = _facing(engine, radius, _layer_names(layer, blend), {**(blend_params or {}), layer: params}, influence or {})
+    names = _layer_names(layer, blend)
+    face = _facing(engine, radius, names, {**(blend_params or {}), layer: params}, layer_influence(names, influence))
     if face is not None:
         pts = [with_heading(pt, face, engine.grid) for pt in pts]
     return PlacementResult(pts, n, warnings + more)
@@ -246,8 +252,8 @@ def populate(
 
 def _facing(engine: FieldEngine, radius: float, names: list[str], params_of: Mapping, influence: Mapping[str, float]):
     """The facing field of the most influential layer that has one (on a tie the first), or None."""
-    for name in sorted(names, key=lambda k: -influence.get(k, 1.0)):  # stable: ties keep their order
-        if influence.get(name, 1.0) <= 0:
+    for name in sorted(names, key=lambda k: -influence[k]):  # stable: ties keep their order
+        if influence[name] <= 0:
             return None
         face = engine.facing(name, radius, params_of.get(name))
         if face is not None:

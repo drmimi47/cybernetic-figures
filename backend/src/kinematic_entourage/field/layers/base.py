@@ -6,6 +6,9 @@ A layer is one module in this package that exports `LAYER = LayerDef(...)`:
     compute  (ctx, radius, params) -> float32 array in [0, 1] on ctx.grid
     facing   optional (ctx, radius, params) -> float32 (ny, nx, 2): the direction a figure placed
              from this layer would face; vector length = confidence in [0, 1], 0 = no opinion
+    lines    optional (ctx, radius, params, count, seed) -> polylines [[(x, y), ...], ...] in plan metres:
+             the geometry the layer's values are computed from (its routes, its sight lines), for the
+             workbench to draw over the heatmap (ADR 0052); display only, never a value
 
 Defaults live in the dataclass; `field/layers.yaml` overrides them, and the web
 workbench / API can override them per request. Nothing tunable is hard-coded in
@@ -25,6 +28,7 @@ if TYPE_CHECKING:
     from ..context import Context
 
 LayerFn = Callable[["Context", float, Any], np.ndarray]
+LinesFn = Callable[["Context", float, Any, int, int], list[list[tuple[float, float]]]]
 
 
 def param(
@@ -56,6 +60,14 @@ class LayerDef:
     params: type
     compute: LayerFn
     facing: LayerFn | None = None
+    influence: float = 1.0
+    """Default influence (0-1): the layer's weight in Populate's mean and its opacity in the workbench
+    until its slider is moved (ADR 0045, 0051)."""
+    lines: LinesFn | None = None
+    lines_label: str = ""
+    """The workbench's name for the drawn lines (its toggle)."""
+    lines_count: int = 0
+    """How many to draw by default when the number is the viewer's choice (sampled trips); 0 = fixed."""
 
     def make_params(self, overrides: dict | None = None):
         base = self.params()
@@ -77,6 +89,8 @@ class LayerDef:
             "summary": self.summary,
             "rationale": self.rationale,
             "has_facing": self.facing is not None,
+            "influence": self.influence,
+            "lines": None if self.lines is None else {"label": self.lines_label, "count": self.lines_count},
             "params": [
                 {"name": f.name, "default": f.default, "type": type(f.default).__name__, **f.metadata}
                 for f in dataclasses.fields(self.params)

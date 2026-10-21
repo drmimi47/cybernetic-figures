@@ -20,6 +20,7 @@ from kinematic_entourage.seeds import (
     FLOOR_VALUE,
     TOLERANCE,
     Placement,
+    layer_influence,
     place,
     placement_field,
     populate,
@@ -94,7 +95,8 @@ def test_black_floor_is_unlikely_but_possible():
     right = sum(place(sampling_weights(w, floor, 1.0), G, 1, 0.0, seed=s)[0][0].x >= 2.0 for s in range(4000))
     assert 140 < right < 245  # tolerance 1: expected 4000 * 0.05 / 1.05 = 190
     right = sum(place(sampling_weights(w, floor), G, 1, 0.0, seed=s)[0][0].x >= 2.0 for s in range(4000))
-    assert 0 < right < 25  # default tolerance 2 (ADR 0047): expected 4000 * 0.0025 / 1.0025 = 10, rare but possible
+    # default tolerance 1.5 (ADR 0051): expected 4000 * 0.0112 / 1.0112 = 44, rare but possible
+    assert 20 < right < 70
     with pytest.raises(ValueError):
         sampling_weights(w, floor, -1.0)
     with pytest.raises(ValueError):
@@ -103,32 +105,32 @@ def test_black_floor_is_unlikely_but_possible():
 
 def test_a_layer_at_zero_everywhere_still_populates(engine, monkeypatch):
     monkeypatch.setattr(engine, "layer", lambda *a, **k: np.zeros(engine.grid.shape, np.float32))
-    res = populate(engine, "circulation", 10, R, seed=0)
+    res = populate(engine, "path_activity", 10, R, seed=0)
     fits = engine.ctx.floor_mask(R)
     assert len(res.placements) == 10 and all(fits[engine.grid.index(p.x, p.y)] and p.value == 0 for p in res.placements)
 
 
 def test_populate_reports_the_layer_value_not_the_weight(engine):
-    v, _ = placement_field(engine, "circulation", R)
-    for p in populate(engine, "circulation", 10, R, seed=0).placements:
+    v, _ = placement_field(engine, "path_activity", R)
+    for p in populate(engine, "path_activity", 10, R, seed=0).placements:
         assert p.value == pytest.approx(float(v[engine.grid.index(p.x, p.y)]))
 
 
-def test_tolerance_keeps_people_on_brighter_circulation(engine):
-    """Tolerance 1 is proportional; the default 2 (ADR 0047) and higher keep people on brighter floor
-    (circulation's dark tail is where it matters most, ADR 0016)."""
+def test_tolerance_keeps_people_on_brighter_path_activity(engine):
+    """Tolerance 1 is proportional; the default 1.5 (ADR 0051) and higher keep people on brighter floor
+    (path_activity's dark tail is where it matters most, ADR 0016)."""
 
     def placed(tolerance):
         return np.array(
             [
                 p.value
                 for s in range(40)
-                for p in populate(engine, "circulation", 10, R, seed=s, tolerance=tolerance).placements
+                for p in populate(engine, "path_activity", 10, R, seed=s, tolerance=tolerance).placements
             ]
         )
 
     linear, default, strict = placed(1.0), placed(TOLERANCE), placed(3.0)
-    assert TOLERANCE == 2.0
+    assert TOLERANCE == 1.5
     assert default.mean() > linear.mean() and strict.mean() > linear.mean() + 0.05, (
         linear.mean(),
         default.mean(),
@@ -138,7 +140,7 @@ def test_tolerance_keeps_people_on_brighter_circulation(engine):
 
 # --- spatial validity ----------------------------------------------------------
 def test_placements_are_on_reachable_floor_and_never_on_walls(engine):
-    res = populate(engine, "circulation", 30, R, seed=4)
+    res = populate(engine, "path_activity", 30, R, seed=4)
     floor = engine.ctx.floor_mask(R)
     assert len(res.placements) == 30
     for p in res.placements:
@@ -147,7 +149,7 @@ def test_placements_are_on_reachable_floor_and_never_on_walls(engine):
 
 
 def test_bodies_do_not_overlap(engine):
-    pts = populate(engine, "circulation", 40, R, seed=5).placements
+    pts = populate(engine, "path_activity", 40, R, seed=5).placements
     for a, b in combinations(pts, 2):
         assert np.hypot(a.x - b.x, a.y - b.y) >= 2 * R - 1e-9
 
@@ -158,8 +160,8 @@ def test_no_duplicate_cells_with_zero_radius():
 
 
 def test_placement_field_is_the_layer_on_the_body_floor(engine):
-    w, warnings = placement_field(engine, "outlook", R, load_layer_params()["outlook"])
-    layer = engine.layer("outlook", R, load_layer_params()["outlook"])
+    w, warnings = placement_field(engine, "exterior_visibility", R, load_layer_params()["exterior_visibility"])
+    layer = engine.layer("exterior_visibility", R, load_layer_params()["exterior_visibility"])
     floor = engine.ctx.floor_mask(R)
     assert not warnings
     assert np.array_equal(w[floor], layer[floor].astype(np.float64)) and (w[~floor] == 0).all()
@@ -168,7 +170,7 @@ def test_placement_field_is_the_layer_on_the_body_floor(engine):
 # --- requested counts and infeasible inputs ----------------------------------
 def test_exactly_n_when_feasible(engine):
     for n in (0, 1, 12, 50):
-        assert len(populate(engine, "circulation", n, R, seed=7).placements) == n
+        assert len(populate(engine, "path_activity", n, R, seed=7).placements) == n
 
 
 def test_more_than_the_valid_cells_is_reported():
@@ -185,7 +187,7 @@ def test_a_full_room_places_fewer_and_says_so():
         openings=[Opening(id="d", kind="door", geometry=to_geojson(box(0.6, -0.2, 1.5, 0)), width=0.9)],
     )
     eng = FieldEngine(PlanModel(name="tiny", source=SourceInfo(kind="synthetic"), levels=[lv]), res=0.05)
-    res = populate(eng, "circulation", 40, R, seed=0)
+    res = populate(eng, "path_activity", 40, R, seed=0)
     assert 0 < len(res.placements) < 40 and any("only" in w and "fit without overlap" in w for w in res.warnings)
 
 
@@ -203,14 +205,14 @@ def test_invalid_values_are_rejected_or_sanitised(engine, monkeypatch):
         place(-_halves(1.0, 1.0), G, 3, 0.0)
     with pytest.raises(ValueError):
         place(_halves(1.0, 1.0), G, -1, 0.0)
-    layer = engine.layer("outlook", R, load_layer_params()["outlook"]).copy()
+    layer = engine.layer("exterior_visibility", R, load_layer_params()["exterior_visibility"]).copy()
     floor_cells = np.argwhere(engine.ctx.floor_mask(R))[:5]
     for iy, ix in floor_cells[:3]:
         layer[iy, ix] = np.nan
     for iy, ix in floor_cells[3:]:
         layer[iy, ix] = -1.0
     monkeypatch.setattr(engine, "layer", lambda *a, **k: layer)
-    w, warnings = placement_field(engine, "outlook", R)
+    w, warnings = placement_field(engine, "exterior_visibility", R)
     assert np.isfinite(w).all() and (w >= 0).all()
     assert any("non-finite" in m for m in warnings) and any("negative" in m for m in warnings)
 
@@ -222,9 +224,9 @@ def test_unknown_layer_is_an_error(engine):
 
 # --- reproducibility -------------------------------------------------------------
 def test_same_seed_same_placements_other_seed_differs(engine):
-    a = populate(engine, "circulation", 15, R, seed=9).placements
-    assert a == populate(engine, "circulation", 15, R, seed=9).placements
-    assert a != populate(engine, "circulation", 15, R, seed=10).placements
+    a = populate(engine, "path_activity", 15, R, seed=9).placements
+    assert a == populate(engine, "path_activity", 15, R, seed=9).placements
+    assert a != populate(engine, "path_activity", 15, R, seed=10).placements
 
 
 # --- obsolete activity classifications are gone ----------------------------------
@@ -237,22 +239,25 @@ def test_no_activity_classification_remains():
 
 # --- several layers averaged (ADR 0018, 0026, 0045) -----------------------------------------------
 def test_blended_placement_field_is_the_mean_on_the_body_floor(engine):
-    a, _ = placement_field(engine, "outlook", R)
-    b, _ = placement_field(engine, "circulation", R)
-    ab, _ = placement_field(engine, "outlook", R, blend=["circulation", "outlook"])  # repeats ignored
+    a, _ = placement_field(engine, "exterior_visibility", R)
+    b, _ = placement_field(engine, "path_activity", R)
+    equal = {"path_activity": 1, "exterior_visibility": 1}
+    ab, _ = placement_field(
+        engine, "exterior_visibility", R, blend=["path_activity", "exterior_visibility"], influence=equal
+    )  # repeats ignored
     assert np.allclose(ab, (a + b) / 2)  # floor mask is 0/1, so (a·m + b·m) / 2 = mean(a, b)·m
     with pytest.raises(ValueError):
-        placement_field(engine, "outlook", R, blend=["no_such_layer"])
+        placement_field(engine, "exterior_visibility", R, blend=["no_such_layer"])
 
 
 def test_blended_populate_reports_the_blended_value_and_keeps_the_first_layers_heading(engine):
-    v, _ = placement_field(engine, "outlook", R, blend=["circulation"])
-    pts = populate(engine, "outlook", 10, R, seed=3, blend=["circulation"]).placements
+    v, _ = placement_field(engine, "exterior_visibility", R, blend=["path_activity"])
+    pts = populate(engine, "exterior_visibility", 10, R, seed=3, blend=["path_activity"]).placements
     assert pts
     for p in pts:
         assert p.value == pytest.approx(v[engine.grid.index(p.x, p.y)])
-    assert pts != populate(engine, "outlook", 10, R, seed=3).placements
-    if engine.facing("outlook", R) is not None:
+    assert pts != populate(engine, "exterior_visibility", 10, R, seed=3).placements
+    if engine.facing("exterior_visibility", R) is not None:
         assert any(p.heading is not None for p in pts)
 
 
@@ -275,7 +280,7 @@ def test_each_layer_populates_by_its_values(engine, layer):
         for a, b in combinations(pts, 2):
             assert np.hypot(a.x - b.x, a.y - b.y) >= 2 * R - 1e-6
     assert abs(np.mean(vals) / expected - 1) < 0.1, (np.mean(vals), expected)
-    if engine.facing(layer, R) is None:  # only View out gives headings
+    if engine.facing(layer, R) is None:  # only Exterior Visibility gives headings
         assert all(p.heading is None for p in pts)
     else:  # facing where the layer sees something; on its base floor (no view, entrance hidden) none
         base = getattr(engine.layer_params[layer], "base", 0.0)
@@ -286,8 +291,8 @@ def test_blended_populate_samples_the_mean_of_the_shown_layers(engine):
     """With layers blended, Populate samples their plain mean (ADR 0026), not their product."""
     from kinematic_entourage.field.compose import combine
 
-    names = ("circulation", "outlook")
-    v, _ = placement_field(engine, "circulation", R, blend=list(names[1:]))
+    names = ("path_activity", "exterior_visibility")
+    v, _ = placement_field(engine, "path_activity", R, blend=list(names[1:]), influence=dict.fromkeys(names, 1.0))
     want = combine({k: engine.layer(k, R) for k in names}) * engine.ctx.floor_mask(R)
     np.testing.assert_allclose(
         want, np.mean([engine.layer(k, R) for k in names], 0) * engine.ctx.floor_mask(R), atol=1e-6
@@ -298,14 +303,30 @@ def test_blended_populate_samples_the_mean_of_the_shown_layers(engine):
 def test_influence_weights_the_mean_and_picks_the_heading_layer(engine):
     """Influence sliders (ADR 0045): the field is the influence-weighted mean; headings come from the most
     influential layer with a facing field, none once its influence is 0."""
-    raw = {k: engine.layer(k, R) for k in ("circulation", "outlook")}
-    v, _ = placement_field(engine, "circulation", R, blend=["outlook"], influence={"circulation": 0.25})
-    np.testing.assert_allclose(
-        v, (0.25 * raw["circulation"] + raw["outlook"]) / 1.25 * engine.ctx.floor_mask(R), atol=1e-6
+    raw = {k: engine.layer(k, R) for k in ("path_activity", "exterior_visibility")}
+    v, _ = placement_field(engine, "path_activity", R, blend=["exterior_visibility"], influence={"path_activity": 0.25})
+    np.testing.assert_allclose(  # Exterior Visibility at its default 0.75 (ADR 0051)
+        v, (0.25 * raw["path_activity"] + 0.75 * raw["exterior_visibility"]) * engine.ctx.floor_mask(R), atol=1e-6
     )
-    if engine.facing("outlook", R) is None:
+    if engine.facing("exterior_visibility", R) is None:
         return
-    pts = populate(engine, "circulation", 10, R, seed=3, blend=["outlook"]).placements
+    pts = populate(engine, "path_activity", 10, R, seed=3, blend=["exterior_visibility"]).placements
     assert any(p.heading is not None for p in pts)
-    pts = populate(engine, "circulation", 10, R, seed=3, blend=["outlook"], influence={"outlook": 0}).placements
+    pts = populate(
+        engine, "path_activity", 10, R, seed=3, blend=["exterior_visibility"], influence={"exterior_visibility": 0}
+    ).placements
     assert all(p.heading is None for p in pts)
+
+
+def test_exterior_visibility_defaults_to_three_quarter_influence(engine):
+    """A layer left out of `influence` has its default (ADR 0051): Path Activity 1, Exterior Visibility 0.75."""
+    assert {k: ld.influence for k, ld in REGISTRY.items()} == {"path_activity": 1.0, "exterior_visibility": 0.75}
+    assert layer_influence(["path_activity", "exterior_visibility"], {"path_activity": 0.5}) == {
+        "path_activity": 0.5,
+        "exterior_visibility": 0.75,
+    }
+    raw = {k: engine.layer(k, R) for k in ("path_activity", "exterior_visibility")}
+    v, _ = placement_field(engine, "path_activity", R, blend=["exterior_visibility"])
+    np.testing.assert_allclose(
+        v, (raw["path_activity"] + 0.75 * raw["exterior_visibility"]) / 1.75 * engine.ctx.floor_mask(R), atol=1e-6
+    )

@@ -59,6 +59,24 @@ export function DiceIcon() {
   )
 }
 
+/** Arrow curving back to the left: undo. */
+export function UndoIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+      <path d="M3.5 5.5h5a3 3 0 0 1 0 6H6M5.5 3.5l-2 2 2 2" {...LINE} strokeWidth={1.1} />
+    </svg>
+  )
+}
+
+/** Arrow curving on to the right: redo. */
+export function RedoIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+      <path d="M10.5 5.5h-5a3 3 0 0 0 0 6H8M8.5 3.5l2 2-2 2" {...LINE} strokeWidth={1.1} />
+    </svg>
+  )
+}
+
 /** Four frame corners: fit the plan in the frame. */
 export function FitIcon() {
   return (
@@ -77,8 +95,20 @@ export function SelectIcon() {
   )
 }
 
-/** Four-way arrows: move the plan. */
+/** Open hand: move the plan. */
 export function PanIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+      <path
+        d="M5.4 9.6V3.9a.9.9 0 0 1 1.8 0v3.6V2.9a.9.9 0 0 1 1.8 0v4.6V3.5a.9.9 0 0 1 1.8 0v4.3V5.1a.9.9 0 0 1 1.8 0v4.6c0 2.5-1.8 4.3-4.3 4.3H8c-1.3 0-2.2-.5-3-1.4L2.9 10.2a.9.9 0 0 1 1.3-1.3z"
+        {...LINE}
+      />
+    </svg>
+  )
+}
+
+/** Four-way arrows: move seeds on the plan. */
+export function MoveIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
       <path

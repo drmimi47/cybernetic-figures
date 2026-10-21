@@ -26,6 +26,8 @@
   --door-unused: #ff0000;
   --entrance: #d9480f; /* same as doors until the entrance chip deals it a colour */
   --joint: #ff0000;
+  --walkable: #2b8a3e; /* until the walkable chip deals it a colour */
+  --ignored: #868e96; /* doors touching no room: grey hatch, never a material-ID colour */
   --error: #b42318;
   --warning: #9a6700;
 
@@ -242,8 +244,9 @@ input[type='range']::-moz-range-thumb {
   position: absolute;
   inset: 0;
 }
-/* cursor by tool (ADR 0048): select = the page's own arrow (a pointer over people), pan = a hand, zoom = a
-   magnifier (Alt: out), a crosshair while a selection box is drawn */
+/* cursor by tool (ADR 0048): select = the page's own arrow (a pointer over people), move = four arrows over
+   people and while one is dragged (ADR 0064), pan = a hand, zoom = a magnifier (Alt: out), a crosshair while
+   a selection box is drawn */
 .viewport svg {
   width: 100%;
   height: 100%;
@@ -263,10 +266,49 @@ input[type='range']::-moz-range-thumb {
 .viewport svg.tool-zoom.alt {
   cursor: zoom-out;
 }
-.viewport svg.boxing {
+.viewport svg.boxing,
+.viewport svg.tool-measure {
   cursor: crosshair;
 }
-.viewport svg:not(.tool-select) .people .person,
+/* Measure (ADR 0075): the dimension in ink with a white halo, over everything; snap marks hollow */
+.measure {
+  pointer-events: none;
+}
+.measure-line,
+.measure-halo {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+}
+.measure-halo {
+  stroke: #fff;
+  stroke-width: 4.5px;
+}
+.measure-label {
+  fill: var(--ink);
+  stroke: #fff;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  font-size: 12px;
+  font-weight: 600;
+  paint-order: stroke;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+}
+.measure-snap {
+  fill: #fff;
+  stroke: var(--ink);
+  stroke-width: 1.25px;
+  vector-effect: non-scaling-stroke;
+}
+.viewport svg.tool-move .people .person,
+.viewport svg.moving {
+  cursor: move;
+}
+.viewport svg:not(.tool-select):not(.tool-move) .people .person,
 .viewport svg.boxing .people .person {
   cursor: inherit;
 }
@@ -331,6 +373,12 @@ input[type='range']::-moz-range-thumb {
 }
 .hud-stack.right .hud.inspect {
   margin-top: auto;
+}
+/* the inspector shows while the cursor is on the plan, and stays while the cursor is on the inspector
+   itself (reached within the delay after leaving the plan), so its collapse button can be used */
+.hud-stack > .hud.inspect.idle:not(:hover) {
+  visibility: hidden;
+  transition: visibility 0s 0.3s;
 }
 .hud-stack .hud {
   display: flex;
@@ -454,6 +502,14 @@ input[type='range']::-moz-range-thumb {
   border-color: var(--ink);
   color: #fff;
 }
+/* a chip with nothing to show yet (FOV without a mannequin, ADR 0066) */
+.chip.disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.chip.disabled:hover {
+  border-color: var(--line-strong);
+}
 .chip:has(input:focus-visible) {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
@@ -491,7 +547,8 @@ input[type='range']::-moz-range-thumb {
 .seed-row.hidden .who {
   opacity: 0.4;
 }
-/* row visibility / delete buttons: muted until hovered; delete turns red */
+/* row visibility / delete buttons: delete is muted until hovered and turns red; the eye is ink while its
+   row is shown and dims with the row's name when hidden */
 .row-btn {
   width: 20px;
   height: 20px;
@@ -507,8 +564,15 @@ input[type='range']::-moz-range-thumb {
   background: rgba(17, 17, 17, 0.07);
   color: var(--ink);
 }
+.row-btn[aria-pressed='true'] {
+  color: var(--ink);
+}
 .row-btn.off {
   color: var(--ink);
+  opacity: 0.4;
+}
+.row-btn.off:hover {
+  opacity: 1;
 }
 .row-btn.delete:hover:not(:disabled) {
   color: #e03131;
@@ -582,6 +646,9 @@ input[type='range']::-moz-range-thumb {
 }
 .shoulder + * {
   margin-top: 12px;
+}
+.body-height + .shoulder {
+  margin-top: 8px;
 }
 /* a 20px square like the Seed list bin, so the eyes above it line up with the Seed list eyes */
 .disclosure {
@@ -673,6 +740,41 @@ input[type='range']::-moz-range-thumb {
   font-size: 12px;
   justify-self: center;
 }
+/* a layer's lines (ADR 0052): a switch in the steppers' column (right edges aligned), and the number
+   of trips on the next row when it is the viewer's */
+.lines-row .switch {
+  justify-self: end;
+}
+/* on / off switch: a pill the size of a parameter stepper (2px padding + two 22px buttons + 70px value),
+   OFF on the steppers' grey, ON in ink like the Display chips; text set like the steppers' values */
+.switch {
+  width: 122px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(17, 17, 17, 0.05);
+  color: var(--ink);
+  font-size: 11px;
+  text-align: center;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.switch:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.switch[aria-checked='true'] {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: none;
+}
+.switch[aria-checked='true']:hover:not(:disabled) {
+  background: #000;
+  color: #fff;
+}
+.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .more-toggle {
   margin-top: 6px;
   border: none;
@@ -701,40 +803,21 @@ input[type='range']::-moz-range-thumb {
   text-transform: uppercase;
   letter-spacing: 0.12em;
 }
-/* the room the cursor is in, then every layer's value there */
-.inspector .kv.room {
-  align-items: baseline;
-  padding: 0 2px 8px;
-  border-bottom: 1px solid var(--line);
-}
-.inspector .kv.room > span:last-child {
-  font-weight: 600;
-}
+/* the room the cursor is in, every layer's value there, then (under the one rule) their combined value */
 .breakdown {
   width: 100%;
   border-collapse: collapse;
   margin: 2px 0 0;
 }
-.breakdown th {
-  text-align: left;
-  font-weight: 500;
-  color: var(--muted);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  border-bottom: 1px solid var(--line);
-  padding: 4px 2px;
-}
 .breakdown td {
-  padding: 4px 2px;
-  border-bottom: 1px solid rgba(17, 17, 17, 0.05);
+  padding: 4px 0;
   white-space: nowrap;
 }
-.breakdown td.mono {
+.breakdown td:last-child {
   text-align: right;
 }
-.breakdown th:last-child {
-  text-align: right;
+.breakdown tr.room td {
+  font-weight: 650;
 }
 .bar {
   display: inline-block;
@@ -753,14 +836,13 @@ input[type='range']::-moz-range-thumb {
 .breakdown tr.current td {
   font-weight: 650;
 }
-.breakdown tr.current td:first-child {
-  box-shadow: inset 2px 0 0 var(--ink);
-  padding-left: 8px;
-}
 .breakdown tr.product td {
-  border-top: 1px solid var(--ink);
-  border-bottom: none;
+  border-top: 1px solid var(--line); /* the panels' header rule */
+  padding-top: 6px;
   font-weight: 650;
+}
+.breakdown tr:nth-last-child(2) td {
+  padding-bottom: 6px;
 }
 
 /* --- legend ----------------------------------------------------------------- */
@@ -778,11 +860,14 @@ input[type='range']::-moz-range-thumb {
   gap: 10px;
   font-size: 10px;
 }
+/* the gradient stays inside the outline (a gradient under the border repeats: a black sliver at 1.0) */
 .legend .ramp {
   flex: 1;
   height: 6px;
   border: 1px solid var(--line);
   border-radius: 1px;
+  background-clip: padding-box;
+  background-repeat: no-repeat;
 }
 
 /* --- dock ------------------------------------------------------------------- */
@@ -907,25 +992,6 @@ input[type='range']::-moz-range-thumb {
 .population .kv > span:last-child {
   text-align: right;
 }
-.population-count {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-/* divider only when something follows (mobility aid count, warnings) */
-.population-count:not(:last-child) {
-  padding-bottom: 8px;
-  margin-bottom: 6px;
-  border-bottom: 1px solid var(--line);
-}
-.population-count .swatch {
-  align-self: center;
-}
-.population-count .big {
-  font-size: 22px;
-  font-weight: 500;
-  line-height: 1;
-}
 .populate-warn {
   font-size: 11px;
   color: var(--warning);
@@ -986,6 +1052,11 @@ input[type='range']::-moz-range-thumb {
   fill: var(--wall);
   stroke: none;
 }
+/* the walls are drawn over the people (PlanOverlay layer="walls"): a click there still reaches a seed */
+.plan-overlay.walls .wall,
+.plan-overlay.walls .wall-outline {
+  pointer-events: none;
+}
 .plan-overlay .door {
   fill: none;
   stroke: var(--door);
@@ -1012,6 +1083,27 @@ input[type='range']::-moz-range-thumb {
   fill: var(--window);
   stroke: none;
 }
+/* walkable floor (Display > walkable): a translucent fill so the heatmap still reads through it */
+.plan-overlay .walkable {
+  fill: var(--walkable);
+  fill-opacity: 0.3;
+  fill-rule: evenodd;
+  stroke: var(--walkable);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+}
+/* doors touching no room: hatched grey (PlanOverlay ignored-hatch) */
+.plan-overlay .door-ignored {
+  fill: url(#ignored-hatch);
+  stroke: var(--ignored);
+  stroke-width: 1px;
+}
+.plan-overlay .hatch-ground {
+  fill: #f1f3f5;
+}
+.plan-overlay .hatch-line {
+  stroke: var(--ignored);
+}
 .plan-overlay .wall-vertex {
   fill: none;
   stroke: var(--joint);
@@ -1034,23 +1126,49 @@ input[type='range']::-moz-range-thumb {
   stroke-linejoin: round;
   pointer-events: none;
 }
-/* never takes the pointer: over a person it would sit on top and flip the cursor at every move */
-.hover-cell {
+/* the geometry behind a layer's values (ADR 0052): Path Activity's trips thin black, Exterior
+   Visibility's sight rays thin and translucent in the accent blue */
+.layer-lines {
   fill: none;
-  stroke: #fff;
-  stroke-width: 1.5px;
-  mix-blend-mode: difference;
+  stroke-width: 0.75px;
+  stroke-linejoin: round;
   pointer-events: none;
+}
+.layer-lines.path_activity {
+  stroke: #000;
+}
+.layer-lines.exterior_visibility {
+  stroke: var(--accent);
+  stroke-opacity: 0.4;
+  stroke-width: 0.6px;
 }
 
 /* placement seeds (components/PeopleLayer.tsx): dots of one screen size at every zoom (ADR 0038) */
+/* Display > FOV (fov.ts, ADR 0060): each figure's visual field under the figures, in its own
+   material-ID colour (--fov, set per field by PeopleLayer) */
+.people .fov {
+  pointer-events: none;
+}
+.people .fov-field {
+  fill: var(--fov);
+  fill-opacity: 0.1;
+}
+.people .fov-binocular {
+  fill: var(--fov);
+  fill-opacity: 0.16;
+}
+.people .fov-gaze {
+  stroke: var(--fov);
+  stroke-opacity: 0.7;
+  stroke-width: 1px;
+  stroke-dasharray: 4 3;
+}
 .people .marker-halo {
   fill: none;
   stroke: #fff;
   stroke-width: 3px;
 }
-.people .marker,
-.swatch .marker {
+.people .marker {
   fill: var(--person);
   fill-opacity: 0.95;
   stroke: #232323;
@@ -1082,6 +1200,118 @@ input[type='range']::-moz-range-thumb {
   stroke-dasharray: 4 3;
   pointer-events: none;
 }
-.swatch {
-  overflow: visible;
+
+/* participant mannequin (components/MannequinView.tsx, ADR 0053, 0054): the Arctic viewer in the Seeds
+   card, and under it the posing controls (the axis chips as the Display chips) */
+.mannequin {
+  margin: 10px 0 12px;
+}
+.mannequin-canvas {
+  height: 232px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: transparent; /* the Seeds panel's own colour (the viewer's canvas is clear, ADR 0058) */
+  cursor: grab;
+  touch-action: none;
+}
+.mannequin-canvas:active {
+  cursor: grabbing;
+}
+.mannequin-canvas canvas {
+  display: block;
+}
+/* the page's one viewer, moved into the viewer shown (MannequinView, ADR 0074) */
+.mannequin-root {
+  width: 100%;
+  height: 100%;
+}
+.pose {
+  margin-top: 10px;
+}
+.pose-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.pose-steps {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.pose-steps .more-toggle {
+  margin-top: 0;
+}
+.pose-head .mono {
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* one row: the turn, bend and tilt chips share the width; undo and redo are icon chips at its end (ADR
+   0071) */
+.pose .chips {
+  flex-wrap: nowrap;
+}
+.pose .chip {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+}
+.pose .chip.step {
+  flex: none;
+  width: 28px;
+  padding: 4px 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.pose .chip.step:first-of-type {
+  margin-left: 4px; /* the history apart from the axes */
+}
+.pose .chip.step:disabled {
+  opacity: 0.35;
+  cursor: default;
+  border-color: var(--line-strong);
+}
+.pose .chip.na:not(.on) {
+  color: var(--muted);
+  border-color: var(--line);
+}
+
+/* typed seeds as plan figures (components/PeopleLayer.tsx, ADR 0053) */
+.people .figure image {
+  pointer-events: none;
+}
+/* every seed's body circle at true size, dashed (ADR 0063, 0067): the clearance Generate keeps from walls
+   and other seeds, a mobility aid's clear width included; it takes the pointer and shows hover, selection
+   and overlap, solid */
+.people .figure-ring {
+  fill: transparent;
+  stroke: var(--person);
+  stroke-opacity: 0.8;
+  stroke-width: 1px;
+  stroke-dasharray: 3 3;
+  pointer-events: all;
+}
+/* Display > circles off (ADR 0065): the circle shows only on hover, selection and overlaps */
+.people.no-circles .person:not(:hover):not(.selected):not(.overlap) .figure-ring {
+  stroke: none;
+}
+.people .person:hover .figure-ring {
+  stroke-opacity: 1;
+  stroke-width: 1.5px;
+  stroke-dasharray: none;
+}
+.people .person.selected .figure-ring {
+  stroke-opacity: 1;
+  stroke-width: 2.5px;
+  stroke-dasharray: none;
+}
+.people .person.overlap .figure-ring {
+  stroke: #e03131;
+  stroke-width: 2px;
+  stroke-dasharray: none;
 }

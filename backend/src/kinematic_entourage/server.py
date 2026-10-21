@@ -22,19 +22,22 @@ import numpy as np
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from scipy import ndimage
-from shapely.geometry import shape
+from shapely.geometry import MultiPolygon, shape
+from shapely.ops import unary_union
 
 from .cli import load_plan
+from .field import sight
 from .field.compose import ADULT_BODY_RADIUS, DEFAULT_RES, FieldEngine
 from .field.layers import REGISTRY, load_layer_params
-from .model import PlanModel
-from .seeds import TOLERANCE, populate
-from .validate import validate
+from .geometry import polygons_of
+from .model import Level, PlanModel, to_geojson
+from .seeds import TOLERANCE, layer_influence, populate
+from .validate import validate, walkable_region
 
 ROOT = Path(os.environ.get("KE_ROOT", Path.cwd())).resolve()
+# the plans the workbench serves: the Swiss Dwellings subset only (ADR 0065); the synthetic fixtures stay
+# the tests' ground truth (`ke field` and the tests load them directly)
 PLAN_DIRS = [
-    ("synthetic", "fixtures/synthetic", "*.ifc"),
-    ("revit", "fixtures/revit", "*.ifc"),
     ("swiss", "fixtures/swiss", "swiss_*.json"),
 ]
 # m2: enclosed non-floor pockets smaller than this are gaps where wall pieces meet (filled for display);
@@ -57,6 +60,13 @@ def _discover() -> dict[str, Path]:
             for p in sorted(d.glob(pattern)):
                 found[f"{group}/{p.stem}"] = p
     return found
+
+
+def walkable_floor(level: Level) -> dict:
+    """The floor the layers are computed on, as a GeoJSON MultiPolygon: spaces and the gaps of the
+    doors that touch them (`validate.walkable_region`), minus walls. Display only (Display > walkable)."""
+    walls = unary_union([shape(w.geometry) for w in level.walls])
+    return to_geojson(MultiPolygon(polygons_of(walkable_region(level).difference(walls))))
 
 
 def without_furniture(plan: PlanModel) -> tuple[PlanModel, int]:
@@ -104,7 +114,7 @@ def _b64(a: np.ndarray, dtype: str) -> str:
 def wall_fill(ctx) -> tuple[np.ndarray, np.ndarray]:
     """Display only: cells to paint with the nearest room floor's value, so the heatmap runs under the
     drawn walls instead of stopping at the cells whose centre is on the floor (on walls off the grid
-    axes that left white stair steps between floor and wall). Filled: wall cells, door openings, and
+    axes that left white stair steps between floor and wall). Filled: wall cells, room doors' openings, and
     enclosed pockets smaller than SLIVER_AREA (gaps where wall pieces meet), each only where it is
     nearer the room floor than the outside (exterior and real voids such as shafts). Partitions fill
     from both sides up to their centre line, exterior walls and entrance doors only on the inner half,
@@ -115,7 +125,8 @@ def wall_fill(ctx) -> tuple[np.ndarray, np.ndarray]:
         return np.zeros(0, np.int64), np.zeros(0, np.int64)
     doors = np.zeros(g.shape, bool)
     for d in ctx.doors:
-        doors |= g.rasterize(shape(d.geometry))
+        if d.id in ctx.room_door_ids:  # a door touching no room is ignored, not painted
+            doors |= g.rasterize(shape(d.geometry))
     solid = (ctx.wall_r | doors) & ~floor
     rest = ~floor & ~solid
     lab, _ = ndimage.label(rest)
@@ -150,6 +161,7 @@ def plan(plan_id: str):
         "plan": pm.model_dump(mode="json", by_alias=True),
         "issues": [asdict(i) for i in validate(pm)],
         "furniture_ignored": n_furniture,
+        "walkable": walkable_floor(pm.levels[0]),
     }
 
 
@@ -199,18 +211,94 @@ def layers(req: LayersRequest):
     }
 
 
+class LinesRequest(BaseModel):
+    plan_id: str
+    layer: str
+    res: float = Field(DEFAULT_RES, ge=MIN_RES, le=0.5)
+    body_radius: float = Field(ADULT_BODY_RADIUS, ge=0.0, le=1.0)
+    layer_params: dict[str, dict[str, float]] = Field(default_factory=dict)
+    # sampled lines (Path Activity's trips); ignored by layers that sample nothing
+    count: int = Field(40, ge=0, le=500)
+    seed: int = Field(0, ge=0)
+
+
+@app.post("/api/lines")
+def layer_lines(req: LinesRequest):
+    """The geometry a layer's values are computed from, as polylines in plan metres (ADR 0052): Path
+    Activity's trips along their routes, Exterior Visibility's sight rays. Display only."""
+    if req.layer not in REGISTRY or REGISTRY[req.layer].lines is None:
+        raise HTTPException(422, f"layer {req.layer!r} draws no lines")
+    t0 = time.perf_counter()
+    params = _layer_params(req.layer_params)
+    with _lock:
+        eng = _engine(req.plan_id, req.res)
+        out = eng.lines(req.layer, req.body_radius, params[req.layer], req.count, req.seed)
+    return {"layer": req.layer, "lines": out, "elapsed_s": round(time.perf_counter() - t0, 3)}
+
+
+class SightRequest(BaseModel):
+    plan_id: str
+    res: float = Field(DEFAULT_RES, ge=MIN_RES, le=0.5)
+    # m: the eye's height above the floor (a participant's, from their posed mannequin)
+    eye_height: float = Field(..., ge=0.2, le=2.5)
+
+
+@app.post("/api/sight")
+def sight_cells(req: SightRequest):
+    """Display only (Display > FOV, ADR 0060): the cells an eye at `eye_height` sees across, by the
+    Exterior Visibility layer's rules (field/sight.py: walls and sills below the eye pass sight, windows
+    are glass) with every door open. uint8, [iy, ix], y up: 0 stops sight, 1 is seen across, 2 is the open
+    air around the plan (where a field of view ends, at the plan's outline)."""
+    t0 = time.perf_counter()
+    p = load_layer_params()["exterior_visibility"]
+    with _lock:
+        eng = _engine(req.plan_id, req.res)
+        ctx = eng.ctx
+        see = sight.sight_mask(ctx, req.eye_height, p.open_edge, frozenset(sight.door_cells(ctx))).astype(np.uint8)
+        see[sight.outside(ctx)] = 2
+    return {
+        "grid": eng.grid.to_dict(),
+        "eye_height": req.eye_height,
+        "see": _b64(see, "u1"),
+        "elapsed_s": round(time.perf_counter() - t0, 3),
+    }
+
+
+class FitsRequest(BaseModel):
+    plan_id: str
+    res: float = Field(DEFAULT_RES, ge=MIN_RES, le=0.5)
+    body_radius: float = Field(ADULT_BODY_RADIUS, ge=0.0, le=1.0)
+
+
+@app.post("/api/fits")
+def body_fits(req: FitsRequest):
+    """Where the Move tool may put a body of `body_radius` (ADR 0064): Populate's own rule
+    (`Context.floor_mask`), the cells where the body fits clear of walls and that a body of that size
+    reaches from the entrance. uint8, [iy, ix], y up: 1 fits, 0 does not."""
+    t0 = time.perf_counter()
+    with _lock:
+        eng = _engine(req.plan_id, req.res)
+        fits = eng.ctx.floor_mask(req.body_radius)
+    return {
+        "grid": eng.grid.to_dict(),
+        "body_radius": req.body_radius,
+        "fits": _b64(fits, "u1"),
+        "elapsed_s": round(time.perf_counter() - t0, 3),
+    }
+
+
 class PopulateRequest(BaseModel):
     plan_id: str
     layer: str
     # layers averaged with `layer` (ADR 0018, 0026); the workbench sends every layer
     blend: list[str] = Field(default_factory=list)
-    # 0-1 per layer (missing = 1): its weight in that mean, the workbench's influence sliders (ADR 0045)
+    # 0-1 per layer (missing = the layer's default, ADR 0051): its weight in that mean, the influence sliders (ADR 0045)
     influence: dict[str, float] = Field(default_factory=dict)
     res: float = Field(DEFAULT_RES, ge=MIN_RES, le=0.5)
     body_radius: float = Field(ADULT_BODY_RADIUS, ge=0.0, le=1.0)
     count: int = Field(10, ge=0, le=500)
     seed: int = Field(0, ge=0)
-    # sampling weight = max(layer value, 0.05) ** tolerance (ADR 0016, 0021, 0047); 2 = default, 1 = proportional
+    # sampling weight = max(layer value, 0.05) ** tolerance (ADR 0016, 0021, 0047, 0051); 1.5 = default, 1 = proportional
     tolerance: float = Field(TOLERANCE, ge=0.0, le=8.0)
     layer_params: dict[str, dict[str, float]] = Field(default_factory=dict)
 
@@ -250,7 +338,7 @@ def populate_plan(req: PopulateRequest):
     return {
         "layer": req.layer,
         "blend": blend,
-        "influence": {k: req.influence.get(k, 1.0) for k in [req.layer, *blend]},
+        "influence": layer_influence([req.layer, *blend], req.influence),
         "body_radius": req.body_radius,
         "tolerance": req.tolerance,
         "requested": result.requested,

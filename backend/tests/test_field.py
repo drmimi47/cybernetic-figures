@@ -17,15 +17,24 @@ from .conftest import swiss_files
 # Composition probes: no activity profiles ship (ADR 0015), so these exercise the machinery a profile
 # can use (weights, a gate, a wider body, seat placement). They are test fixtures, not activities.
 PROBES = {
-    "gated": Profile(name="gated", weights={"outlook": 0.4, "circulation": 0.15}, gate=["outlook"]),
-    "views": Profile(name="views", weights={"circulation": 0.3, "outlook": 0.5}, gate=["outlook"]),
-    "wide": Profile(name="wide", body_radius=0.40, weights={"circulation": 0.6, "outlook": 0.6}, gate=["outlook"]),
+    "gated": Profile(
+        name="gated", weights={"exterior_visibility": 0.4, "path_activity": 0.15}, gate=["exterior_visibility"]
+    ),
+    "views": Profile(
+        name="views", weights={"path_activity": 0.3, "exterior_visibility": 0.5}, gate=["exterior_visibility"]
+    ),
+    "wide": Profile(
+        name="wide",
+        body_radius=0.40,
+        weights={"path_activity": 0.6, "exterior_visibility": 0.6},
+        gate=["exterior_visibility"],
+    ),
     "seat": Profile(name="seat", placement="seat", body_radius=0.0),
 }
 
 
 def test_no_activity_profiles_ship(profiles):
-    assert set(profiles) == {"baseline_circulation", "baseline_uniform"}
+    assert set(profiles) == {"baseline_path_activity", "baseline_uniform"}
 
 
 @pytest.mark.parametrize("name", list(ALL_SPECS))
@@ -53,9 +62,9 @@ def test_deterministic(synth_plans, profiles):
     assert a.digest() == b.digest()
 
 
-def test_corridor_circulation_peaks_on_centre_line(engine_for, profiles):
+def test_corridor_path_activity_peaks_on_centre_line(engine_for, profiles):
     eng = engine_for("corridor")
-    circ = eng.compute(profiles["baseline_circulation"]).suitability
+    circ = eng.compute(profiles["baseline_path_activity"]).suitability
     g = eng.grid
     _, ys = g.centers()
     centre_y = 0.9
@@ -100,7 +109,7 @@ def test_masks_require_reachability_from_a_door(engine_for):
 def test_gate_zeroes_suitability_where_the_gate_layer_is_zero(engine_for):
     eng = engine_for("clinic_waiting")
     r = eng.compute(PROBES["views"])
-    assert (r.suitability[r.layers["outlook"] == 0] == 0).all()
+    assert (r.suitability[r.layers["exterior_visibility"] == 0] == 0).all()
     assert r.suitability.max() == 1.0
 
 
@@ -113,7 +122,7 @@ def _rotate_plan(plan: PlanModel, deg: float) -> PlanModel:
     return data
 
 
-@pytest.mark.parametrize("profile", ["baseline_circulation", "gated", "views"])
+@pytest.mark.parametrize("profile", ["baseline_path_activity", "gated", "views"])
 def test_rotation_stability(synth_plans, profiles, profile):
     """Rotating the plan by 30 deg should rotate the field (up to rasterisation effects)."""
     plan = synth_plans["apartment"]
@@ -174,11 +183,11 @@ def test_one_inch_grid_agrees_with_two_inch(synth_plans):
 @pytest.mark.parametrize("path", swiss_files(limit=12), ids=lambda p: p.stem)
 def test_swiss_fields_satisfy_invariants(path, profiles):
     eng = FieldEngine(PlanModel.load(path), res=0.1)
-    for p in (profiles["baseline_circulation"], PROBES["gated"], PROBES["seat"]):
+    for p in (profiles["baseline_path_activity"], PROBES["gated"], PROBES["seat"]):
         r = eng.compute(p)
         assert np.isfinite(r.suitability).all()
         assert (r.suitability[~r.mask] == 0).all()
-    assert eng.compute(profiles["baseline_circulation"]).suitability.max() > 0
+    assert eng.compute(profiles["baseline_path_activity"]).suitability.max() > 0
 
 
 def test_breakdown_reports_weighted_layers(engine_for):
@@ -187,7 +196,7 @@ def test_breakdown_reports_weighted_layers(engine_for):
     r = eng.compute(p)
     b = r.breakdown(3.0, 2.0)
     assert set(b["layers"]) == set(p.weights) | set(p.gate)
-    assert b["layers"]["outlook"]["gate"]
+    assert b["layers"]["exterior_visibility"]["gate"]
     assert 0 <= b["suitability"] <= 1
 
 
@@ -204,17 +213,60 @@ def test_combine_averages_every_layer_alike():
     from kinematic_entourage.field.compose import combine
 
     a, b, c = np.array([[1.0, 0.0]]), np.array([[0.0, 0.0]]), np.array([[0.5, 1.0]])
-    np.testing.assert_allclose(combine({"circulation": a, "outlook": b}), [[0.5, 0.0]])
-    np.testing.assert_allclose(combine({"circulation": a, "outlook": c}), [[0.75, 0.5]])
-    np.testing.assert_allclose(combine({"outlook": c}), c)
+    np.testing.assert_allclose(combine({"path_activity": a, "exterior_visibility": b}), [[0.5, 0.0]])
+    np.testing.assert_allclose(combine({"path_activity": a, "exterior_visibility": c}), [[0.75, 0.5]])
+    np.testing.assert_allclose(combine({"exterior_visibility": c}), c)
     # influence weights the mean (ADR 0045): only the ratio matters; all 0 = no layer guides
     np.testing.assert_allclose(
-        combine({"circulation": a, "outlook": c}, {"outlook": 0.5}), [[(1 + 0.25) / 1.5, 1 / 3]], rtol=1e-6
+        combine({"path_activity": a, "exterior_visibility": c}, {"exterior_visibility": 0.5}),
+        [[(1 + 0.25) / 1.5, 1 / 3]],
+        rtol=1e-6,
     )
     np.testing.assert_allclose(
-        combine({"circulation": a, "outlook": c}, {"circulation": 0.2, "outlook": 0.2}), [[0.75, 0.5]]
+        combine({"path_activity": a, "exterior_visibility": c}, {"path_activity": 0.2, "exterior_visibility": 0.2}),
+        [[0.75, 0.5]],
     )
-    np.testing.assert_allclose(combine({"circulation": a, "outlook": c}, {"outlook": 0}), a)
-    np.testing.assert_allclose(combine({"circulation": a, "outlook": c}, {"circulation": 0, "outlook": 0}), [[1, 1]])
+    np.testing.assert_allclose(combine({"path_activity": a, "exterior_visibility": c}, {"exterior_visibility": 0}), a)
+    np.testing.assert_allclose(
+        combine({"path_activity": a, "exterior_visibility": c}, {"path_activity": 0, "exterior_visibility": 0}),
+        [[1, 1]],
+    )
     with pytest.raises(ValueError):
-        combine({"outlook": c}, {"outlook": -1})
+        combine({"exterior_visibility": c}, {"exterior_visibility": -1})
+
+
+def test_a_door_touching_no_room_is_ignored():
+    """A door drawn away from every room (a neighbouring unit's door, or one outside the plan) is not
+    walkable floor: no layer, route or display fill covers it, and validation says it is ignored. The
+    grid still covers it, so the workbench can draw it (hatched)."""
+    from shapely.geometry import box
+
+    from kinematic_entourage.field.compose import ADULT_BODY_RADIUS
+    from kinematic_entourage.model import Level, Opening, SourceInfo, Space
+    from kinematic_entourage.server import walkable_floor, wall_fill
+    from kinematic_entourage.validate import room_doors, validate, walkable_region
+
+    used, stray = box(4, 1, 4.2, 1.9), box(5, 1, 5.2, 1.9)  # one on the room's edge, one 0.8 m away
+    lv = Level(
+        id="0",
+        spaces=[Space(id="r", name="Room", geometry=to_geojson(box(0, 0, 4, 3)))],
+        openings=[
+            Opening(id="used", kind="door", geometry=to_geojson(used), width=0.9),
+            Opening(id="stray", kind="door", geometry=to_geojson(stray), width=0.9),
+        ],
+    )
+    plan = PlanModel(name="stray-door", source=SourceInfo(kind="synthetic"), levels=[lv])
+    assert [o.id for o in room_doors(lv)] == ["used"]
+    walk = walkable_region(lv)
+    assert walk.contains(used.centroid) and not walk.intersects(stray)
+    assert shape(walkable_floor(lv)).area == pytest.approx(12 + used.area, rel=1e-3)
+    assert any("door stray touches no space: ignored" in str(i) for i in validate(plan))
+
+    eng = FieldEngine(plan, res=0.05)
+    cells = eng.grid.rasterize(stray)
+    assert cells.any()  # on the canvas
+    assert not (eng.ctx.room_floor & cells).any()
+    assert eng.ctx.door_status(ADULT_BODY_RADIUS) == {"stray": "no room"}
+    assert not np.isin(np.flatnonzero(cells), wall_fill(eng.ctx)[0]).any()
+    for name in ("path_activity", "exterior_visibility"):
+        assert not eng.layer(name, ADULT_BODY_RADIUS)[cells].any()

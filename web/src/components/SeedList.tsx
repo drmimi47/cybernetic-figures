@@ -1,4 +1,4 @@
-import type { KeyboardEvent, MouseEvent } from 'react'
+import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react'
 import type { Population } from '../api'
 import { typeLabel, type UserTypeId } from '../userTypes'
 import { EyeIcon, TrashIcon } from './icons'
@@ -11,7 +11,9 @@ const rowPick = (e: MouseEvent | KeyboardEvent): RowPick =>
 
 /** Seed list panel: one row per seed (its participant type, or Seed), with a visibility and a delete
  *  button. Click selects a seed, Ctrl / Cmd-click toggles one, Shift-click selects a range; the
- *  selection is the plan's (ADR 0036, 0037, 0040, 0049). */
+ *  selection is the plan's (ADR 0036, 0037, 0040, 0049). A selected row's eye and bin act on every
+ *  selected seed; pressing an eye and dragging over other rows shows or hides them all as it did the
+ *  first, as in Photoshop's layers (ADR 0073). */
 export function SeedList({
   population,
   types,
@@ -30,9 +32,26 @@ export function SeedList({
   /** Seeds not drawn on the plan. */
   hidden: ReadonlySet<number>
   onRow: (i: number, how: RowPick) => void
-  onVisible: (i: number) => void
-  onDelete: (i: number) => void
+  /** Show (true) or hide these seeds. */
+  onVisible: (ids: number[], show: boolean) => void
+  onDelete: (ids: number[]) => void
 }) {
+  // an eye pressed and held: whether the rows dragged over are shown or hidden, and the last row reached;
+  // null when none is
+  const painting = useRef<{ show: boolean; at: number } | null>(null)
+  // a press has already acted: the click that follows it does not (a click with no press is the keyboard's)
+  const pressed = useRef(false)
+  useEffect(() => {
+    const end = () => (painting.current = null)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+    return () => {
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+    }
+  }, [])
+  // a row's buttons act on the selection when the row is in it, else on the row alone
+  const group = (i: number) => (selected.has(i) ? [...selected] : [i])
   if (!population.placements.length) return <p className="muted hint mono">no seeds placed</p>
   return (
     <div className="seed-list" role="listbox" aria-multiselectable>
@@ -46,6 +65,16 @@ export function SeedList({
             aria-selected={selected.has(i)}
             className={`seed-row${selected.has(i) ? ' selected' : ''}${off ? ' hidden' : ''}`}
             onClick={(e) => onRow(i, rowPick(e))}
+            onPointerEnter={() => {
+              // every row from the last one reached, so a fast drag skips none
+              const p = painting.current
+              if (!p) return
+              const lo = Math.min(p.at, i),
+                hi = Math.max(p.at, i)
+              const ids = Array.from({ length: hi - lo + 1 }, (_, k) => lo + k).filter((j) => hidden.has(j) === p.show)
+              painting.current = { ...p, at: i }
+              if (ids.length) onVisible(ids, p.show)
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault()
@@ -62,10 +91,19 @@ export function SeedList({
               className={`row-btn${off ? ' off' : ''}`}
               aria-pressed={!off}
               aria-label={off ? 'Show seed' : 'Hide seed'}
-              title={off ? 'Show on the plan' : 'Hide from the plan'}
+              title={`${off ? 'Show on the plan' : 'Hide from the plan'}${selected.has(i) && selected.size > 1 ? `: the ${selected.size} selected` : ''}; drag over other rows to ${off ? 'show' : 'hide'} them too`}
+              onPointerDown={(e) => {
+                if (e.button !== 0) return
+                e.preventDefault() // no text selection or focus while painting
+                e.currentTarget.releasePointerCapture(e.pointerId) // a touch's rows still see it pass
+                painting.current = { show: off, at: i }
+                pressed.current = true
+                onVisible(group(i), off)
+              }}
               onClick={(e) => {
                 e.stopPropagation()
-                onVisible(i)
+                if (!pressed.current) onVisible(group(i), off) // the keyboard
+                pressed.current = false
               }}
             >
               <EyeIcon off={off} />
@@ -73,10 +111,10 @@ export function SeedList({
             <button
               className="row-btn delete"
               aria-label="Delete seed"
-              title="Delete from the arrangement"
+              title={`Delete from the arrangement${selected.has(i) && selected.size > 1 ? `: the ${selected.size} selected` : ''}`}
               onClick={(e) => {
                 e.stopPropagation()
-                onDelete(i)
+                onDelete(group(i))
               }}
             >
               <TrashIcon />

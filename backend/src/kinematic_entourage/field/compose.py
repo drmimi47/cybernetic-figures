@@ -41,7 +41,7 @@ DEFAULT_RES = 0.0254
 # Standing adult body radius: half a 19" (1'-7", 483 mm) shoulder width, the middle of the adult male
 # 18-20" range (female 17-19"); was half the 470 mm Bodyspace 50th percentile (ADR 0019). No clothing allowance.
 ADULT_BODY_RADIUS = 0.2413
-SEAT_WALK_RADIUS = ADULT_BODY_RADIUS  # radius used for shared walking layers (e.g. circulation) in seat profiles
+SEAT_WALK_RADIUS = ADULT_BODY_RADIUS  # radius used for shared walking layers (e.g. path_activity) in seat profiles
 
 
 class Profile(BaseModel):
@@ -153,7 +153,9 @@ class FieldEngine:
         self.plan = plan
         self.level = plan.level(level)
         t0 = time.perf_counter()
-        extent = unary_union([walkable_region(self.level)] + [shape(w.geometry) for w in self.level.walls])
+        # every door, ignored ones included, so they stay on the canvas
+        drawn = [*self.level.walls, *(o for o in self.level.openings if o.kind == "door")]
+        extent = unary_union([walkable_region(self.level), *(shape(o.geometry) for o in drawn)])
         self.grid = Grid.around(extent, res)
         self.ctx = Context(self.level, self.grid)
         self.layer_params = layer_params if layer_params is not None else load_layer_params()
@@ -180,6 +182,12 @@ class FieldEngine:
         if key not in self._cache:
             self._cache[key] = facing(self.ctx, radius, p)
         return self._cache[key]
+
+    def lines(self, name: str, radius: float, params=None, count: int = 0, seed: int = 0) -> list:
+        """The geometry behind the layer's values as polylines (`LayerDef.lines`, ADR 0052), or [] if it has none."""
+        fn = REGISTRY[name].lines
+        p = params if params is not None else self.layer_params[name]
+        return [] if fn is None else fn(self.ctx, radius, p, count, seed)
 
     def room_prior(self, profile: Profile) -> np.ndarray:
         prior = np.ones(self.grid.shape, np.float32)

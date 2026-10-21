@@ -2,17 +2,21 @@ import type { Placement } from './api'
 import { fromIn } from './units'
 
 /** Participant types (ADR 0049; "user types" in ADR 0035, 0036): a seed given one becomes that participant,
- *  sized by its shoulder width (inches). Rounded typical widths, one per type; adult is ADR 0019's 19". */
+ *  sized by its shoulder width (inches). Rounded typical widths, one per type; adult is ADR 0019's 19".
+ *  `height` (inches, rounded) and the shoulder width size its mannequin (ADR 0053, 0054): the mean of the
+ *  male and female figures, so the figure stays genderless. Child = age 8 and teenager = age 14 (CDC 2000
+ *  stature-for-age medians, 128.0 and 162.3 cm), adult = 20 and over and elderly = 80 and over (NHANES
+ *  2015-2018 means, Fryar et al. 2021, tables 9 and 11: 168.3 and 163.0 cm). */
 export const USER_TYPES = [
-  { id: 'child', label: 'Child', shoulder: 12 },
-  { id: 'teenager', label: 'Teenager', shoulder: 16 },
-  { id: 'adult', label: 'Adult', shoulder: 19 },
-  { id: 'elderly', label: 'Elderly', shoulder: 18 },
+  { id: 'child', label: 'Child', shoulder: 12, height: 50 },
+  { id: 'teenager', label: 'Teenager', shoulder: 16, height: 64 },
+  { id: 'adult', label: 'Adult', shoulder: 19, height: 66 },
+  { id: 'elderly', label: 'Elderly', shoulder: 18, height: 64 },
 ] as const
 export type UserTypeId = (typeof USER_TYPES)[number]['id']
 
-/** No participant type: the dot is a plain seed, sized by the body width alone (the default, ADR 0037,
- *  0049); a seed may later become something other than a person. */
+/** No participant type: the dot is a plain seed at the default body, with no width or aid of its own (the
+ *  default, ADR 0037, 0049, 0069); a seed may later become something other than a person. */
 export const UNSPECIFIED = 'Seed'
 
 /** Display name of a participant type, or UNSPECIFIED (a plain seed). */
@@ -26,6 +30,9 @@ export const AID_RADIUS = fromIn(AID_WIDTH) / 2
 
 /** Body radius (m) of a user type. */
 export const radiusOf = (id: UserTypeId) => fromIn(USER_TYPES.find((t) => t.id === id)!.shoulder) / 2
+
+/** Standing height (m) of a user type: a participant's default (Seeds card > body height, ADR 0070). */
+export const heightOf = (id: UserTypeId) => fromIn(USER_TYPES.find((t) => t.id === id)!.height)
 
 /** People whose bodies overlap another's (centre distance < sum of radii); `skip` people (hidden) are
  *  left out. */

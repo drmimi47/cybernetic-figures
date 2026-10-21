@@ -5,7 +5,7 @@ FILE_NAME('/dev/null','2026-10-18T20:33:38-04:00',(''),(''),'IfcOpenShell 0.9.0.
 FILE_SCHEMA(('IFC4'));
 ENDSEC;
 DATA;
-#1=IFCPROJECT('1aBiPvm0jB7BY_xUbwPyBP',$,'Synthetic corridor','12 m x 1.6 m clear corridor, a door at each end. Circulation should peak on the centre line.',$,$,$,(#8),#3);
+#1=IFCPROJECT('1aBiPvm0jB7BY_xUbwPyBP',$,'Synthetic corridor','12 m x 1.6 m clear corridor, a door at each end. Path Activity should peak on the centre line.',$,$,$,(#8),#3);
 #2=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
 #3=IFCUNITASSIGNMENT((#2));
 #4=IFCCARTESIANPOINT((0.,0.,0.));

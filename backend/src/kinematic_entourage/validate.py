@@ -9,7 +9,7 @@ from typing import Literal
 from shapely.geometry import shape
 from shapely.ops import unary_union
 
-from .model import Level, PlanModel
+from .model import Level, Opening, PlanModel
 
 Severity = Literal["error", "warning", "info"]
 
@@ -32,10 +32,21 @@ CLOSE_GAP = 0.05  # m (2", closes gaps up to 4")
 DOOR_TOUCH = 0.05  # m
 
 
+def room_doors(level: Level) -> list[Opening]:
+    """Doors that touch a space. Any other door (a neighbouring unit's door in Swiss Dwellings, or one
+    drawn outside the rooms) is ignored: it is not walkable floor and no route uses it."""
+    spaces = [shape(s.geometry) for s in level.spaces]
+    return [
+        o
+        for o in level.openings
+        if o.kind == "door" and any(p.distance(shape(o.geometry)) < DOOR_TOUCH for p in spaces)
+    ]
+
+
 def walkable_region(level: Level):
-    """Spaces plus door gaps, i.e. where a body centre could be before obstacles are removed."""
-    parts = [shape(s.geometry) for s in level.spaces]
-    parts += [shape(o.geometry) for o in level.openings if o.kind == "door"]
+    """Spaces plus the gaps of the doors that touch them, i.e. where a body centre could be before
+    obstacles are removed."""
+    parts = [shape(s.geometry) for s in level.spaces] + [shape(o.geometry) for o in room_doors(level)]
     return unary_union(parts).buffer(CLOSE_GAP, join_style="mitre").buffer(-CLOSE_GAP, join_style="mitre")
 
 
@@ -63,12 +74,12 @@ def _check_level(lv: Level) -> list[tuple[Severity, str]]:
 
     doors = [o for o in lv.openings if o.kind == "door"]
     if not doors:
-        out.append(("warning", "no doors: circulation layer will be empty"))
+        out.append(("warning", "no doors: Path Activity layer will be empty"))
     for o in doors:
         g = shape(o.geometry)
         touching = [s.name for s, p in zip(lv.spaces, polys, strict=True) if p.distance(g) < DOOR_TOUCH]
         if not touching:
-            out.append(("warning", f"door {o.id} touches no space"))
+            out.append(("warning", f"door {o.id} touches no space: ignored (not walkable, no route uses it)"))
         elif len(touching) > 2:
             out.append(("info", f"door {o.id} touches {len(touching)} spaces: {touching}"))
 

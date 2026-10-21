@@ -39,15 +39,15 @@ def test_yaml_values_equal_documented_defaults():
 
 def test_unknown_param_is_rejected():
     with pytest.raises(ValueError):
-        load_layer_params(overrides={"circulation": {"nope": 1}})
+        load_layer_params(overrides={"path_activity": {"nope": 1}})
 
 
 @pytest.mark.parametrize(
     "layer, override",
     [
-        ("circulation", {"spread": 0.1}),
-        ("outlook", {"angle_high": 40.0}),
-        ("outlook", {"angle_minimum": 10.0}),
+        ("path_activity", {"spread": 0.1}),
+        ("exterior_visibility", {"angle_high": 40.0}),
+        ("exterior_visibility", {"angle_minimum": 10.0}),
     ],
 )
 def test_param_override_changes_only_that_layer(engine_for, profiles, layer, override):
@@ -69,7 +69,7 @@ def test_each_layer_in_unit_range_on_its_own(engine_for, name):
     assert np.isfinite(a).all() and a.min() >= 0 and a.max() <= 1 + 1e-6
 
 
-@pytest.mark.parametrize("name", ["circulation", "outlook"])
+@pytest.mark.parametrize("name", ["path_activity", "exterior_visibility"])
 def test_reason_layers_lift_no_reason_to_base(engine_for, name):
     """ADR 0021: a reason layer maps its measurement m onto base + (1 - base) * m on its floor, so floor
     with no reason reads `base` grey; walls stay 0 (default base 0 since reasons are averaged, ADR 0023)."""

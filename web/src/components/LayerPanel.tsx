@@ -10,18 +10,26 @@ interface Props {
   stats: Record<string, LayerStats>
   /** Visible layers; empty = floor plan only. The view only: Populate samples every layer (ADR 0045). */
   shown: string[]
-  /** Each layer's influence 0-1 (missing = 1): its weight in Populate and its opacity. */
-  influence: Record<string, number>
+  /** Each layer's influence 0-1: its weight in Populate and its opacity. */
+  influence: (layer: string) => number
   /** Show this layer alone. */
   onSelect: (layer: string) => void
   /** Show or hide the layer. */
   onToggle: (layer: string) => void
   onInfluence: (layer: string, w: number) => void
+  /** Layers whose lines are drawn over the plan (ADR 0052), and how many (sampled trips). */
+  linesOn: Record<string, boolean>
+  lineCount: (layer: string) => number
+  onLines: (layer: string, on: boolean) => void
+  onLineCount: (layer: string, n: number) => void
   onParam: (layer: string, param: string, value: number | null) => void
 }
 
 // influence slider step (0-1)
 const INFLUENCE_STEP = 0.05
+// sampled lines (Path Activity's trips): − / + step and range
+const LINES_STEP = 10
+const LINES_MAX = 500
 
 export function LayerPanel(p: Props) {
   const [open, setOpen] = useState<Record<string, boolean>>({})
@@ -33,7 +41,7 @@ export function LayerPanel(p: Props) {
         const nOver = Object.keys(p.overrides[l.name] ?? {}).length
         const st = p.stats[l.name]
         const on = p.shown.includes(l.name)
-        const w = p.influence[l.name] ?? 1
+        const w = p.influence(l.name)
         return (
           <div key={l.name} className={`layer-row${on ? '' : ' hidden'}`}>
             <div className="layer-head">
@@ -93,6 +101,27 @@ export function LayerPanel(p: Props) {
                 <p className="summary" title={l.rationale}>
                   {l.summary}
                 </p>
+                {l.lines && (
+                  <div
+                    className="param lines-row"
+                    title={
+                      l.lines.count
+                        ? 'Draw sampled trips as the layer counts them: each the centre line of its route, from its own walking costs'
+                        : 'Draw the layer’s own sight rays from windows, entrances and open edges into the plan'
+                    }
+                  >
+                    <span className="param-name">{l.lines.label}</span>
+                    <Switch on={!!p.linesOn[l.name]} label={l.lines.label} onChange={(on) => p.onLines(l.name, on)} />
+                    <span />
+                  </div>
+                )}
+                {l.lines && l.lines.count > 0 && (
+                  <LineCount
+                    value={p.lineCount(l.name)}
+                    initial={l.lines.count}
+                    onChange={(n) => p.onLineCount(l.name, n)}
+                  />
+                )}
                 {l.params.length === 0 && <p className="muted">No tunable parameters.</p>}
                 {(more[l.name] ? l.params : l.params.filter((ps) => !ps.advanced)).map((ps) => (
                   <ParamStepper
@@ -113,6 +142,48 @@ export function LayerPanel(p: Props) {
           </div>
         )
       })}
+    </div>
+  )
+}
+
+/** On / off switch (a layer's lines, ADR 0052): a pill the size of the steppers below it, reading ON or OFF. */
+function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
+  return (
+    <button role="switch" aria-checked={on} aria-label={label} className="switch mono" onClick={() => onChange(!on)}>
+      {on ? 'ON' : 'OFF'}
+    </button>
+  )
+}
+
+/** How many sampled lines to draw (Path Activity's trips): − value + like a parameter, reset when changed. */
+function LineCount({ value, initial, onChange }: { value: number; initial: number; onChange: (n: number) => void }) {
+  return (
+    <div className={`param${value !== initial ? ' changed' : ''}`} title="How many trips to draw">
+      <span className="param-name">Path Count</span>
+      <div className="stepper">
+        <button
+          onClick={() => onChange(Math.max(LINES_STEP, value - LINES_STEP))}
+          disabled={value <= LINES_STEP}
+          aria-label="fewer paths"
+        >
+          −
+        </button>
+        <span className="mono value">{value}</span>
+        <button
+          onClick={() => onChange(Math.min(LINES_MAX, value + LINES_STEP))}
+          disabled={value >= LINES_MAX}
+          aria-label="more paths"
+        >
+          +
+        </button>
+      </div>
+      {value !== initial ? (
+        <button className="reset" onClick={() => onChange(initial)} title={`Reset to ${initial}`}>
+          ↺
+        </button>
+      ) : (
+        <span />
+      )}
     </div>
   )
 }

@@ -33,7 +33,7 @@ export function ShoulderWidth({
   return (
     <label
       className="slider-row shoulder"
-      title="Body width of the seeds (a participant's shoulder width); the seeds resize as you drag, the layers and placements update when you let go"
+      title="Body width of the participants (their shoulder width; their type stays): the selected ones resize as you drag and move the least distance when they no longer fit, or the next Generate places them at this width"
     >
       <span className="eyebrow">{locked ? 'clear width' : 'body width'}</span>
       <input
