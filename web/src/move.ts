@@ -1,8 +1,8 @@
 import { api, type Fits, type Placement } from './api'
 
-// The Move tool (ADR 0064): a seed dragged on the plan goes where its body fits, by Populate's rule (the
-// backend's /api/fits, one mask per body radius): clear of walls by its body circle and on the floor
-// reached from the entrance. It walks there over that floor in small steps, sliding along walls, so it
+// Moving seeds (ADR 0064, 0083): a seed dragged on the plan, or by its gumball, goes where its body fits, by
+// Populate's rule (the backend's /api/fits, one mask per body radius): clear of walls by its body circle and
+// on the floor reached from the entrance. It walks there over that floor in small steps, sliding along walls, so it
 // passes from room to room only through doors its body fits through, and stops at the floor's edge.
 const STEP = 2 // cells: the longest step of a seed's walk (more than the 0.7 cell a slide's snap to a cell centre can lose)
 const SLIDE = 3 // cells: how far from a step's end a seed looks for floor its body fits on (it slides along a
@@ -38,7 +38,7 @@ export function fitsFor(plan: string, res: number, radius: number): Promise<Fits
 
 /** Where a body dropped at (x, y) goes: there when it fits, else the nearest cell centre where it fits;
  *  null when there is none within `reach` (m). */
-export function settle(f: Fits, x: number, y: number, reach = REACH): [number, number] | null {
+function settle(f: Fits, x: number, y: number, reach = REACH): [number, number] | null {
   const { x0, y0, res, nx, ny } = f.grid
   const fx = (x - x0) / res,
     fy = (y - y0) / res
@@ -90,6 +90,27 @@ export function walk(f: Fits, from: [number, number], to: [number, number]): [nu
     if (d >= left - 1e-6) break
     at = next
     left = d
+  }
+  return at
+}
+
+/** A body at `from` moved straight toward `to` (a gumball arrow's drag, ADR 0083): as far along the line as
+ *  it fits, stopping at the first wall or the floor's edge rather than sliding off the line. A body that does
+ *  not fit at `from` walks instead (`walk`). */
+export function along(f: Fits, from: [number, number], to: [number, number]): [number, number] {
+  const { x0, y0, res, nx, ny } = f.grid
+  const fits = (x: number, y: number) => {
+    const i = Math.floor((x - x0) / res),
+      j = Math.floor((y - y0) / res)
+    return i >= 0 && j >= 0 && i < nx && j < ny && f.fits[j * nx + i] === 1
+  }
+  if (!fits(from[0], from[1])) return walk(f, from, to)
+  const n = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / (res / 2)) // half-cell steps
+  let at = from
+  for (let k = 1; k <= n; k++) {
+    const next: [number, number] = [from[0] + ((to[0] - from[0]) * k) / n, from[1] + ((to[1] - from[1]) * k) / n]
+    if (!fits(next[0], next[1])) break
+    at = next
   }
   return at
 }

@@ -3,7 +3,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 // The mannequin's look (ADR 0053, 0054), after Rhino's Arctic display mode: every surface matte white
 // (figure.ts; in debug view, material-ID colours, ADR 0057), lit by a soft white studio all round and a
-// key light (and, in the Seeds card's viewer, ambient occlusion in the creases).
+// key light (and, in the Participant type card's viewer, ambient occlusion in the creases).
 
 /** Lights `scene` in the Arctic way for `renderer`: a soft studio environment of strength `ambient` and a
  *  key light at `key` of strength `strength` (its shadow on when `shadow`). Returns a function that frees

@@ -414,15 +414,7 @@ def trips(ctx, radius: float, p: Params) -> Trips:
 def compute(ctx, radius: float, p: Params) -> np.ndarray:
     g = ctx.grid
     t = trips(ctx, radius, p)
-    passable, room, n_rooms, ent, outside, speed, weight = (
-        t.passable,
-        t.room,
-        t.n_rooms,
-        t.ent,
-        t.outside,
-        t.speed,
-        t.weight,
-    )
+    passable, room, ent, speed, weight = t.passable, t.room, t.ent, t.speed, t.weight
     if not ent.any() and ctx.entrances and p.entrance_share > 0:
         ctx.warnings.append(f"path_activity: no entrance is passable at body radius {radius} m")
     for door, why in ctx.door_status(radius, p.sideways).items():
@@ -443,7 +435,7 @@ def compute(ctx, radius: float, p: Params) -> np.ndarray:
         return flat_room[dst] == flat_room[src]
 
     total = np.zeros(g.shape)
-    for a in range(n_rooms):
+    for a in range(t.n_rooms):
         src = room == a
         c = travel_cost(passable, speed, src, g.res)
         flow = downhill(c, g.res)
@@ -457,7 +449,7 @@ def compute(ctx, radius: float, p: Params) -> np.ndarray:
     if ent.any():
         # the outside has no floor of its own, so its trips are counted once, in full
         c = travel_cost(passable, speed, ent, g.res)
-        total += outside * accumulate(c, downhill(c, g.res), np.where(ent, 0.0, weight))
+        total += t.outside * accumulate(c, downhill(c, g.res), np.where(ent, 0.0, weight))
 
     total = lanes(ctx, total, passable, p)
     share = total * (GATE / g.res) / t.total

@@ -1,7 +1,7 @@
 # 0070 Body height slider; the Seeds card's controls reordered
 
 Status: accepted (2026-10-21). Amends 0053 and 0054 (a mannequin as tall as its type), 0043 (the aid's
-readout) and 0054 (the viewer's controls). The backend is unchanged.
+readout) and 0054 (the viewer's controls). The backend is unchanged. The rotate chips are gone (0079).
 
 ## Context
 The author asked, in the Seeds panel, for:

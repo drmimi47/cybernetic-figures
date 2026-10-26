@@ -12,6 +12,9 @@ viewport tag on import), `importmap.js`, `font.js`, `editor/` (the posture edito
 Changes (2026-10-20), each marked at the top of the file:
 - `bodies/Mannequin.js`: a new figure no longer adds itself to `scene.js`'s scene.
 - `organs/Joint.js`: `label()` and the font it needs are removed.
+- `organs/Elbow.js`, `organs/Knee.js` (2026-10-26): the posture keeps the turns besides the bend, once
+  made (`[bend, x, y]`; `[bend]` as upstream otherwise).
+- `organs/Finger.js` (2026-10-26): the posture appends the phalanges' turns about y, once made.
 - Added `index.js` (the entry the workbench imports) and `index.d.ts` (its types).
 
 Not formatted or linted with the workbench (`.prettierignore`, `.oxlintrc.json`), so it stays diffable

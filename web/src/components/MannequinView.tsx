@@ -1,22 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Grabbed, PoseOptions } from '../mannequin/poser'
+import { RING_COLORS, type Axis, type Handle, type PoseOptions, type Selected } from '../mannequin/poser'
 import { postureKey, type Posture } from '../mannequin/posture'
 import type { Stage } from '../mannequin/stage'
 import { sharedStage } from '../mannequin/viewer'
 import type { UserTypeId } from '../userTypes'
 import { RedoIcon, UndoIcon } from './icons'
 
-/** The turns offered before a part is grabbed: the body's. */
-const BODY_AXES: Grabbed['axes'] = { z: 'bend', x: 'tilt', y: 'turn' }
-const AXES = ['y', 'z', 'x'] as const // turn, bend, tilt (ADR 0070)
+const KEY: Axis[] = ['y', 'z', 'x'] // the gumball key's order: turn, bend, tilt (ADR 0070)
+// which way each axis turns a part, telling apart two turns of one name (the head's tilts, ADR 0081)
+const WAY: Record<Axis, string> = { x: 'to the side', y: 'about its length', z: 'forward and back' }
 
-/** Seeds card window (ADR 0053, 0054): the mannequin (mannequin.js) of a selected seed with a participant
- *  type, with its height and shoulder width; of several selected, one picked at random (App).
- *  Its parts are always in material-ID colours; debug view colours only the plan figures (ADR 0057, 0068).
- *  Drag a part to pose it (mannequin.js's posture editor: the axis to turn about, inverse kinematics and
- *  biological constraints; its posture, figure and move controls are left out for now); drag beside the
- *  figure to turn the view; pinch / wheel zoom and two-finger scroll pan as on the plan; double-click
- *  resets the view. The posture shown is `pose`; posing reports the new one to `onPose` (ADR 0055: every
+/** The Participant type card's viewer (ADR 0053, 0054, 0072): the mannequin (mannequin.js) of a selected seed
+ *  with a participant type, at its height; of several selected, one picked at random (App).
+ *  It is white with its ball joints black; debug view colours only the plan figures (ADR 0057, 0081). Above
+ *  it stands the camera that draws its plan figure, drawn as Blender draws one, shown only (ADR 0084).
+ *  Click a part to pose it with a gumball (ADR 0079, 0081; mannequin.js's posture editor, with its inverse
+ *  kinematics and biological constraints): drag a ring to turn the part about that axis, or the outer ring
+ *  to spin it in the view; a key under the viewer names each ring's turn for the part. Any other drag turns
+ *  the view (right or Shift + drag pans it), the wheel, a pinch or a two-finger scroll zooms, a click beside
+ *  the figure selects nothing and a double-click there resets the view (ADR 0084). The posture shown is `pose`; posing reports the new one to `onPose` (ADR 0055: every
  *  selected seed takes it, and their plan figures follow it), as does Reset pose (null). Undo and redo
  *  (buttons, or Ctrl / Cmd + Z, Ctrl / Cmd + Shift + Z and Ctrl + Y) step through the poses set (App keeps
  *  the history, ADR 0061). Loaded on demand (three.js). */
@@ -70,11 +72,13 @@ export default function MannequinView({
     return () => window.removeEventListener('keydown', down)
   }, [])
   const key = postureKey(pose)
-  const [held, setHeld] = useState<(Grabbed & { type: UserTypeId }) | null>(null)
-  const [opts, setOpts] = useState<PoseOptions>({ ik: false, constraints: true, mode: 'y' })
+  const [selected, setSelected] = useState<(Selected & { type: UserTypeId }) | null>(null)
+  const [handle, setHandle] = useState<Handle | null>(null) // under the cursor or held
+  const [opts, setOpts] = useState<PoseOptions>({ ik: false, constraints: true })
   useEffect(() => {
     const { stage: s, root, on } = sharedStage()
-    on.grab = (g, type) => setHeld({ ...g, type })
+    on.select = (p, type) => setSelected(p && { ...p, type })
+    on.handle = setHandle
     on.pose = (p, final) => tell(p, final)
     host.current!.appendChild(root)
     s.attach()
@@ -95,76 +99,83 @@ export default function MannequinView({
     stage.current?.setPose(pose)
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps -- `key` stands for `pose`
   useEffect(() => stage.current?.pose(opts), [opts])
-  const grabbed = held?.type === type ? held : null // a part of the figure shown
-  const axes = grabbed?.axes ?? BODY_AXES
+  const part = selected?.type === type ? selected : null // a part of the figure shown
   return (
     <div className="mannequin">
       <div
         ref={host}
         className="mannequin-canvas"
-        title="Drag a part of the mannequin to pose it; drag beside it to turn the view; pinch or wheel zooms at the cursor, a two-finger scroll or right drag pans; double-click resets the view"
+        title="The camera above the mannequin draws its figure on the plan, seen from straight above. Click a part to pose it: drag a coloured ring to turn it about that axis, or the outer ring to spin it in the view. Drag anywhere else to turn the view; the wheel, a pinch or a two-finger scroll zooms; a right drag or Shift + drag pans; double-click beside the figure resets the view"
       />
       <div className="pose">
-        {/* the part grabbed, and reset pose once posed (ADR 0072: no prompt while neither) */}
-        {(grabbed || pose) && (
-          <div className="pose-head">
-            <span className="mono muted">{grabbed?.label}</span>
-            <span className="pose-steps">
-              {pose && (
-                <button
-                  className="more-toggle reset-pose"
-                  onClick={() => {
-                    tell(null, true)
-                    stage.current?.setPose(null)
-                    stage.current?.resetView()
-                  }}
-                  title="Return the selected seeds to the default standing posture, and the view to the start"
-                >
-                  reset pose
-                </button>
-              )}
-            </span>
-          </div>
-        )}
-        <div className="chips">
-          {AXES.map((a) => (
-            <label
-              key={a}
-              className={`chip${opts.mode === a ? ' on' : ''}${axes[a] ? '' : ' na'}`}
-              title={
-                axes[a]
-                  ? 'The axis a drag turns the part about; with none chosen, the mouse button chooses (left, right, middle)'
-                  : `${grabbed?.label ?? 'This part'} does not turn this way`
-              }
+        {/* the part selected (or how to select one), reset pose once posed, and the posing history */}
+        <div className="pose-head">
+          <span className={`mono${part ? '' : ' muted'}`}>{part ? part.label : 'Click a part to pose it'}</span>
+          <span className="pose-steps">
+            {pose && (
+              <button
+                className="more-toggle reset-pose"
+                onClick={() => {
+                  tell(null, true)
+                  stage.current?.setPose(null)
+                  stage.current?.resetView()
+                }}
+                title="Return the selected seeds to the default standing posture, and the view to the start"
+              >
+                reset pose
+              </button>
+            )}
+            <button
+              className="chip step"
+              disabled={!history.undo}
+              onClick={() => history.undo?.()}
+              title="Undo the last pose change (Ctrl / Cmd + Z)"
+              aria-label="Undo pose"
             >
-              <input
-                type="checkbox"
-                checked={opts.mode === a}
-                onChange={() => setOpts({ ...opts, mode: opts.mode === a ? null : a })}
-              />
-              {axes[a] || 'n/a'}
-            </label>
-          ))}
-          <button
-            className="chip step"
-            disabled={!history.undo}
-            onClick={() => history.undo?.()}
-            title="Undo the last pose change (Ctrl / Cmd + Z)"
-            aria-label="Undo pose"
-          >
-            <UndoIcon />
-          </button>
-          <button
-            className="chip step"
-            disabled={!history.redo}
-            onClick={() => history.redo?.()}
-            title="Redo the pose change undone (Ctrl / Cmd + Shift + Z, or Ctrl + Y)"
-            aria-label="Redo pose"
-          >
-            <RedoIcon />
-          </button>
+              <UndoIcon />
+            </button>
+            <button
+              className="chip step"
+              disabled={!history.redo}
+              onClick={() => history.redo?.()}
+              title="Redo the pose change undone (Ctrl / Cmd + Shift + Z, or Ctrl + Y)"
+              aria-label="Redo pose"
+            >
+              <RedoIcon />
+            </button>
+          </span>
         </div>
-        <label className="check-row" title="Keep every part within the turns a body can make">
+        {/* the gumball's key: each ring's colour and the turn it makes on this part, lit under the cursor, faint
+            where biological constraints hold the part still */}
+        {part && (
+          <ul className="gumball-key">
+            {KEY.map((a) => {
+              const locked = opts.constraints && part.locked[a]
+              return (
+                <li
+                  key={a}
+                  className={`${handle === a ? 'on' : ''}${locked ? ' locked' : ''}`}
+                  title={
+                    locked
+                      ? `Biological constraints keep the ${part.label.toLowerCase()} from turning ${WAY[a]}; untick them to turn it this way`
+                      : `Drag this ring to ${part.axes[a]} the part ${WAY[a]}`
+                  }
+                >
+                  <i style={{ borderColor: RING_COLORS[a] }} />
+                  {part.axes[a]}
+                </li>
+              )
+            })}
+            <li className={handle === 'spin' ? 'on' : ''} title="Drag the outer ring to turn the part in the view">
+              <i style={{ borderColor: RING_COLORS.spin }} />
+              spin
+            </li>
+          </ul>
+        )}
+        <label
+          className="check-row"
+          title="Keep every part within the turns a body can make; off, every ring turns its part any way"
+        >
           <input
             type="checkbox"
             checked={opts.constraints}
@@ -172,7 +183,10 @@ export default function MannequinView({
           />
           <span>Biological constraints</span>
         </label>
-        <label className="check-row" title="Turn the parts above the one dragged too, up to the torso or pelvis">
+        <label
+          className="check-row"
+          title="A ring dragged turns the parts above the selected one too, up to the torso or pelvis, so the point held follows the cursor; off, only the selected part turns"
+        >
           <input type="checkbox" checked={opts.ik} onChange={(e) => setOpts({ ...opts, ik: e.target.checked })} />
           <span>Inverse kinematics</span>
         </label>

@@ -1,6 +1,6 @@
 import type { UserTypeId } from '../userTypes'
 import type { Posture } from '../vendor/mannequin/index.js'
-import type { Grabbed } from './poser'
+import type { Handle, Selected } from './poser'
 import { createStage, type Stage } from './stage'
 
 // One mannequin viewer for the page (ADR 0074): made on first use and kept, its canvas (in `root`) moved
@@ -10,7 +10,11 @@ import { createStage, type Stage } from './stage'
 interface Shared {
   stage: Stage
   root: HTMLDivElement
-  on: { grab: (g: Grabbed, type: UserTypeId) => void; pose: (p: Posture, final: boolean) => void }
+  on: {
+    select: (s: Selected | null, type: UserTypeId) => void
+    handle: (h: Handle | null) => void
+    pose: (p: Posture, final: boolean) => void
+  }
 }
 let shared: Shared | null = null
 
@@ -18,10 +22,11 @@ export function sharedStage(): Shared {
   if (!shared) {
     const root = document.createElement('div')
     root.className = 'mannequin-root'
-    const on: Shared['on'] = { grab: () => {}, pose: () => {} }
+    const on: Shared['on'] = { select: () => {}, handle: () => {}, pose: () => {} }
     const stage = createStage(
       root,
-      (g, type) => on.grab(g, type),
+      (s, type) => on.select(s, type),
+      (h) => on.handle(h),
       (p, final) => on.pose(p, final),
     )
     stage.detach()

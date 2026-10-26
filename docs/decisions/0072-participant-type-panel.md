@@ -1,7 +1,7 @@
 # 0072 The Seeds panel is named Participant type; two labels removed
 
 Status: accepted (2026-10-21). Amends 0049 (the panel's name) and 0071 (the line above the pose row).
-The backend is unchanged.
+The backend is unchanged. The chip row is gone (0079).
 
 ## Context
 The author asked for:

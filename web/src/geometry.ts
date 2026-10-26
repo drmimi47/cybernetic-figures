@@ -9,7 +9,7 @@ export function fitBox(g: Grid, pad = 0.3): ViewBox {
   return [g.x0 - pad, -(g.y0 + h) - pad, w + 2 * pad, h + 2 * pad]
 }
 
-/** Screen margins (px) kept clear of floating HUD cards when fitting the plan. */
+/** Screen margins (px) kept clear of the canvas's floating controls (the tool rail) when fitting the plan. */
 export interface Inset {
   l: number
   r: number
@@ -54,9 +54,8 @@ export function vertices(gs: Geometry[]): [number, number][] {
 const PROBES = 16,
   PROBE_R = 0.004
 
-/** `vertices` on the perimeter of the geometries joined: corners that fall inside another polygon, or on
- *  a seam where two polygons meet, are dropped. */
-export function perimeterVertices(gs: Geometry[]): [number, number][] {
+/** A test of whether (x, y) is inside any of the geometries (each tried within its bounding box first). */
+export function coveredBy(gs: Geometry[]): (x: number, y: number) => boolean {
   const boxes = gs.map((g) => {
     const pts = (g.type === 'Polygon' ? g.coordinates : g.coordinates.flat()).flat()
     return [
@@ -66,8 +65,14 @@ export function perimeterVertices(gs: Geometry[]): [number, number][] {
       Math.max(...pts.map((p) => p[1])),
     ]
   })
-  const covered = (x: number, y: number) =>
+  return (x, y) =>
     gs.some((g, k) => x >= boxes[k][0] && x <= boxes[k][2] && y >= boxes[k][1] && y <= boxes[k][3] && contains(g, x, y))
+}
+
+/** `vertices` on the perimeter of the geometries joined: corners that fall inside another polygon, or on
+ *  a seam where two polygons meet, are dropped. */
+export function perimeterVertices(gs: Geometry[]): [number, number][] {
+  const covered = coveredBy(gs)
   return vertices(gs).filter(([x, y]) => {
     for (let k = 0; k < PROBES; k++) {
       const t = ((k + 0.5) / PROBES) * 2 * Math.PI
@@ -112,8 +117,37 @@ function inRing(x: number, y: number, r: number[][]): boolean {
   return inside
 }
 
+/** The polygons of a geometry, each its rings (exterior first). */
+export const polygons = (g: Geometry) => (g.type === 'Polygon' ? [g.coordinates] : g.coordinates)
+
 /** Even-odd point-in-polygon test (holes respected). */
 export function contains(g: Geometry, x: number, y: number): boolean {
-  const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates
-  return polys.some((rings) => rings.reduce((acc, r) => (inRing(x, y, r) ? !acc : acc), false))
+  return polygons(g).some((rings) => rings.reduce((acc, r) => (inRing(x, y, r) ? !acc : acc), false))
+}
+
+function ringArea(r: number[][]): number {
+  let a = 0
+  for (let i = 0; i < r.length - 1; i++) a += r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1]
+  return Math.abs(a) / 2
+}
+
+/** Area (m²) of a polygonal geometry, holes subtracted. */
+export const area = (g: Geometry) =>
+  polygons(g).reduce((s, [outer, ...holes]) => s + ringArea(outer) - holes.reduce((h, r) => h + ringArea(r), 0), 0)
+
+/** Distance (m) from (x, y) to the nearest edge of `g`, 0 inside it. */
+export function distanceTo(g: Geometry, x: number, y: number): number {
+  if (contains(g, x, y)) return 0
+  let best = Infinity
+  for (const rings of polygons(g))
+    for (const r of rings)
+      for (let i = 0; i < r.length - 1; i++) {
+        const [ax, ay] = r[i],
+          [bx, by] = r[i + 1]
+        const dx = bx - ax,
+          dy = by - ay
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)))
+        best = Math.min(best, Math.hypot(x - ax - t * dx, y - ay - t * dy))
+      }
+  return best
 }

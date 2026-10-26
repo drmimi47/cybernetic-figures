@@ -45,10 +45,13 @@ PLAN_DIRS = [
 SLIVER_AREA = 0.05
 # m: finest grid a request may ask for, just below the 1" default (finer grids take minutes per plan)
 MIN_RES = 0.02
+# field engines (plan, grid resolution) kept in memory, least recently used dropped first
+ENGINES_KEPT = 8
 
 app = FastAPI(title="Kinematic Entourage workbench API", version="0.2")
 _lock = threading.Lock()
-_plans: dict[str, tuple[PlanModel, int]] = {}
+# plan id -> (the plan without furniture, the furniture removed from its first level, how many removed)
+_plans: dict[str, tuple[PlanModel, list[dict], int]] = {}
 _engines: OrderedDict[tuple, FieldEngine] = OrderedDict()
 
 
@@ -78,12 +81,15 @@ def without_furniture(plan: PlanModel) -> tuple[PlanModel, int]:
     return out, n
 
 
-def _plan(plan_id: str) -> tuple[PlanModel, int]:
+def _plan(plan_id: str) -> tuple[PlanModel, list[dict], int]:
     if plan_id not in _plans:
         paths = _discover()
         if plan_id not in paths:
             raise HTTPException(404, f"unknown plan {plan_id!r}")
-        _plans[plan_id] = without_furniture(load_plan(paths[plan_id]))
+        full = load_plan(paths[plan_id])
+        removed = [o.model_dump(mode="json") for o in full.levels[0].obstacles]
+        plain, n = without_furniture(full)
+        _plans[plan_id] = (plain, removed, n)
     return _plans[plan_id]
 
 
@@ -94,7 +100,7 @@ def _engine(plan_id: str, res: float) -> FieldEngine:
         return _engines[key]
     eng = FieldEngine(_plan(plan_id)[0], res=res, layer_params=load_layer_params())
     _engines[key] = eng
-    while len(_engines) > 8:
+    while len(_engines) > ENGINES_KEPT:
         _engines.popitem(last=False)
     return eng
 
@@ -156,11 +162,13 @@ def plans():
 @app.get("/api/plans/{plan_id:path}")
 def plan(plan_id: str):
     with _lock:
-        pm, n_furniture = _plan(plan_id)
+        pm, furniture, n_furniture = _plan(plan_id)
     return {
         "plan": pm.model_dump(mode="json", by_alias=True),
         "issues": [asdict(i) for i in validate(pm)],
         "furniture_ignored": n_furniture,
+        # the first level's furniture, left out of the plan the layers read: listed in the Parse results only
+        "furniture": furniture,
         "walkable": walkable_floor(pm.levels[0]),
     }
 

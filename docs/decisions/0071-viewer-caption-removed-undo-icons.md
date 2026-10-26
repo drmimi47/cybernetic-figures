@@ -1,7 +1,7 @@
 # 0071 Viewer caption removed; undo and redo as icon chips beside the axes
 
 Status: accepted (2026-10-21). Amends 0053 (the viewer's caption), 0061 (undo / redo links) and 0070.
-The backend is unchanged.
+The backend is unchanged. The axis chips are gone; undo and redo sit in the posing head line (0079).
 
 ## Context
 The caption under the mannequin viewer repeated what the Seeds card shows, for example

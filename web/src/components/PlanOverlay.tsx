@@ -1,8 +1,11 @@
 import { memo, useMemo } from 'react'
-import type { Entrance, Geometry, LayerData, Level } from '../api'
-import { labelPoint, pathD, perimeterVertices } from '../geometry'
+import type { Entrance, Furniture, Geometry, LayerData, Level } from '../api'
+import { labelPoint, pathD, perimeterVertices, polygons } from '../geometry'
 import { hueColour, type DebugPalette, type FeatureHues } from '../materialIds'
 import { feetInches } from '../units'
+
+// font size the drawing's text is set at before it is scaled to its height (PlanTexts)
+const TEXT_EM = 100
 
 export interface OverlayOptions {
   /** Room names (drawn by `SpaceLabels`). */
@@ -59,7 +62,7 @@ const HATCH = 0.08,
   HATCH_LINE = 0.025
 
 /** Number of separate pieces of a polygonal geometry. */
-const parts = (g: Geometry) => (g.type === 'Polygon' ? 1 : g.coordinates.length)
+const parts = (g: Geometry) => polygons(g).length
 
 function PlanOverlayImpl({ layer, level, options, entrances, doorStatus, walkable }: Props) {
   // one zero-length round-capped segment per wall vertex on the outside of the joined walls (corners
@@ -202,3 +205,45 @@ function SpaceLabelsImpl({ level, scale }: { level: Level; scale: number }) {
   )
 }
 export const SpaceLabels = memo(SpaceLabelsImpl)
+
+/** The drawing's own text (ADR 0077) along its baseline, fitted to its box: the box's first corner starts the
+ *  baseline, its second ends it. Set at TEXT_EM units and scaled down, since browsers misdraw fonts a
+ *  fraction of a unit high. */
+function PlanTextsImpl({ level }: { level: Level }) {
+  if (!level.texts?.length) return null
+  return (
+    <g className="plan-texts">
+      {level.texts.map((t) => {
+        const ring = t.geometry.type === 'Polygon' ? t.geometry.coordinates[0] : t.geometry.coordinates[0][0]
+        const [[x0, y0], [x1, y1], , [x3, y3]] = ring
+        const deg = (Math.atan2(-(y1 - y0), x1 - x0) * 180) / Math.PI
+        const k = (t.height ?? Math.hypot(x3 - x0, y3 - y0)) / TEXT_EM
+        return (
+          <text
+            key={t.id}
+            transform={`translate(${x0} ${-y0}) rotate(${deg}) scale(${k})`}
+            fontSize={TEXT_EM}
+            textLength={Math.hypot(x1 - x0, y1 - y0) / k}
+            lengthAdjust="spacingAndGlyphs"
+            className="plan-text"
+          >
+            {t.text}
+          </text>
+        )
+      })}
+    </g>
+  )
+}
+export const PlanTexts = memo(PlanTextsImpl)
+
+/** The drawing's furniture as thin outlines, as drawn (ADR 0077): display only, the layers leave it out. */
+function FurnitureOutlinesImpl({ furniture }: { furniture: Furniture[] }) {
+  return (
+    <g className="furniture-outlines">
+      {furniture.map((f) => (
+        <path key={f.id} d={pathD(f.geometry)} vectorEffect="non-scaling-stroke" />
+      ))}
+    </g>
+  )
+}
+export const FurnitureOutlines = memo(FurnitureOutlinesImpl)

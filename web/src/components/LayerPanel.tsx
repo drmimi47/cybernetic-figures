@@ -225,7 +225,7 @@ function displayOf(ps: ParamSchema): Shown {
 // ms after the last click before a new value is sent (each one recomputes the layers)
 const COMMIT_DELAY = 450
 
-/** One parameter: its plain name, − value + buttons like the dock's steppers (clamped to the schema's
+/** One parameter: its plain name, − value + buttons like Populate options' steppers (clamped to the schema's
  *  range, snapped to its step) and a reset when changed. Clicks show at once and are sent together
  *  once they pause. The description is the hover text. */
 function ParamStepper({

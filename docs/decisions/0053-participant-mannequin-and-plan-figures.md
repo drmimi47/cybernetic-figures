@@ -3,7 +3,8 @@
 Status: accepted (2026-10-20). Amends 0038 / 0039 (typed seeds are no longer dots) and 0049 (Seeds card).
 Amended by 0054: the mannequin is mannequin.js's figure, one at a time in the viewer, posable.
 Amended by 0055: plan figures drawn on the GPU at 1024 px with lines from part IDs and depth, in each seed's posture.
-The API and the backend are unchanged.
+Amended by 0084: the viewer shows the plan figure's camera above the mannequin, and its controls are those of most 3D viewers.
+The API and the backend are unchanged. The viewer zoom eases, between 0.35× and 2×, and pans stay over the figure (0080).
 
 ## Context
 The author asked for a window in the Seeds panel showing a 3D mannequin whenever one or more seeds have

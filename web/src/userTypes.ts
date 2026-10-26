@@ -31,7 +31,7 @@ export const AID_RADIUS = fromIn(AID_WIDTH) / 2
 /** Body radius (m) of a user type. */
 export const radiusOf = (id: UserTypeId) => fromIn(USER_TYPES.find((t) => t.id === id)!.shoulder) / 2
 
-/** Standing height (m) of a user type: a participant's default (Seeds card > body height, ADR 0070). */
+/** Standing height (m) of a user type: a participant's default (Participant type > body height, ADR 0070). */
 export const heightOf = (id: UserTypeId) => fromIn(USER_TYPES.find((t) => t.id === id)!.height)
 
 /** People whose bodies overlap another's (centre distance < sum of radii); `skip` people (hidden) are

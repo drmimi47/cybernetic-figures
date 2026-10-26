@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react'
 import type { Population } from '../api'
 import { AID_WIDTH, UNSPECIFIED, USER_TYPES, type UserTypeId } from '../userTypes'
 
-// Seeds card (right HUD stack): participant type, mobility aid and what the last Generate placed. The
-// body width slider after the aid is ShoulderWidth; the aid and the width show for participants only
-// (ADR 0063, 0069).
+// The Populate panel's Participant type card (ADR 0072, 0076): participant type, mobility aid and what the
+// last Generate placed. The body height and width sliders after the aid are BodyHeight and ShoulderWidth;
+// the aid and the sliders show for participants only (ADR 0063, 0069).
 
 /** Participant type picker for the selected seeds, or (none selected) the next Generate; the seeds on the
  *  plan change only when selected (ADR 0066). No type = a plain seed, at the default body (ADR 0037, 0049,

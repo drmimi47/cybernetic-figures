@@ -72,7 +72,7 @@ def test_each_layer_in_unit_range_on_its_own(engine_for, name):
 @pytest.mark.parametrize("name", ["path_activity", "exterior_visibility"])
 def test_reason_layers_lift_no_reason_to_base(engine_for, name):
     """ADR 0021: a reason layer maps its measurement m onto base + (1 - base) * m on its floor, so floor
-    with no reason reads `base` grey; walls stay 0 (default base 0 since reasons are averaged, ADR 0023)."""
+    with no reason reads `base` grey; walls stay 0 (default base 0 since reasons are averaged, ADR 0023, 0026)."""
     eng = engine_for("apartment")
     raw = eng.layer(name, 0.25, load_layer_params(overrides={name: {"base": 0.0}})[name])
     base = 0.5

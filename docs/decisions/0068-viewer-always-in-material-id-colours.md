@@ -1,7 +1,7 @@
 # 0068 The mannequin viewer always shows material-ID colours
 
 Status: accepted (2026-10-21). Amends 0057 (the viewer coloured only in debug view). The plan figures
-and the backend are unchanged.
+and the backend are unchanged. Superseded for the viewer: it is white with black joints (0081).
 
 ## Context
 The author asked for the mannequin in the Seeds card's viewer to always be in its material-ID colours.

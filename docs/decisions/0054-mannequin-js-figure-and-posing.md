@@ -2,6 +2,8 @@
 
 Status: accepted (2026-10-20). Amends 0053: its Mannequin and Seeds card viewer decisions are replaced;
 its sizes, look and plan-figure decisions stand. The API and the backend are unchanged.
+Amended by 0079: a gumball replaces the axis chips, the mouse-button axes and the rotation gauge.
+Amended by 0081: the limits hold no axis still with biological constraints off, and inverse kinematics turns the parts above only when ticked.
 Amended by 0055: a seed keeps the posture given in the viewer, and the plan figures show it.
 Amended by 0057: in debug view the parts are coloured by material ID, the ball joints black.
 Amended by 0059: the library's head and neck are replaced by a featureless sculpted head on a ball joint,

@@ -8,21 +8,19 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from kinematic_entourage import server as served_plans
+from kinematic_entourage import server
 from kinematic_entourage.seeds import TOLERANCE
 
 from .conftest import ROOT
 
 # the plan folders the workbench serves, before the `client` fixture adds the synthetic ones
-SERVED = list(served_plans.PLAN_DIRS)
+SERVED = list(server.PLAN_DIRS)
 
 
 @pytest.fixture(scope="module")
 def client():
     """The API with the synthetic fixtures served too (the workbench serves Swiss plans only, ADR 0065):
     the tests check it against their ground truth."""
-    import kinematic_entourage.server as server
-
     server.ROOT = ROOT
     served = server.PLAN_DIRS
     server.PLAN_DIRS = [*served, ("synthetic", "fixtures/synthetic", "*.ifc")]
@@ -41,8 +39,6 @@ def test_lists_fixture_plans(client):
 
 def test_workbench_serves_swiss_plans_only(monkeypatch):
     """ADR 0065: the workbench's plans are the Swiss Dwellings subset; no synthetic plan is listed."""
-    import kinematic_entourage.server as server
-
     monkeypatch.setattr(server, "PLAN_DIRS", SERVED)
     ids = list(server._discover())
     assert ids and all(i.startswith("swiss/swiss_") for i in ids)
@@ -69,6 +65,8 @@ def test_workbench_plans_have_no_furniture(client):
     r = client.get("/api/plans/synthetic/apartment").json()
     assert r["furniture_ignored"] > 0
     assert all(not lv["obstacles"] for lv in r["plan"]["levels"])
+    # listed for the Parse results, apart from the plan
+    assert len(r["furniture"]) == r["furniture_ignored"]
 
 
 def test_plan_ships_its_walkable_floor(client):
@@ -87,7 +85,6 @@ def test_plan_ships_its_walkable_floor(client):
 
 def test_layers_match_engine_without_furniture(client):
     """Every layer ships separately and equals the engine computed on the furniture-free plan."""
-    import kinematic_entourage.server as server
     from kinematic_entourage.field.compose import DEFAULT_RES, FieldEngine
     from kinematic_entourage.field.layers import REGISTRY
 
@@ -109,14 +106,13 @@ def test_layer_param_override_roundtrip(client):
     assert bad.status_code == 422
 
 
-def test_wall_fill_reaches_the_wall_centre_and_never_the_outside(client):
+def test_wall_fill_reaches_the_wall_centre_and_never_the_outside():
     """Two rooms (0-2 m and 2.1-4 m) split by a 0.1 m partition, inside 0.2 m exterior walls: the drawn
     heatmap fills the partition from both sides and only the inner half of the exterior wall."""
     from shapely.geometry import box
 
     from kinematic_entourage.field.compose import FieldEngine
     from kinematic_entourage.model import Level, PlanModel, SourceInfo, Space, Wall, to_geojson
-    from kinematic_entourage.server import wall_fill
 
     outer = box(-0.2, -0.2, 4.2, 2.2).difference(box(0, 0, 4, 2))
     lv = Level(
@@ -128,7 +124,7 @@ def test_wall_fill_reaches_the_wall_centre_and_never_the_outside(client):
         walls=[Wall(id="o", geometry=to_geojson(outer)), Wall(id="p", geometry=to_geojson(box(2, 0, 2.1, 2)))],
     )
     eng = FieldEngine(PlanModel(name="fill", source=SourceInfo(kind="synthetic"), levels=[lv]), res=0.02)
-    cells, src = wall_fill(eng.ctx)
+    cells, src = server.wall_fill(eng.ctx)
     ctx, g = eng.ctx, eng.grid
     assert not ctx.room_floor.ravel()[cells].any() and ctx.room_floor.ravel()[src].all()
     X, Y = (a.ravel() for a in g.centers())

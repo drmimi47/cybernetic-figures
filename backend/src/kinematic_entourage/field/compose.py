@@ -60,7 +60,8 @@ class Profile(BaseModel):
 
 
 def _read(name: str, path: str | Path | None) -> str:
-    return Path(path).read_text() if path else resources.files(__package__).joinpath(name).read_text()
+    source = Path(path) if path else resources.files(__package__).joinpath(name)
+    return source.read_text(encoding="utf-8")
 
 
 def load_profiles(path: str | Path | None = None) -> dict[str, Profile]:

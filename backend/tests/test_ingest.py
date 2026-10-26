@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import pytest
 from shapely.geometry import shape
 
@@ -51,6 +53,19 @@ def test_validation_has_no_errors_and_plan_is_connected(synth_plans, name):
     assert not [i for i in validate(plan) if i.severity == "error"]
     walk = walkable_region(plan.levels[0])
     assert walk.geom_type == "Polygon", "rooms should be connected through door gaps"
+
+
+@pytest.mark.parametrize("name", list(ALL_SPECS))
+def test_texts_match_spec(synth_plans, name):
+    """Text notes: content, character height, and the box's first corner at the spec's anchor, along its angle."""
+    spec, lv = ALL_SPECS[name], synth_plans[name].levels[0]
+    assert [t.text for t in lv.texts] == [t.text for t in spec.texts]
+    for got, want in zip(lv.texts, spec.texts, strict=True):
+        ring = shape(got.geometry).exterior.coords
+        assert got.height == pytest.approx(want.height)
+        assert ring[0] == pytest.approx(want.at, abs=1e-3)
+        (x0, y0), (x1, y1) = ring[0], ring[1]
+        assert math.degrees(math.atan2(y1 - y0, x1 - x0)) == pytest.approx(want.angle, abs=0.1)
 
 
 def test_json_roundtrip_is_lossless(synth_plans):

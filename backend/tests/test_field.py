@@ -55,7 +55,7 @@ def test_invariants_all_profiles(engine_for, profiles, name):
             assert v.shape == eng.grid.shape and np.isfinite(v).all() and v.min() >= 0 and v.max() <= 1 + 1e-6, k
 
 
-def test_deterministic(synth_plans, profiles):
+def test_deterministic(synth_plans):
     plan = synth_plans["apartment"]
     a = FieldEngine(plan, res=0.1).compute(PROBES["views"])
     b = FieldEngine(PlanModel.model_validate_json(plan.to_json()), res=0.1).compute(PROBES["views"])

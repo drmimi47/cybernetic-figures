@@ -8,14 +8,14 @@ import { feetInches } from '../units'
 import type { UserTypeId } from '../userTypes'
 
 // A seed is a dot of one size on screen at every zoom, in the seeds' colour with a white halo (colours in
-// index.css); its body size is also in the tooltip and the Seeds card (ADR 0038). A seed with a participant
-// type is drawn as its mannequin seen from above, in its posture, at true size and turned to its facing,
-// outlined in screen pixels (ADR 0053, 0055). Every seed shows its body circle at true size, dashed: the
-// clearance Generate keeps from walls and other seeds (its radius, or a mobility aid's clear width), and
-// the ring for hover, selection and overlaps, solid (ADR 0063, 0067). With Display > FOV on, each figure's field of view spreads from its eyes under the figures
-// (fov.ts, ADR 0060), each in its own material-ID colour: the whole visual field faintly, the part both
-// eyes see stronger, and the line of sight. Only a seed drawn as its mannequin has one: a plain seed (a
-// dot) has no eyes or gaze.
+// index.css); its body size is also in the tooltip and the Participant type card (ADR 0038). A seed with a
+// participant type is drawn as its mannequin seen from above, in its posture, at true size and turned to its
+// facing, outlined in screen pixels (ADR 0053, 0055). Every seed shows its body circle at true size, dashed:
+// the clearance Generate keeps from walls and other seeds (its radius, or a mobility aid's clear width), and
+// the ring for hover, selection and overlaps, solid (ADR 0063, 0067). With Display > FOV on, each figure's
+// field of view spreads from its eyes under the figures (fov.ts, ADR 0060), each in its own material-ID
+// colour: the whole visual field faintly, the part both eyes see stronger, and the line of sight. Only a
+// seed drawn as its mannequin has one: a plain seed (a dot) has no eyes or gaze.
 const DOT = 5 // px, dot radius on screen
 const EDGE = 1.25 // px, a plan figure's outline on screen
 
@@ -177,15 +177,15 @@ function PeopleLayerImpl({
   }, [fov, population, sights, drawnKey]) // eslint-disable-line react-hooks/exhaustive-deps -- `drawnKey` stands for `shown`
   const px = 1 / Math.max(pxPerM, 1e-9) // plan units per screen pixel
   const r = DOT * px
+  const colours = fieldColours(fields.size, fovHue)
   return (
     <g className={`people${circles ? '' : ' no-circles'}`}>
       {fields.size > 0 && (
         <g className="fov">
-          {[...fields].map(([i, f], k, all) => {
+          {[...fields].map(([i, f], k) => {
             const mid = f.ends[(f.ends.length - 1) / 2]
-            const colour = fieldColours(all.length, fovHue)[k]
             return (
-              <g key={i} style={{ '--fov': colour } as CSSProperties}>
+              <g key={i} style={{ '--fov': colours[k] } as CSSProperties}>
                 <polygon className="fov-field" points={fieldPoints(f, MONOCULAR)} />
                 <polygon className="fov-binocular" points={fieldPoints(f, BINOCULAR)} />
                 <line

@@ -1,12 +1,12 @@
 import type { Geometry } from './api'
-import { contains, perimeterVertices } from './geometry'
+import { coveredBy, perimeterVertices } from './geometry'
 
 // The Measure tool's snapping (ADR 0075): to the outline of the walls joined, on the plan's own geometry
 // (metres, y up). A wall corner on that outline wins within CORNER px of the pointer; else the nearest point
 // on an outline edge within EDGE px; else the pointer itself. An edge, or the part of one, inside another
 // wall or on a seam between two is not on the outline: a point there has no side outside every wall.
-export const CORNER = 16 // px
-export const EDGE = 10 // px
+const CORNER = 16 // px
+const EDGE = 10 // px
 const PROBES = 8,
   PROBE_R = 0.004 // m: how far round a point the outline test looks
 
@@ -23,9 +23,8 @@ type Seg = { ax: number; ay: number; bx: number; by: number; x0: number; y0: num
 export function wallSnapper(walls: Geometry[]): Snapper {
   const corners = perimeterVertices(walls)
   const segs: Seg[] = []
-  const boxes = walls.map((g) => {
-    const rings = g.type === 'Polygon' ? g.coordinates : g.coordinates.flat()
-    for (const r of rings)
+  for (const g of walls)
+    for (const r of g.type === 'Polygon' ? g.coordinates : g.coordinates.flat())
       for (let k = 0; k + 1 < r.length; k++) {
         const [ax, ay] = r[k],
           [bx, by] = r[k + 1]
@@ -40,18 +39,7 @@ export function wallSnapper(walls: Geometry[]): Snapper {
           y1: Math.max(ay, by),
         })
       }
-    const pts = rings.flat()
-    return [
-      Math.min(...pts.map((p) => p[0])),
-      Math.min(...pts.map((p) => p[1])),
-      Math.max(...pts.map((p) => p[0])),
-      Math.max(...pts.map((p) => p[1])),
-    ]
-  })
-  const covered = (x: number, y: number) =>
-    walls.some(
-      (g, k) => x >= boxes[k][0] && x <= boxes[k][2] && y >= boxes[k][1] && y <= boxes[k][3] && contains(g, x, y),
-    )
+  const covered = coveredBy(walls)
   const onOutline = (x: number, y: number) => {
     for (let k = 0; k < PROBES; k++) {
       const t = ((k + 0.5) / PROBES) * 2 * Math.PI

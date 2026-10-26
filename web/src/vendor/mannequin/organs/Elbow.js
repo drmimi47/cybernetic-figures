@@ -1,3 +1,4 @@
+// Modified 2026-10-26 for kinematic-entourage (see ../README.md): the posture keeps the turns besides the bend.
 import * as THREE from "three";
 import { LimbShape } from '../shapes/LimbShape.js';
 import { Joint } from "./Joint.js";
@@ -31,13 +32,16 @@ class Elbow extends Joint {
 	get posture() {
 
 		this.rotation.reorder( 'XYZ' );
-		return [ grad( this.rotation.z ) ];
+		// the bend alone, as upstream, unless the part was turned another way (biological constraints off)
+		if ( Math.abs( this.rotation.x ) < 1e-6 && Math.abs( this.rotation.y ) < 1e-6 )
+			return [ grad( this.rotation.z ) ];
+		return [ grad( this.rotation.z ), grad( this.rotation.x ), grad( this.rotation.y ) ];
 
 	}
 
 	set posture( pos ) {
 
-		this.rotation.set( 0, 0, rad( pos[ 0 ]), 'XYZ' );
+		this.rotation.set( rad( pos[ 1 ] ?? 0 ), rad( pos[ 2 ] ?? 0 ), rad( pos[ 0 ]), 'XYZ' );
 
 	}
 

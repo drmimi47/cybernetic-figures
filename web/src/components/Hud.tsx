@@ -8,8 +8,8 @@ interface Props {
   children: ReactNode
 }
 
-/** Floating translucent card over the canvas. Collapsing hides the body (state inside is kept)
- *  and never moves the canvas underneath. */
+/** A collapsible translucent card: a section of a step's panel (ADR 0076). Collapsing hides the body
+ *  (state inside is kept). */
 export function Hud({ title, aside, className, children }: Props) {
   const [open, setOpen] = useState(true)
   return (

@@ -15,9 +15,8 @@ from ..geometry import polygons_of
 from ..model import Level
 from .compose import FieldResult
 
-CMAP = (
-    "gray"  # black = 0 -> white = 1, same as the workbench (docs/results/2026-10-18-layer-colour-and-populate-audit.md)
-)
+# black = 0 -> white = 1, same as the workbench (docs/results/2026-10-18-layer-colour-and-populate-audit.md)
+CMAP = "gray"
 WALL = "#000000"  # lowest colour of the map: walls score 0
 
 

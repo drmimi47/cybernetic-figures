@@ -3,6 +3,7 @@
 - IfcWall with extruded footprint, voided by IfcOpeningElement, filled by IfcDoor/IfcWindow
 - IfcSpace (Name = room number, LongName = room name) aggregated under the storey
 - Furniture as IfcFurniture / IfcSanitaryTerminal / IfcElectricAppliance; plants as IfcBuildingElementProxy
+- Text notes as IfcAnnotation with an IfcTextLiteralWithExtent and a text style giving its font size
 """
 
 from __future__ import annotations
@@ -141,6 +142,30 @@ def write_ifc(spec: PlanSpec, path: str | Path) -> Path:
         el.ObjectType = fu.category if ptype in (None, "USERDEFINED") else el.ObjectType
         give_shape(el, furniture_polygon(fu), 0.0, fu.height)
         contained.append(el)
+
+    if spec.texts:
+        plan = ifcopenshell.api.context.add_context(f, context_type="Plan")
+        notes = ifcopenshell.api.context.add_context(
+            f, context_type="Plan", context_identifier="Annotation", target_view="PLAN_VIEW", parent=plan
+        )
+    for t in spec.texts:
+        ann = ifcopenshell.api.root.create_entity(f, ifc_class="IfcAnnotation", name="Text Note")
+        a = np.radians(t.angle)
+        place = f.createIfcAxis2Placement3D(
+            f.createIfcCartesianPoint((float(t.at[0]), float(t.at[1]), 0.0)),
+            f.createIfcDirection((0.0, 0.0, 1.0)),
+            f.createIfcDirection((float(np.cos(a)), float(np.sin(a)), 0.0)),
+        )
+        width = 0.6 * t.height * len(t.text)
+        lit = f.createIfcTextLiteralWithExtent(
+            t.text, place, "RIGHT", f.createIfcPlanarExtent(width, t.height), "bottom-left"
+        )
+        font = f.createIfcTextStyleFontModel("Arial", ["Arial"], None, None, None, f.createIfcLengthMeasure(t.height))
+        f.createIfcStyledItem(lit, [f.createIfcTextStyle("Text Note", None, None, font, False)], None)
+        rep = f.createIfcShapeRepresentation(notes, "Annotation", "Annotation2D", [lit])
+        ann.Representation = f.createIfcProductDefinitionShape(None, None, [rep])
+        ifcopenshell.api.geometry.edit_object_placement(f, product=ann)
+        contained.append(ann)
 
     ifcopenshell.api.spatial.assign_container(f, products=contained, relating_structure=storey)
     path.parent.mkdir(parents=True, exist_ok=True)

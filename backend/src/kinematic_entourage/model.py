@@ -138,6 +138,20 @@ class Obstacle(BaseModel):
     source_ids: list[str] = Field(default_factory=list)
 
 
+class Text(BaseModel):
+    """Text placed on the drawing (a note, a label, a dimension's value), as read. Nothing downstream of
+    ingestion uses it; the workbench lists it with the parsed elements (ADR 0077)."""
+
+    id: str
+    text: str
+    geometry: Geometry
+    """The text's box on the plan (Polygon) along its baseline: from its extent when the source gives one,
+    else estimated from its character height and length (SourceInfo.notes)."""
+    height: float | None = None
+    """Character height, metres (None if the source does not say)."""
+    source_ids: list[str] = Field(default_factory=list)
+
+
 class Level(BaseModel):
     id: str
     name: str = ""
@@ -146,6 +160,7 @@ class Level(BaseModel):
     walls: list[Wall] = Field(default_factory=list)
     openings: list[Opening] = Field(default_factory=list)
     obstacles: list[Obstacle] = Field(default_factory=list)
+    texts: list[Text] = Field(default_factory=list)
 
 
 class SourceInfo(BaseModel):
@@ -189,6 +204,10 @@ class PlanModel(BaseModel):
     def content_hash(self) -> str:
         """Hash of the geometry/semantics only (excludes provenance paths)."""
         payload = self.model_dump(mode="json", by_alias=True, exclude={"source": {"path"}})
+        # a level without text hashes as before texts were read, so earlier runs' plan hashes still match
+        for lv in payload["levels"]:
+            if not lv["texts"]:
+                del lv["texts"]
         return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 

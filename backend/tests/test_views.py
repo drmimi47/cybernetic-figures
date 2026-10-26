@@ -68,7 +68,7 @@ def test_exterior_is_replaced_by_exterior_visibility():
     assert {"arrival", "visibility", "sun"}.isdisjoint(REGISTRY)  # retired (ADR 0024, 0026)
 
 
-def test_doorways_never_stop_the_view(flat, eng):
+def test_doorways_never_stop_the_view(eng):
     """ADR 0027: sight carries on through every door gap. The windowless bath sees the living room's
     window through its doorway, but only along the line through the gap; walls still stop it."""
     o = eng.layer("exterior_visibility", R)
@@ -77,7 +77,7 @@ def test_doorways_never_stop_the_view(flat, eng):
     assert "doors_open" not in REGISTRY["exterior_visibility"].params.__dataclass_fields__
 
 
-def test_the_entrance_counts_for_exterior_visibility(flat, eng):
+def test_the_entrance_counts_for_exterior_visibility(eng):
     """ADR 0029: the open entrance is a sight source like a window, so the floor inside it reads bright
     and faces out through it (west); the outside beyond it is still not see-through."""
     see = sight.sight_mask(eng.ctx, EYE, EDGE, frozenset(sight.door_cells(eng.ctx)))

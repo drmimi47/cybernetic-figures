@@ -1,58 +1,76 @@
 import * as THREE from 'three'
-import { Ankle, Head, type Joint, Mannequin, Pelvis, Torso, Wrist } from '../vendor/mannequin/index.js'
+import { RINGS } from '../rings'
+import { Head, type Joint, Mannequin, Pelvis, Torso } from '../vendor/mannequin/index.js'
 
-// Posing the Seeds card's mannequin by dragging its parts (ADR 0054): mannequin.js's posture editor
-// (src/editor/posture-editor.js, GPL-3.0, vendor/mannequin/README.md) ported to one figure in a viewer that
-// is not the page. Grab a part and drag: the part turns about one of its axes (the chosen one, or with none
-// chosen the mouse button's: left, right, middle) toward the cursor, within the body's limits unless
-// biological constraints are off; with inverse kinematics on, the parts above it up to the torso or pelvis
-// turn too. The editor's posture Get / Set / Export, Add / Remove figure and Move X / Y / Z controls are
-// left out of the workbench for now (the moves are kept here, unused).
+// Posing the Participant type card's mannequin with a gumball (ADR 0054, 0079, 0081), as in JustSketchMe or
+// Cascadeur: mannequin.js's posture editor (src/editor/posture-editor.js, GPL-3.0, vendor/mannequin/README.md)
+// ported to one figure in a viewer that is not the page. A click selects a part and puts a gumball on its
+// joint (a drag from the part turns the view, ADR 0084): a sphere with a ring for each of its axes (x red, y green, z blue, in the part's own frame) and an
+// outer ring facing the view, on every part. Dragging a ring turns the part about that axis toward the
+// cursor; the outer ring spins it about the line of sight. Only the part selected turns (the head with its
+// neck, which the library keeps as one), unless inverse kinematics is on: then the parts above it, up to the
+// torso or pelvis, turn too so the point held follows the cursor. Turns stay within the body's limits while
+// biological constraints are on (a ring the limits hold still is drawn faint), and go anywhere while they
+// are off. The editor's posture Get / Set / Export, Add / Remove figure and Move X / Y / Z controls are left
+// out of the workbench.
 
-/** A rotation about one of the grabbed part's axes, or a move of the whole figure along one. */
-export type PoseMode = 'x' | 'y' | 'z' | 'move-x' | 'move-y' | 'move-z' | null
+/** An axis of the selected part. */
+export type Axis = 'x' | 'y' | 'z'
+/** What a drag holds: an axis ring, or the outer ring (`spin`). */
+export type Handle = Axis | 'spin'
 
 export interface PoseOptions {
-  /** Turn the parts above the grabbed one too, up to the torso or pelvis. */
+  /** A ring dragged turns the parts above the selected one too, up to the torso or pelvis. */
   ik: boolean
   /** Keep the parts within the body's limits. */
   constraints: boolean
-  /** What a drag does; null: the mouse button chooses the axis (left z, right x, middle y). */
-  mode: PoseMode
 }
 
-/** The grabbed part and the names of its turns about z, x and y ('' where it does not turn). */
-export interface Grabbed {
+/** The selected part, the names of its turns about x, y and z, and the axes the body's limits hold still. */
+export interface Selected {
   part: string
   label: string
-  axes: { z: string; x: string; y: string }
+  axes: Record<Axis, string>
+  locked: Record<Axis, boolean>
 }
+
+/** The gumball's rings: x red, y green, z blue (as in modelling tools), the outer spin ring amber; the plan's
+ *  gumball shares them (rings.ts). */
+export const RING_COLORS: Record<Handle, string> = RINGS
 
 const EPS = 0.00001
 const TINT = new THREE.Color(0x1971c2) // index.css --accent: the selected part, as selected seeds
 const SHADE = 0.55 // how far a selected part moves toward TINT
+const RADIUS = 64 // px: the gumball's radius on screen, whatever the zoom
+const SPIN = 1.22 // the spin ring's radius, as a multiple of the sphere's
+const LINE = 0.024 // a ring's thickness, as a multiple of the sphere's radius (about 1.5 px); twice under the cursor
+const REACH = 0.14 // how far from a ring a press still takes it, likewise
+const SPIN_STEP = 2 // degrees: the spin ring turns a part this much at a time, each within the body's limits
+const FAINT = 0.3 // a ring's opacity while another is held, or while the body's limits hold it still
 
-// every part and the names of its turns about x, y and z (the editor's table)
+// every part and the names of its turns about x, y and z (the editor's names, one word per kind of turn:
+// the head's nod is a tilt, ADR 0081; a knee's or an elbow's turns besides its bend move only with
+// biological constraints off)
 const PARTS: [string, string, string, string][] = [
   ['body', 'tilt', 'turn', 'bend'],
   ['pelvis', 'tilt', 'turn', 'bend'],
   ['torso', 'tilt', 'turn', 'bend'],
-  ['neck', 'tilt', 'turn', 'nod'],
-  ['head', 'tilt', 'turn', 'nod'],
+  ['neck', 'tilt', 'turn', 'tilt'],
+  ['head', 'tilt', 'turn', 'tilt'],
   ...(['l', 'r'] as const).flatMap((s): [string, string, string, string][] => [
     [`${s}_leg`, 'straddle', 'turn', 'raise'],
-    [`${s}_knee`, '', '', 'bend'],
+    [`${s}_knee`, 'tilt', 'turn', 'bend'],
     [`${s}_ankle`, 'tilt', 'turn', 'bend'],
     [`${s}_arm`, 'straddle', 'turn', 'raise'],
-    [`${s}_elbow`, '', '', 'bend'],
-    [`${s}_wrist`, 'tilt', 'turn', 'bend'],
-    [`${s}_finger_0`, 'straddle', 'turn', 'bend'],
-    ...[1, 2, 3, 4].map((i): [string, string, string, string] => [`${s}_finger_${i}`, 'straddle', '', 'bend']),
-    ...[0, 1, 2, 3, 4].map((i): [string, string, string, string] => [`${s}_mid_${i}`, '', '', 'bend']),
-    ...[0, 1, 2, 3, 4].map((i): [string, string, string, string] => [`${s}_tip_${i}`, '', '', 'bend']),
+    [`${s}_elbow`, 'tilt', 'turn', 'bend'],
+    [`${s}_wrist`, 'bend', 'turn', 'tilt'],
+    ...[0, 1, 2, 3, 4].flatMap((i): [string, string, string, string][] =>
+      ['finger', 'mid', 'tip'].map((p) => [`${s}_${p}_${i}`, 'straddle', 'turn', 'bend']),
+    ),
   ]),
 ]
 const FINGERS = ['thumb', 'index finger', 'middle finger', 'ring finger', 'little finger']
+const AXES = ['z', 'x', 'y'] as const // the order a part above the selected one tries them in (inverse kinematics)
 
 /** "l_mid_1" -> "Left index finger, middle". */
 function labelOf(part: string): string {
@@ -71,34 +89,65 @@ function partOf(model: Mannequin, name: string): Joint {
   return m ? parts[`${m[1]}_finger_${m[3]}`][m[2] as 'mid' | 'tip']! : parts[name]
 }
 
+/** The joints that turn as `joint`: the head with its neck (the library saves one turn for both). */
+const together = (joint: Joint) => (joint instanceof Head && joint.parentJoint ? [joint, joint.parentJoint] : [joint])
+
+/** Whether the body's limits hold `joint` still about `a` (a knee's or an elbow's sideways turn). */
+const lockedAbout = (joint: Joint, a: Axis) => !joint.biologicallyImpossibleLevel && joint.minRot[a] === joint.maxRot[a]
+
 export interface Poser {
-  /** Grabs the part under `ndc` (normalised device coordinates) with `buttons` pressed; false if none. */
-  grab(ndc: THREE.Vector2, buttons: number): boolean
-  /** The cursor moved while a part is held. */
-  drag(ndc: THREE.Vector2, buttons: number): void
+  /** The gumball, drawn over the figure in a scene of its own. */
+  gumball: THREE.Object3D
+  /** A press at `ndc` (normalised device coordinates): takes the selected part's ring under it; true if it
+   *  did (anything else is the view's to turn, ADR 0084). */
+  grab(ndc: THREE.Vector2): boolean
+  /** A click at `ndc`: selects the part under it; inside the gumball keeps the part selected; elsewhere
+   *  selects nothing. True if it was on the figure or the gumball. */
+  click(ndc: THREE.Vector2): boolean
+  /** Whether a ring is held. */
+  holding(): boolean
+  /** The cursor at `ndc`, no button pressed: what a press there would take ('part': a part not selected),
+   *  null if nothing; the ring under it is drawn thicker. */
+  hover(ndc: THREE.Vector2): Handle | 'part' | null
+  /** The cursor moved while a ring is held. */
+  drag(ndc: THREE.Vector2): void
+  /** Lets go; the part stays selected. */
   release(): void
-  /** Turns the held part toward the cursor (once a frame); true while a part is held. */
+  /** Selects nothing. */
+  deselect(): void
+  /** Turns the part held toward the cursor (once a frame); true while a ring is held. */
   step(): boolean
+  /** Puts the gumball on the selected part, RADIUS px across in a view `height` px high. */
+  place(height: number): void
   options: PoseOptions
   dispose(): void
 }
 
-/** A poser for `model`, seen by `camera`; `onGrab` hears each part grabbed. */
-export function createPoser(model: Mannequin, camera: THREE.Camera, onGrab: (g: Grabbed) => void): Poser {
+/** A poser for `model`, seen by `camera`; `onSelect` hears each part selected (null: none), `onHandle` the
+ *  ring under the cursor or held (null: none). */
+export function createPoser(
+  model: Mannequin,
+  camera: THREE.PerspectiveCamera,
+  onSelect: (s: Selected | null) => void,
+  onHandle: (h: Handle | null) => void,
+): Poser {
   const names = new Map<THREE.Object3D, string>() // part -> its name in PARTS
-  const axesOf = new Map<Joint, Grabbed['axes']>()
+  const axesOf = new Map<Joint, Selected['axes']>()
   for (const [name, x, y, z] of PARTS) {
     const j = partOf(model, name)
     names.set(j, name)
     axesOf.set(j, { x, y, z })
   }
-  const options: PoseOptions = { ik: false, constraints: true, mode: 'y' }
+  const options: PoseOptions = { ik: false, constraints: true }
   const mouse = new THREE.Vector2()
   const ray = new THREE.Raycaster()
-  const dragPoint = new THREE.Vector3() // where the part was grabbed, in its own frame
-  const gauge = createGauge()
-  let held: Joint | null = null
-  let buttons = 0
+  const dragPoint = new THREE.Vector3() // where the ring was taken, in the selected part's frame
+  const gb = createGumball()
+  let selected: Joint | null = null
+  let held: Handle | null = null
+  let lit: Handle | null = null // the ring reported to onHandle
+  let spinFrom = 0 // the cursor's angle about the joint on screen, at the last spin step
+  let viewHeight = 1
   const saved = new Map<THREE.MeshStandardMaterial, THREE.Color>()
 
   // the part a hit mesh belongs to: its nearest ancestor in PARTS; the neck moves with the head and the
@@ -115,7 +164,7 @@ export function createPoser(model: Mannequin, camera: THREE.Camera, onGrab: (g: 
 
   const highlight = (joint: Joint, on: boolean) =>
     joint.traverse((o) => {
-      if (!(o instanceof THREE.Mesh) || o === gauge || gauge.children.includes(o)) return
+      if (!(o instanceof THREE.Mesh)) return
       for (const mat of (Array.isArray(o.material) ? o.material : [o.material]) as THREE.MeshStandardMaterial[]) {
         if (on) {
           saved.set(mat, mat.color.clone())
@@ -124,203 +173,292 @@ export function createPoser(model: Mannequin, camera: THREE.Camera, onGrab: (g: 
       }
     })
 
-  // a rotation is read in the order that keeps the chosen axis the last one applied (the editor's)
-  const reorder = () => {
-    if (!held) return
-    const order = { z: 'XYZ', x: 'YZX', y: 'ZXY' } as const
-    const m = options.mode
-    if (m === 'z' || m === 'x' || m === 'y') held.rotation.reorder(order[m])
+  // how far `joint` is from a possible posture: its own test, or how far its turns are past their limits
+  const impossibility = (joint: Joint) => {
+    if (joint.biologicallyImpossibleLevel) return joint.biologicallyImpossibleLevel()
+    let over = 0
+    for (const a of AXES) over += Math.max(0, joint.minRot[a] - joint[a], joint[a] - joint.maxRot[a])
+    return over
   }
 
-  // turn (or move) `joint` by `angle` (degrees, or units), unless that leaves the body's limits
-  const relativeTurn = (joint: Joint, axis: string, angle: number) => {
-    if (axis.startsWith('position.')) {
-      joint.position[axis.slice(9) as 'x' | 'y' | 'z'] += angle
-      return
-    }
-    const a = axis as 'x' | 'y' | 'z'
-    if (joint.biologicallyImpossibleLevel) {
-      if (options.constraints) {
-        // the part's own test: keep the turn if it is possible or less impossible than before
-        const before = joint.biologicallyImpossibleLevel()
-        joint[a] += angle
-        joint.updateMatrix()
-        joint.updateWorldMatrix(true, false)
-        const after = joint.biologicallyImpossibleLevel()
-        if (after > EPS && after >= before - EPS) {
-          joint[a] -= angle
-          return
-        }
-      } else {
-        joint.biologicallyImpossibleLevel()
-        joint[a] += angle
-      }
-    } else {
-      const val = joint[a] + angle,
-        min = joint.minRot[a],
-        max = joint.maxRot[a]
-      if (options.constraints || min === max) {
-        if (val < min - EPS && angle < 0) return
-        if (val > max + EPS && angle > 0) return
-        if (min === max) return
-      }
-      joint[a] = val
-    }
-    joint.updateMatrix()
+  // `joints` turned by `turn`, unless biological constraints are on and that leaves one of them outside the
+  // body's limits and no nearer to them than it was: false, and nothing turned, if so (the last joint is the
+  // one furthest up)
+  const within = (joints: Joint[], turn: () => void) => {
+    const was = joints.map((j) => j.quaternion.clone())
+    const before = options.constraints ? joints.map(impossibility) : []
+    turn()
+    joints.at(-1)!.updateMatrixWorld(true)
+    if (!options.constraints) return true
+    const kept = joints.every((j, i) => {
+      const after = impossibility(j)
+      return after <= EPS || after < before[i] - EPS
+    })
+    if (kept) return true
+    joints.forEach((j, i) => j.quaternion.copy(was[i]))
+    joints.at(-1)!.updateMatrixWorld(true)
+    return false
   }
 
-  // how much nearer (> 0) the grabbed point comes to the cursor on screen when `joint` turns by `angle`;
-  // the turn is kept only if `keepIfNearer` and it does come nearer
-  const kinematic2D = (joint: Joint, axis: string, angle: number, keepIfNearer = false) => {
-    if (joint instanceof Wrist) axis = axis === 'x' ? 'z' : axis === 'z' ? 'x' : axis // the wrist's z and x swap
-    const onScreen = () => held!.localToWorld(dragPoint.clone()).project(camera)
+  // turn `joint` by `angle` degrees about its own axis `a` (the head shares it with its neck)
+  const relativeTurn = (joint: Joint, a: Axis, angle: number) => {
+    const parts = together(joint)
+    return within(parts, () => {
+      for (const j of parts) j[a] += angle / parts.length
+    })
+  }
+
+  // turn `joint` by `angle` (radians) about the world direction `axis`
+  const turnAbout = (joint: Joint, axis: THREE.Vector3, angle: number) => {
+    const parts = together(joint)
+    const [head, neck] = parts
+    const local = axis
+      .clone()
+      .applyQuaternion(parts.at(-1)!.parent!.getWorldQuaternion(new THREE.Quaternion()).invert())
+    const spun = new THREE.Quaternion().setFromAxisAngle(local, angle)
+    return within(parts, () => {
+      if (!neck) head.quaternion.premultiply(spun)
+      else {
+        // head and neck turned alike, so that the two together turn by `angle`
+        const both = spun.multiply(neck.quaternion.clone().multiply(head.quaternion))
+        head.quaternion.slerpQuaternions(new THREE.Quaternion(), both, 0.5)
+        neck.quaternion.copy(head.quaternion)
+      }
+    })
+  }
+
+  // how much nearer (> 0) the point held comes to the cursor on screen when `joint` turns by `angle` about
+  // its axis `a`; the turn is kept only if `keepIfNearer` and it does come nearer
+  const kinematic2D = (joint: Joint, a: Axis, angle: number, keepIfNearer = false) => {
+    const onScreen = () => selected!.localToWorld(dragPoint.clone()).project(camera)
     const before = mouse.distanceTo(new THREE.Vector2().copy(onScreen()))
-    const a = axis as 'x' | 'y' | 'z'
-    const old = axis.startsWith('position.') ? 0 : joint[a]
-    const oldPos = joint.position.clone()
-    let oldParent = 0
-    if (joint instanceof Head && joint.parentJoint) {
-      // the head turns half itself, half at the neck
-      oldParent = joint.parentJoint[a]
-      relativeTurn(joint, axis, angle / 2)
-      relativeTurn(joint.parentJoint, axis, angle / 2)
-      joint.parentJoint.updateMatrixWorld(true)
-    } else relativeTurn(joint, axis, angle)
-    joint.updateMatrixWorld(true)
+    const parts = together(joint)
+    const was = parts.map((j) => j.quaternion.clone())
+    if (!relativeTurn(joint, a, angle)) return 0
     const nearer = before - mouse.distanceTo(new THREE.Vector2().copy(onScreen()))
     if (keepIfNearer && nearer > 0) return nearer
-    if (axis.startsWith('position.')) joint.position.copy(oldPos)
-    else joint[a] = old
-    if (joint instanceof Head && joint.parentJoint) joint.parentJoint[a] = oldParent
-    joint.updateMatrixWorld(true)
+    parts.forEach((j, i) => j.quaternion.copy(was[i]))
+    parts.at(-1)!.updateMatrixWorld(true)
     return nearer
   }
 
-  const inverseKinematics = (joint: Joint, axis: string, step: number) => {
+  const inverseKinematics = (joint: Joint, axis: Axis, step: number) => {
     const up = kinematic2D(joint, axis, 0.001),
       down = kinematic2D(joint, axis, -0.001)
     if (up > 0 || down > 0) kinematic2D(joint, axis, up < down ? -step : step, true)
   }
 
-  const deselect = () => {
-    gauge.removeFromParent()
-    if (held) highlight(held, false)
+  // the parts above `joint` that inverse kinematics turns too: up to the torso or pelvis (the head's neck
+  // turns with the head)
+  const above = (joint: Joint) => {
+    const chain: Joint[] = []
+    for (let j = together(joint).at(-1)!.parentJoint; j; j = j.parentJoint) {
+      if (j instanceof Mannequin || j instanceof Pelvis || j instanceof Torso || j === model.body) break
+      chain.push(j)
+    }
+    return chain
+  }
+
+  // the cursor's angle (radians) about the selected joint, on screen
+  const screenAngle = () => {
+    const c = selected!.getWorldPosition(new THREE.Vector3()).project(camera)
+    return Math.atan2(mouse.y - c.y, (mouse.x - c.x) * camera.aspect)
+  }
+
+  // the ring under the cursor, if a part is selected: the spin ring, or an axis ring's near half
+  const ringAt = () => {
+    if (!selected) return null
+    const centre = gb.root.position
+    const eye = camera.position.clone().sub(centre).normalize()
+    const picks = gb.rings.map((r) => r.pick)
+    for (const h of ray.intersectObjects(picks, false)) {
+      const handle = h.object.userData.handle as Handle
+      if (handle !== 'spin' && h.point.clone().sub(centre).dot(eye) < -0.15 * gb.root.scale.x) continue
+      return { handle, point: h.point }
+    }
+    return null
+  }
+
+  // the ring under the cursor or held drawn thicker (the others faint while one is held), the rings the
+  // body's limits hold still faint, and the ring reported
+  const light = (h: Handle | null) => {
+    for (const r of gb.rings) {
+      const on = r.handle === h
+      const locked = r.handle !== 'spin' && options.constraints && !!selected && lockedAbout(selected, r.handle)
+      r.line.geometry = on ? r.thick : r.thin
+      ;(r.line.material as THREE.MeshBasicMaterial).opacity = (held && !on) || locked ? FAINT : 1
+    }
+    if (h !== lit) onHandle((lit = h))
+  }
+
+  const select = (part: Joint) => {
+    if (part === selected) return
+    if (selected) highlight(selected, false)
+    selected = part
+    highlight(part, true)
+    const name = names.get(part)!
+    const locked = { x: lockedAbout(part, 'x'), y: lockedAbout(part, 'y'), z: lockedAbout(part, 'z') }
+    onSelect({ part: name, label: labelOf(name), axes: axesOf.get(part)!, locked })
+  }
+
+  const place = (height: number) => {
+    viewHeight = height
+    gb.root.visible = !!selected
+    if (!selected) return
+    selected.updateWorldMatrix(true, false)
+    selected.getWorldPosition(gb.root.position)
+    selected.getWorldQuaternion(gb.frame.quaternion)
+    gb.facing.quaternion.copy(camera.quaternion)
+    const d = camera.position.distanceTo(gb.root.position)
+    gb.root.scale.setScalar((RADIUS * 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / height)
+    gb.root.updateMatrixWorld(true)
+    light(held ?? lit) // the constraints may have been ticked or unticked since
+  }
+
+  const release = () => {
     held = null
+    light(null)
+  }
+  const deselect = () => {
+    release()
+    if (selected) highlight(selected, false)
+    selected = null
+    gb.root.visible = false
+    onSelect(null)
   }
 
   return {
+    gumball: gb.root,
     options,
-    grab(ndc, b) {
+    grab(ndc) {
       mouse.copy(ndc)
-      buttons = b || 1
-      deselect()
+      if (selected) place(viewHeight)
+      ray.setFromCamera(mouse, camera)
+      const ring = ringAt()
+      if (ring) {
+        held = ring.handle
+        dragPoint.copy(selected!.worldToLocal(ring.point.clone()))
+        if (held === 'spin') spinFrom = screenAngle()
+        light(held)
+        return true
+      }
+      return false
+    },
+    click(ndc) {
+      mouse.copy(ndc)
+      if (selected) place(viewHeight)
       ray.setFromCamera(mouse, camera)
       const hit = ray.intersectObject(model, true).find((h) => hitPart(h.object))
-      const part = hit && hitPart(hit.object)
-      if (!hit || !part) return false
-      held = part
-      highlight(part, true)
-      dragPoint.copy(part.worldToLocal(hit.point.clone()))
-      if (!options.mode?.startsWith('move')) {
-        part.image.add(gauge)
-        gauge.position.y = part instanceof Ankle ? 2 : 0
+      if (hit) {
+        select(hitPart(hit.object)!)
+        place(viewHeight)
+        return true
       }
-      reorder()
-      const name = names.get(part)!
-      onGrab({ part: name, label: labelOf(name), axes: axesOf.get(part)! })
-      return true
+      // inside the sphere, between the rings: a near miss keeps the part
+      if (selected && ray.intersectObject(gb.ball, false).length > 0) return true
+      deselect()
+      return false
     },
-    drag(ndc, b) {
+    holding: () => !!held,
+    hover(ndc) {
+      if (held) return held
       mouse.copy(ndc)
-      buttons = b || 1
+      ray.setFromCamera(mouse, camera)
+      const ring = ringAt()
+      const part = !ring && ray.intersectObject(model, true).find((h) => hitPart(h.object))
+      const under = ring ? ring.handle : part && hitPart(part.object) !== selected ? 'part' : null
+      light(under === 'part' ? null : under)
+      return under
     },
-    release() {
-      buttons = 0
-      deselect()
+    drag(ndc) {
+      mouse.copy(ndc)
     },
+    release,
+    deselect,
     step() {
-      if (!held || !buttons) return false
-      const m = options.mode
-      const free = m === null
-      const spin = held instanceof Ankle ? Math.PI / 2 : 0
-      gauge.rotation.set(0, 0, -spin)
-      if (m === 'x' || (free && buttons & 2)) gauge.rotation.set(0, Math.PI / 2, 2 * spin)
-      if (m === 'y' || (free && buttons & 4)) gauge.rotation.set(Math.PI / 2, 0, -Math.PI / 2)
-      const moving = !!m?.startsWith('move')
-      let joint: Joint | undefined = moving ? model.body : held
-      do {
-        for (let step = 5; step > 0.1; step *= 0.75) {
-          if (m === 'z' || (free && buttons & 1)) inverseKinematics(joint, 'z', step)
-          if (m === 'x' || (free && buttons & 2)) inverseKinematics(joint, 'x', step)
-          if (m === 'y' || (free && buttons & 4)) inverseKinematics(joint, 'y', step)
-          if (moving) inverseKinematics(joint, `position.${m!.slice(5)}`, step)
-        }
-        joint = joint.parentJoint
-      } while (
-        joint &&
-        !(joint instanceof Mannequin) &&
-        !(joint instanceof Pelvis) &&
-        !(joint instanceof Torso) &&
-        options.ik
-      )
+      if (!selected || !held) return false
+      if (held === 'spin') {
+        const now = screenAngle()
+        const d = Math.atan2(Math.sin(now - spinFrom), Math.cos(now - spinFrom)) // the shorter way round
+        spinFrom = now
+        const toViewer = camera.getWorldDirection(new THREE.Vector3()).negate()
+        const n = Math.ceil(Math.abs(THREE.MathUtils.radToDeg(d)) / SPIN_STEP)
+        for (let i = 0; i < n; i++) if (!turnAbout(selected, toViewer, d / n)) break
+        return true
+      }
+      // at each step size, the part about its ring's axis first, then (inverse kinematics) the parts above
+      // it every way
+      const chain = options.ik ? above(selected) : []
+      for (let step = 5; step > 0.1; step *= 0.75) {
+        inverseKinematics(selected, held, step)
+        for (const j of chain) for (const a of AXES) inverseKinematics(j, a, step)
+      }
       return true
     },
+    place,
     dispose() {
-      deselect()
-      gauge.traverse((o) => {
-        if (o instanceof THREE.Mesh) {
-          o.geometry.dispose()
-          o.material.dispose()
-        }
+      release()
+      if (selected) highlight(selected, false)
+      selected = null
+      gb.root.removeFromParent()
+      gb.root.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.material.dispose()
       })
-      ;(gauge.material as THREE.MeshBasicMaterial).alphaMap?.dispose()
+      for (const r of gb.rings) {
+        r.thin.dispose()
+        r.thick.dispose()
+        r.pick.geometry.dispose()
+      }
+      ;(gb.frame.children[0] as THREE.Mesh).geometry.dispose()
+      gb.ball.geometry.dispose()
+      gb.outline.geometry.dispose()
     },
   }
 }
 
-/** The editor's rotation gauge: a quarter disc with arrows at both ends, drawn on the held part about the
- *  axis it turns on, in the selection's colour. */
-function createGauge(): THREE.Mesh {
-  const gauge = new THREE.Mesh(
-    new THREE.CircleGeometry(10, 32, (9 / 4) * Math.PI, Math.PI / 2),
-    new THREE.MeshBasicMaterial({
-      side: THREE.DoubleSide,
-      color: TINT,
-      transparent: true,
-      opacity: 0.6,
-      alphaMap: gaugeTexture(),
-      depthWrite: false,
-    }),
-  )
-  const ink = new THREE.MeshBasicMaterial({ color: TINT })
-  gauge.add(new THREE.Mesh(new THREE.TorusGeometry(10, 0.1, 8, 32, Math.PI / 2).rotateZ(Math.PI / 4), ink))
-  gauge.add(new THREE.Mesh(new THREE.ConeGeometry(0.7, 3, 6).translate(-10, 0, 0).rotateZ((5 * Math.PI) / 4), ink))
-  gauge.add(new THREE.Mesh(new THREE.ConeGeometry(0.7, 3, 6).translate(10, 0, 0).rotateZ((3 * Math.PI) / 4), ink))
-  return gauge
+interface Ring {
+  handle: Handle
+  /** What is drawn: `thin`, or `thick` under the cursor. */
+  line: THREE.Mesh
+  thin: THREE.TorusGeometry
+  thick: THREE.TorusGeometry
+  /** Wider and not drawn: what a press takes. */
+  pick: THREE.Mesh
 }
 
-/** The gauge's alpha: a radial fade with rings and spokes every 15°. */
-function gaugeTexture(size = 256): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
-  const r = size / 2
-  const g = canvas.getContext('2d')!
-  g.fillStyle = 'black'
-  g.fillRect(0, 0, size, size)
-  const grd = g.createRadialGradient(r, r, r / 2, r, r, r)
-  grd.addColorStop(0, 'black')
-  grd.addColorStop(1, 'gray')
-  g.fillStyle = grd
-  g.fillRect(1, 1, size - 2, size - 2)
-  g.strokeStyle = 'white'
-  g.lineWidth = 1
-  g.beginPath()
-  for (let rr = r; rr > 0; rr -= 25) g.arc(r, r, rr, Math.PI, 2 * Math.PI)
-  for (let i = 0; i <= 12; i++) {
-    const a = Math.PI + (i / 12) * Math.PI
-    g.moveTo(r, r)
-    g.lineTo(r + r * Math.cos(a), r + r * Math.sin(a))
-  }
-  g.stroke()
-  return new THREE.CanvasTexture(canvas)
+/** The gumball, radius 1 (scaled to RADIUS px by `place`): a faint sphere, whose depth hides the far half of
+ *  each axis ring (`frame`, turned as the part), and its outline and the spin ring facing the view
+ *  (`facing`). */
+function createGumball() {
+  const root = new THREE.Group()
+  root.visible = false
+  const frame = new THREE.Group()
+  const facing = new THREE.Group()
+  root.add(frame, facing)
+  const ink = (color: THREE.ColorRepresentation, opacity = 1) =>
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false })
+  const unseen = new THREE.MeshBasicMaterial({ visible: false })
+  // drawn first, writing depth, just inside the rings so they do not flicker against it
+  const sphere = new THREE.Mesh(
+    new THREE.SphereGeometry(1 - 2 * LINE, 32, 16),
+    new THREE.MeshBasicMaterial({ color: 0x868e96, transparent: true, opacity: 0.12, toneMapped: false }),
+  )
+  frame.add(sphere)
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8), unseen) // a click inside the sphere keeps the part
+  frame.add(ball)
+  const outline = new THREE.Mesh(new THREE.TorusGeometry(1, LINE / 2, 6, 96), ink(0x868e96, 0.6))
+  facing.add(outline)
+  const rings: Ring[] = (['x', 'y', 'z', 'spin'] as const).map((handle) => {
+    const r = handle === 'spin' ? SPIN : 1
+    const thin = new THREE.TorusGeometry(r, LINE, 6, 96)
+    const line = new THREE.Mesh(thin, ink(RING_COLORS[handle]))
+    line.renderOrder = 1
+    const pick = new THREE.Mesh(new THREE.TorusGeometry(r, REACH, 6, 48), unseen)
+    pick.userData.handle = handle
+    if (handle === 'x') line.rotation.y = pick.rotation.y = Math.PI / 2 // a torus lies about its own z
+    if (handle === 'y') line.rotation.x = pick.rotation.x = Math.PI / 2
+    ;(handle === 'spin' ? facing : frame).add(line, pick)
+    return { handle, line, thin, thick: new THREE.TorusGeometry(r, 2 * LINE, 6, 96), pick }
+  })
+  return { root, frame, facing, rings, ball, outline }
 }

@@ -65,6 +65,16 @@ class FurnitureSpec:
 
 
 @dataclass
+class TextSpec:
+    """Text on the drawing, its box's bottom-left corner at `at`, along `angle` (degrees)."""
+
+    text: str
+    at: XY
+    height: float = 0.25
+    angle: float = 0.0
+
+
+@dataclass
 class PlanSpec:
     name: str
     description: str
@@ -74,6 +84,8 @@ class PlanSpec:
     furniture: list[FurnitureSpec] = field(default_factory=list)
     separators: list[tuple[XY, XY]] = field(default_factory=list)
     """Room separation lines (zero-thickness), like Revit's Room Separation Lines."""
+    texts: list[TextSpec] = field(default_factory=list)
+    """Text notes on the drawing (IfcAnnotation text literals)."""
 
 
 # ---------------------------------------------------------------------------
@@ -280,6 +292,10 @@ def apartment() -> PlanSpec:
             ((6.6, 1.7), (6.6, 4.7)),  # hall | living
             ((5.5, 1.8), (6.6, 1.8)),  # hall | living (south)
             ((7.3, 4.6), (9.9, 4.6)),  # kitchen | living
+        ],
+        texts=[
+            TextSpec("UNIT 2B", (7.4, 3.0), height=0.3),
+            TextSpec("CLEAR 3'-0\"", (4.45, 2.2), height=0.12, angle=90),
         ],
         furniture=[
             # bedroom 1

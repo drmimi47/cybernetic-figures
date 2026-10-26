@@ -1,5 +1,6 @@
-/* Canvas-first workbench: a full-bleed drawing field with floating HUD cards.
-   Chrome is strictly monochrome; colour is reserved for data (heatmap, placements) and debug. */
+/* Workbench (ADR 0076): a dark sidebar, a top bar with the pipeline's steps, and under it the plan's canvas
+   beside a panel for the step shown. Chrome is monochrome; colour is reserved for data (heatmap, placements),
+   debug and the parse results' tags. */
 :root {
   --paper: #ffffff; /* workspace */
   --ink: #111111; /* obsidian */
@@ -13,8 +14,10 @@
   --hud-solid: #ffffff;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 10px 30px rgba(0, 0, 0, 0.07);
   --radius: 14px;
-  --gap: 16px;
-  --bar-h: 46px; /* bottom bars: the legend and the dock share one height */
+  --bar-h: 36px; /* the heatmap's scale */
+  --side-w: 208px; /* the sidebar, open (collapsed: --side-w-min) */
+  --side-w-min: 56px;
+  --side-bg: #131313;
   --sans: Inter, 'Helvetica Neue', Helvetica, Arial, system-ui, sans-serif;
   --mono: 'JetBrains Mono', 'Space Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
@@ -209,7 +212,7 @@ input[type='range']::-moz-range-thumb {
 .field-block:first-child {
   margin-top: 0;
 }
-/* a checkbox with its label and a muted note on the right (Population > mobility aid) */
+/* a checkbox with its label (Participant type > mobility aid, the mannequin's posing options) */
 .check-row {
   display: flex;
   align-items: center;
@@ -224,29 +227,53 @@ input[type='range']::-moz-range-thumb {
   accent-color: var(--accent);
   cursor: pointer;
 }
-.check-row .mono {
-  margin-left: auto;
-  font-size: 10px;
-}
 
-/* --- canvas --------------------------------------------------------------- */
+/* --- app shell and canvas --------------------------------------------------- */
 .app {
   position: fixed;
   inset: 0;
   overflow: hidden;
+  display: grid;
+  grid-template-columns: var(--side-w) minmax(0, 1fr); /* not animated: each step would redraw the plan */
 }
+.app.side-collapsed {
+  grid-template-columns: var(--side-w-min) minmax(0, 1fr);
+}
+.workspace {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+/* the canvas and the step's panel, about 60 / 40 */
+.split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(360px, 40%, 640px);
+}
+.canvas-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+/* the drawing field: dotted paper under the plan */
 .canvas {
-  position: absolute;
-  inset: 0;
-  background: var(--paper);
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background-color: #fafafa;
+  background-image: radial-gradient(circle, rgba(17, 17, 17, 0.15) 1px, transparent 1.3px);
+  background-size: 18px 18px;
 }
 .viewport {
   position: absolute;
   inset: 0;
 }
-/* cursor by tool (ADR 0048): select = the page's own arrow (a pointer over people), move = four arrows over
-   people and while one is dragged (ADR 0064), pan = a hand, zoom = a magnifier (Alt: out), a crosshair while
-   a selection box is drawn */
+/* cursor (ADR 0082, 0083): the page's arrow, over people and the gumball too; a hand only while Space is held
+   (a grabbing hand while it pans), a crosshair with Measure */
 .viewport svg {
   width: 100%;
   height: 100%;
@@ -260,13 +287,6 @@ input[type='range']::-moz-range-thumb {
 .viewport svg.panning {
   cursor: grabbing;
 }
-.viewport svg.tool-zoom {
-  cursor: zoom-in;
-}
-.viewport svg.tool-zoom.alt {
-  cursor: zoom-out;
-}
-.viewport svg.boxing,
 .viewport svg.tool-measure {
   cursor: crosshair;
 }
@@ -304,15 +324,10 @@ input[type='range']::-moz-range-thumb {
   stroke-width: 1.25px;
   vector-effect: non-scaling-stroke;
 }
-.viewport svg.tool-move .people .person,
-.viewport svg.moving {
-  cursor: move;
-}
-.viewport svg:not(.tool-select):not(.tool-move) .people .person,
-.viewport svg.boxing .people .person {
+.viewport svg .people .person {
   cursor: inherit;
 }
-/* field recompute indicator (layers card header) */
+/* field recompute indicator (canvas bar, Heatmap layers card header) */
 .busy {
   display: inline-flex;
   align-items: center;
@@ -338,7 +353,612 @@ input[type='range']::-moz-range-thumb {
   color: var(--muted);
 }
 
-/* --- floating HUD ----------------------------------------------------------- */
+/* --- sidebar (ADR 0076) ------------------------------------------------------ */
+.sidebar {
+  background: var(--side-bg);
+  color: #e6e6e6;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 10px;
+  min-width: 0;
+  overflow: hidden;
+}
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding-left: 6px;
+}
+.side-brand {
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.side-toggle {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 7px;
+  color: #9b9b9b;
+}
+.side-toggle:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+.side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.side-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: #cfcfcf;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.side-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.side-item.on {
+  background: #2a2a2a;
+  color: #fff;
+}
+.side-item.soon {
+  color: #9b9b9b;
+  cursor: default;
+}
+.side-item > svg:last-child:not(:first-child) {
+  margin-left: auto;
+}
+.side-foot {
+  margin-top: auto;
+}
+.app.side-collapsed .side-head {
+  justify-content: center;
+  padding: 0;
+}
+.app.side-collapsed .side-item {
+  justify-content: center;
+  padding: 0;
+}
+
+/* --- top bar: where you are, the pipeline's steps, Get Code (ADR 0076) ------------ */
+.topbar {
+  height: 58px;
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 0 16px 0 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.crumb-sep {
+  color: var(--line-strong);
+}
+.crumb-here {
+  font-weight: 600;
+}
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: flex-start;
+}
+.step-item {
+  display: flex;
+  align-items: flex-start;
+}
+.step-link {
+  width: 40px;
+  height: 1px;
+  margin-top: 13px;
+  background: var(--line-strong);
+}
+.step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+}
+.step-dot {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-2);
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.step:hover:not(:disabled) .step-dot {
+  border-color: var(--ink);
+}
+.step.done .step-dot {
+  background: #69db7c;
+  border-color: #40c057;
+  color: #0b3d1a;
+}
+.step.on:not(.done) .step-dot {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.step-label {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.step.on .step-label {
+  color: var(--ink);
+  font-weight: 600;
+}
+.top-actions {
+  justify-self: end;
+  display: flex;
+  gap: 8px;
+}
+.ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-weight: 500;
+}
+
+/* --- canvas bar: the plan's file and type, the zoom (ADR 0076) -------------------- */
+.canvas-bar {
+  height: 50px;
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.file {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+}
+.file-select {
+  width: auto;
+  max-width: 100%;
+  border: none;
+  border-radius: 4px;
+  padding: 0 20px 0 0;
+  background-color: transparent;
+  background-position: right 4px center;
+  font-weight: 500;
+}
+.file-select:hover,
+.file-select:focus {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.file-type {
+  font-size: 10px;
+  color: var(--muted);
+}
+.zoom-ctl {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+/* the canvas bar's ruler: Measure on (ADR 0078), set off from the zoom */
+.flat-icon.ruler.on,
+.flat-icon.ruler.on:hover {
+  background: var(--ink);
+  color: #fff;
+}
+.zoom-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--line);
+}
+.zoom-pct {
+  min-width: 52px;
+  padding: 5px 6px;
+  border: none;
+  border-radius: 6px;
+  text-align: center;
+}
+/* square icon button with no outline (zoom, the ruler, results' copy and download) */
+.flat-icon {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 6px;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--ink-2);
+}
+.flat-icon:hover:not(:disabled),
+.zoom-pct:hover:not(:disabled) {
+  background: rgba(17, 17, 17, 0.06);
+  color: var(--ink);
+}
+
+/* --- the step's panel: tabs, then the tab's body (ADR 0076) ------------------------ */
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--paper);
+}
+.panel-tabs {
+  height: 50px;
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding: 0 14px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.panel-tab {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  font-weight: 500;
+}
+.panel-tab:hover:not(:disabled) {
+  border-color: transparent;
+  color: var(--ink);
+}
+.panel-tab.on,
+.panel-tab.on:hover:not(:disabled) {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+.panel-history {
+  margin-left: auto;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 6px;
+  font-weight: 500;
+}
+.panel-aside {
+  margin-left: auto;
+  align-self: center;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 16px 24px;
+}
+/* cards in the panel sit flat on it */
+.side-panel .hud {
+  background: var(--paper);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  border-radius: 10px;
+}
+.side-panel .hud + .hud {
+  margin-top: 12px;
+}
+
+/* --- Parse options (components/ParseOptions.tsx, ADR 0076) ------------------------- */
+.options-title {
+  margin: 2px 0 16px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.option-group {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.option-label {
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.option-help {
+  margin: 3px 0 10px;
+  color: var(--muted);
+}
+.option-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--paper);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.option-card + .option-card {
+  margin-top: 10px;
+}
+.option-card:hover {
+  border-color: var(--ink-2);
+}
+.option-card.on {
+  border-color: var(--accent);
+  background: rgba(25, 113, 194, 0.07);
+}
+.option-card input[type='radio'],
+.option-card input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+.option-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  text-align: left;
+}
+.option-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.option-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: rgba(17, 17, 17, 0.07);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+}
+.option-text {
+  color: var(--muted);
+  line-height: 1.45;
+}
+.option-note {
+  margin: 8px 0 0;
+  font-size: 11px;
+}
+.option-card.disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.option-card.disabled:hover {
+  border-color: var(--line-strong);
+}
+.option-card.disabled input {
+  cursor: default;
+}
+.display .option-card {
+  margin-bottom: 12px;
+}
+
+/* --- Parse results (components/ResultsPanel.tsx, ADR 0076) -------------------------- */
+.results-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(17, 17, 17, 0.05);
+}
+.segmented button {
+  padding: 4px 11px;
+  border: none;
+  border-radius: 6px;
+  color: var(--ink-2);
+}
+.segmented button.on {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    0 0 0 1px var(--line);
+}
+.results-actions {
+  display: flex;
+  gap: 2px;
+}
+.results-meta {
+  margin: 12px 0 10px;
+}
+.result-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.result {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    background 0.12s;
+}
+.result:hover {
+  border-color: var(--line-strong);
+}
+.result.selected {
+  border-color: var(--accent);
+  background: rgba(25, 113, 194, 0.06);
+}
+.result-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* the element's kind, in its kind's colour (--tag, set per card, parsed.ts KIND_COLOUR); its text centred */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--tag) 40%, #fff);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--tag) 14%, #fff);
+  color: color-mix(in srgb, var(--tag) 72%, #000);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+.result-id {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--muted);
+}
+.result-title {
+  margin: 7px 0 0;
+  line-height: 1.4;
+}
+.result-title.editable {
+  cursor: text;
+}
+.result-title-input {
+  width: 100%;
+  margin-top: 5px;
+  padding: 3px 6px;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  outline: none;
+}
+.result-rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 14px;
+  margin: 6px 0 0;
+  font-size: 11.5px;
+}
+.result-rows > div {
+  display: contents;
+}
+.result-rows dt {
+  color: var(--muted);
+}
+.result-rows dd {
+  margin: 0;
+  color: var(--ink-2);
+}
+.result-notes {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.results-code {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fafafa;
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+/* a result on the plan (Viewport Marks): tinted in its colour (--mark), the selected one stronger and tagged */
+.marks {
+  pointer-events: none;
+}
+.mark rect,
+.mark path {
+  fill: var(--mark);
+  fill-opacity: 0.14;
+  fill-rule: evenodd;
+  stroke: var(--mark);
+  stroke-width: 1.5px;
+}
+.mark.strong rect,
+.mark.strong path {
+  fill-opacity: 0.22;
+  stroke-width: 2px;
+}
+.mark.strong rect.mark-tab {
+  fill-opacity: 1;
+  stroke: none;
+}
+.mark-label {
+  fill: #fff;
+  text-anchor: middle;
+  font-family: var(--sans);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  dominant-baseline: central;
+}
+
+/* --- cards (Hud.tsx): flat in the step's panel (above); floating, the canvas's error ------- */
 .hud {
   background: var(--hud);
   backdrop-filter: blur(16px) saturate(1.3);
@@ -347,43 +967,9 @@ input[type='range']::-moz-range-thumb {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
-.hud-stack {
-  position: absolute;
-  top: var(--gap);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  z-index: 3;
-  pointer-events: none;
-}
-.hud-stack > * {
-  pointer-events: auto;
-}
-/* the left stack ends one stack gap (10px) above the legend, as the right stack's cards are spaced */
-.hud-stack.left {
-  left: var(--gap);
-  bottom: calc(var(--gap) + var(--bar-h) + 10px);
-  width: 336px;
-}
-/* right: Display and Seeds from the top, Cell inspector at the bottom (level with the legend and dock) */
-.hud-stack.right {
-  right: var(--gap);
-  bottom: var(--gap);
-  width: 296px;
-}
-.hud-stack.right .hud.inspect {
-  margin-top: auto;
-}
-/* the inspector shows while the cursor is on the plan, and stays while the cursor is on the inspector
-   itself (reached within the delay after leaving the plan), so its collapse button can be used */
-.hud-stack > .hud.inspect.idle:not(:hover) {
-  visibility: hidden;
-  transition: visibility 0s 0.3s;
-}
-.hud-stack .hud {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+/* the Cell inspector (Syntax panel): the last cell read greys while the cursor is off the plan */
+.hud.inspect.idle .inspector {
+  opacity: 0.5;
 }
 .hud-head {
   display: flex;
@@ -424,28 +1010,10 @@ input[type='range']::-moz-range-thumb {
   border-color: var(--ink);
 }
 .hud-body {
-  padding: 2px 14px 14px;
+  padding: 12px 14px 14px;
   min-height: 0;
   overflow: auto;
   border-top: 1px solid var(--line);
-  padding-top: 12px;
-}
-.hud.brand .hud-title {
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  font-size: 11px;
-}
-.hud.heatmap:not(.collapsed) {
-  flex: 0 1 auto;
-}
-.hud.seed-list-card:not(.collapsed) {
-  flex: 1;
-}
-.hud.inspect:not(.collapsed) {
-  flex: 0 1 auto;
-}
-.hud.population-card {
-  flex: none;
 }
 .hud-body::-webkit-scrollbar {
   width: 6px;
@@ -455,21 +1023,7 @@ input[type='range']::-moz-range-thumb {
   border-radius: 3px;
 }
 
-.issue {
-  font-size: 11px;
-  margin-top: 10px;
-  padding: 6px 8px;
-  border-left: 2px solid;
-  background: rgba(255, 255, 255, 0.6);
-}
-.issue.warning {
-  color: var(--warning);
-}
-.issue.error {
-  color: var(--error);
-}
-
-/* chips (overlay toggles) */
+/* chips (Display toggles, the mannequin's undo and redo) */
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -501,14 +1055,6 @@ input[type='range']::-moz-range-thumb {
   background: var(--ink);
   border-color: var(--ink);
   color: #fff;
-}
-/* a chip with nothing to show yet (FOV without a mannequin, ADR 0066) */
-.chip.disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-.chip.disabled:hover {
-  border-color: var(--line-strong);
 }
 .chip:has(input:focus-visible) {
   outline: 2px solid var(--ink);
@@ -702,7 +1248,7 @@ input[type='range']::-moz-range-thumb {
 .layer-detail .summary {
   color: var(--ink-2);
 }
-/* parameter: plain name, − value + stepper (as in the dock), reset when changed */
+/* parameter: plain name, − value + stepper (as in Populate options), reset when changed */
 /* reset in the disclosure's 20px column, 9px gap as in .layer-head: steppers end on the eyes' right edge */
 .param {
   display: grid;
@@ -790,7 +1336,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 /* --- inspector -------------------------------------------------------------- */
-/* key / value row (inspector, Seeds card) */
+/* key / value row (Participant type > PopulationStats) */
 .kv {
   display: flex;
   justify-content: space-between;
@@ -846,15 +1392,22 @@ input[type='range']::-moz-range-thumb {
 }
 
 /* --- legend ----------------------------------------------------------------- */
-/* same height as the dock, so the two sit on one baseline */
+/* the heatmap's scale, at the top of the Syntax panel */
+/* the scale and what it means, between the Heatmap layers and the Cell inspector */
+.scale {
+  margin: 12px 0;
+}
+.scale-note {
+  margin: 6px 2px 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
+}
 .legend {
-  position: absolute;
-  left: var(--gap);
-  bottom: var(--gap);
-  z-index: 3;
-  width: 336px;
   height: var(--bar-h);
-  padding: 0 16px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -870,56 +1423,156 @@ input[type='range']::-moz-range-thumb {
   background-repeat: no-repeat;
 }
 
-/* --- dock ------------------------------------------------------------------- */
-.dock {
+/* --- seed toolbar (Viewport SeedToolbar, ADR 0078): under the selected seeds, icon buttons (0083) ----- */
+.seed-toolbar {
   position: absolute;
-  left: 50%;
-  top: var(--gap);
-  transform: translateX(-50%);
   z-index: 4;
   display: flex;
-  align-items: center;
-  gap: 20px;
-  height: var(--bar-h);
-  padding: 0 8px;
-  border-radius: 999px;
-  white-space: nowrap;
-  background: var(--hud);
-  backdrop-filter: blur(18px) saturate(1.3);
-  -webkit-backdrop-filter: blur(18px) saturate(1.3);
-  border: 1px solid var(--line);
-  box-shadow:
-    0 2px 4px rgba(0, 0, 0, 0.04),
-    0 16px 40px rgba(0, 0, 0, 0.1);
-  max-width: calc(100vw - 2 * var(--gap));
-}
-/* bottom toolbar (ADR 0048): one row of buttons, the active tool in ink */
-.dock.tools {
-  top: auto;
-  bottom: var(--gap);
-}
-.dock.tools .tool-group {
   gap: 2px;
+  padding: 4px;
+  transform: translateX(-50%);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--hud-solid);
+  box-shadow: var(--shadow);
+  white-space: nowrap;
 }
-.dock.tools .icon-btn {
-  border-color: transparent;
-  background: none;
+.seed-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
 }
-.dock.tools .icon-btn:hover:not(:disabled) {
+.seed-toolbar button:hover:not(:disabled) {
   background: rgba(17, 17, 17, 0.06);
 }
-.dock.tools .icon-btn.on,
-.dock.tools .icon-btn.on:hover {
+.seed-toolbar button.on,
+.seed-toolbar button.on:hover {
   background: var(--ink);
   color: #fff;
 }
-.dock-group {
+.seed-count {
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(17, 17, 17, 0.08);
+  font-size: 10.5px;
+  text-align: center;
+}
+.seed-toolbar button.on .seed-count {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Populate options (PopulateBar.tsx, ADR 0076): Seeds and Tolerance in a card, then Generate, the step's
+   action, across the panel, and Roll beside it */
+.populate-options {
+  margin-bottom: 20px;
+}
+.populate-fields {
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.populate-field {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+}
+.populate-field + .populate-field {
+  border-top: 1px solid var(--line);
+}
+/* the Syntax layers' live mix: the name and line above, a row per layer under them */
+.populate-field.mix {
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
 }
-.dock .populate {
-  gap: 10px;
+.populate-field.mix .option-name {
+  justify-content: space-between;
+}
+.link {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+}
+.link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.mix-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mix-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 0;
+  font-size: 12px;
+}
+.mix-list li.off {
+  color: var(--muted);
+}
+.option-note.stale {
+  color: var(--warning);
+}
+.populate-options .stepper {
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--hud-solid);
+}
+.populate-options .stepper button {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: none;
+  box-shadow: none;
+}
+.populate-options .stepper button:hover:not(:disabled) {
+  background: rgba(17, 17, 17, 0.07);
+  box-shadow: none;
+}
+.populate-options .stepper input[type='number'] {
+  width: 44px;
+}
+.populate-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.populate-actions button {
+  height: 40px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.populate-actions .generate {
+  flex: 1;
+  font-weight: 600;
+}
+/* before the first Generate, the button calls for the click */
+.populate-actions .generate.first:not(:disabled) {
+  box-shadow: 0 0 0 3px rgba(25, 113, 194, 0.25);
+}
+.populate-actions .roll {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  border-color: var(--line-strong);
 }
 /* − value + steppers (PopulateBar.tsx Stepper, LayerPanel.tsx ParamStepper) */
 .stepper {
@@ -929,13 +1582,6 @@ input[type='range']::-moz-range-thumb {
   padding: 2px 2px 2px 12px;
   border-radius: 999px;
   background: rgba(17, 17, 17, 0.05);
-}
-.stepper-label {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--muted);
-  margin-right: 6px;
 }
 .stepper button {
   width: 26px;
@@ -964,7 +1610,7 @@ input[type='range']::-moz-range-thumb {
   border: none;
   box-shadow: 0 1px 0 var(--ink);
 }
-/* round icon button (dice, view tools) */
+/* round icon button (the tool rail) */
 .icon-btn {
   width: 32px;
   height: 32px;
@@ -988,7 +1634,7 @@ input[type='range']::-moz-range-thumb {
   }
 }
 
-/* Seeds card (right HUD stack, after a Generate) */
+/* the Participant type card's counts and warnings (SeedSettings PopulationStats, after a Generate) */
 .population .kv > span:last-child {
   text-align: right;
 }
@@ -1001,7 +1647,7 @@ input[type='range']::-moz-range-thumb {
 
 .toast {
   position: fixed;
-  bottom: 84px;
+  bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
   background: var(--ink);
@@ -1013,7 +1659,7 @@ input[type='range']::-moz-range-thumb {
 }
 .error {
   position: absolute;
-  top: calc(var(--gap) + var(--bar-h) + 10px);
+  top: 14px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 5;
@@ -1025,12 +1671,8 @@ input[type='range']::-moz-range-thumb {
 }
 
 @media (max-width: 1100px) {
-  .hud-stack.left,
-  .legend {
-    width: 280px;
-  }
-  .hud-stack.right {
-    width: 250px;
+  .split {
+    grid-template-columns: minmax(0, 1fr) 340px;
   }
 }
 
@@ -1041,6 +1683,10 @@ input[type='range']::-moz-range-thumb {
   stroke: #9aa3ad;
   stroke-width: 0.6px;
   stroke-dasharray: 3 3;
+}
+/* no heatmap (Parse and Populate, or every layer hidden): rooms on white paper, not the canvas's dots */
+.viewport svg.bare .plan-overlay .space {
+  fill: var(--paper);
 }
 .plan-overlay .wall-outline {
   fill: none;
@@ -1126,6 +1772,19 @@ input[type='range']::-moz-range-thumb {
   stroke-linejoin: round;
   pointer-events: none;
 }
+/* the drawing's furniture (PlanOverlay FurnitureOutlines, ADR 0077), Parse only: thin grey outlines */
+.furniture-outlines path {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 0.75px;
+  pointer-events: none;
+}
+/* the drawing's own text (PlanOverlay PlanTexts, ADR 0077), at its size in the plan */
+.plan-text {
+  font-family: var(--sans);
+  fill: var(--ink);
+  pointer-events: none;
+}
 /* the geometry behind a layer's values (ADR 0052): Path Activity's trips thin black, Exterior
    Visibility's sight rays thin and translucent in the accent blue */
 .layer-lines {
@@ -1193,6 +1852,56 @@ input[type='range']::-moz-range-thumb {
 .people .person.overlap .marker {
   fill: #e03131;
 } /* overlaps a neighbour at its assigned size */
+/* the selected seeds' gumball (Viewport.tsx, ADR 0083), drawn as the seeds are: in colour (the viewer
+   gumball's, `--axis`) with a white halo and dark edges; sizes in screen pixels (its group is scaled to them).
+   A handle thickens under the cursor and while held; only its visible parts and a band along each take a press */
+.gumball {
+  pointer-events: none;
+}
+.gumball .grip-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14px;
+  pointer-events: stroke;
+}
+.gumball .grip-halo {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gumball .grip-ink {
+  fill: none;
+  stroke: var(--axis);
+  stroke-width: 2px;
+  stroke-linecap: round;
+}
+.gumball .grip-head {
+  fill: var(--axis);
+  stroke: #232323;
+  stroke-width: 1px;
+  stroke-linejoin: round;
+  pointer-events: all;
+}
+.gumball .grip-centre {
+  fill: #fff;
+  stroke: #232323;
+  stroke-width: 1px;
+  pointer-events: all;
+}
+.gumball .grip:hover .grip-ink,
+.gumball .grip.held .grip-ink {
+  stroke-width: 3.5px;
+}
+.gumball .grip:hover .grip-halo,
+.gumball .grip.held .grip-halo {
+  stroke-width: 6.5px;
+}
+.gumball .grip:hover .grip-centre,
+.gumball .grip.held .grip-centre {
+  fill: var(--person);
+}
 .select-box {
   fill: rgba(25, 113, 194, 0.08);
   stroke: var(--accent);
@@ -1201,25 +1910,35 @@ input[type='range']::-moz-range-thumb {
   pointer-events: none;
 }
 
-/* participant mannequin (components/MannequinView.tsx, ADR 0053, 0054): the Arctic viewer in the Seeds
-   card, and under it the posing controls (the axis chips as the Display chips) */
+/* participant mannequin (components/MannequinView.tsx, ADR 0053, 0054): the Arctic viewer in the
+   Participant type card, and under it the posing controls: the gumball's key, undo and redo, and the
+   options (ADR 0079) */
 .mannequin {
   margin: 10px 0 12px;
 }
+/* large in the Populate panel, to pose by (ADR 0076) */
 .mannequin-canvas {
-  height: 232px;
+  height: clamp(360px, 56vh, 620px);
   border: 1px solid var(--line);
   border-radius: 10px;
   overflow: hidden;
-  background: transparent; /* the Seeds panel's own colour (the viewer's canvas is clear, ADR 0058) */
-  cursor: grab;
+  background: transparent; /* the panel's own colour (the viewer's canvas is clear, ADR 0058) */
+  cursor: default; /* the page's arrow, dragging or not (ADR 0082) */
   touch-action: none;
-}
-.mannequin-canvas:active {
-  cursor: grabbing;
 }
 .mannequin-canvas canvas {
   display: block;
+}
+/* the viewer's place until a participant is selected: it says how to fill it */
+.mannequin-empty {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  cursor: default;
+}
+.mannequin-empty:active {
+  cursor: default;
 }
 /* the page's one viewer, moved into the viewer shown (MannequinView, ADR 0074) */
 .mannequin-root {
@@ -1250,16 +1969,7 @@ input[type='range']::-moz-range-thumb {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* one row: the turn, bend and tilt chips share the width; undo and redo are icon chips at its end (ADR
-   0071) */
-.pose .chips {
-  flex-wrap: nowrap;
-}
-.pose .chip {
-  flex: 1;
-  min-width: 0;
-  padding: 4px 6px;
-}
+/* undo and redo: icon chips at the head's end (ADR 0071) */
 .pose .chip.step {
   flex: none;
   width: 28px;
@@ -1268,17 +1978,43 @@ input[type='range']::-moz-range-thumb {
   color: inherit;
   font: inherit;
 }
-.pose .chip.step:first-of-type {
-  margin-left: 4px; /* the history apart from the axes */
-}
 .pose .chip.step:disabled {
   opacity: 0.35;
   cursor: default;
   border-color: var(--line-strong);
 }
-.pose .chip.na:not(.on) {
+.pose-steps {
+  align-items: center;
+}
+/* the gumball's key (ADR 0079): a ring in each ring's colour and the turn it makes, lit while that ring is
+   under the cursor or held, faint where biological constraints hold the part still (ADR 0081) */
+.gumball-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 11.5px;
   color: var(--muted);
-  border-color: var(--line);
+}
+.gumball-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.gumball-key li.on {
+  color: var(--ink);
+  font-weight: 600;
+}
+.gumball-key i {
+  width: 10px;
+  height: 10px;
+  border: 2px solid;
+  border-radius: 50%;
+}
+.gumball-key li.locked {
+  opacity: 0.45;
 }
 
 /* typed seeds as plan figures (components/PeopleLayer.tsx, ADR 0053) */

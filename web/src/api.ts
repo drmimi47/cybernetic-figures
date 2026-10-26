@@ -31,12 +31,30 @@ export interface Opening {
   /** Floor swept by the door leaves, when the source records the swing. */
   swing?: Geometry | null
 }
+/** Text on the drawing, as read (backend model.Text, ADR 0077). */
+export interface PlanText {
+  id: string
+  text: string
+  /** Its box on the plan along its baseline: the first corner starts the baseline, the second ends it. */
+  geometry: Geometry
+  /** Character height (m), null when the source does not say. */
+  height?: number | null
+}
+/** Furniture the drawing carried, left out of the plan the layers read (backend model.Obstacle). */
+export interface Furniture {
+  id: string
+  category: string
+  name: string
+  geometry: Geometry
+  height?: number | null
+}
 export interface Level {
   id: string
   name: string
   spaces: Space[]
   walls: Wall[]
   openings: Opening[]
+  texts?: PlanText[]
 }
 export interface PlanModel {
   name: string
@@ -55,7 +73,7 @@ export interface ParamSchema {
   default: number
   value: number
   type: 'float' | 'int'
-  /** Plain name shown in the workbench; `desc` is its hover text. Advanced ones sit under Advanced. */
+  /** Plain name shown in the workbench; `desc` is its hover text. Advanced ones show under Advanced settings. */
   label: string
   advanced: boolean
   desc: string
@@ -85,6 +103,8 @@ export interface PlanResponse {
   issues: Issue[]
   /** The floor the layers are computed on: rooms and the gaps of the doors that touch them, minus walls. */
   walkable?: Geometry
+  /** The first level's furniture, removed from `plan` (the layers read furniture-free plans). */
+  furniture?: Furniture[]
 }
 
 export interface Grid {
@@ -130,7 +150,6 @@ export interface LayersRequest {
   layer_params: Record<string, Record<string, number>>
 }
 
-/** A placed body centre (backend seeds/populate.py) and the layer value there. */
 /** /api/lines: polylines in plan metres, [x, y] points (ADR 0052). */
 export type Polyline = [number, number][]
 
@@ -140,6 +159,7 @@ export interface LinesRequest extends LayersRequest {
   seed: number
 }
 
+/** A placed body centre (backend seeds/populate.py) and the layer value there. */
 export interface Placement {
   x: number
   y: number
@@ -234,8 +254,8 @@ export interface Sight {
   see: Uint8Array
 }
 
-/** Where the Move tool may put a body of `bodyRadius` (m), by Populate's rule (ADR 0064): 1 where it fits clear
- *  of walls and is reached from the entrance, else 0; [iy, ix], y up, row-major. */
+/** Where a seed moved on the plan may put a body of `bodyRadius` (m), by Populate's rule (ADR 0064): 1 where
+ *  it fits clear of walls and is reached from the entrance, else 0; [iy, ix], y up, row-major. */
 export interface Fits {
   grid: Grid
   bodyRadius: number

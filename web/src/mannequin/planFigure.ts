@@ -4,19 +4,21 @@ import type { Mannequin, Posture } from '../vendor/mannequin/index.js'
 import { arcticLights } from './arctic'
 import { colourFigure, createFigure, disposeFigure } from './figure'
 import { eyesOf } from './head'
+import { planCamera, planView } from './planView'
 
 // Mannequins as plan figures (ADR 0053, 0054, 0055): a participant type's mannequin (figure.ts) in a seed's
 // posture (or the default one), drawn from straight above by an orthographic camera onto a transparent
-// square, as a plan figure is drawn: matte white (in debug view, its parts' material-ID colours, ADR 0057), shaded by a light low from the front left, with an ink
-// outline round the figure and finer lines where one part meets or passes over another. Everything is
-// drawn on the GPU at SS times the image size and scaled down, so the lines are continuous and smooth;
+// square, as a plan figure is drawn: matte white (in debug view, its parts' material-ID colours, ADR 0057),
+// shaded by a light low from the front left, with an ink outline round the figure and finer lines where one
+// part meets or passes over another. Everything is drawn on the GPU at SS times the image size and scaled
+// down, so the lines are continuous and smooth;
 // each part (a hand counts as one) gets an ID colour, and the lines are where the ID or the depth changes,
 // never from shading. The silhouette is kept too, for the outline the plan draws behind it in screen
-// pixels. The plan places the square centred on the seed, at true size, turned to the seed's facing.
+// pixels. The plan places the square centred on the seed, at true size, turned to the seed's facing. The
+// camera (planView.ts) is the one the mannequin viewer shows above the figure (ADR 0084).
 
 const PX = 1024 // image side, pixels
 const SS = 2 // drawn at SS x PX, then scaled down: smooth lines
-const MARGIN = 1.04 // the square's half side, as a multiple of the figure's furthest reach from its centre
 const INK = new THREE.Color(35 / 255, 35 / 255, 35 / 255) // the seed dots' outline colour (index.css .people .marker, #232323)
 const OUTLINE = 2.6 // px (in the image): the line round the figure and where a part passes over another
 const SEAM = 1.3 // px: the line where two parts meet
@@ -199,7 +201,7 @@ async function paint(type: UserTypeId, height: number, pose: Posture | null, deb
   if (made)
     figures.delete(key) // kept as the latest
   else {
-    const fig = createFigure(type, false, height)
+    const fig = createFigure(type, 'arctic', height)
     made = { fig, rest: fig.posture }
   }
   figures.set(key, made)
@@ -210,19 +212,16 @@ async function paint(type: UserTypeId, height: number, pose: Posture | null, deb
   }
   const { fig, rest } = made
   fig.posture = pose ?? rest
-  colourFigure(fig, debug)
+  colourFigure(fig, debug ? 'ids' : 'arctic')
   fig.updateMatrixWorld(true)
   // the figure faces +z with its left toward +x
   const { at, gaze } = eyesOf(fig)
   const eyes = { forward: at.z, left: at.x, height: at.y, turn: Math.atan2(gaze.x, gaze.z) }
   scene.add(fig)
   try {
-    const box = new THREE.Box3().setFromObject(fig)
-    const half = MARGIN * Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z)
-    const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0.01, box.max.y + 2)
-    camera.position.set(0, box.max.y + 1, 0)
-    camera.up.set(0, 0, 1) // the figure faces +z: up the image
-    camera.lookAt(0, 0, 0)
+    const view = planView(new THREE.Box3().setFromObject(fig))
+    const { half } = view
+    const camera = planCamera(view)
 
     renderer.setRenderTarget(shade)
     renderer.clear()

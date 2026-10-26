@@ -70,6 +70,7 @@ NOTES = [
     "Door operation and swing are not encoded (Opening.operation / swing = None).",
     "No site location or true north; the plan frame is not north-up (ADR 0025).",
     "Room subtype 'ROOM' is mapped to bedroom.",
+    "No text: the dataset records none (room names come from its area types).",
 ]
 
 

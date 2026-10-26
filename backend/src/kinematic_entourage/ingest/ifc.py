@@ -14,6 +14,8 @@ Plan rules (see docs/decisions/0001-ifc-ingestion-boundary.md):
   as the gap is wide (half each for two-panel doors).
 - Obstacles: furniture, sanitary, appliances, columns, stairs, railings, proxies whose
   vertical extent intersects the body band [level+0.05, level+1.8] -> projected footprint.
+- Text: the IfcTextLiteral items of IfcAnnotations -> its content and its box on the plan (from the
+  literal's extent and box alignment, else its font size and length), on the annotation's storey.
 """
 
 from __future__ import annotations
@@ -39,6 +41,7 @@ from ..model import (
     PlanModel,
     SourceInfo,
     Space,
+    Text,
     Wall,
     file_sha256,
     shape,
@@ -84,6 +87,13 @@ DOOR_LEAVES = {
 # operations whose panels sweep no floor in plan (sliding, folding, rolling, lifting, revolving)
 DOOR_NO_SWING = ("SLIDING", "FOLDING", "ROLLINGUP", "LIFTING", "REVOLVING")
 BODY_BAND = (0.05, 1.8)
+# a text's box when the source gives no extent: its character height (m) when the source gives none either
+# (2.5 mm at 1:100), and the width of a character as a share of the height
+TEXT_HEIGHT = 0.25
+CHAR_WIDTH = 0.6
+# IfcBoxAlignment -> the share of the box's width and height its placement sits at
+_ALIGN_X = {"left": 0.0, "middle": 0.5, "center": 0.5, "right": 1.0}
+_ALIGN_Y = {"bottom": 0.0, "middle": 0.5, "center": 0.5, "top": 1.0}
 
 
 @dataclass
@@ -109,6 +119,7 @@ class _LevelAcc:
     spaces: list[Space] = field(default_factory=list)
     openings: list[tuple[ifcopenshell.entity_instance, BaseGeometry, float, float]] = field(default_factory=list)
     obstacles: list[Obstacle] = field(default_factory=list)
+    texts: list[Text] = field(default_factory=list)
 
 
 def _iter_meshes(f: ifcopenshell.file, elements: list) -> dict[int, _Mesh]:
@@ -175,6 +186,9 @@ def ingest_ifc(path: str | Path) -> PlanModel:
         "Obstacle categories are inferred from IFC predefined types and names (see ingest/classify.py).",
         "Only elements intersecting the body band [0.05, 1.8] m above each level become obstacles.",
         "Glazing of doors and walls is not read: doors are treated as opaque for sight unless they open onto open-air floor.",
+        "Text: only IfcAnnotation text literals are read (content, position, box, font size). Font families, "
+        "leaders and multi-line layout are not; a text with no extent is boxed from its font size "
+        f"(else {TEXT_HEIGHT} m) and its length.",
     ]
 
     storeys = list(f.by_type("IfcBuildingStorey"))
@@ -184,15 +198,15 @@ def ingest_ifc(path: str | Path) -> PlanModel:
     if not levels:
         levels[0] = _LevelAcc(None, 0.0)
         warnings.append("No IfcBuildingStorey found; everything assigned to a single level at z=0.")
+    by_elevation = sorted(levels.values(), key=lambda lv: lv.elevation)
 
     def level_for(el, zmin: float) -> _LevelAcc:
         st = _storey_of(el)
         if st is not None and st.id() in levels:
             return levels[st.id()]
         # fallback: highest level whose elevation is below the element
-        cands = sorted(levels.values(), key=lambda lv: lv.elevation)
-        best = cands[0]
-        for lv in cands:
+        best = by_elevation[0]
+        for lv in by_elevation:
             if lv.elevation <= zmin + 0.1:
                 best = lv
         return best
@@ -297,6 +311,21 @@ def ingest_ifc(path: str | Path) -> PlanModel:
     if unclassified:
         warnings.append(f"{unclassified} obstacle(s) could not be categorised and were kept as 'other'.")
 
+    # --- text ---------------------------------------------------------------
+    for ann in f.by_type("IfcAnnotation"):
+        for item in _text_literals(ann):
+            box, z, height = _text_box(ann, item, scale)
+            lv = level_for(ann, z)
+            lv.texts.append(
+                Text(
+                    id=f"text-{len(lv.texts)}",
+                    text=item.Literal,
+                    geometry=to_geojson(box),
+                    height=round(height, 3) if height is not None else None,
+                    source_ids=[ann.GlobalId],
+                )
+            )
+
     # --- assemble levels ----------------------------------------------------
     out_levels: list[Level] = []
     unknown_swing = 0
@@ -356,6 +385,7 @@ def ingest_ifc(path: str | Path) -> PlanModel:
                 ],
                 openings=ops,
                 obstacles=acc.obstacles,
+                texts=acc.texts,
             )
         )
     if unknown_swing:
@@ -376,6 +406,54 @@ def ingest_ifc(path: str | Path) -> PlanModel:
         levels=out_levels,
         warnings=warnings,
     )
+
+
+def _text_literals(ann) -> list:
+    """The text literals among an annotation's representation items (non-empty ones only)."""
+    if ann.Representation is None:
+        return []
+    return [
+        it
+        for rep in ann.Representation.Representations
+        for it in rep.Items
+        if it.is_a("IfcTextLiteral") and (it.Literal or "").strip()
+    ]
+
+
+def _font_size(item, scale: float) -> float | None:
+    """A text literal's font size (m) from its text style, if it is a length."""
+    for styled in getattr(item, "StyledByItem", None) or []:
+        for s in styled.Styles or []:
+            # IFC2x3 wraps styles in an IfcPresentationStyleAssignment
+            for st in s.Styles if s.is_a("IfcPresentationStyleAssignment") else [s]:
+                font = st.TextFontStyle if st.is_a("IfcTextStyle") else None
+                size = getattr(font, "FontSize", None)
+                if size is not None and size.is_a("IfcLengthMeasure") and size.wrappedValue > 0:
+                    return float(size.wrappedValue) * scale
+    return None
+
+
+def _text_box(ann, item, scale: float) -> tuple[BaseGeometry, float, float | None]:
+    """A text literal's box on the plan, the height (m, world) it is placed at, and its character height."""
+    m = (
+        ifcopenshell.util.placement.get_local_placement(ann.ObjectPlacement)
+        if ann.ObjectPlacement is not None
+        else np.eye(4)
+    ) @ ifcopenshell.util.placement.get_axis2placement(item.Placement)
+    height = _font_size(item, scale)
+    extent = getattr(item, "Extent", None)
+    if extent is not None:
+        w, h = extent.SizeInX * scale, extent.SizeInY * scale
+        height = height if height is not None else h
+        y_side, _, x_side = (item.BoxAlignment or "bottom-left").partition("-")
+        ax, ay = _ALIGN_X.get(x_side or y_side, 0.0), _ALIGN_Y.get(y_side, 0.0)
+    else:
+        h = height if height is not None else TEXT_HEIGHT
+        w, ax, ay = CHAR_WIDTH * h * len(item.Literal), 0.0, 0.0
+    corners = [(x - ax * w, y - ay * h) for x, y in ((0, 0), (w, 0), (w, h), (0, h))]
+    # the placement's axes turn the box; its origin is in model units
+    pts = [m[:2, 0] * x + m[:2, 1] * y + m[:2, 3] * scale for x, y in corners]
+    return Polygon(pts), float(m[2, 3] * scale), height
 
 
 def _is_external(el) -> bool | None:

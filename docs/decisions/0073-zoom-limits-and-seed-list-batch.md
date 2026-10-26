@@ -1,7 +1,7 @@
 # 0073 Plan zoom limits; Seed list eyes painted by drag, row buttons act on the selection
 
 Status: accepted (2026-10-21). Amends 0040 (a row's visibility and delete buttons) and 0041 (plan
-zoom). The backend is unchanged.
+zoom). The backend is unchanged. The furthest zoom is 1 / 2.5 of the view, and pans stay over the plan (0080).
 
 ## Context
 The author asked for:

@@ -1,6 +1,6 @@
-// Wheel and trackpad gestures, as in Figma / Miro (ADR 0041), shared by the plan (Viewport) and the
-// mannequin viewer (ADR 0053): a pinch (the browser sends it as Ctrl + wheel) zooms at the cursor; a
-// trackpad's two-finger scroll pans; a mouse wheel zooms at the cursor. A gesture is told apart by its
+// Wheel and trackpad gestures, as in Figma / Miro (ADR 0041), on the plan (Viewport); the mannequin viewer
+// reads every wheel event as a zoom (`wheelZoom`, ADR 0084). On the plan: a pinch (the browser sends it as
+// Ctrl + wheel) zooms at the cursor; a trackpad's two-finger scroll pans; a mouse wheel zooms at the cursor. A gesture is told apart by its
 // first event (pixel deltas, sideways or small: trackpad; whole notches: mouse) and keeps that reading
 // until it pauses, so a fast flick does not switch to zooming halfway.
 
@@ -22,9 +22,16 @@ export function wheelReader(): (e: WheelEvent) => WheelMove {
     const px = e.deltaMode === 1 ? LINE_PX : 1 // Firefox may report lines
     const dx = e.deltaX * px,
       dy = e.deltaY * px
-    if (e.ctrlKey) return { zoom: Math.exp(Math.max(-PINCH_MAX, Math.min(PINCH_MAX, dy)) * PINCH_RATE) }
+    if (e.ctrlKey) return { zoom: wheelZoom(e) }
     if (e.timeStamp - gesture.t > GESTURE_GAP) gesture.pad = e.deltaMode === 0 && (dx !== 0 || Math.abs(dy) < NOTCH_MIN)
     gesture.t = e.timeStamp
-    return gesture.pad ? { pan: [dx, dy] } : { zoom: Math.exp(dy * WHEEL_RATE) }
+    return gesture.pad ? { pan: [dx, dy] } : { zoom: wheelZoom(e) }
   }
+}
+
+/** One wheel event read as a zoom whatever made it (the mannequin viewer, ADR 0084): a pinch, a mouse
+ *  wheel's notch or a trackpad's two-finger scroll; > 1 zooms out. */
+export function wheelZoom(e: WheelEvent): number {
+  const dy = e.deltaY * (e.deltaMode === 1 ? LINE_PX : 1)
+  return e.ctrlKey ? Math.exp(Math.max(-PINCH_MAX, Math.min(PINCH_MAX, dy)) * PINCH_RATE) : Math.exp(dy * WHEEL_RATE)
 }

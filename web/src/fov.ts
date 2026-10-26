@@ -25,7 +25,7 @@ export const fieldColours = (n: number, start: number) =>
   materialIdHues(n, start).map(({ h, l }) => `hsl(${h} 100% ${l}%)`)
 
 /** The eye height (m) a sight mask is computed for. */
-export const eyeLevel = (h: number) => Math.min(2.5, Math.max(0.2, Math.round(h / LEVEL) * LEVEL))
+const eyeLevel = (h: number) => Math.min(2.5, Math.max(0.2, Math.round(h / LEVEL) * LEVEL))
 export const sightKey = (plan: string, h: number) => `${plan}|${eyeLevel(h).toFixed(2)}`
 
 // the sight masks asked for, the current plan's only

@@ -24,15 +24,9 @@ def synth_dir(tmp_path_factory) -> Path:
     return d
 
 
-_plans: dict[str, PlanModel] = {}
-
-
 @pytest.fixture(scope="session")
 def synth_plans(synth_dir) -> dict[str, PlanModel]:
-    if not _plans:
-        for name in ALL_SPECS:
-            _plans[name] = ingest_ifc(synth_dir / f"{name}.ifc")
-    return _plans
+    return {name: ingest_ifc(synth_dir / f"{name}.ifc") for name in ALL_SPECS}
 
 
 @pytest.fixture(scope="session")
@@ -41,18 +35,18 @@ def profiles():
 
 
 @cache
-def _engine(key: str, res: float, plan_json: str) -> FieldEngine:
+def _engine(res: float, plan_json: str) -> FieldEngine:
     return FieldEngine(PlanModel.model_validate_json(plan_json), res=res)
 
 
 @pytest.fixture(scope="session")
 def engine_for(synth_plans):
     def get(name: str, res: float = 0.1) -> FieldEngine:
-        return _engine(name, res, synth_plans[name].model_dump_json(by_alias=True))
+        return _engine(res, synth_plans[name].model_dump_json(by_alias=True))
 
     return get
 
 
 def swiss_files(limit: int | None = None) -> list[Path]:
-    files = sorted(p for p in SWISS_DIR.glob("swiss_*.json"))
+    files = sorted(SWISS_DIR.glob("swiss_*.json"))
     return files[:limit] if limit else files

@@ -7,20 +7,25 @@ import { Child, GROUND_LEVEL, Mannequin } from '../vendor/mannequin/index.js'
 import { reshapeHead } from './head'
 
 // A participant type's mannequin (ADR 0054): mannequin.js's articulated figure (vendor/mannequin, GPL-3.0)
-// at the type's height, in the library's default posture, recoloured to the Arctic look: matte off-white
-// with the ball joints a shade darker, or in debug view each part in its own material-ID colour and the
-// ball joints black (ADR 0057; `colourFigure`). The library's generic figure (neither its Male nor its Female body) for every type, and its Child for a child: it
-// scales the head with the height, so a shorter figure gets a child's larger head. The library scales a
+// at the type's height, in the library's default posture, recoloured (`colourFigure`): on the plan the Arctic
+// look, matte off-white with the ball joints a shade darker, or in debug view each part in its own
+// material-ID colour and the ball joints black (ADR 0057); in the viewer white with the ball joints black
+// (ADR 0081). The library's generic figure (neither its Male nor its
+// Female body) for every type, and its Child for a child: it scales the head with the height, so a shorter
+// figure gets a child's larger head. The library scales a
 // figure evenly, so its width then follows the type's shoulder width (userTypes.ts): the shoulders move in
 // or out and the chest widens with them (the limbs keep their shape, so posing does not shear them). Its
 // head and neck are replaced (head.ts, ADR 0059), and the figure scaled again to the height. The library
 // shades its surfaces with normals taken by finite differences, which fail at a surface's poles (a dark
-// oval on each side of a shoe): they are worked out again from the mesh.
+// oval on each side of a shoe): they are worked out again from the mesh. Each look is one entry of LOOKS, the
+// one place a figure's materials are set (ADR 0084: a look made later, in Blender say, is one more entry;
+// README.md).
 
-// the parts coloured, each with what hangs from it (a hand's fingers are the hand), in order down the
-// chains; colour i of materialIdHues goes to the part STRIDE * i (mod the count) along, so the parts
-// next to each other are far apart in hue and alternate light and dark
-const PARTS = [
+/** The parts a look dresses, each with what hangs from it (a hand's fingers are the hand), in order down the
+ *  chains: mannequin.js's joints, by its names (README.md). In debug view colour i of materialIdHues goes to
+ *  the part STRIDE * i (mod the count) along, so the parts next to each other are far apart in hue and
+ *  alternate light and dark. */
+export const PARTS = [
   'pelvis',
   'torso',
   'neck',
@@ -43,6 +48,8 @@ const HUE = 0 // degrees: the first colour's hue; fixed, so a part has the same 
 const SURFACE = 0xf2f2f0 // every part: one matte off-white
 const JOINTS = 0xdcdbd6 // the ball joints a shade darker, so the articulation reads
 const ID_JOINTS = 0x000000 // debug view: the ball joints black, no material ID
+const POSING = 0xffffff // the viewer: white
+const POSING_JOINTS = 0x111111 // and the ball joints black, so each joint posed reads against the parts
 const ROUGHNESS = 0.86
 
 const hues = materialIdHues(PARTS.length, HUE)
@@ -51,9 +58,26 @@ const partColours = PARTS.map((_, i) => {
   return new THREE.Color().setHSL(h / 360, 1, l / 100)
 })
 
-/** The mannequin of `id`: feet on y = 0, facing +z (its left toward +x), as tall as `stature` (m; the
- *  type's by default, ADR 0070) and as wide across the upper arms as the type's shoulder width. */
-export function createFigure(id: UserTypeId, debug = false, stature?: number): Mannequin {
+/** How a figure is dressed: the plan's Arctic look, debug view's material-ID colours, or the viewer's. */
+export type Look = 'arctic' | 'ids' | 'posing'
+
+/** A look: each part's surface (by its index in PARTS) and the ball joints' colour, and how matte and how
+ *  metallic both are (MeshStandardMaterial). */
+interface LookSpec {
+  surface: (part: number) => THREE.ColorRepresentation
+  joints: THREE.ColorRepresentation
+  roughness: number
+  metalness: number
+}
+const LOOKS: Record<Look, LookSpec> = {
+  arctic: { surface: () => SURFACE, joints: JOINTS, roughness: ROUGHNESS, metalness: 0 },
+  ids: { surface: (i) => partColours[i], joints: ID_JOINTS, roughness: ROUGHNESS, metalness: 0 },
+  posing: { surface: () => POSING, joints: POSING_JOINTS, roughness: ROUGHNESS, metalness: 0 },
+}
+
+/** The mannequin of `id` in `look`: feet on y = 0, facing +z (its left toward +x), as tall as `stature` (m;
+ *  the type's by default, ADR 0070) and as wide across the upper arms as the type's shoulder width. */
+export function createFigure(id: UserTypeId, look: Look = 'arctic', stature?: number): Mannequin {
   const t = USER_TYPES.find((u) => u.id === id)!
   stature ??= fromIn(t.height)
   const m = id === 'child' ? new Child(stature) : new Mannequin(false, stature)
@@ -68,7 +92,7 @@ export function createFigure(id: UserTypeId, debug = false, stature?: number): M
   m.stepOnGround()
   m.position.y -= GROUND_LEVEL - 0.01 // the library stands it 1 cm under its own ground level
   fitShoulders(m, fromIn(t.shoulder))
-  colourFigure(m, debug)
+  colourFigure(m, look)
   m.updateMatrixWorld(true)
   return m
 }
@@ -89,15 +113,16 @@ function smoothNormals(m: Mannequin) {
   })
 }
 
-/** Colours a figure in the Arctic look, or (`debug`) its parts in material-ID colours. */
-export function colourFigure(m: Mannequin, debug: boolean) {
-  const part = new Map<THREE.Object3D, THREE.Color>(PARTS.map((k, i) => [m[k], partColours[i]]))
+/** Dresses a figure in `look` (LOOKS). */
+export function colourFigure(m: Mannequin, look: Look) {
+  const spec = LOOKS[look]
+  const part = new Map<THREE.Object3D, number>(PARTS.map((k, i) => [m[k], i]))
   m.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return
-    let colour = partColours[0]
+    let index = 0
     for (let a: THREE.Object3D | null = o; a; a = a.parent)
       if (part.has(a)) {
-        colour = part.get(a)!
+        index = part.get(a)!
         break
       }
     const joint = o.name === 'ParametricShape.Sphere'
@@ -105,9 +130,9 @@ export function colourFigure(m: Mannequin, debug: boolean) {
     mats.forEach((mat, i) => {
       mat.map = null // the library's limb stripes
       const isJoint = joint || i > 0 // a second material is a joint sphere merged in
-      mat.color.set(debug ? (isJoint ? ID_JOINTS : colour) : isJoint ? JOINTS : SURFACE)
-      mat.roughness = ROUGHNESS
-      mat.metalness = 0
+      mat.color.set(isJoint ? spec.joints : spec.surface(index))
+      mat.roughness = spec.roughness
+      mat.metalness = spec.metalness
       mat.needsUpdate = true
     })
   })

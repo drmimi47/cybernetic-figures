@@ -16,11 +16,8 @@ REGISTRY: dict[str, LayerDef] = {m.LAYER.name: m.LAYER for m in (path_activity, 
 
 def load_layer_params(path: str | Path | None = None, overrides: dict | None = None) -> dict:
     """Resolved Params per layer: dataclass defaults <- layers.yaml <- overrides."""
-    text = (
-        Path(path).read_text()
-        if path
-        else resources.files("kinematic_entourage.field").joinpath("layers.yaml").read_text()
-    )
+    source = Path(path) if path else resources.files("kinematic_entourage.field").joinpath("layers.yaml")
+    text = source.read_text(encoding="utf-8")
     raw = yaml.safe_load(text) or {}
     unknown = set(raw) - set(REGISTRY)
     if unknown:

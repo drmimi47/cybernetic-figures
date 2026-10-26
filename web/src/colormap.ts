@@ -8,7 +8,7 @@ export const gradientCss = 'linear-gradient(to right, #000000, #ffffff)'
 
 /** A layer as drawn: the room floor plus wall cells filled from their nearest floor cell (`LayerData.wallFill`),
  *  so the heatmap runs under the drawn walls without gaps. Returns values and the region to paint. */
-export function withWallFill(
+function withWallFill(
   values: ArrayLike<number>,
   domain: ArrayLike<number>,
   fill: { cells: Int32Array; from: Int32Array },

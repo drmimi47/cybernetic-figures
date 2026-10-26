@@ -1,3 +1,4 @@
+// Modified 2026-10-26 for kinematic-entourage (see ../README.md): the posture keeps the phalanges' turns about y.
 import * as THREE from "three";
 import { Phalange } from './Phalange.js';
 import { grad, rad } from "../globals.js";
@@ -98,7 +99,11 @@ class Finger extends Phalange {
 
 			grad( this.tip.rotation.x ),
 			grad( this.tip.rotation.z ),
-		];
+		].concat(
+			// the phalanges' turns about y, only if made (biological constraints off)
+			Math.abs( this.mid.rotation.y ) < 1e-6 && Math.abs( this.tip.rotation.y ) < 1e-6 ? [] :
+				[ grad( this.mid.rotation.y ), grad( this.tip.rotation.y ) ]
+		);
 
 	}
 
@@ -108,8 +113,8 @@ class Finger extends Phalange {
 		this.rotation.x = rad( pos[ 0 ]);
 		this.rotation.y = rad( pos[ 1 ]);
 		this.rotation.z = rad( pos[ 2 ]);
-		this.mid.rotation.set( rad( pos[ 3 ]), 0, rad( pos[ 4 ]), 'XYZ' );
-		this.tip.rotation.set( rad( pos[ 5 ]), 0, rad( pos[ 6 ]), 'XYZ' );
+		this.mid.rotation.set( rad( pos[ 3 ]), rad( pos[ 7 ] ?? 0 ), rad( pos[ 4 ]), 'XYZ' );
+		this.tip.rotation.set( rad( pos[ 5 ]), rad( pos[ 8 ] ?? 0 ), rad( pos[ 6 ]), 'XYZ' );
 
 	}
 

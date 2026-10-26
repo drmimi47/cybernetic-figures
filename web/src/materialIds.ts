@@ -31,10 +31,10 @@ export function materialIdPalette(): DebugPalette {
 export const materialIdHues = (n: number, start: number) =>
   Array.from({ length: n }, (_, i) => ({ h: (start + (i * 360) / n) % 360, l: i % 2 ? 62 : 45 }))
 
-/** Hues (degrees) dealt outside debug view, as the debug chip deals a new palette: doors, windows, the
+/** Hues (degrees) dealt outside debug view, as debug view deals a new palette: doors, windows, the
  *  entrance and the walkable floor a new one each time their Display chip is switched on, people (the
- *  placement seeds) one per Populate; the fields of view (Display > FOV) start from a new one each time
- *  their chip is switched on. */
+ *  placement seeds) one per Populate; the fields of view (Display > Field of view) start from a new one each
+ *  time that option is switched on. */
 export type FeatureHues = Partial<Record<'door' | 'window' | 'entrance' | 'walkable' | 'person' | 'fov', number>>
 // hues of the undealt defaults (index.css --door / --entrance orange, --accent blue; windows are grey) and
 // of the overlap red

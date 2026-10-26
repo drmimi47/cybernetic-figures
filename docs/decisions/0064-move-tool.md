@@ -1,7 +1,8 @@
 # 0064 Move tool: seeds dragged as a whole, kept where their body fits
 
 Status: accepted (2026-10-21). Adds to 0048 (bottom toolbar), 0063 (body circles). New endpoint
-`/api/fits`; layers, fields and Populate are unchanged.
+`/api/fits`; layers, fields and Populate are unchanged. The Move tool is gone: a seed is dragged directly or by
+the selection's gumball, by the same rule (0083).
 
 ## Context
 The author asked for:
