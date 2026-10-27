@@ -2,18 +2,6 @@ import { dealHue } from '../materialIds'
 import { Hud } from './Hud'
 import type { OverlayOptions } from './PlanOverlay'
 
-// Display chips and their tooltips; all but labels are dealt a new colour each time they are switched on
-const CHIPS = ['labels', 'windows', 'doors', 'entrance', 'walkable'] as const
-const CHIP_FEATURE = { windows: 'window', doors: 'door', entrance: 'entrance', walkable: 'walkable' } as const
-const CHIP_TITLE: Record<(typeof CHIPS)[number], string | undefined> = {
-  labels: undefined,
-  windows: 'Show windows',
-  doors: 'Show doors',
-  entrance: 'Show the entrance arrow',
-  walkable:
-    'Fill the walkable floor the layers are computed on: rooms and the gaps of the doors that touch them, minus walls. Gaps, islands or missing rooms show where a plan is incomplete',
-}
-
 interface Props {
   overlay: OverlayOptions
   onOverlay: (change: (o: OverlayOptions) => OverlayOptions) => void
@@ -21,15 +9,9 @@ interface Props {
   anyMannequin: boolean
 }
 
-/** The Populate panel's Display card: each mannequin's field of view and vision z-buffer, and the Display
- *  chips (Parse shows its findings in Results instead, ADR 0076). */
+/** The Populate panel's Display card: each mannequin's field of view and vision z-buffer, and the seeds' body
+ *  circles, each a checkbox card (ADR 0095; Parse shows its findings in Results instead, ADR 0076). */
 export function DisplayCard({ overlay, onOverlay, anyMannequin }: Props) {
-  const toggleChip = (k: (typeof CHIPS)[number], on: boolean) =>
-    onOverlay((o) => ({
-      ...o,
-      [k]: on,
-      hues: k !== 'labels' && on ? { ...o.hues, [CHIP_FEATURE[k]]: dealHue(CHIP_FEATURE[k], o.hues) } : o.hues,
-    }))
   return (
     <Hud title="Display" className="display">
       {/* each mannequin's field of view (ADR 0076: a Populate option, not a Parse chip) */}
@@ -62,32 +44,15 @@ export function DisplayCard({ overlay, onOverlay, anyMannequin }: Props) {
           }))
         }
       />
-      <div className="chips">
-        {CHIPS.map((k) => (
-          <label
-            key={k}
-            className={`chip${overlay[k] ? ' on' : ''}`}
-            title={CHIP_TITLE[k] && `${CHIP_TITLE[k]} (a new colour each time)`}
-          >
-            <input type="checkbox" checked={overlay[k]} onChange={(e) => toggleChip(k, e.target.checked)} />
-            {k}
-          </label>
-        ))}
-        <label
-          className={`chip${overlay.circles ? ' on' : ''}`}
-          title="Each seed's body circle at true size, dashed: the clearance Generate and Move keep from walls and other seeds. Off, it shows only on hover, selection and overlaps"
-        >
-          <input
-            type="checkbox"
-            checked={overlay.circles}
-            onChange={(e) => {
-              const on = e.target.checked
-              onOverlay((o) => ({ ...o, circles: on }))
-            }}
-          />
-          circles
-        </label>
-      </div>
+      {/* every seed's body circle at rest (ADR 0063, 0065); hover, selection and overlaps show it either way */}
+      <OptionCard
+        on={overlay.circles}
+        enabled
+        name="Body circles"
+        text="Each seed's clearance at true size, dashed."
+        title="Each seed's body circle at true size, dashed: the clearance Generate and Move keep from walls and other seeds. Off, it shows only on hover, selection and overlaps"
+        onChange={(on) => onOverlay((o) => ({ ...o, circles: on }))}
+      />
     </Hud>
   )
 }

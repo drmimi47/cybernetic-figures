@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { UserTypeId } from '../userTypes'
 import type { Mannequin, Posture } from '../vendor/mannequin/index.js'
 import { arcticLights } from './arctic'
-import { createFigure, disposeFigure } from './figure'
+import { figureCache } from './figure'
 import { eyesOf } from './head'
 import { planCamera, planView } from './planView'
 
@@ -60,31 +60,12 @@ interface Painter {
 }
 let painter: Painter | null = null
 /** The mannequins drawn or asked for their eyes, by type and height (the latest FIGURES kept). */
-const figures = new Map<string, { fig: Mannequin; rest: Posture }>()
-
-/** The mannequin of `type`, `height` m tall, from `figures` (made if missing), kept as the latest. */
-function figureOf(type: UserTypeId, height: number): { fig: Mannequin; rest: Posture } {
-  const key = `${type}|${height}`
-  let made = figures.get(key)
-  if (made)
-    figures.delete(key) // kept as the latest
-  else {
-    const fig = createFigure(type, 'arctic', height)
-    made = { fig, rest: fig.posture }
-  }
-  figures.set(key, made)
-  for (const [k, old] of figures) {
-    if (figures.size <= FIGURES) break
-    figures.delete(k)
-    disposeFigure(old.fig)
-  }
-  return made
-}
+const figures = figureCache('arctic', FIGURES)
 
 /** The eyes of the mannequin of `type`, `height` m tall, in `pose` (null: its default posture). Nothing
  *  is drawn: the figure is posed and its eyes read (head.ts). */
 export function figureEyes(type: UserTypeId, height: number, pose: Posture | null): FigureEyes {
-  const { fig, rest } = figureOf(type, height)
+  const { fig, rest } = figures.get(type, height)
   fig.posture = pose ?? rest
   fig.updateMatrixWorld(true)
   const { at, gaze, up } = eyesOf(fig)
@@ -225,7 +206,7 @@ async function snapshot(src: HTMLCanvasElement): Promise<string> {
 async function paint(type: UserTypeId, height: number, pose: Posture | null): Promise<PlanFigure> {
   painter ??= setUp()
   const { renderer, scene, shade, ids, composite, quad } = painter
-  const { fig, rest } = figureOf(type, height)
+  const { fig, rest } = figures.get(type, height)
   fig.posture = pose ?? rest
   fig.updateMatrixWorld(true)
   scene.add(fig)

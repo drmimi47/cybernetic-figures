@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Geometry } from '../api'
 import { area, labelPoint, pathD } from '../geometry'
 
-/** A Parse result highlighted on the plan (ADR 0076): its shapes tinted, or a padded box round thin ones
- *  (doors, windows), in its tag's colour; `label` (the selected one) is set on a tab above it. */
+/** A Parse result highlighted on the plan (ADR 0076, 0093): its shapes tinted, or a padded box round thin ones
+ *  (doors, windows), in its tag's colour; `label` (its name, while hovered or selected) is set on a tab above
+ *  it. */
 export interface Mark {
   key: string
   geometry: Geometry[]
@@ -13,11 +14,13 @@ export interface Mark {
 }
 
 // Parse highlights (ADR 0076): a box's margin round its element and its corner radius, and the label tab's
-// height and side inset, px on screen (the label's size is in index.css)
+// height and side inset, px on screen (the label's size is in index.css); a longer name than TAB_CHARS is cut
+// short (a warning's sentence)
 const MARK_PAD = 6,
   MARK_ROUND = 4,
   TAB_H = 16,
-  TAB_X = 6
+  TAB_X = 6,
+  TAB_CHARS = 40
 
 /** A box round polygon `g` aligned with its longest side (a door or window in a plan drawn at an angle stays
  *  boxed along its wall), `pad` larger each way: its angle (degrees, SVG frame) and extent in that turned
@@ -49,7 +52,7 @@ function orientedBox(g: Geometry, pad: number) {
   }
 }
 
-/** The kind's tab, upright at screen size, centred on plan point (x, y), sized to its text. */
+/** The element's name on a tab, upright at screen size, centred on plan point (x, y), sized to its text. */
 function MarkTab({ x, y, label, px }: { x: number; y: number; label: string; px: number }) {
   const text = useRef<SVGTextElement>(null)
   const [w, setW] = useState(0)
@@ -61,16 +64,16 @@ function MarkTab({ x, y, label, px }: { x: number; y: number; label: string; px:
     <g transform={`translate(${x} ${y}) scale(${px})`}>
       <rect className="mark-tab" x={-width / 2} y={-TAB_H / 2} width={width} height={TAB_H} rx={3} />
       <text ref={text} className="mark-label" x={0} y={0}>
-        {label.toUpperCase()}
+        {(label.length > TAB_CHARS ? `${label.slice(0, TAB_CHARS - 1).trimEnd()}…` : label).toUpperCase()}
       </text>
     </g>
   )
 }
 
-/** Parse results on the plan (ADR 0076): each element's shapes tinted in its colour, or a rounded box along
- *  each thin one (doors, windows); the labelled one has its kind on a tab centred on the element, as a
- *  parsed document's elements are tagged. `px` is one screen pixel in plan units. */
-export function Marks({ marks, px }: { marks: Mark[]; px: number }) {
+/** Parse results on the plan (ADR 0076, 0093): each element's shapes tinted in its colour, or a rounded box
+ *  along each thin one (doors, windows); a labelled one is stronger, its name on a tab centred on the element,
+ *  as a parsed document's elements are tagged. `px` is one screen pixel in plan units. */
+export const Marks = memo(function Marks({ marks, px }: { marks: Mark[]; px: number }) {
   return (
     <g className="marks">
       {marks.map((m) => {
@@ -110,4 +113,4 @@ export function Marks({ marks, px }: { marks: Mark[]; px: number }) {
       })}
     </g>
   )
-}
+})

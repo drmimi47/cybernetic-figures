@@ -11,7 +11,7 @@ import {
 import { combineLayers, combineValues, rasterToDataURL, stackOpacity } from './colormap'
 import { contains, type Inset } from './geometry'
 import { dealHue, hueColour } from './materialIds'
-import { elementAt, KIND_COLOUR, KIND_LABEL, parsePlan } from './parsed'
+import { elementAt, isSilent, KIND_COLOUR, markOrder, parsePlan, type PlanElement } from './parsed'
 import { Hud } from './components/Hud'
 import type { OverlayOptions } from './components/PlanOverlay'
 import { PopulateBar } from './components/PopulateBar'
@@ -436,28 +436,31 @@ export default function App() {
     () => (plan && data ? parsePlan(plan, data.entrances, data.doorStatus, data.warnings, roomNames) : []),
     [plan, data, roomNames],
   )
-  // the selected result labelled, the hovered one tinted, each in its kind's colour (ADR 0080)
-  const marks: Mark[] =
-    stage !== 'parse'
-      ? []
-      : [elementHover, elementSel].flatMap((k, i) => {
-          const e = k && k !== (i === 0 ? elementSel : null) ? elements.find((x) => x.key === k) : null
-          if (!e || !e.geometry.length) return []
-          return [
-            {
-              key: e.key,
-              geometry: e.geometry,
-              box: e.box,
-              colour: KIND_COLOUR[e.kind],
-              label: k === elementSel ? KIND_LABEL[e.kind] : undefined,
-            },
-          ]
-        })
+  // every result tinted in its kind's colour (ADR 0080, 0093), the small ones over the large; the one hovered
+  // (its card or on the plan) stronger and named on a tab. A selected result is shown alone, named
+  const marks: Mark[] = useMemo(() => {
+    if (stage !== 'parse') return []
+    const shown = elementSel ? elements.filter((e) => e.key === elementSel) : elements
+    const named = (e: PlanElement) => e.key === elementSel || e.key === elementHover
+    return shown
+      .filter((e) => !isSilent(e))
+      .sort((a, b) => Number(named(a)) - Number(named(b)) || markOrder(a) - markOrder(b))
+      .map((e) => ({
+        key: e.key,
+        geometry: e.geometry,
+        box: e.box,
+        colour: KIND_COLOUR[e.kind],
+        label: named(e) ? e.title : undefined,
+      }))
+  }, [stage, elements, elementSel, elementHover])
   const pickElement = (x: number, y: number, px: number) => {
     const e = elementAt(elements, x, y, 6 * px)
     setElementSel(e?.key ?? null)
     if (e) setPanelTab('results')
   }
+  // the element under the pointer on the plan, named as its card is when hovered
+  const hoverElement = (pt: { x: number; y: number; px: number } | null) =>
+    setElementHover(pt ? (elementAt(elements, pt.x, pt.y, 6 * pt.px)?.key ?? null) : null)
   const renameRoom = (id: string, name: string) => setRoomNames((m) => ({ ...m, [id]: name }))
   // the next step of the pipeline, shown once added; a step shown keeps the view as it is (each step draws the
   // plain plan, ADR 0076)
@@ -866,6 +869,7 @@ export default function App() {
                   poses={poses}
                   aids={aids}
                   eyes={eyes}
+                  viewColours={viewColours}
                   selected={selected}
                   overlaps={overlaps}
                   hidden={hidden}
@@ -887,6 +891,7 @@ export default function App() {
                   onZoom={setZoom}
                   marks={marks}
                   onPickPoint={stage === 'parse' ? pickElement : undefined}
+                  onHoverPoint={stage === 'parse' ? hoverElement : undefined}
                 />
               )}
               {!data && !error && <div className="loading mono">loading plan…</div>}
@@ -927,6 +932,7 @@ export default function App() {
                         planName={plan.plan.name}
                         elements={elements}
                         selected={elementSel}
+                        hovered={elementSel ? null : elementHover}
                         onSelect={setElementSel}
                         onHover={setElementHover}
                         onRename={renameRoom}
@@ -993,19 +999,8 @@ export default function App() {
                   {roll && <span className="panel-aside mono">{`roll ${roll.step}/${roll.of}`}</span>}
                 </div>
                 <div className="panel-body">
-                  {data && (
-                    <PopulateBar
-                      busy={populating}
-                      rolling={roll !== null}
-                      rolls={ROLLS}
-                      placed={population ? population.placements.length : null}
-                      mix={mix}
-                      stale={population !== null && drawn?.mix !== mixKey}
-                      onEditLayers={() => setStage('syntax')}
-                      onPopulate={populate}
-                      onRoll={rollDice}
-                    />
-                  )}
+                  {/* the participants first (ADR 0094): who is on the plan is the step's point; placing seeds by hand,
+                      under them, refines it until the participants are inferred from the parsed plan and the brief */}
                   {data && (
                     <Hud title="Participant type" className="population-card">
                       <UserType value={typeValue} selected={sel.length} onChange={chooseType} />
@@ -1048,6 +1043,19 @@ export default function App() {
                       )}
                       {population && <PopulationStats population={population} aids={aids} overlaps={overlaps.size} />}
                     </Hud>
+                  )}
+                  {data && (
+                    <PopulateBar
+                      busy={populating}
+                      rolling={roll !== null}
+                      rolls={ROLLS}
+                      placed={population ? population.placements.length : null}
+                      mix={mix}
+                      stale={population !== null && drawn?.mix !== mixKey}
+                      onEditLayers={() => setStage('syntax')}
+                      onPopulate={populate}
+                      onRoll={rollDice}
+                    />
                   )}
                   <Hud title="Seed list" className="seed-list-card">
                     {population ? (

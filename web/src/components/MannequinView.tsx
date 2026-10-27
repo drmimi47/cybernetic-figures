@@ -126,11 +126,7 @@ export default function MannequinView({
   const part = selected?.type === type ? selected : null // a part of the figure shown
   return (
     <div className="mannequin">
-      <div
-        ref={host}
-        className="mannequin-canvas"
-        title="The camera above the mannequin draws its figure on the plan, seen from straight above. Click a part to pose it: drag a coloured ring to turn it about that axis, or the outer ring to spin it in the view. Drag anywhere else to orbit; Shift + drag, a right drag or a two-finger scroll pans; the wheel or a pinch zooms toward the point under the cursor; Ctrl + drag zooms too. Keys: Home frames the figure, F the selected part; 1 front, 3 side, 7 above (again for the opposite), 0 through the plan camera; 2 4 6 8 orbit, + and − zoom. Double-click beside the figure for the starting view"
-      />
+      <div ref={host} className="mannequin-canvas" />
       <div className="pose">
         {/* the part selected (or how to select one), reset pose once posed, and the posing history */}
         <div className="pose-head">

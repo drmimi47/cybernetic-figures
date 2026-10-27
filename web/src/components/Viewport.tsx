@@ -84,6 +84,8 @@ interface Props {
   fovField: boolean
   /** Per seed: its posed figure's eyes (null: none), for its field of view. */
   eyes: (FigureEyes | null)[]
+  /** Each viewer's field of view colour, by seed (App's, so the plan and the reports match). */
+  viewColours: ReadonlyMap<number, string>
   opacity: number
   hover: Cell | null
   onHover: (c: Cell | null) => void
@@ -102,6 +104,8 @@ interface Props {
   marks?: Mark[]
   /** A click on no seed, at plan point (x, y) (m); `px` = one screen pixel in metres. */
   onPickPoint?: (x: number, y: number, px: number) => void
+  /** The pointer at plan point (x, y) (m), not pressed; null once it leaves the plan. */
+  onHoverPoint?: (pt: { x: number; y: number; px: number } | null) => void
 }
 
 export function Viewport(p: Props) {
@@ -475,6 +479,7 @@ export function Viewport(p: Props) {
     const pt = toSvg(e.clientX, e.clientY)
     const x = pt.x,
       y = -pt.y
+    p.onHoverPoint?.({ x, y, px: 1 / pxPerM })
     const ix = Math.floor((x - g.x0) / g.res),
       iy = Math.floor((y - g.y0) / g.res)
     if (ix < 0 || iy < 0 || ix >= g.nx || iy >= g.ny) p.onHover(null)
@@ -543,6 +548,7 @@ export function Viewport(p: Props) {
         }}
         onPointerLeave={() => {
           setAim(null)
+          p.onHoverPoint?.(null)
           if (!press.current) p.onHover(null)
         }}
       >
@@ -596,7 +602,7 @@ export function Viewport(p: Props) {
             field={p.fovField}
             zbuffer={p.overlay.zbuffer}
             circles={p.overlay.circles}
-            fovHue={p.overlay.hues?.fov ?? 0}
+            colours={p.viewColours}
             pxPerM={pxPerM}
           />
         )}

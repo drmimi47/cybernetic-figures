@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Population, View } from '../api'
-import { fieldColours, planPath, zbufferStops } from '../fov'
+import { planPath, zbufferStops } from '../fov'
 import type { FigureEyes, PlanFigure } from '../mannequin/planFigure'
 import { facingOf } from '../move'
 import { postureKey, type Posture } from '../mannequin/posture'
@@ -92,7 +92,7 @@ function PeopleLayerImpl({
   fovPlan,
   field,
   zbuffer,
-  fovHue,
+  colours,
   circles,
   pxPerM,
 }: {
@@ -118,8 +118,8 @@ function PeopleLayerImpl({
   field: boolean
   /** Draw the vision z-buffers (Display > Vision z-buffer). */
   zbuffer: boolean
-  /** The first field's hue (degrees); the others' spread from it (`fieldColours`). */
-  fovHue: number
+  /** Each field of view's colour, by seed (App's `fieldColours`). */
+  colours: ReadonlyMap<number, string>
   /** Display > circles: every seed's body circle shown at rest (else only on hover, selection, overlap). */
   circles: boolean
   pxPerM: number
@@ -146,16 +146,15 @@ function PeopleLayerImpl({
   const views = useViews(fovPlan, viewers)
   const px = 1 / Math.max(pxPerM, 1e-9) // plan units per screen pixel
   const r = DOT * px
-  const colours = fieldColours(viewers.length, fovHue)
   return (
     <g className={`people${circles ? '' : ' no-circles'}`}>
       {views.size > 0 && (
         <g className="fov">
-          {viewers.map((v, k) => {
+          {viewers.map((v) => {
             const f = views.get(v.id)
             if (!f) return null
             return (
-              <g key={v.id} style={{ '--fov': colours[k] } as CSSProperties}>
+              <g key={v.id} style={{ '--fov': colours.get(v.id) } as CSSProperties}>
                 {zbuffer && f.depth[1] > 0 && <ZBuffer id={v.id} eye={v.eye} depth={f.depth} outline={f.outline} />}
                 {field && (
                   <>

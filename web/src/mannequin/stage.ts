@@ -8,7 +8,7 @@ import type { UserTypeId } from '../userTypes'
 import type { Mannequin, Posture } from '../vendor/mannequin/index.js'
 import { arcticLights } from './arctic'
 import { createCameraGizmo } from './cameraGizmo'
-import { createFigure, disposeFigure } from './figure'
+import { figureCache } from './figure'
 import { eyesOf } from './head'
 import { createNavigation } from './navigation'
 import { planView } from './planView'
@@ -132,26 +132,8 @@ export function createStage(
 
   let figure: Mannequin | null = null
   let rest: Posture | null = null // the figure's default posture
-  // the mannequins built, by type and height, the latest last (ADR 0074)
-  const built = new Map<string, { fig: Mannequin; rest: Posture }>()
-  const figureOf = (type: UserTypeId, height: number) => {
-    const key = `${type}|${height}`
-    let made = built.get(key)
-    if (made)
-      built.delete(key) // kept as the latest
-    else {
-      const fig = createFigure(type, 'posing', height) // white, the joints black (ADR 0081)
-      made = { fig, rest: fig.posture }
-    }
-    built.set(key, made)
-    for (const [k, old] of built) {
-      if (built.size <= FIGURES) break
-      if (old.fig === figure) continue
-      built.delete(k)
-      disposeFigure(old.fig)
-    }
-    return made
-  }
+  // the mannequins built, by type and height, white with the joints black (ADR 0074, 0081); the one shown kept
+  const built = figureCache('posing', FIGURES, (fig) => fig === figure)
   let compiled = false // the shaders compiled, by a first render
   let posed = false // posed since the last report
   let dragged = false // posed in the drag going on
@@ -369,7 +351,7 @@ export function createStage(
       posed = dragged = false // a posture not reported yet was the figure shown before, not this one's
       onUp()
       clear()
-      const made = figureOf(type, height)
+      const made = built.get(type, height)
       figure = made.fig
       rest = made.rest
       figure.posture = pose ?? rest
@@ -423,7 +405,7 @@ export function createStage(
       dirty = true // the rings the body's limits hold still are faint only with the constraints on
     },
     prepare(type, height) {
-      const { fig } = figureOf(type, height)
+      const { fig } = built.get(type, height)
       if (compiled || figure) return
       // a first render with the figure on stage compiles the shaders (and the ambient occlusion's)
       scene.add(fig)
@@ -446,7 +428,6 @@ export function createStage(
       posed = dragged = false
       onUp()
       clear()
-      for (const { fig } of built.values()) disposeFigure(fig)
       built.clear()
       ro.disconnect()
       host.removeEventListener('pointerdown', onDown, { capture: true })

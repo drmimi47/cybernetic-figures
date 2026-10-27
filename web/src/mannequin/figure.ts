@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { fromIn } from '../units'
 import { USER_TYPES, type UserTypeId } from '../userTypes'
-import { Child, GROUND_LEVEL, Mannequin } from '../vendor/mannequin/index.js'
+import { Child, GROUND_LEVEL, Mannequin, type Posture } from '../vendor/mannequin/index.js'
 import { reshapeHead } from './head'
 
 // A participant type's mannequin (ADR 0054): mannequin.js's articulated figure (vendor/mannequin, GPL-3.0)
@@ -143,4 +143,37 @@ export function disposeFigure(root: THREE.Object3D) {
     o.geometry.dispose()
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose()
   })
+}
+
+/** Mannequins in `look`, built by type and height when first wanted and kept, the latest `kept` (ADR 0074):
+ *  the plan figures' (planFigure.ts) and the viewer's (stage.ts). A figure `inUse` holds is never freed. */
+export function figureCache(look: Look, kept: number, inUse: (fig: Mannequin) => boolean = () => false) {
+  const built = new Map<string, { fig: Mannequin; rest: Posture }>()
+  return {
+    /** The mannequin of `type`, `height` m tall, and its default posture (made if missing), kept as the
+     *  latest. */
+    get(type: UserTypeId, height: number): { fig: Mannequin; rest: Posture } {
+      const key = `${type}|${height}`
+      let made = built.get(key)
+      if (made)
+        built.delete(key) // kept as the latest
+      else {
+        const fig = createFigure(type, look, height)
+        made = { fig, rest: fig.posture }
+      }
+      built.set(key, made)
+      for (const [k, old] of built) {
+        if (built.size <= kept) break
+        if (inUse(old.fig)) continue
+        built.delete(k)
+        disposeFigure(old.fig)
+      }
+      return made
+    },
+    /** Frees every figure. */
+    clear() {
+      for (const { fig } of built.values()) disposeFigure(fig)
+      built.clear()
+    },
+  }
 }

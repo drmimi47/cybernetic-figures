@@ -53,6 +53,26 @@ export const KIND_COLOUR: Record<ElementKind, string> = {
   source: '#66a80f', // lime
 }
 
+/** An element with nothing to show on the plan (no geometry: the source, a warning naming no door or window):
+ *  its card is tagged Silent, so no highlight is not mistaken for a bug (ADR 0093). */
+export const isSilent = (e: PlanElement) => e.geometry.length === 0
+
+// the order the highlights are drawn in, the first underneath (ADR 0093): the floor, the rooms on it and their
+// walls, then the small and thin elements on top, where they stay visible
+const MARK_ORDER: ElementKind[] = [
+  'walkable',
+  'room',
+  'walls',
+  'furniture',
+  'text',
+  'window',
+  'door',
+  'entrance',
+  'issue',
+  'source',
+]
+export const markOrder = (e: PlanElement) => MARK_ORDER.indexOf(e.kind)
+
 const SQFT_PER_M2 = 10.7639
 // a door or window touches a room when the middle of one of its faces (its two longest sides) is this close
 // to the room (m): openings sit in the wall between rooms, their faces on the rooms' edges (their corners

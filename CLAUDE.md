@@ -11,6 +11,7 @@ for phase status and `docs/decisions/` before changing architecture.
 - `uv run python scripts/compare_profiles.py <plan>`: metrics of every profile vs the Path Activity-only baseline
 - `uv run ke serve` + `cd web && npm run dev`: heatmap workbench (API :8000, UI :5173/5174)
 - `cd web && npx tsc -b && npx oxlint src`: type-check + lint the UI
+- `cd web && npm test`: UI unit tests (Vitest, `web/tests/`; must pass before finishing a UI change)
 - `uv run ruff check backend scripts` + `uv run ruff format backend scripts`: lint + format Python (config in pyproject.toml)
 - `cd web && npm run format`: format the UI (Prettier, `.prettierrc.json`)
 - uv may not be on PATH on this Windows machine: `python -m uv ...` works.

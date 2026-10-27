@@ -845,6 +845,11 @@ input[type='range']::-moz-range-thumb {
 .result:hover {
   border-color: var(--line-strong);
 }
+/* the element under the pointer, in the list or on the plan (ADR 0093): in its kind's colour */
+.result.hovered {
+  border-color: var(--tag);
+  background: color-mix(in srgb, var(--tag) 6%, var(--paper));
+}
 .result.selected {
   border-color: var(--accent);
   background: rgba(25, 113, 194, 0.06);
@@ -1031,12 +1036,7 @@ input[type='range']::-moz-range-thumb {
   border-radius: 3px;
 }
 
-/* chips (Display toggles, the mannequin's undo and redo) */
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
+/* chips (the mannequin's undo and redo) */
 .chip {
   position: relative;
   display: inline-flex;
@@ -1051,22 +1051,8 @@ input[type='range']::-moz-range-thumb {
   line-height: 1.2;
   transition: all 0.15s;
 }
-.chip input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
 .chip:hover {
   border-color: var(--ink);
-}
-.chip.on {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: #fff;
-}
-.chip:has(input:focus-visible) {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
 }
 
 /* --- seed list ------------------------------------------------------------ */
@@ -1482,6 +1468,10 @@ input[type='range']::-moz-range-thumb {
    action, across the panel, and Roll beside it */
 .populate-options {
   margin-bottom: 20px;
+}
+/* under the Participant type card (ADR 0094) */
+.side-panel .hud + .populate-options {
+  margin-top: 24px;
 }
 .populate-fields {
   border: 1px solid var(--line-strong);
