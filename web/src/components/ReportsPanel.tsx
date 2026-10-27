@@ -11,6 +11,9 @@ interface Props {
   typeOf: (id: number) => string
   /** The seeds selected (on the plan, in the Seed list or here). */
   selected: ReadonlySet<number>
+  /** The participant under the pointer, here or on the plan (ADR 0098). */
+  hovered: number | null
+  onHover: (id: number | null) => void
   onSelect: (id: number | null) => void
   onCopied: (message: string) => void
 }
@@ -18,8 +21,19 @@ interface Props {
 /** The Sense step's Reports tab (ADR 0087): what each participant sees from where it stands, as cards
  *  (Formatted), Markdown or JSON, as the Parse step's Results are (ResultsPanel). A card is tagged in its
  *  participant's field-of-view colour; a click selects its seed on the plan, and a seed selected on the plan
- *  selects its card. */
-export function ReportsPanel({ planName, reports, colours, typeOf, selected, onSelect, onCopied }: Props) {
+ *  selects its card. The participant under the pointer on the plan marks its card, scrolled into view, as in
+ *  Parse's Results (ADR 0098). */
+export function ReportsPanel({
+  planName,
+  reports,
+  colours,
+  typeOf,
+  selected,
+  hovered,
+  onHover,
+  onSelect,
+  onCopied,
+}: Props) {
   const [view, setView] = useState<ResultsView>('formatted')
   const cards = useRef(new Map<number, HTMLElement>())
   const first = [...selected][0]
@@ -27,6 +41,12 @@ export function ReportsPanel({ planName, reports, colours, typeOf, selected, onS
   useEffect(() => {
     if (first !== undefined) cards.current.get(first)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [first])
+  // and the card of the participant under the pointer on the plan (not one hovered here: the list stays put)
+  const inList = useRef(false)
+  useEffect(() => {
+    if (hovered !== null && !inList.current)
+      cards.current.get(hovered)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [hovered])
 
   const { measures, reports: list } = reports
   const text = () =>
@@ -53,7 +73,14 @@ export function ReportsPanel({ planName, reports, colours, typeOf, selected, onS
       {view !== 'formatted' ? (
         <pre className="results-code mono">{text()}</pre>
       ) : (
-        <div className="result-list">
+        <div
+          className="result-list"
+          onMouseEnter={() => (inList.current = true)}
+          onMouseLeave={() => {
+            inList.current = false
+            onHover(null)
+          }}
+        >
           {list.map((r) => (
             <article
               key={r.id}
@@ -61,8 +88,9 @@ export function ReportsPanel({ planName, reports, colours, typeOf, selected, onS
                 if (el) cards.current.set(r.id, el)
                 else cards.current.delete(r.id)
               }}
-              className={`result${selected.has(r.id) ? ' selected' : ''}`}
+              className={`result${selected.has(r.id) ? ' selected' : ''}${hovered === r.id ? ' hovered' : ''}`}
               style={{ '--tag': colours.get(r.id) } as CSSProperties}
+              onMouseEnter={() => onHover(r.id)}
               onClick={() => onSelect(selected.has(r.id) && selected.size === 1 ? null : r.id)}
             >
               <div className="result-head">

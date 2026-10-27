@@ -1,7 +1,8 @@
 # 0095 Display: the chips removed; Body circles a checkbox card
 
 Status: proposed (2026-10-27). Amends 0065 (the `circles` chip), 0050 (the walkable chip) and the Display
-chips for labels, windows, doors and the entrance arrow. The backend is unchanged.
+chips for labels, windows, doors and the entrance arrow. The backend is unchanged. The Field of view card
+is removed; Sense draws the field of the participant hovered (0101). The card moves to Sense (0105).
 
 ## Context
 The Populate panel's Display card had two kinds of control: checkbox cards for Field of view and Vision

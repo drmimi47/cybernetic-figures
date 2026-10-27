@@ -1,12 +1,7 @@
-import type { Tool } from '../tools'
-import { MeasureIcon } from './icons'
-
 // the canvas bar's − / + zoom by this much (ADR 0076)
 const ZOOM_STEP = 1.25
 
 interface Props {
-  tool: Tool
-  onTool: (t: Tool) => void
   /** The zoom, 1 = the plan fitted to the canvas. */
   zoom: number
   /** − / +: zoom by `f` about the view's centre (f < 1 in). */
@@ -15,20 +10,10 @@ interface Props {
   onFit: () => void
 }
 
-/** The canvas bar's ruler (the Measure tool, ADR 0078) and zoom: − / +, and the zoom's % (ADR 0076). */
-export function ZoomControls({ tool, onTool, zoom, onZoom, onFit }: Props) {
+/** The canvas bar's zoom: − / +, and the zoom's % (ADR 0076). Measure is in the tool dock (ADR 0099). */
+export function ZoomControls({ zoom, onZoom, onFit }: Props) {
   return (
     <div className="zoom-ctl">
-      <button
-        className={`flat-icon ruler${tool === 'measure' ? ' on' : ''}`}
-        aria-pressed={tool === 'measure'}
-        aria-label="Measure"
-        title="Measure: click two points for the dimension between them, or drag from one to the other; it snaps to the walls' outline, corners first. Esc clears it (R)"
-        onClick={() => onTool(tool === 'measure' ? 'select' : 'measure')}
-      >
-        <MeasureIcon />
-      </button>
-      <span className="zoom-sep" aria-hidden />
       <button className="flat-icon" aria-label="Zoom out" title="Zoom out" onClick={() => onZoom(ZOOM_STEP)}>
         −
       </button>

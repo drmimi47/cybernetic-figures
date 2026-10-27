@@ -5,8 +5,7 @@ export const materialIdHues = (n: number, start: number) =>
 
 /** Hues (degrees) dealt by the Display chips: doors, windows, the
  *  entrance and the walkable floor a new one each time their Display chip is switched on, people (the
- *  placement seeds) one per Populate; the fields of view (Display > Field of view) start from a new one each
- *  time that option is switched on. */
+ *  placement seeds) one per Populate; the fields of view are not dealt (hue 0, ADR 0105). */
 export type FeatureHues = Partial<Record<'door' | 'window' | 'entrance' | 'walkable' | 'person' | 'fov', number>>
 // hues of the undealt defaults (index.css --door / --entrance orange, --accent blue; windows are grey) and
 // of the overlap red

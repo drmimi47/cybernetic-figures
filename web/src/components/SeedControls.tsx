@@ -1,7 +1,5 @@
 import type { CSSProperties } from 'react'
 import { RINGS } from '../rings'
-import type { Tool } from '../tools'
-import { MultiSelectIcon, TrashIcon } from './icons'
 
 /** What a move drags (ADR 0083): the selected seeds anywhere (a seed or the gumball's centre), along the
  *  plan's x or y (its arrows), or turned to face another way (its ring). */
@@ -12,7 +10,7 @@ export type Grip = 'free' | 'x' | 'y' | 'turn'
 const ARROW_FROM = 10,
   ARROW_TO = 62,
   HEAD = 11
-export const RING = 42,
+const RING = 42,
   SQUARE = 5
 
 /** The selected seeds' gumball (ADR 0083), at SVG point (x, y), drawn as the seeds are (in colour, with a
@@ -56,46 +54,5 @@ export function Gumball(p: { x: number; y: number; px: number; ring: boolean; he
         <title>{`Drag to move ${them} anywhere their bodies fit (or drag a seed itself)`}</title>
       </g>
     </g>
-  )
-}
-
-/** The selected seeds' toolbar (ADR 0078), centred under them: icon buttons, named by their tooltips, for
- *  Delete and Multi-select (which switches the tool on, again back to Select; with several selected, their
- *  count beside its icon). Moving them is the gumball's (ADR 0083). */
-export function SeedToolbar(p: {
-  x: number
-  y: number
-  tool: Tool
-  count: number
-  onTool: (t: Tool) => void
-  onDelete: () => void
-}) {
-  const toggle = (t: Tool) => p.onTool(p.tool === t ? 'select' : t)
-  return (
-    <div
-      className="seed-toolbar"
-      role="toolbar"
-      aria-label="Selected seeds"
-      style={{ left: p.x, top: p.y }}
-      onPointerDown={(e) => e.stopPropagation()}
-    >
-      <button
-        onClick={p.onDelete}
-        title={`Delete the ${p.count > 1 ? `${p.count} selected seeds` : 'selected seed'} (Delete)`}
-        aria-label="Delete"
-      >
-        <TrashIcon />
-      </button>
-      <button
-        className={p.tool === 'multi' ? 'on' : ''}
-        aria-pressed={p.tool === 'multi'}
-        onClick={() => toggle('multi')}
-        title="Multi-select: click seeds to add or remove them, or drag a box round several (or hold Shift)"
-        aria-label="Multi-select"
-      >
-        <MultiSelectIcon />
-        {p.count > 1 && <span className="seed-count mono">{p.count}</span>}
-      </button>
-    </div>
   )
 }

@@ -1,7 +1,7 @@
 # 0061 Undo and redo for posing; debug view leaves the entrance arrow to its chip
 
 Status: accepted (2026-10-21). Adds to 0055 (posing seeds in the viewer). Display only for the
-entrance arrow. The API and the backend are unchanged.
+entrance arrow. The API and the backend are unchanged. The posing history became the arrangement's (0107).
 
 ## Context
 The author asked for two fixes:

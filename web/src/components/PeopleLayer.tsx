@@ -14,12 +14,12 @@ import type { UserTypeId } from '../userTypes'
 // participant type is drawn as its mannequin seen from above, in its posture, at true size and turned to its
 // facing, outlined in screen pixels (ADR 0053, 0055). Every seed shows its body circle at true size, dashed:
 // the clearance Generate keeps from walls and other seeds (its radius, or a mobility aid's clear width), and
-// the ring for hover, selection and overlaps, solid (ADR 0063, 0067). With Display > FOV on (or in the Sense
-// step, ADR 0087), each figure's field of view from its posed head (fov.ts, ADR 0060, 0086, 0089), lies under
-// the figures, each in its own material-ID colour: the floor its whole visual field sees faintly with its
-// edge drawn, the part both eyes see stronger, and the line of sight to where it ends. With Display > Vision
-// z-buffer on, the floor it sees is filled stronger the nearer its eyes, fading to nothing at the farthest
-// floor seen (ADR 0091). Only a seed with a participant type has one: a plain seed (a dot) has no eyes or
+// the ring for hover, selection and overlaps, solid (ADR 0063, 0067). In the Sense step (ADR 0087), the field
+// of view of the participant hovered and of those selected (ADR 0101, 0103), from its posed head (fov.ts,
+// ADR 0060, 0086, 0089), lies under the figures in its own material-ID colour: the floor its whole visual
+// field sees faintly with its edge drawn, the part both eyes see stronger, and the line of sight to where it
+// ends. With Sense's Display set to Vision z-buffer instead, the floor it sees is filled stronger the nearer
+// its eyes, fading to nothing at the farthest floor seen (ADR 0091, 0105). Only a seed with a participant type has one: a plain seed (a dot) has no eyes or
 // gaze.
 const DOT = 5 // px, dot radius on screen
 const EDGE = 1.25 // px, a plan figure's outline on screen
@@ -90,7 +90,7 @@ function PeopleLayerImpl({
   overlaps,
   hidden,
   fovPlan,
-  field,
+  fields,
   zbuffer,
   colours,
   circles,
@@ -111,16 +111,17 @@ function PeopleLayerImpl({
   selected: ReadonlySet<number>
   overlaps: ReadonlySet<number>
   hidden: ReadonlySet<number>
-  /** Display > FOV or Vision z-buffer, or the Sense step: the plan the figures' fields of view are cast in, or
-   *  null for none (ADR 0060, 0086, 0087, 0091). */
+  /** In the Sense step: the plan the figures' fields of view are cast in, or null for none (ADR 0060, 0086,
+   *  0087, 0105). */
   fovPlan: string | null
-  /** Draw the fields of view (Display > FOV, or the Sense step). */
-  field: boolean
-  /** Draw the vision z-buffers (Display > Vision z-buffer). */
+  /** The seeds whose fields of view are drawn (in Sense, the participant hovered and those selected, ADR 0101,
+   *  0103). */
+  fields: ReadonlySet<number>
+  /** Draw the fields shown as vision z-buffers instead (Sense's Display, ADR 0105). */
   zbuffer: boolean
   /** Each field of view's colour, by seed (App's `fieldColours`). */
   colours: ReadonlyMap<number, string>
-  /** Display > circles: every seed's body circle shown at rest (else only on hover, selection, overlap). */
+  /** Sense's Display > Body circles: every seed's body circle shown at rest (else only on hover, selection, overlap). */
   circles: boolean
   pxPerM: number
 }) {
@@ -155,8 +156,10 @@ function PeopleLayerImpl({
             if (!f) return null
             return (
               <g key={v.id} style={{ '--fov': colours.get(v.id) } as CSSProperties}>
-                {zbuffer && f.depth[1] > 0 && <ZBuffer id={v.id} eye={v.eye} depth={f.depth} outline={f.outline} />}
-                {field && (
+                {fields.has(v.id) && zbuffer && f.depth[1] > 0 && (
+                  <ZBuffer id={v.id} eye={v.eye} depth={f.depth} outline={f.outline} />
+                )}
+                {fields.has(v.id) && !zbuffer && (
                   <>
                     <path className="fov-field" d={planPath(f.outline)} vectorEffect="non-scaling-stroke" />
                     <path className="fov-binocular" d={planPath(f.binocular)} />

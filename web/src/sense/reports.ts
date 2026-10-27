@@ -47,7 +47,10 @@ export function formatReading(r: Pick<Reading, 'unit' | 'value'>): string {
 }
 
 /** A report's heading: the participant's type and number, and the room its eyes are in. */
-export const reportTitle = (r: Report, type: string) => `${type} ${r.id + 1}`
+/** A participant's name, as their report card and their tab on the plan give it (ADR 0098): their type and
+ *  their seed's number (placement index + 1), e.g. Adult 3. */
+export const participantName = (type: string, id: number) => `${type} ${id + 1}`
+export const reportTitle = (r: Report, type: string) => participantName(type, r.id)
 export const roomOf = (r: Report) => r.room?.name || r.room?.type || 'No room'
 
 /** The reports as Markdown: a section per participant, its phrases, then its readings. */

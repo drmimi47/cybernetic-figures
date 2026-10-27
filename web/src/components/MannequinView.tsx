@@ -23,9 +23,9 @@ const WAY: Record<Axis, string> = { x: 'to the side', y: 'about its length', z: 
  *  the view, and the wheel, the trackpad and keys move it as in Blender (stage.ts, navigation.ts, ADR 0085);
  *  a click beside the figure selects nothing and a double-click there returns to the starting view. The
  *  posture shown is `pose`; posing reports the new one to `onPose` (ADR 0055: every selected seed takes it,
- *  and their plan figures follow it), as does Reset pose (null). Undo and redo (buttons, or Ctrl / Cmd + Z,
- *  Ctrl / Cmd + Shift + Z and Ctrl + Y) step through the poses set (App keeps the history, ADR 0061). Loaded
- *  on demand (three.js). */
+ *  and their plan figures follow it), as does Reset pose (null). Undo and redo step through the arrangement's
+ *  history, poses and every other edit (App keeps it, and its keys, ADR 0061, 0107). Loaded on demand
+ *  (three.js). */
 export default function MannequinView({
   type,
   height,
@@ -42,7 +42,8 @@ export default function MannequinView({
   pose: Posture | null
   /** `done`: the drag (or reset) that set `pose` has ended, so the next posing starts a new step. */
   onPose: (pose: Posture | null, done: boolean) => void
-  /** The posing history (ADR 0061): undo and redo, each null when there is nothing to step to. */
+  /** The arrangement's undo history (ADR 0061, 0107): undo and redo, each null when there is nothing to step
+   *  to. */
   history: { undo: (() => void) | null; redo: (() => void) | null }
   /** The visual field the field of view is drawn with (null: not known yet). */
   vision: VisionField | null
@@ -61,26 +62,6 @@ export default function MannequinView({
     said.current.key = postureKey(p)
     said.current.onPose(p, done)
   }
-  // undo / redo keys while the viewer is shown, unless typing in a field
-  const steps = useRef(history)
-  useEffect(() => {
-    steps.current = history
-  }, [history])
-  useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return
-      const t = e.target
-      if (t instanceof Element && t.closest('input, select, textarea, [contenteditable="true"]')) return
-      const k = e.key.toLowerCase()
-      const step =
-        k === 'z' ? (e.shiftKey ? steps.current.redo : steps.current.undo) : k === 'y' ? steps.current.redo : undefined
-      if (step === undefined) return
-      e.preventDefault()
-      step?.()
-    }
-    window.addEventListener('keydown', down)
-    return () => window.removeEventListener('keydown', down)
-  }, [])
   const key = postureKey(pose)
   const [selected, setSelected] = useState<(Selected & { type: UserTypeId }) | null>(null)
   const [handle, setHandle] = useState<Handle | null>(null) // under the cursor or held
@@ -149,8 +130,8 @@ export default function MannequinView({
               className="chip step"
               disabled={!history.undo}
               onClick={() => history.undo?.()}
-              title="Undo the last pose change (Ctrl / Cmd + Z)"
-              aria-label="Undo pose"
+              title="Undo the last change (Ctrl / Cmd + Z)"
+              aria-label="Undo"
             >
               <UndoIcon />
             </button>
@@ -158,8 +139,8 @@ export default function MannequinView({
               className="chip step"
               disabled={!history.redo}
               onClick={() => history.redo?.()}
-              title="Redo the pose change undone (Ctrl / Cmd + Shift + Z, or Ctrl + Y)"
-              aria-label="Redo pose"
+              title="Redo the change undone (Ctrl / Cmd + Shift + Z, or Ctrl + Y)"
+              aria-label="Redo"
             >
               <RedoIcon />
             </button>

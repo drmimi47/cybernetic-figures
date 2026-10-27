@@ -35,7 +35,7 @@ export interface PlanFigure {
   half: number
 }
 
-/** A posed figure's eyes (Display > FOV, ADR 0086) in the figure's own frame, from the body centre on the
+/** A posed figure's eyes (for its field of view, ADR 0086) in the figure's own frame, from the body centre on the
  *  floor, +z the way it faces, +x its left, +y up (m): where they are, the line of sight and the head's top
  *  (unit vectors). */
 export interface FigureEyes {

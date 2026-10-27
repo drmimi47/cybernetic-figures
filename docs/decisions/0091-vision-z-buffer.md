@@ -1,7 +1,7 @@
 # 0091 The vision z-buffer
 
 Status: proposed (2026-10-27). Adds a Display option beside Field of view (0060, 0089, 0090). The field,
-its cast and the reports (0087) stay.
+its cast and the reports (0087) stay. It is now drawn in Sense in place of the field (0105).
 
 ## Context
 The author asked for two things.

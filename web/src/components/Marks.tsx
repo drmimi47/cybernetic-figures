@@ -52,8 +52,10 @@ function orientedBox(g: Geometry, pad: number) {
   }
 }
 
-/** The element's name on a tab, upright at screen size, centred on plan point (x, y), sized to its text. */
-function MarkTab({ x, y, label, px }: { x: number; y: number; label: string; px: number }) {
+/** A name on a tab, upright at screen size, centred on SVG point (x, y), sized to its text (`px`: plan units
+ *  per screen pixel): a Parse result's (cut short, in capitals) and, in Sense, a participant's (ADR 0098). The
+ *  tab takes its colour from `--mark`. */
+export function PlanTab({ x, y, label, px }: { x: number; y: number; label: string; px: number }) {
   const text = useRef<SVGTextElement>(null)
   const [w, setW] = useState(0)
   useLayoutEffect(() => {
@@ -64,7 +66,7 @@ function MarkTab({ x, y, label, px }: { x: number; y: number; label: string; px:
     <g transform={`translate(${x} ${y}) scale(${px})`}>
       <rect className="mark-tab" x={-width / 2} y={-TAB_H / 2} width={width} height={TAB_H} rx={3} />
       <text ref={text} className="mark-label" x={0} y={0}>
-        {(label.length > TAB_CHARS ? `${label.slice(0, TAB_CHARS - 1).trimEnd()}…` : label).toUpperCase()}
+        {label}
       </text>
     </g>
   )
@@ -107,7 +109,17 @@ export const Marks = memo(function Marks({ marks, px }: { marks: Mark[]; px: num
                   />
                 ))
               : m.geometry.map((g, i) => <path key={i} d={pathD(g)} vectorEffect="non-scaling-stroke" />)}
-            {m.label && <MarkTab x={centre[0]} y={centre[1]} label={m.label} px={px} />}
+            {m.label && (
+              <PlanTab
+                x={centre[0]}
+                y={centre[1]}
+                label={(m.label.length > TAB_CHARS
+                  ? `${m.label.slice(0, TAB_CHARS - 1).trimEnd()}…`
+                  : m.label
+                ).toUpperCase()}
+                px={px}
+              />
+            )}
           </g>
         )
       })}

@@ -1,5 +1,5 @@
-// Line icons in currentColor: 14 px row and panel buttons (1.1 px line), 16 px tool (the canvas bar's ruler,
-// the seed toolbar's Multi-select), sidebar and Roll buttons (1.2 px).
+// Line icons in currentColor: 14 px row and panel buttons (1.1 px line), 16 px tools (the tool dock, ADR
+// 0099), sidebar and Roll buttons (1.2 px).
 
 const LINE = {
   fill: 'none',
@@ -78,13 +78,20 @@ export function RedoIcon() {
   )
 }
 
-/** Four-way arrows: move seeds on the plan. */
-/** A dashed box with a plus: Multi-select (the seed toolbar). */
-export function MultiSelectIcon() {
+/** An arrow pointer: Select (the tool dock, ADR 0099). */
+export function SelectIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-      <path d="M2.5 5V2.5H5M8 2.5h1M2.5 8v1M2.5 12v1.5H5M8 13.5h1" {...LINE} />
-      <path d="M11.5 3v5M9 5.5h5" {...LINE} />
+      <path d="M4 2.5v10.2l2.9-2.7 1.9 4.3 1.8-.8-1.9-4.2h3.9z" {...LINE} strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+/** A paint roller: Copy pose, the tool dock's format painter (ADR 0097, 0099). */
+export function PaintIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+      <path d="M3 2.5h8v3H3z M11 4h1.8v3.4H7.5v2.1 M6.6 9.5h1.8v4H6.6z" {...LINE} />
     </svg>
   )
 }
@@ -142,15 +149,6 @@ export function CodeIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
       <path d="M4.5 4L1.5 7l3 3M9.5 4l3 3-3 3" {...LINE} strokeWidth={1.1} />
-    </svg>
-  )
-}
-
-/** Clock with an arrow running back round it: history. */
-export function HistoryIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
-      <path d="M2.2 7a4.8 4.8 0 1 0 1.4-3.4M2 1.8v2.4h2.4M7 4.3V7l1.9 1.3" {...LINE} strokeWidth={1.1} />
     </svg>
   )
 }

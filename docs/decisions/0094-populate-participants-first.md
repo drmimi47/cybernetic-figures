@@ -1,6 +1,7 @@
 # 0094 Populate: the participants first, placing seeds by hand under them
 
 Status: proposed (2026-10-27). Amends 0076 (the Populate panel's order). The backend is unchanged.
+Seed placement moves to a Configuration tab, and the participants lead a Results tab (0096).
 
 ## Context
 The Populate panel opened with its options (seeds, tolerance, the heatmap layers' mix, Generate and Roll),

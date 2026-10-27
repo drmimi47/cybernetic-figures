@@ -288,6 +288,18 @@ input[type='range']::-moz-range-thumb {
 .viewport svg.tool-measure {
   cursor: crosshair;
 }
+/* Sense (ADR 0098): each participant's name on a tab above them, in a darker shade of their field of
+   view's colour so the white name reads on every hue */
+.person-names {
+  pointer-events: none;
+}
+.person-names .mark-tab {
+  fill: color-mix(in srgb, var(--mark) 60%, #000);
+}
+/* Copy pose (ADR 0097): the pointer carries the pose */
+.viewport svg.tool-paint {
+  cursor: copy;
+}
 /* Measure (ADR 0075): the dimension in ink with a white halo, over everything; snap marks hollow */
 .measure {
   pointer-events: none;
@@ -506,14 +518,11 @@ input[type='range']::-moz-range-thumb {
 .step:hover:not(:disabled) .step-dot {
   border-color: var(--ink);
 }
-.step.done .step-dot {
+/* green only for the step shown; another step done stays white with its check */
+.step.on .step-dot {
   background: #69db7c;
   border-color: #40c057;
   color: #0b3d1a;
-}
-.step.on:not(.done) .step-dot {
-  border-color: var(--ink);
-  color: var(--ink);
 }
 .step-label {
   font-size: 11px;
@@ -581,18 +590,6 @@ input[type='range']::-moz-range-thumb {
   align-items: center;
   gap: 2px;
 }
-/* the canvas bar's ruler: Measure on (ADR 0078), set off from the zoom */
-.flat-icon.ruler.on,
-.flat-icon.ruler.on:hover {
-  background: var(--ink);
-  color: #fff;
-}
-.zoom-sep {
-  width: 1px;
-  height: 16px;
-  margin: 0 4px;
-  background: var(--line);
-}
 .zoom-pct {
   min-width: 52px;
   padding: 5px 6px;
@@ -657,17 +654,6 @@ input[type='range']::-moz-range-thumb {
   color: var(--ink);
   border-bottom-color: var(--accent);
 }
-.panel-history {
-  margin-left: auto;
-  align-self: center;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
-  border: none;
-  border-radius: 6px;
-  font-weight: 500;
-}
 .panel-aside {
   margin-left: auto;
   align-self: center;
@@ -690,6 +676,15 @@ input[type='range']::-moz-range-thumb {
 }
 .side-panel .hud + .hud {
   margin-top: 12px;
+}
+/* a card anchored under the scrolling body (Syntax's Cell inspector, ADR 0102; Sense's Display, ADR 0105); it
+   scrolls itself only if it outgrows half the panel */
+.panel-foot {
+  flex: none;
+  max-height: 50%;
+  overflow: auto;
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--line);
 }
 
 /* --- Parse options (components/ParseOptions.tsx, ADR 0076) ------------------------- */
@@ -789,8 +784,16 @@ input[type='range']::-moz-range-thumb {
 .option-card.disabled input {
   cursor: default;
 }
-.display .option-card {
+/* Sense's Display (DisplayCard.tsx, ADR 0105): field of view or vision z-buffer, across the card, over the
+   Body circles card */
+.display-view {
   margin-bottom: 12px;
+}
+.display-view .segmented {
+  display: flex;
+}
+.display-view .segmented button {
+  flex: 1;
 }
 
 /* --- Parse results (components/ResultsPanel.tsx, ADR 0076) -------------------------- */
@@ -1056,6 +1059,11 @@ input[type='range']::-moz-range-thumb {
 }
 
 /* --- seed list ------------------------------------------------------------ */
+/* Populate's Seed list, first in Results (ADR 0106): its rows scroll on their own past a quarter of the
+   window, so the mannequin viewer under it stays in view */
+.seed-list-card .hud-body {
+  max-height: 25vh;
+}
 .seed-list {
   display: flex;
   flex-direction: column;
@@ -1386,8 +1394,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 /* --- legend ----------------------------------------------------------------- */
-/* the heatmap's scale, at the top of the Syntax panel */
-/* the scale and what it means, between the Heatmap layers and the Cell inspector */
+/* the heatmap's scale and what it means, under the Heatmap layers */
 .scale {
   margin: 12px 0;
 }
@@ -1418,10 +1425,14 @@ input[type='range']::-moz-range-thumb {
 }
 
 /* --- seed toolbar (Viewport SeedToolbar, ADR 0078): under the selected seeds, icon buttons (0083) ----- */
-.seed-toolbar {
+/* the tool dock (ToolDock.tsx, ADR 0099): at the bottom centre of the canvas, as in Figma */
+.tool-dock {
   position: absolute;
+  left: 50%;
+  bottom: 16px;
   z-index: 4;
   display: flex;
+  align-items: center;
   gap: 2px;
   padding: 4px;
   transform: translateX(-50%);
@@ -1431,7 +1442,7 @@ input[type='range']::-moz-range-thumb {
   box-shadow: var(--shadow);
   white-space: nowrap;
 }
-.seed-toolbar button {
+.tool-dock button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1444,24 +1455,13 @@ input[type='range']::-moz-range-thumb {
   font-size: 12px;
   font-weight: 500;
 }
-.seed-toolbar button:hover:not(:disabled) {
+.tool-dock button:hover:not(:disabled) {
   background: rgba(17, 17, 17, 0.06);
 }
-.seed-toolbar button.on,
-.seed-toolbar button.on:hover {
+.tool-dock button.on,
+.tool-dock button.on:hover {
   background: var(--ink);
   color: #fff;
-}
-.seed-count {
-  min-width: 18px;
-  padding: 1px 5px;
-  border-radius: 999px;
-  background: rgba(17, 17, 17, 0.08);
-  font-size: 10.5px;
-  text-align: center;
-}
-.seed-toolbar button.on .seed-count {
-  background: rgba(255, 255, 255, 0.2);
 }
 
 /* Populate options (PopulateBar.tsx, ADR 0076): Seeds and Tolerance in a card, then Generate, the step's
@@ -1469,9 +1469,30 @@ input[type='range']::-moz-range-thumb {
 .populate-options {
   margin-bottom: 20px;
 }
-/* under the Participant type card (ADR 0094) */
-.side-panel .hud + .populate-options {
-  margin-top: 24px;
+/* Automatic Populate (ADR 0096), over Manual Populate in Configuration */
+.populate-instructions {
+  margin-bottom: 24px;
+}
+.instructions-input {
+  display: block;
+  width: 100%;
+  min-height: 84px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.45;
+  resize: vertical;
+}
+.instructions-input::placeholder {
+  color: var(--muted);
+}
+.instructions-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(25, 113, 194, 0.12);
 }
 .populate-fields {
   border: 1px solid var(--line-strong);
@@ -1782,7 +1803,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 /* placement seeds (components/PeopleLayer.tsx): dots of one screen size at every zoom (ADR 0038) */
-/* Display > FOV (fov.ts, ADR 0060): each figure's visual field under the figures, in its own
+/* the field of view (fov.ts, ADR 0060, 0101): a figure's visual field under the figures, in its own
    material-ID colour (--fov, set per field by PeopleLayer) */
 .people .fov {
   pointer-events: none;

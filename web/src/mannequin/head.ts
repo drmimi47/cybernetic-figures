@@ -18,8 +18,8 @@ import type { Mannequin } from '../vendor/mannequin/index.js'
 //   turns), resting on the shoulders with the head's jaw over its top. The head is built upright in the
 //   library's standing posture, which tips the head back 8°.
 // - Eyes: none are drawn, but the head keeps where they would be and which way they look (`image.userData`
-//   `eye` and `gaze`, in its own frame), for the visual field on the plan (Display > FOV or Vision z-buffer,
-//   and the Sense step, ADR 0060, 0087).
+//   `eye` and `gaze`, in its own frame), for the visual field on the plan (the Sense step,
+//   ADR 0060, 0087, 0101, 0105).
 
 const HEAD = { adult: 1 / 7.5, child: 1 / 6.4 } // head height, as a share of stature
 const WIDTH = 0.66 // ear to ear, as a share of the head's height

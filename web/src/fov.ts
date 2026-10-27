@@ -2,7 +2,7 @@ import type { PlanPolygons } from './api'
 import { pathD } from './geometry'
 import { materialIdHues } from './materialIds'
 
-// Display > FOV (ADR 0060, 0086, 0089): each posed figure's field of view on the plan, from its posed head,
+// The field of view (ADR 0060, 0086, 0089; Sense's, ADR 0101): each posed figure's field of view on the plan, from its posed head,
 // by the API (sense/views.ts): the floor it sees, the part both eyes see, and the line of sight to where it
 // ends. Each figure's field is in its own material-ID colour.
 

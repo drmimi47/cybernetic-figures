@@ -27,12 +27,13 @@ import { TopBar } from './components/TopBar'
 import { PIPELINE, STAGE_LABEL, type Stage } from './stages'
 import { Viewport, type Cell } from './components/Viewport'
 import type { Mark } from './components/Marks'
-import { HistoryIcon } from './components/icons'
+import { PanelTabs, type PanelTab } from './components/PanelTabs'
+import { PopulateInstructions } from './components/PopulateInstructions'
 import type { Posture } from './mannequin/posture'
 import { clearSpot, fitsFor, movedTo } from './move'
 import { ReportsPanel } from './components/ReportsPanel'
 import { useEyes, viewersOf } from './sense/gaze'
-import { useReports } from './sense/reports'
+import { participantName, useReports } from './sense/reports'
 import { fieldColours } from './fov'
 import { copyText } from './clipboard'
 import { DisplayCard } from './components/DisplayCard'
@@ -69,19 +70,21 @@ interface Edits {
 const NO_IDS: ReadonlySet<number> = new Set()
 const NO_EDITS: Edits = { of: null, people: {}, poses: {}, selected: NO_IDS, anchor: null, hidden: NO_IDS }
 
-// the mannequin viewer's undo history (ADR 0061): each step a drag on the mannequin (or a reset pose), for
-// the seeds it posed, with their postures before and the one it gave them; kept for one arrangement
-interface PoseStep {
-  ids: number[]
-  before: (Posture | null)[]
-  after: Posture | null
+// the arrangement's undo history (ADR 0107, after the viewer's posing history, ADR 0061): each step the
+// arrangement and its edits as they were before an action (a move, a delete, Copy pose, a pose, a seed shown
+// or hidden, a participant changed), one per pointer gesture; kept for the arrangement Generate drew
+// (`root`), so a new Generate starts it afresh. Silent for now: Ctrl / Cmd + Z, Ctrl / Cmd + Shift + Z,
+// Ctrl + Y and the mannequin viewer's undo and redo step through it
+interface Snapshot {
+  population: Population
+  edits: Edits
 }
-interface PoseLog {
-  of: Population | null
-  undo: PoseStep[]
-  redo: PoseStep[]
+interface History {
+  root: Population | null
+  undo: Snapshot[]
+  redo: Snapshot[]
 }
-const POSE_HISTORY = 50 // steps kept to undo
+const HISTORY = 50 // steps kept to undo
 
 const RES = 0.0254 // m (1"), fixed grid for all layer tuning and Populate (ADR 0017)
 // dice: arrangements played in a row, and the pause before each: a steady quick flip that eases out over
@@ -90,7 +93,8 @@ const ROLLS = 15
 const rollDelay = (i: number) => 60 + 280 * (i / (ROLLS - 1)) ** 3 // ms
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 // screen px kept clear round the fitted plan
-const CANVAS_INSET: Inset = { l: 32, r: 32, t: 32, b: 32 }
+// the fitted plan's margins, px; the bottom one clears the tool dock (ADR 0099)
+const CANVAS_INSET: Inset = { l: 32, r: 32, t: 32, b: 76 }
 
 /** `s` with `i` added, or removed if it was in. */
 function toggled(s: ReadonlySet<number>, i: number): Set<number> {
@@ -160,7 +164,7 @@ export default function App() {
     setHover(c)
     if (c) setInspected(c)
   }
-  // what a press on the plan does (the seed toolbar and the canvas bar's ruler, ADR 0078); Fit bumps fitKey
+  // what a press on the plan does (the tool dock, ADR 0099); Fit bumps fitKey
   const [tool, setTool] = useState<Tool>('select')
   const [fitKey, setFitKey] = useState(0)
   // every step opens on the plain plan: in Parse only the result hovered or selected is coloured, so it is
@@ -171,7 +175,6 @@ export default function App() {
     windows: false,
     entrance: false,
     walkable: false,
-    fov: false,
     zbuffer: false,
     circles: true,
   }))
@@ -180,7 +183,11 @@ export default function App() {
   const [sideCollapsed, setSideCollapsed] = useState(false)
   const [steps, setSteps] = useState<Stage[]>(['parse'])
   const [stage, setStage] = useState<Stage>('parse')
-  const [panelTab, setPanelTab] = useState<'config' | 'results'>('results')
+  const [panelTab, setPanelTab] = useState<PanelTab>('results')
+  // Populate's tabs (ADR 0096): its options first, until a seed is picked on the plan; and its instructions,
+  // kept but not read yet
+  const [populateTab, setPopulateTab] = useState<PanelTab>('config')
+  const [instructions, setInstructions] = useState('')
   // Parse's profile (Configuration): kept for when Parse reads drawings of other sizes and kinds differently
   const [parseProfile, setParseProfile] = useState<ParseProfile>('balanced')
   const [zoom, setZoom] = useState(1)
@@ -195,6 +202,8 @@ export default function App() {
   // selected sets the next Generate's)
   const [drawn, setDrawn] = useState<{
     population: Population
+    /** The arrangement as Generate drew it, before any edit: the undo history's (ADR 0107). */
+    root: Population
     settings: string
     /** The layers' influences it was drawn with (`mixKey`). */
     mix: string
@@ -215,7 +224,7 @@ export default function App() {
   // the standing height (m) of the participants the next Generate places (null = their type's, ADR 0070)
   const [defaultHeight, setDefaultHeight] = useState<number | null>(null)
   const [editsOf, setEdits] = useState<Edits>(NO_EDITS)
-  const [poseLog, setPoseLog] = useState<PoseLog>({ of: null, undo: [], redo: [] })
+  const [historyOf, setHistory] = useState<History>({ root: null, undo: [], redo: [] })
   // shoulder width being dragged for the selected people only (the others keep theirs)
   const [selPreview, setSelPreview] = useState<number | null>(null)
 
@@ -322,13 +331,73 @@ export default function App() {
   const ownEdits = (e: Edits): Edits => (population && e.of === population ? e : { ...NO_EDITS, of: population })
   const edits = ownEdits(editsOf)
   const { people, poses: ownPoses, selected, hidden } = edits
-  // Multi-select belongs to the seed toolbar, which goes with the selection: none left, back to Select
-  // (adjusted while rendering, as React suggests for state that follows other state)
-  if (tool === 'multi' && !selected.size) setTool('select')
+  // Copy pose needs seeds: with none on the plan, back to Select (adjusted while rendering, as React suggests
+  // for state that follows other state)
+  if (tool === 'paint' && !population?.placements.length) setTool('select')
   const edit = (change: Partial<Edits>) => setEdits({ ...edits, ...change })
-  // posing's undo history belongs to the arrangement, as its edits do (a new one, or a delete, clears it)
-  const log = poseLog.of === population ? poseLog : { of: population, undo: [], redo: [] }
-  const posing = useRef(false) // a drag on the mannequin goes on: its postures update its undo step
+  // the undo history belongs to the arrangement Generate drew (ADR 0107): a new one starts it afresh
+  const root = population ? (drawn?.root ?? null) : null
+  const history = historyOf.root === root ? historyOf : { root, undo: [], redo: [] }
+  // one step per pointer gesture: a drag that moves, poses or shows seeds as it goes records the state before
+  // it once (a key, or an action once the pointer is up, each time)
+  const gesture = useRef({ on: false, recorded: false })
+  useEffect(() => {
+    const down = () => (gesture.current = { on: true, recorded: false })
+    const up = () => (gesture.current.on = false)
+    window.addEventListener('pointerdown', down, true)
+    window.addEventListener('pointerup', up, true)
+    window.addEventListener('pointercancel', up, true)
+    return () => {
+      window.removeEventListener('pointerdown', down, true)
+      window.removeEventListener('pointerup', up, true)
+      window.removeEventListener('pointercancel', up, true)
+    }
+  }, [])
+  // the arrangement as it is, kept before an action changes it (the last HISTORY), and nothing left to redo
+  const record = () => {
+    if (!population) return
+    const g = gesture.current
+    if (g.on && g.recorded) return
+    if (g.on) g.recorded = true
+    setHistory({ root, undo: [...history.undo, { population, edits }].slice(-HISTORY), redo: [] })
+  }
+  // back to the last step kept (undo) or forward to the last undone (redo); the state left goes on the other
+  const step = (from: 'undo' | 'redo') => {
+    const to = history[from][history[from].length - 1]
+    if (!to || !population || !drawn) return
+    const now = { population, edits }
+    setHistory(
+      from === 'undo'
+        ? { root, undo: history.undo.slice(0, -1), redo: [...history.redo, now] }
+        : { root, undo: [...history.undo, now].slice(-HISTORY), redo: history.redo.slice(0, -1) },
+    )
+    setDrawn({ ...drawn, population: to.population })
+    setEdits(to.edits)
+  }
+  const undoRedo = {
+    undo: history.undo.length ? () => step('undo') : null,
+    redo: history.redo.length ? () => step('redo') : null,
+  }
+  // the keys, anywhere but in a field (the latest steps, for the listener added once)
+  const keys = useRef(undoRedo)
+  useEffect(() => {
+    keys.current = undoRedo
+  })
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return
+      const t = e.target
+      if (t instanceof Element && t.closest('input, select, textarea, [contenteditable="true"]')) return
+      const k = e.key.toLowerCase()
+      const go =
+        k === 'z' ? (e.shiftKey ? keys.current.redo : keys.current.undo) : k === 'y' ? keys.current.redo : undefined
+      if (go === undefined) return
+      e.preventDefault()
+      go?.()
+    }
+    window.addEventListener('keydown', down)
+    return () => window.removeEventListener('keydown', down)
+  }, [])
   // per person: their own radius if customised, else the arrangement's (or, selected, a shoulder width
   // being dragged); their type and aid: their own, else the ones the arrangement was generated with
   const drawnType = drawn?.type ?? null
@@ -367,12 +436,27 @@ export default function App() {
   )
   // per participant shown: their posed figure's eyes, for their field of view (ADR 0086)
   const eyes = useEyes(types, heights, poses, hidden)
-  // Display > FOV needs a mannequin: a shown seed with a participant type (ADR 0066)
+  // Sense needs a mannequin: a shown seed with a participant type (ADR 0066)
   const anyMannequin = types.some((t, i) => t !== null && !hidden.has(i))
   // the Sense step (ADR 0087): each participant's report, cast from its eyes where it stands; each in its
   // field of view's colour, as the plan draws them
   const viewers = useMemo(() => (population ? viewersOf(population, eyes) : []), [population, eyes])
   const reports = useReports(planId, viewers, stage === 'sense')
+  // Sense (ADR 0098): each participant named on the plan as their report card is, and the seed under the
+  // pointer, whose card the Reports list marks and scrolls to; the one hovered, on the plan or its card, has
+  // its field of view drawn (ADR 0101), as have those selected, so a report clicked keeps its field (ADR 0103)
+  const senseNames = useMemo(
+    () =>
+      stage === 'sense'
+        ? new Map(viewers.map((v) => [v.id, participantName(typeLabel(types[v.id]), v.id)]))
+        : undefined,
+    [stage, viewers, types],
+  )
+  const [seedHover, setSeedHover] = useState<number | null>(null)
+  const senseFields = useMemo(
+    () => (stage === 'sense' ? new Set(seedHover === null ? selected : [...selected, seedHover]) : new Set<number>()),
+    [stage, selected, seedHover],
+  )
   const viewColours = useMemo(() => {
     const c = fieldColours(viewers.length, overlay.hues?.fov ?? 0)
     return new Map(viewers.map((v, k) => [v.id, c[k]]))
@@ -413,6 +497,10 @@ export default function App() {
   const mannequin = shownSeed !== null ? types[shownSeed] : null
   const mannequinPose = shownSeed !== null ? poses[shownSeed] : null
   const mannequinHeight = shownSeed !== null ? heights[shownSeed] : null
+  // Copy pose (ADR 0097): the one mannequin selected, whose pose a click gives others; without one, the tool
+  // returns to Select (adjusted while rendering, as above)
+  const paintFrom = sel.length === 1 && typedSel.length === 1 ? typedSel[0] : null
+  if (tool === 'paint' && paintFrom === null) setTool('select')
 
   // the plan's first level, its rooms renamed in Results
   const planLevel = plan?.plan.levels[0]
@@ -474,6 +562,7 @@ export default function App() {
   // plan: a click or a drag box (add = Shift / Ctrl / Cmd held; a single person then toggles)
   const pick = (ids: number[], add: boolean) => {
     if (!population) return
+    if (ids.length) setPopulateTab('results')
     edit({
       selected: add && ids.length === 1 ? toggled(selected, ids[0]) : new Set(add ? [...selected, ...ids] : ids),
       anchor: ids.length === 1 ? ids[0] : edits.anchor,
@@ -492,6 +581,7 @@ export default function App() {
   // the latest edits, as a drag may change several before a render
   const setVisible = (ids: number[], show: boolean) => {
     if (!population) return
+    record()
     setEdits((cur) => {
       const e = ownEdits(cur)
       const next = new Set(e.hidden)
@@ -506,6 +596,7 @@ export default function App() {
   // their type, size, selection and visibility (renumbered).
   const deletePeople = (ids: number[]) => {
     if (!population || !drawn || !ids.length) return
+    record()
     const gone = new Set(ids)
     const keep = population.placements.flatMap((_, k) => (gone.has(k) ? [] : [k]))
     const at = new Map(keep.map((k, j) => [k, j])) // old index -> new
@@ -531,7 +622,8 @@ export default function App() {
   }
   // seeds dragged on the plan or by their gumball (ADR 0064, 0083): their new places and facings, each valued
   // anew as Populate values it (every layer's mean weighted by influence, there); the arrangement's other
-  // edits and pose history stay
+  // edits stay. Moved by hand (`moveByHand`), it is a step of the undo history; refitted after a resize, part
+  // of that step
   const moveSeeds = (moved: Map<number, Placement>) => {
     if (!population) return
     const of = population
@@ -555,8 +647,11 @@ export default function App() {
     }
     // as updates of the arrangement it was asked for (it may come after other edits, see fitSeeds)
     setEdits((e) => (e.of === of ? { ...e, of: next } : e))
-    setPoseLog((l) => (l.of === of ? { ...l, of: next } : l))
     setDrawn((d) => (d && d.population === of ? { ...d, population: next } : d))
+  }
+  const moveByHand = (moved: Map<number, Placement>) => {
+    record()
+    moveSeeds(moved)
   }
   // seeds given a new size (ADR 0066): each whose body no longer fits where it stands, clear of walls and of
   // the other shown seeds, moves the least distance to where it does (move.ts `clearSpot`, by Populate's
@@ -591,6 +686,7 @@ export default function App() {
   }
   const customise = (f: (i: number) => Person, keepHeight = true) => {
     if (!population || !selected.size) return
+    record()
     const next = { ...people }
     for (const i of selected) next[i] = keepHeight ? { ...keptHeight(i), ...f(i) } : f(i)
     edit({ people: next })
@@ -627,36 +723,28 @@ export default function App() {
     else setBodyRadius(radiusOf(id))
   }
   // the mannequin's posture, set in the Participant type card's viewer (ADR 0055): for every selected
-  // participant (the viewer shows one of them); null: the default posture (`done`: the drag or reset that set
-  // it has ended). Each drag is one undo step: its first posture opens the step, the later ones update it
-  const choosePose = (pose: Posture | null, done: boolean) => {
+  // participant (the viewer shows one of them); null: the default posture. Each drag (or reset) is one step
+  // of the undo history (ADR 0061, 0107)
+  const choosePose = (pose: Posture | null) => {
+    record()
     const next = { ...ownPoses }
     for (const i of typedSel) next[i] = pose
     edit({ poses: next })
-    const open = posing.current && log.undo.length > 0
-    const undo = open
-      ? [...log.undo.slice(0, -1), { ...log.undo[log.undo.length - 1], after: pose }]
-      : [...log.undo, { ids: typedSel, before: typedSel.map((i) => ownPoses[i] ?? null), after: pose }]
-    setPoseLog({ of: population, undo: undo.slice(-POSE_HISTORY), redo: open ? log.redo : [] })
-    posing.current = !done
   }
-  // a step's seeds put back in their postures before it (undo) or after it (redo)
-  const stepPose = (from: 'undo' | 'redo') => {
-    const step = log[from][log[from].length - 1]
-    if (!step) return
-    const next = { ...ownPoses }
-    step.ids.forEach((i, k) => (next[i] = from === 'undo' ? step.before[k] : step.after))
-    edit({ poses: next })
-    setPoseLog(
-      from === 'undo'
-        ? { of: population, undo: log.undo.slice(0, -1), redo: [...log.redo, step] }
-        : { of: population, undo: [...log.undo, step], redo: log.redo.slice(0, -1) },
-    )
-    posing.current = false
-  }
-  const poseHistory = {
-    undo: log.undo.length ? () => stepPose('undo') : null,
-    redo: log.redo.length ? () => stepPose('redo') : null,
+  // Copy pose (ADR 0097, 0098): seed `i` takes the selected mannequin's pose, as one undo step (ADR 0107). A plain seed has no body to pose: it takes the mannequin's too (type, height, width, aid) and
+  // moves, if need be, to where that body fits
+  const paintPose = (i: number) => {
+    if (paintFrom === null || i === paintFrom || hidden.has(i)) return
+    record()
+    const pose = ownPoses[paintFrom] ?? null
+    const poses = { ...ownPoses, [i]: pose }
+    if (types[i]) edit({ poses })
+    else {
+      const h = heights[paintFrom]
+      const next = { ...people, [i]: { ...(h !== null ? { height: h } : {}), ...personOf(paintFrom) } }
+      edit({ people: next, poses })
+      void fitSeeds([i], (k) => next[k].radius)
+    }
   }
   // mobility aid (ADR 0043): for the selected people (redrawn at the aid's width where they stand), or
   // for the next Generate's (ADR 0066)
@@ -697,6 +785,7 @@ export default function App() {
       setDefaultHeight(h)
       return
     }
+    record()
     const next = { ...people }
     for (const i of selected) next[i] = { ...personOf(i), height: h }
     edit({ people: next })
@@ -735,6 +824,7 @@ export default function App() {
   // an arrangement as kept: with the layer params, mix, participant type, aid and height it was drawn with
   const drawnAs = (r: Population) => ({
     population: r,
+    root: r,
     settings,
     mix: mixKey,
     type: defaultType,
@@ -843,8 +933,6 @@ export default function App() {
                 )}
               </div>
               <ZoomControls
-                tool={tool}
-                onTool={setTool}
                 zoom={zoom}
                 onZoom={(f) => setZoomStep((z) => ({ n: z.n + 1, f }))}
                 onFit={() => setFitKey((k) => k + 1)}
@@ -875,11 +963,13 @@ export default function App() {
                   hidden={hidden}
                   onPick={pick}
                   onDelete={deletePeople}
+                  paintable={paintFrom !== null}
+                  onPaint={paintPose}
                   planId={planId}
-                  onMove={moveSeeds}
+                  onMove={moveByHand}
                   overlay={overlay}
-                  fovPlan={(overlay.fov || overlay.zbuffer || stage === 'sense') && anyMannequin ? planId : null}
-                  fovField={overlay.fov || stage === 'sense'}
+                  fovPlan={stage === 'sense' && anyMannequin ? planId : null}
+                  fovFields={senseFields}
                   opacity={heatOpacity}
                   hover={hover}
                   onHover={hoverCell}
@@ -892,6 +982,8 @@ export default function App() {
                   marks={marks}
                   onPickPoint={stage === 'parse' ? pickElement : undefined}
                   onHoverPoint={stage === 'parse' ? hoverElement : undefined}
+                  names={senseNames}
+                  onHoverSeed={stage === 'sense' ? setSeedHover : undefined}
                 />
               )}
               {!data && !error && <div className="loading mono">loading plan…</div>}
@@ -903,28 +995,7 @@ export default function App() {
           <aside className="side-panel" aria-label={STAGE_LABEL[stage]}>
             {stage === 'parse' ? (
               <>
-                <div className="panel-tabs" role="tablist">
-                  {(
-                    [
-                      ['config', 'Configuration'],
-                      ['results', 'Results'],
-                    ] as const
-                  ).map(([t, label]) => (
-                    <button
-                      key={t}
-                      role="tab"
-                      aria-selected={panelTab === t}
-                      className={`panel-tab${panelTab === t ? ' on' : ''}`}
-                      onClick={() => setPanelTab(t)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                  <button className="panel-history" disabled title="History of runs (coming later)">
-                    <HistoryIcon />
-                    History
-                  </button>
-                </div>
+                <PanelTabs tab={panelTab} onTab={setPanelTab} />
                 <div className="panel-body">
                   {panelTab === 'results' ? (
                     data && plan ? (
@@ -984,6 +1055,8 @@ export default function App() {
                       colours={viewColours}
                       typeOf={(id) => typeLabel(types[id])}
                       selected={selected}
+                      hovered={seedHover}
+                      onHover={setSeedHover}
                       onSelect={(id) => pick(id === null ? [] : [id], false)}
                       onCopied={flash}
                     />
@@ -991,89 +1064,109 @@ export default function App() {
                     <p className="muted hint mono">sensing…</p>
                   )}
                 </div>
+                {/* how the participants are drawn, anchored under the reports as Syntax's Cell inspector is
+                    (ADR 0102, 0105) */}
+                <div className="panel-foot">
+                  <DisplayCard overlay={overlay} onOverlay={setOverlay} />
+                </div>
               </>
             ) : (
               <>
-                <div className="panel-tabs">
-                  <span className="panel-tab on">Participants</span>
-                  {roll && <span className="panel-aside mono">{`roll ${roll.step}/${roll.of}`}</span>}
-                </div>
+                <PanelTabs
+                  tab={populateTab}
+                  onTab={setPopulateTab}
+                  aside={roll && <span className="panel-aside mono">{`roll ${roll.step}/${roll.of}`}</span>}
+                />
                 <div className="panel-body">
-                  {/* the participants first (ADR 0094): who is on the plan is the step's point; placing seeds by hand,
-                      under them, refines it until the participants are inferred from the parsed plan and the brief */}
-                  {data && (
-                    <Hud title="Participant type" className="population-card">
-                      <UserType value={typeValue} selected={sel.length} onChange={chooseType} />
-                      {mannequin && (
-                        <Suspense fallback={<div className="mannequin-canvas" />}>
-                          <MannequinView
-                            type={mannequin}
-                            height={mannequinHeight ?? heightOf(mannequin)}
-                            pose={mannequinPose}
-                            onPose={choosePose}
-                            history={poseHistory}
-                            vision={meta?.vision ?? null}
-                            viewColour={shownSeed !== null ? (viewColours.get(shownSeed) ?? null) : null}
-                          />
-                        </Suspense>
-                      )}
-                      {/* the viewer's place, large in this panel (ADR 0076), until a participant is selected */}
-                      {!mannequin && (
-                        <div className="mannequin">
-                          <div className="mannequin-canvas mannequin-empty">
-                            <p className="muted hint">
-                              {types.some((t) => t !== null)
-                                ? 'Select a participant on the plan or in the Seed list to pose them here'
-                                : 'Generate seeds with a participant type to pose them here'}
-                            </p>
-                          </div>
-                        </div>
-                      )}
-                      {forParticipants && <MobilityAid value={aidValue} selected={sel.length} onChange={chooseAid} />}
-                      {forParticipants && heightValue !== null && (
-                        <BodyHeight height={heightValue} onHeight={chooseHeight} />
-                      )}
-                      {forParticipants && (
-                        <ShoulderWidth
-                          radius={widthValue}
-                          onRadius={chooseWidth}
-                          onPreview={sel.length ? setSelPreview : undefined}
-                          locked={aidValue === true ? 'mobility aid' : undefined}
+                  {/* Configuration: what Populate is told (the instructions, not read yet) and how seeds are placed by
+                      hand; Results: the Seed list, then the participants (ADR 0094, 0096, 0106); how they are drawn
+                      is Sense's (ADR 0105) */}
+                  {populateTab === 'config' ? (
+                    <>
+                      <PopulateInstructions value={instructions} onChange={setInstructions} />
+                      {data && (
+                        <PopulateBar
+                          busy={populating}
+                          rolling={roll !== null}
+                          rolls={ROLLS}
+                          placed={population ? population.placements.length : null}
+                          mix={mix}
+                          stale={population !== null && drawn?.mix !== mixKey}
+                          onEditLayers={() => setStage('syntax')}
+                          onPopulate={populate}
+                          onRoll={rollDice}
                         />
                       )}
-                      {population && <PopulationStats population={population} aids={aids} overlaps={overlaps.size} />}
-                    </Hud>
+                    </>
+                  ) : (
+                    <>
+                      {/* the Seed list first, its rows capped to scroll on their own, then Participant type, which
+                          edits the seeds selected (ADR 0106) */}
+                      <Hud title="Seed list" className="seed-list-card">
+                        {population ? (
+                          <SeedList
+                            population={population}
+                            types={types}
+                            aids={aids}
+                            selected={selected}
+                            hidden={hidden}
+                            onRow={pickRow}
+                            onVisible={setVisible}
+                            onDelete={deletePeople}
+                          />
+                        ) : (
+                          <p className="muted hint mono">Generate in Configuration to place seeds</p>
+                        )}
+                      </Hud>
+                      {data && (
+                        <Hud title="Participant type" className="population-card">
+                          <UserType value={typeValue} selected={sel.length} onChange={chooseType} />
+                          {mannequin && (
+                            <Suspense fallback={<div className="mannequin-canvas" />}>
+                              <MannequinView
+                                type={mannequin}
+                                height={mannequinHeight ?? heightOf(mannequin)}
+                                pose={mannequinPose}
+                                onPose={choosePose}
+                                history={undoRedo}
+                                vision={meta?.vision ?? null}
+                                viewColour={shownSeed !== null ? (viewColours.get(shownSeed) ?? null) : null}
+                              />
+                            </Suspense>
+                          )}
+                          {/* the viewer's place, large in this panel (ADR 0076), until a participant is selected */}
+                          {!mannequin && (
+                            <div className="mannequin">
+                              <div className="mannequin-canvas mannequin-empty">
+                                <p className="muted hint">
+                                  {types.some((t) => t !== null)
+                                    ? 'Select a participant on the plan or in the Seed list to pose them here'
+                                    : 'Generate seeds with a participant type to pose them here'}
+                                </p>
+                              </div>
+                            </div>
+                          )}
+                          {forParticipants && (
+                            <MobilityAid value={aidValue} selected={sel.length} onChange={chooseAid} />
+                          )}
+                          {forParticipants && heightValue !== null && (
+                            <BodyHeight height={heightValue} onHeight={chooseHeight} />
+                          )}
+                          {forParticipants && (
+                            <ShoulderWidth
+                              radius={widthValue}
+                              onRadius={chooseWidth}
+                              onPreview={sel.length ? setSelPreview : undefined}
+                              locked={aidValue === true ? 'mobility aid' : undefined}
+                            />
+                          )}
+                          {population && (
+                            <PopulationStats population={population} aids={aids} overlaps={overlaps.size} />
+                          )}
+                        </Hud>
+                      )}
+                    </>
                   )}
-                  {data && (
-                    <PopulateBar
-                      busy={populating}
-                      rolling={roll !== null}
-                      rolls={ROLLS}
-                      placed={population ? population.placements.length : null}
-                      mix={mix}
-                      stale={population !== null && drawn?.mix !== mixKey}
-                      onEditLayers={() => setStage('syntax')}
-                      onPopulate={populate}
-                      onRoll={rollDice}
-                    />
-                  )}
-                  <Hud title="Seed list" className="seed-list-card">
-                    {population ? (
-                      <SeedList
-                        population={population}
-                        types={types}
-                        aids={aids}
-                        selected={selected}
-                        hidden={hidden}
-                        onRow={pickRow}
-                        onVisible={setVisible}
-                        onDelete={deletePeople}
-                      />
-                    ) : (
-                      <p className="muted hint mono">Generate to place seeds</p>
-                    )}
-                  </Hud>
-                  <DisplayCard overlay={overlay} onOverlay={setOverlay} anyMannequin={anyMannequin} />
                 </div>
               </>
             )}

@@ -1,13 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import type { Entrance, Furniture, Geometry, Grid, LayerData, Level, Placement, Polyline, Population } from '../api'
 import { bounded, fitBox, fitInto, viewPoint, wrapAngle, zoomed, type Inset, type ViewBox } from '../geometry'
 import { wallSnapper, type Snap } from '../measure'
 import { along, facingOf, fitsKey, movedTo, useFits, walk } from '../move'
 import { Dimension } from './Dimension'
-import { Marks, type Mark } from './Marks'
+import { Marks, PlanTab, type Mark } from './Marks'
 import { PeopleLayer } from './PeopleLayer'
 import { FurnitureOutlines, PlanOverlay, PlanTexts, SpaceLabels, type OverlayOptions } from './PlanOverlay'
-import { Gumball, RING, SeedToolbar, SQUARE, type Grip } from './SeedControls'
+import { Gumball, type Grip } from './SeedControls'
+import { ToolDock } from './ToolDock'
 import type { Tool } from '../tools'
 import type { FigureEyes } from '../mannequin/planFigure'
 import type { Posture } from '../mannequin/posture'
@@ -23,12 +32,12 @@ export interface Cell {
 
 /** What one press on the plan drives: `box` draws a selection box when dragged (with seeds on the plan) and
  *  picks when clicked. */
-type PressMode = 'pan' | 'box' | 'move' | 'measure' | 'none'
+type PressMode = 'pan' | 'box' | 'move' | 'measure' | 'paint' | 'none'
 
 // pointer tuning (see the handlers; wheel tuning is in wheel.ts)
 const CLICK_SLOP = 4 // px a press may move and still count as a click
-// the seed toolbar's gap below the selection's lowest body, px on screen (ADR 0078)
-const TOOLBAR_GAP = 10
+// a participant's name tab (Sense, ADR 0098): its centre this far above the body circle, px on screen
+const NAME_GAP = 13
 // the step a Shift-held turn on the gumball's ring takes (ADR 0083)
 const TURN_STEP = Math.PI / 12 // 15°
 
@@ -71,17 +80,22 @@ interface Props {
   onPick: (ids: number[], add: boolean) => void
   /** Delete / Backspace with people selected. */
   onDelete: (ids: number[]) => void
+  /** One mannequin is selected, whose pose Copy pose gives others (ADR 0097). */
+  paintable: boolean
+  /** Copy pose: the mannequin clicked (a placement index) takes the selected one's pose. */
+  onPaint: (id: number) => void
   /** The plan shown (for where a seed moved may go). */
   planId: string | null
   /** A drag moving or turning seeds let go: the seeds moved (placement index -> the placement moved, ADR
    *  0064, 0083). */
   onMove: (moved: Map<number, Placement>) => void
   overlay: OverlayOptions
-  /** Display > FOV or Vision z-buffer, or the Sense step: the plan the figures' fields of view are cast in, or
-   *  null when none is on (ADR 0060, 0086, 0087, 0091). */
+  /** In the Sense step: the plan the figures' fields of view are cast in, or null for none (ADR 0060, 0086,
+   *  0087, 0105). */
   fovPlan: string | null
-  /** Draw the fields of view themselves (Display > FOV, or the Sense step). */
-  fovField: boolean
+  /** The seeds whose fields of view are drawn (in Sense, the participant hovered and those selected, ADR 0101,
+   *  0103). */
+  fovFields: ReadonlySet<number>
   /** Per seed: its posed figure's eyes (null: none), for its field of view. */
   eyes: (FigureEyes | null)[]
   /** Each viewer's field of view colour, by seed (App's, so the plan and the reports match). */
@@ -91,7 +105,7 @@ interface Props {
   onHover: (c: Cell | null) => void
   /** Screen margins covered by the canvas's floating controls; the fitted plan stays clear of them. */
   inset: Inset
-  /** What a press on the plan does (the seed toolbar and the canvas bar's ruler, ADR 0078). */
+  /** What a press on the plan does (the tool dock, ADR 0099). */
   tool: Tool
   onTool: (t: Tool) => void
   /** Changes when Fit is pressed (the canvas bar's %): the plan is fitted to the screen (as Shift + 1 does). */
@@ -104,6 +118,11 @@ interface Props {
   marks?: Mark[]
   /** A click on no seed, at plan point (x, y) (m); `px` = one screen pixel in metres. */
   onPickPoint?: (x: number, y: number, px: number) => void
+  /** Sense (ADR 0098): each participant's name, by placement index, on a tab above them in their field of
+   *  view's colour. */
+  names?: ReadonlyMap<number, string>
+  /** The seed under the pointer, not pressed (a placement index); null off every seed or the plan. */
+  onHoverSeed?: (id: number | null) => void
   /** The pointer at plan point (x, y) (m), not pressed; null once it leaves the plan. */
   onHoverPoint?: (pt: { x: number; y: number; px: number } | null) => void
 }
@@ -235,6 +254,7 @@ export function Viewport(p: Props) {
       if (e.ctrlKey || e.metaKey || e.altKey) return
       if (e.key === 'Escape') {
         if (k.clearRuler) k.clearRuler()
+        else if (k.tool === 'paint') k.onTool('select')
         else if (k.selected.size) k.onPick([], false)
         else k.onTool('select')
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && k.selected.size) {
@@ -314,8 +334,7 @@ export function Viewport(p: Props) {
   // pointer, by the tool (ADR 0078, 0082), before and after Populate alike. A drag with Space held or the
   // middle button pans, whatever the tool. Select (default): a click on a person selects them (Shift / Ctrl /
   // Cmd adds or removes one), a click on empty floor clears the selection, and a drag draws a box that selects
-  // the people in it (Shift / Ctrl / Cmd adds them). Multi-select: the same, a click or box always adding.
-  // With either, a drag on a seed moves it, or the selected seeds together when it is one of them (a press
+  // the people in it (Shift / Ctrl / Cmd adds them). A drag on a seed moves it, or the selected seeds together when it is one of them (a press
   // on an unselected seed selects it, ADR 0064); each goes where its body fits (move.ts). The selection's
   // gumball (ADR 0083) moves them the same from its centre square, along x or y only from its arrows
   // (stopping at walls), and turns them to face another way from its ring (Shift: in 15° steps).
@@ -326,11 +345,12 @@ export function Viewport(p: Props) {
     if (e.button === 1 || space) return 'pan'
     if (e.button !== 0) return 'none'
     if (p.tool === 'measure') return 'measure'
+    if (p.tool === 'paint') return 'paint'
     if (selecting && (gripAt(e) || personAt(e))) return 'move'
     return 'box'
   }
-  // a click adds to the selection with Shift / Ctrl / Cmd held, or in Multi-select
-  const adding = (e: ReactPointerEvent) => e.shiftKey || e.ctrlKey || e.metaKey || p.tool === 'multi'
+  // a click adds to the selection with Shift / Ctrl / Cmd held
+  const adding = (e: ReactPointerEvent) => e.shiftKey || e.ctrlKey || e.metaKey
   const onPointerDown = (e: ReactPointerEvent) => {
     if (e.button === 1) e.preventDefault() // no middle-click autoscroll
     // the plan takes the keyboard (Space / Esc / Delete / tool keys), so a focused field lets go of it
@@ -374,6 +394,14 @@ export function Viewport(p: Props) {
       if (pr.moved && d?.to) p.onMove(d.to)
       // a click on the gumball does nothing; on a seed the press did not select, it picks as Select's does
       if (pr.moved || !d || d.seed === null || d.picked) return
+    }
+    if (pr.mode === 'paint') {
+      // Copy pose (ADR 0097): a click on a seed gives it the pose, on empty floor stops; a drag does nothing
+      if (pr.moved) return
+      const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-person]')
+      if (hit) p.onPaint(Number(hit.getAttribute('data-person')))
+      else p.onTool('select')
+      return
     }
     if (pr.mode === 'measure') {
       // a press dragged from the first point ends the dimension where it is let go
@@ -480,6 +508,10 @@ export function Viewport(p: Props) {
     const x = pt.x,
       y = -pt.y
     p.onHoverPoint?.({ x, y, px: 1 / pxPerM })
+    if (p.onHoverSeed) {
+      const seed = personAt(e)
+      p.onHoverSeed(seed ? Number(seed.getAttribute('data-person')) : null)
+    }
     const ix = Math.floor((x - g.x0) / g.res),
       iy = Math.floor((y - g.y0) / g.res)
     if (ix < 0 || iy < 0 || ix >= g.nx || iy >= g.ny) p.onHover(null)
@@ -502,25 +534,10 @@ export function Viewport(p: Props) {
   // whether it has a ring: only a seed drawn as its mannequin shows which way it faces
   const shownSelected = shownPopulation ? [...p.selected].filter((i) => !p.hidden.has(i)) : []
   const gumballAt =
-    shownPopulation && shownSelected.length && p.tool !== 'measure' && !panning && !box?.moved
+    shownPopulation && shownSelected.length && p.tool !== 'measure' && p.tool !== 'paint' && !panning && !box?.moved
       ? middle(shownSelected.map((i) => shownPopulation.placements[i]))
       : null
   const turnable = shownSelected.some((i) => p.types[i] && p.heights[i])
-  // the seed toolbar's place (ADR 0078): centred under the selected seeds shown, below the lowest body and
-  // the gumball; the viewBox is centred in the svg ('meet'), so its origin is offset by half the space left
-  // over
-  let toolbarAt: [number, number] | null = null
-  if (shownPopulation && shownSelected.length && Number.isFinite(pxPerM)) {
-    const ox = (size[0] - vb[2] * pxPerM) / 2,
-      oy = (size[1] - vb[3] * pxPerM) / 2
-    const [mx, my] = middle(shownSelected.map((i) => shownPopulation.placements[i]))
-    const bodies = shownSelected.map((i) => {
-      const q = shownPopulation.placements[i]
-      return (-q.y - vb[1] + p.radii[i]) * pxPerM + oy
-    })
-    const gumball = (-my - vb[1]) * pxPerM + oy + (turnable ? RING + 3 : SQUARE)
-    toolbarAt = [(mx - vb[0]) * pxPerM + ox, Math.max(gumball, ...bodies) + TOOLBAR_GAP]
-  }
   const { onZoom } = p
   useEffect(() => {
     if (onZoom && fitScale.current && Number.isFinite(pxPerM)) onZoom(pxPerM / fitScale.current)
@@ -549,6 +566,7 @@ export function Viewport(p: Props) {
         onPointerLeave={() => {
           setAim(null)
           p.onHoverPoint?.(null)
+          p.onHoverSeed?.(null)
           if (!press.current) p.onHover(null)
         }}
       >
@@ -599,7 +617,7 @@ export function Viewport(p: Props) {
             overlaps={p.overlaps}
             hidden={p.hidden}
             fovPlan={p.fovPlan}
-            field={p.fovField}
+            fields={p.fovFields}
             zbuffer={p.overlay.zbuffer}
             circles={p.overlay.circles}
             colours={p.viewColours}
@@ -636,18 +654,30 @@ export function Viewport(p: Props) {
           />
         )}
         {p.marks && p.marks.length > 0 && <Marks marks={p.marks} px={1 / pxPerM} />}
+        {/* the participants' names over everything, walls included (ADR 0098) */}
+        {p.names && shownPopulation && (
+          <g className="person-names">
+            {[...p.names].map(([i, name]) => {
+              const q = shownPopulation.placements[i]
+              if (!q || p.hidden.has(i)) return null
+              return (
+                <g key={i} style={{ '--mark': p.viewColours.get(i) ?? 'var(--ink)' } as CSSProperties}>
+                  <PlanTab x={q.x} y={-q.y - p.radii[i] - NAME_GAP / pxPerM} label={name} px={1 / pxPerM} />
+                </g>
+              )
+            })}
+          </g>
+        )}
         {p.tool === 'measure' && <Dimension ruler={ruler} aim={aim} px={1 / pxPerM} />}
       </svg>
-      {toolbarAt && !panning && !moving && !box?.moved && (
-        <SeedToolbar
-          x={toolbarAt[0]}
-          y={toolbarAt[1]}
-          tool={p.tool}
-          count={shownSelected.length}
-          onTool={p.onTool}
-          onDelete={() => p.onDelete(shownSelected)}
-        />
-      )}
+      {/* the tools, in a dock at the bottom centre (ADR 0099) */}
+      <ToolDock
+        tool={p.tool}
+        onTool={p.onTool}
+        count={shownSelected.length}
+        paintable={p.paintable}
+        onDelete={() => p.onDelete(shownSelected)}
+      />
     </div>
   )
 }

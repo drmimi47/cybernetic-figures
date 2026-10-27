@@ -7,7 +7,7 @@ const MIN = 36,
   STEP = 0.5
 
 /** A participant's standing height (ADR 0070), which their mannequin is fitted to (in the viewer and on
- *  the plan; with Display > FOV, its eyes). Dragging moves the readout; the new height is set when the
+ *  the plan; its eyes, for its field of view). Dragging moves the readout; the new height is set when the
  *  slider is let go, so the figures are redrawn once. */
 export function BodyHeight({ height, onHeight }: { height: number; onHeight: (m: number) => void }) {
   const [draft, setDraft] = useState<number | null>(null) // inches, while dragging

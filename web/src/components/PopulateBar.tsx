@@ -51,7 +51,7 @@ export function PopulateBar({
   }
   return (
     <section className="populate-options">
-      <h3 className="options-title">Seed placement</h3>
+      <h3 className="options-title">Manual Populate</h3>
       <p className="option-help">Refine by hand: how many seeds to place and where they lean, then click Generate.</p>
       <div className="populate-fields">
         <Field name="Seeds" text="Figures to place on the plan, 0 to 500.">

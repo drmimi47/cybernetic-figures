@@ -4,6 +4,7 @@ Status: proposed (2026-10-26), on branch `ui-ux-updates`. Replaces the tools of 
 Fit, Measure) and the tool rail of 0076. Move keeps the behaviour of 0064 and Measure the behaviour of 0075.
 The backend is unchanged. A drag now boxes seeds, and only Space-drag pans, with an arrow cursor (0082).
 The Move button is removed: the selection's gumball and a drag on a seed move seeds (0083).
+The seed toolbar and the canvas bar's ruler are replaced by a tool dock at the bottom of the canvas (0099).
 
 ## Context
 The canvas had a vertical tool rail on its left with six buttons. The author found it cluttered, and

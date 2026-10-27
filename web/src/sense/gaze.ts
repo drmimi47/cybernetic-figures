@@ -7,7 +7,7 @@ import type { UserTypeId } from '../userTypes'
 
 // Each posed figure's eyes on the plan (ADR 0086): the posed head's eyes, line of sight and top
 // (mannequin/head.ts, read without drawing by planFigure.ts's `figureEyes`), turned to the seed's facing and
-// set on its centre. The one place a figure's frame becomes the plan's: the field of view (Display > FOV)
+// set on its centre. The one place a figure's frame becomes the plan's: the field of view
 // and the Sense step's reports are cast from these.
 
 const EYES = 256 // postures' eyes kept

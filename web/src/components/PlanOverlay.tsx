@@ -16,10 +16,8 @@ export interface OverlayOptions {
   entrance: boolean
   /** The walkable floor the layers are computed on, filled in a material-ID colour. */
   walkable: boolean
-  /** Each posed figure's field of view from its eyes, stopped by walls (drawn by `PeopleLayer`, ADR 0060). */
-  fov: boolean
-  /** Each posed figure's vision z-buffer: the floor its field of view sees, stronger the nearer its eyes
-   *  (drawn by `PeopleLayer`, ADR 0091). */
+  /** Sense draws the participant's vision z-buffer in place of its field of view: the floor it sees, stronger
+   *  the nearer its eyes (drawn by `PeopleLayer`, ADR 0091, 0105). */
   zbuffer: boolean
   /** Every seed's body circle at rest (ADR 0063, 0065); hover, selection and overlaps show it either way. */
   circles: boolean

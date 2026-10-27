@@ -50,11 +50,24 @@ export function SeedList({
       window.removeEventListener('pointercancel', end)
     }
   }, [])
+  // the first seed selected (on the plan too) scrolls into view within the list, which scrolls on its own
+  // (ADR 0106); only the list, so the panel stays on the Participant type card under it
+  const list = useRef<HTMLDivElement>(null)
+  const first = Math.min(...selected)
+  useEffect(() => {
+    const row = list.current?.children[first] as HTMLElement | undefined
+    const box = list.current?.closest<HTMLElement>('.hud-body')
+    if (!row || !box) return
+    const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop
+    if (top < box.scrollTop) box.scrollTo({ top, behavior: 'smooth' })
+    else if (top + row.offsetHeight > box.scrollTop + box.clientHeight)
+      box.scrollTo({ top: top + row.offsetHeight - box.clientHeight, behavior: 'smooth' })
+  }, [first])
   // a row's buttons act on the selection when the row is in it, else on the row alone
   const group = (i: number) => (selected.has(i) ? [...selected] : [i])
   if (!population.placements.length) return <p className="muted hint mono">no seeds placed</p>
   return (
-    <div className="seed-list" role="listbox" aria-multiselectable>
+    <div className="seed-list" role="listbox" aria-multiselectable ref={list}>
       {population.placements.map((_, i) => {
         const off = hidden.has(i)
         return (

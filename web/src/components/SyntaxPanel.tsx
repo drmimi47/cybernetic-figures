@@ -20,7 +20,8 @@ interface Props extends Omit<ComponentProps<typeof LayerPanel>, 'layers' | 'para
 }
 
 /** The Syntax step's panel (ADR 0076): the heatmap's layers (LayerPanel; the rest of the props are its
- *  controls), the heatmap's scale and the Cell inspector. */
+ *  controls) and the heatmap's scale, scrolling, over the Cell inspector, anchored at the panel's foot so its
+ *  readings stay in view however long the list of layers grows (ADR 0102). */
 export function SyntaxPanel({ meta, data, busy, hovering, inspected, roomName, ...layers }: Props) {
   return (
     <>
@@ -61,6 +62,8 @@ export function SyntaxPanel({ meta, data, busy, hovering, inspected, roomName, .
             seeds by every layer's value, weighted by its influence.
           </p>
         </div>
+      </div>
+      <div className="panel-foot">
         {/* the cell under the cursor, live; the last one read stays while the cursor is off the plan */}
         <Hud title="Cell inspector" className={`inspect${hovering ? '' : ' idle'}`}>
           {inspected && data ? (
