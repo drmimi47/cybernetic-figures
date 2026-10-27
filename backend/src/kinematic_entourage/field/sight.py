@@ -5,9 +5,8 @@ What a standing person can see across, from plan geometry and heights only:
 - **Transparent**: room floor not covered by obstacles at least eye height high; walls lower
   than eye height (railings, half walls, parapets: `Wall.height`); windows whose sill is
   below eye height (`Opening.sill_height`; unknown = transparent), interior windows included.
-- **Opaque**: walls and obstacles of unknown height or at least eye height; door gaps, except
-  doors that stand open for the layer (`open_doors`; Exterior Visibility opens them all, ADR 0027) and doors
-  onto open-air floor, which are taken to be glazed.
+- **Opaque**: walls and obstacles of unknown height or at least eye height. Door gaps are not:
+  every door stands open (ADR 0027).
 - **Outside**: undrawn ground connected to the edge of the grid. Undrawn holes inside the plan
   (shafts, stair voids) are not outside.
 - **Open-air floor**: floor whose edge meets the outside across a low wall, or directly along at
@@ -46,6 +45,11 @@ _CROSS = ndimage.generate_binary_structure(2, 1)
 
 def _blocks(height: float | None, eye_height: float) -> bool:
     return height is None or height >= eye_height
+
+
+def _seen_through(window, eye_height: float) -> bool:
+    """A window is seen through by eyes above its sill (one with no sill given: always)."""
+    return window.sill_height is None or window.sill_height < eye_height
 
 
 def _drawn(ctx):
@@ -127,36 +131,18 @@ def open_air(ctx, eye_height: float, min_edge: float) -> np.ndarray:
     return ctx.cached(("open_air", round(eye_height, 3), round(min_edge, 3)), build)
 
 
-def glazed_doors(ctx, eye_height: float, min_edge: float) -> frozenset[str]:
-    """Doors onto open-air floor (balcony doors): taken to be glazed, so they never block sight."""
-
-    def build():
-        air = ndimage.binary_dilation(open_air(ctx, eye_height, min_edge), _CROSS, iterations=2)
-        return frozenset(d for d, c in door_cells(ctx).items() if (c & air).any())
-
-    return ctx.cached(("glazed", round(eye_height, 3), round(min_edge, 3)), build)
-
-
-def sight_mask(ctx, eye_height: float, min_edge: float, open_doors: frozenset[str] = frozenset()) -> np.ndarray:
-    """Cells a standing eye sees across. Door gaps are opaque unless in `open_doors` or glazed."""
+def sight_mask(ctx, eye_height: float) -> np.ndarray:
+    """Cells a standing eye sees across, door gaps included (every door stands open, ADR 0027)."""
 
     def build():
         g = ctx.grid
         see = ctx.see_through(eye_height) | low_walls(ctx, eye_height)
-        wins = [
-            shape(o.geometry).buffer(g.res / 2)
-            for o in ctx.windows
-            if o.sill_height is None or o.sill_height < eye_height
-        ]
+        wins = [shape(o.geometry).buffer(g.res / 2) for o in ctx.windows if _seen_through(o, eye_height)]
         if wins:
             see |= g.rasterize(unary_union(wins))
-        keep = open_doors | glazed_doors(ctx, eye_height, min_edge)
-        for d, cells in door_cells(ctx).items():
-            if d not in keep:
-                see &= ~cells
         return see
 
-    return ctx.cached(("sight", round(eye_height, 3), round(min_edge, 3), open_doors), build)
+    return ctx.cached(("sight", round(eye_height, 3)), build)
 
 
 @dataclass(frozen=True)
@@ -167,11 +153,8 @@ class Sources:
     a: np.ndarray  # (n, 2)
     b: np.ndarray  # (n, 2)
 
-    def __len__(self) -> int:
-        return len(self.q)
 
-
-def _segments(line: LineString, spacing: float):
+def _pieces(line: LineString, spacing: float):
     """(a, b, centre) of consecutive pieces at most `spacing` long along a straight line."""
     (x0, y0), (x1, y1) = line.coords[0], line.coords[-1]
     n = max(1, math.ceil(line.length / spacing))
@@ -190,7 +173,7 @@ def exterior_windows(ctx, eye_height: float) -> list:
     out = outside(ctx)
     found = []
     for o in ctx.windows:
-        if not (o.sill_height is None or o.sill_height < eye_height):
+        if not _seen_through(o, eye_height):
             continue
         ax = door_axes(shape(o.geometry))
         if ax is None:
@@ -215,7 +198,7 @@ def exterior_visibility_sources(ctx, eye_height: float, spacing: float, min_edge
             cl = centre_line(shape(gap))
             if cl is None:
                 continue
-            a, b, q = _segments(cl[0], spacing)
+            a, b, q = _pieces(cl[0], spacing)
             qs.append(q)
             as_.append(a)
             bs.append(b)
@@ -229,7 +212,7 @@ def exterior_visibility_sources(ctx, eye_height: float, spacing: float, min_edge
                 if seg.length < 1e-9:
                     continue
                 tx, ty = (x1 - x0) / seg.length, (y1 - y0) / seg.length
-                a, b, q = _segments(seg, spacing)
+                a, b, q = _pieces(seg, spacing)
                 inner = q + np.array([-ty, tx]) * probe
                 iy = np.floor((inner[:, 1] - g.y0) / g.res).astype(int).clip(0, g.ny - 1)
                 ix = np.floor((inner[:, 0] - g.x0) / g.res).astype(int).clip(0, g.nx - 1)

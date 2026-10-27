@@ -1,7 +1,9 @@
 # 0060 Display > FOV: each posed figure's field of view
 
 Status: accepted (2026-10-20). Adds to 0053-0055 (the figures) and 0059 (the head). Display only: no
-layer, Populate or field changes.
+layer, Populate or field changes. The field's computation is replaced by 0086: cast in 3D from the posed
+head (turn, nod and tilt) by `POST /api/view`; `/api/sight` and the browser's ray march are removed. The
+chip, the visual field's angles and the colours stand.
 
 ## Context
 The author asked for a Display button, FOV, that shows an accurate field of view projected from the face

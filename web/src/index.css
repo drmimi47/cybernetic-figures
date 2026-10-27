@@ -1,13 +1,13 @@
 /* Workbench (ADR 0076): a dark sidebar, a top bar with the pipeline's steps, and under it the plan's canvas
-   beside a panel for the step shown. Chrome is monochrome; colour is reserved for data (heatmap, placements),
-   debug and the parse results' tags. */
+   beside a panel for the step shown. Chrome is monochrome; colour is reserved for data (heatmap, placements)
+   and the parse results' tags. */
 :root {
   --paper: #ffffff; /* workspace */
   --ink: #111111; /* obsidian */
   --ink-2: #3a3a3a;
   --muted: #8a8a86;
   --accent: #1971c2; /* people (until Populate deals them a colour) and their selection */
-  --person: var(--accent); /* seeds' dots: dealt per Generate, or the debug palette's (App personColour) */
+  --person: var(--accent); /* seeds' dots: dealt per Generate (App personColour) */
   --line: rgba(17, 17, 17, 0.12);
   --line-strong: rgba(17, 17, 17, 0.28);
   --hud: rgba(255, 255, 255, 0.74);
@@ -21,14 +21,12 @@
   --sans: Inter, 'Helvetica Neue', Helvetica, Arial, system-ui, sans-serif;
   --mono: 'JetBrains Mono', 'Space Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
-  /* data & debug colours (the only colour on screen) */
+  /* data colours (the only colour on screen) */
   --wall: #000000; /* lowest colour of the heatmap ramp: walls score 0 */
   --wall-outline: #000000; /* same black as 0 */
   --door: #d9480f;
   --window: #9e9e9e;
-  --door-unused: #ff0000;
   --entrance: #d9480f; /* same as doors until the entrance chip deals it a colour */
-  --joint: #ff0000;
   --walkable: #2b8a3e; /* until the walkable chip deals it a colour */
   --ignored: #868e96; /* doors touching no room: grey hatch, never a material-ID colour */
   --error: #b42318;
@@ -916,6 +914,16 @@ input[type='range']::-moz-range-thumb {
   line-height: 1.45;
   color: var(--ink-2);
 }
+/* a Sense report's phrases (ReportsPanel), above its readings; its cards fade while new reports are cast */
+.report-phrases {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  line-height: 1.45;
+}
+.reports.stale .result-list {
+  opacity: 0.6;
+  transition: opacity 0.12s;
+}
 .results-code {
   margin: 0;
   padding: 12px;
@@ -1610,15 +1618,6 @@ input[type='range']::-moz-range-thumb {
   border: none;
   box-shadow: 0 1px 0 var(--ink);
 }
-/* round icon button (the tool rail) */
-.icon-btn {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  color: var(--ink);
-}
 .dice.rolling svg {
   animation: dice-roll 0.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
@@ -1677,7 +1676,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 /* --- plan overlay ------------------------------------------------------------ */
-/* colours are the variables above; debug view and the Display chips override them inline (PlanOverlay) */
+/* colours are the variables above; the Display chips override them inline (PlanOverlay) */
 .plan-overlay .space {
   fill: none;
   stroke: #9aa3ad;
@@ -1717,10 +1716,6 @@ input[type='range']::-moz-range-thumb {
   stroke-width: 1px;
   stroke-opacity: 0.8;
 }
-.plan-overlay .door.unused {
-  stroke: var(--door-unused);
-  stroke-dasharray: 3 2;
-}
 .plan-overlay .entrance-arrow {
   fill: var(--entrance);
   stroke: none;
@@ -1749,12 +1744,6 @@ input[type='range']::-moz-range-thumb {
 }
 .plan-overlay .hatch-line {
   stroke: var(--ignored);
-}
-.plan-overlay .wall-vertex {
-  fill: none;
-  stroke: var(--joint);
-  stroke-width: 6px;
-  stroke-linecap: round;
 }
 /* room names: laid out in screen px, scaled into the plan per label (PlanOverlay SpaceLabels) */
 .space-label {
@@ -1811,10 +1800,20 @@ input[type='range']::-moz-range-thumb {
 .people .fov-field {
   fill: var(--fov);
   fill-opacity: 0.1;
+  fill-rule: evenodd;
+  /* the edge of the floor it sees, exact along walls, from corners and behind what it sees over (ADR 0089) */
+  stroke: var(--fov);
+  stroke-opacity: 0.7;
+  stroke-width: 1px;
+  stroke-linejoin: round;
 }
 .people .fov-binocular {
   fill: var(--fov);
   fill-opacity: 0.16;
+  fill-rule: evenodd;
+}
+.people .fov-zbuffer {
+  fill-rule: evenodd;
 }
 .people .fov-gaze {
   stroke: var(--fov);
@@ -1928,6 +1927,10 @@ input[type='range']::-moz-range-thumb {
 }
 .mannequin-canvas canvas {
   display: block;
+  outline: none; /* focused by a press, for its keys (ADR 0085); the border shows a focus from the keyboard */
+}
+.mannequin-canvas:has(canvas:focus-visible) {
+  border-color: var(--line-strong);
 }
 /* the viewer's place until a participant is selected: it says how to fill it */
 .mannequin-empty {
@@ -1958,6 +1961,7 @@ input[type='range']::-moz-range-thumb {
 .pose-steps {
   display: flex;
   flex: none;
+  align-items: center;
   gap: 8px;
 }
 .pose-steps .more-toggle {
@@ -1982,9 +1986,6 @@ input[type='range']::-moz-range-thumb {
   opacity: 0.35;
   cursor: default;
   border-color: var(--line-strong);
-}
-.pose-steps {
-  align-items: center;
 }
 /* the gumball's key (ADR 0079): a ring in each ring's colour and the turn it makes, lit while that ring is
    under the cursor or held, faint where biological constraints hold the part still (ADR 0081) */

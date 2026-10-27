@@ -18,7 +18,8 @@ import type { Mannequin } from '../vendor/mannequin/index.js'
 //   turns), resting on the shoulders with the head's jaw over its top. The head is built upright in the
 //   library's standing posture, which tips the head back 8°.
 // - Eyes: none are drawn, but the head keeps where they would be and which way they look (`image.userData`
-//   `eye` and `gaze`, in its own frame), for the visual field on the plan (Display > FOV, ADR 0060).
+//   `eye` and `gaze`, in its own frame), for the visual field on the plan (Display > FOV or Vision z-buffer,
+//   and the Sense step, ADR 0060, 0087).
 
 const HEAD = { adult: 1 / 7.5, child: 1 / 6.4 } // head height, as a share of stature
 const WIDTH = 0.66 // ear to ear, as a share of the head's height
@@ -133,13 +134,16 @@ export function reshapeHead(m: Mannequin, stature: number, child: boolean) {
   image.geometry = head
   image.userData.eye = eye.applyQuaternion(upright)
   image.userData.gaze = new THREE.Vector3(1, 0, 0).applyQuaternion(upright) // straight ahead, level, standing
+  image.userData.up = new THREE.Vector3(0, 1, 0).applyQuaternion(upright) // the head's top: its tilt (ADR 0086)
 }
 
-/** Where `m`'s eyes are and which way they look, in world space (`m`'s matrices up to date). */
-export function eyesOf(m: Mannequin): { at: THREE.Vector3; gaze: THREE.Vector3 } {
+/** Where `m`'s eyes are, which way they look and which way the head's top points, in world space (`m`'s
+ *  matrices up to date). */
+export function eyesOf(m: Mannequin): { at: THREE.Vector3; gaze: THREE.Vector3; up: THREE.Vector3 } {
   const image = m.head.image
   return {
     at: image.localToWorld((image.userData.eye as THREE.Vector3).clone()),
     gaze: (image.userData.gaze as THREE.Vector3).clone().transformDirection(image.matrixWorld),
+    up: (image.userData.up as THREE.Vector3).clone().transformDirection(image.matrixWorld),
   }
 }

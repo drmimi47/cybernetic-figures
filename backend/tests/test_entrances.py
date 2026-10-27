@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 from shapely.geometry import Point, box, shape
 
-from kinematic_entourage.cli import load_plan
 from kinematic_entourage.field.compose import ADULT_BODY_RADIUS, FieldEngine
 from kinematic_entourage.field.entrances import find_entrances
+from kinematic_entourage.ingest import load_plan
 from kinematic_entourage.model import Level, Opening, PlanModel, SourceInfo, Space, Wall, to_geojson
 from kinematic_entourage.server import without_furniture
 from kinematic_entourage.synthetic.specs import ALL_SPECS

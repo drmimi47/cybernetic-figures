@@ -2,14 +2,13 @@ import * as THREE from 'three'
 import type { UserTypeId } from '../userTypes'
 import type { Mannequin, Posture } from '../vendor/mannequin/index.js'
 import { arcticLights } from './arctic'
-import { colourFigure, createFigure, disposeFigure } from './figure'
+import { createFigure, disposeFigure } from './figure'
 import { eyesOf } from './head'
 import { planCamera, planView } from './planView'
 
 // Mannequins as plan figures (ADR 0053, 0054, 0055): a participant type's mannequin (figure.ts) in a seed's
 // posture (or the default one), drawn from straight above by an orthographic camera onto a transparent
-// square, as a plan figure is drawn: matte white (in debug view, its parts' material-ID colours, ADR 0057),
-// shaded by a light low from the front left, with an ink outline round the figure and finer lines where one
+// square, as a plan figure is drawn: matte white, shaded by a light low from the front left, with an ink outline round the figure and finer lines where one
 // part meets or passes over another. Everything is drawn on the GPU at SS times the image size and scaled
 // down, so the lines are continuous and smooth;
 // each part (a hand counts as one) gets an ID colour, and the lines are where the ID or the depth changes,
@@ -19,7 +18,8 @@ import { planCamera, planView } from './planView'
 
 const PX = 1024 // image side, pixels
 const SS = 2 // drawn at SS x PX, then scaled down: smooth lines
-const INK = new THREE.Color(35 / 255, 35 / 255, 35 / 255) // the seed dots' outline colour (index.css .people .marker, #232323)
+// the seed dots' outline colour (index.css .people .marker, #232323)
+const INK = new THREE.Color(35 / 255, 35 / 255, 35 / 255)
 const OUTLINE = 2.6 // px (in the image): the line round the figure and where a part passes over another
 const SEAM = 1.3 // px: the line where two parts meet
 const STEP = 0.025 // m: a depth change this large between neighbouring pixels is a part passing over another
@@ -33,10 +33,15 @@ export interface PlanFigure {
   silhouette: string
   /** Half the square's side (m); the body centre is the square's centre. */
   half: number
-  /** Its eyes (Display > FOV, ADR 0060), from the body centre, as the figure faces: `forward` and to its
-   *  `left` (m), `height` above the floor (m), and `turn`: the gaze's direction on the plan from the
-   *  figure's facing, counter-clockwise (radians; the head's turn in the posture). */
-  eyes: { forward: number; left: number; height: number; turn: number }
+}
+
+/** A posed figure's eyes (Display > FOV, ADR 0086) in the figure's own frame, from the body centre on the
+ *  floor, +z the way it faces, +x its left, +y up (m): where they are, the line of sight and the head's top
+ *  (unit vectors). */
+export interface FigureEyes {
+  at: [number, number, number]
+  gaze: [number, number, number]
+  up: [number, number, number]
 }
 
 /** Frees a figure's images. */
@@ -52,21 +57,45 @@ interface Painter {
   ids: THREE.WebGLRenderTarget
   composite: THREE.ShaderMaterial
   quad: THREE.Scene
-  /** The mannequins drawn, by type and height (the latest FIGURES kept). */
-  figures: Map<string, { fig: Mannequin; rest: Posture }>
 }
 let painter: Painter | null = null
+/** The mannequins drawn or asked for their eyes, by type and height (the latest FIGURES kept). */
+const figures = new Map<string, { fig: Mannequin; rest: Posture }>()
+
+/** The mannequin of `type`, `height` m tall, from `figures` (made if missing), kept as the latest. */
+function figureOf(type: UserTypeId, height: number): { fig: Mannequin; rest: Posture } {
+  const key = `${type}|${height}`
+  let made = figures.get(key)
+  if (made)
+    figures.delete(key) // kept as the latest
+  else {
+    const fig = createFigure(type, 'arctic', height)
+    made = { fig, rest: fig.posture }
+  }
+  figures.set(key, made)
+  for (const [k, old] of figures) {
+    if (figures.size <= FIGURES) break
+    figures.delete(k)
+    disposeFigure(old.fig)
+  }
+  return made
+}
+
+/** The eyes of the mannequin of `type`, `height` m tall, in `pose` (null: its default posture). Nothing
+ *  is drawn: the figure is posed and its eyes read (head.ts). */
+export function figureEyes(type: UserTypeId, height: number, pose: Posture | null): FigureEyes {
+  const { fig, rest } = figureOf(type, height)
+  fig.posture = pose ?? rest
+  fig.updateMatrixWorld(true)
+  const { at, gaze, up } = eyesOf(fig)
+  return { at: at.toArray(), gaze: gaze.toArray(), up: up.toArray() }
+}
 let queue: Promise<unknown> = Promise.resolve()
 
-/** The mannequin of `type`, `height` m tall, in `pose` (null: its default posture) as a plan figure, in
- *  material-ID colours when `debug`. Draws run one at a time, on one WebGL context kept for the page. */
-export function drawPlanFigure(
-  type: UserTypeId,
-  height: number,
-  pose: Posture | null,
-  debug: boolean,
-): Promise<PlanFigure> {
-  const next = queue.then(() => paint(type, height, pose, debug))
+/** The mannequin of `type`, `height` m tall, in `pose` (null: its default posture) as a plan figure. Draws
+ *  run one at a time, on one WebGL context kept for the page. */
+export function drawPlanFigure(type: UserTypeId, height: number, pose: Posture | null): Promise<PlanFigure> {
+  const next = queue.then(() => paint(type, height, pose))
   queue = next.catch(() => {})
   return next
 }
@@ -146,7 +175,7 @@ function setUp(): Painter {
   })
   const quad = new THREE.Scene()
   quad.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), composite))
-  return { renderer, scene, shade, ids, composite, quad, figures: new Map() }
+  return { renderer, scene, shade, ids, composite, quad }
 }
 
 /** An ID material per part: the parts under a wrist (fingers, nails) are the hand, one part; a mesh with
@@ -193,30 +222,12 @@ async function snapshot(src: HTMLCanvasElement): Promise<string> {
   return URL.createObjectURL(blob)
 }
 
-async function paint(type: UserTypeId, height: number, pose: Posture | null, debug: boolean): Promise<PlanFigure> {
+async function paint(type: UserTypeId, height: number, pose: Posture | null): Promise<PlanFigure> {
   painter ??= setUp()
-  const { renderer, scene, shade, ids, composite, quad, figures } = painter
-  const key = `${type}|${height}`
-  let made = figures.get(key)
-  if (made)
-    figures.delete(key) // kept as the latest
-  else {
-    const fig = createFigure(type, 'arctic', height)
-    made = { fig, rest: fig.posture }
-  }
-  figures.set(key, made)
-  for (const [k, old] of figures) {
-    if (figures.size <= FIGURES) break
-    figures.delete(k)
-    disposeFigure(old.fig)
-  }
-  const { fig, rest } = made
+  const { renderer, scene, shade, ids, composite, quad } = painter
+  const { fig, rest } = figureOf(type, height)
   fig.posture = pose ?? rest
-  colourFigure(fig, debug ? 'ids' : 'arctic')
   fig.updateMatrixWorld(true)
-  // the figure faces +z with its left toward +x
-  const { at, gaze } = eyesOf(fig)
-  const eyes = { forward: at.z, left: at.x, height: at.y, turn: Math.atan2(gaze.x, gaze.z) }
   scene.add(fig)
   try {
     const view = planView(new THREE.Box3().setFromObject(fig))
@@ -248,7 +259,7 @@ async function paint(type: UserTypeId, height: number, pose: Posture | null, deb
     composite.uniforms.silhouette.value = true
     renderer.render(quad, camera)
     const silhouette = await snapshot(renderer.domElement)
-    return { href, silhouette, half, eyes }
+    return { href, silhouette, half }
   } finally {
     scene.remove(fig)
   }

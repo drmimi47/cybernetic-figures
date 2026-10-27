@@ -10,7 +10,7 @@ IfcSanitaryTerminal). Room polygons derived from the spec are the test ground tr
 
 | file | purpose |
 |---|---|
-| corridor | circulation must peak on the centre line |
+| corridor | Path Activity must peak on the centre line |
 | single_room, l_room | empty-room behaviour, concave geometry |
 | furnished_room | seats (seated mask), tables and shelves as obstacles |
 | two_rooms | interior vs exterior doors |

@@ -1,37 +1,9 @@
-/** Plan features coloured separately in debug view; each is a CSS variable used in index.css. */
-const DEBUG_FEATURES = [
-  'wall',
-  'wall-outline',
-  'window',
-  'door',
-  'door-unused',
-  'entrance',
-  'joint',
-  'person',
-  'walkable',
-] as const
-export type DebugPalette = Record<(typeof DEBUG_FEATURES)[number], string>
-
-/** Material-ID colours, as render software tints each material: fully saturated hues spread evenly
- *  around the colour wheel from a random start and dealt to the features in random order, so every
- *  click gives a new set and no two features are closer than 360 / n degrees. Lightness alternates
- *  between neighbouring hues so they also differ in brightness. */
-export function materialIdPalette(): DebugPalette {
-  const n = DEBUG_FEATURES.length
-  const colours = materialIdHues(n, Math.random() * 360).map(({ h, l }) => `hsl(${h} 100% ${l}%)`)
-  for (let i = n - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[colours[i], colours[j]] = [colours[j], colours[i]]
-  }
-  return Object.fromEntries(DEBUG_FEATURES.map((f, i) => [f, colours[i]])) as DebugPalette
-}
-
 /** `n` material-ID colours, fully saturated: hues (degrees) spread evenly around the wheel from `start`,
  *  lightness (%) alternating between neighbouring hues. */
 export const materialIdHues = (n: number, start: number) =>
   Array.from({ length: n }, (_, i) => ({ h: (start + (i * 360) / n) % 360, l: i % 2 ? 62 : 45 }))
 
-/** Hues (degrees) dealt outside debug view, as debug view deals a new palette: doors, windows, the
+/** Hues (degrees) dealt by the Display chips: doors, windows, the
  *  entrance and the walkable floor a new one each time their Display chip is switched on, people (the
  *  placement seeds) one per Populate; the fields of view (Display > Field of view) start from a new one each
  *  time that option is switched on. */

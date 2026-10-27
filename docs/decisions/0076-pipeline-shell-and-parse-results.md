@@ -2,6 +2,7 @@
 
 Status: proposed (2026-10-25), on branch `ui-ux-updates`. Amends 0048 (the bottom toolbar, the top dock)
 and the floating HUD layout of the workbench. The backend is unchanged. The Results tags take a colour per kind (0080).
+A fourth step, Sense, follows Populate (0087). Debug view, kept here for later use, is removed (0092).
 
 ## Context
 The author asked to explore a new layout, modelled on unstructured.io's document-parsing page and sketched

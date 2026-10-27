@@ -12,7 +12,7 @@ const PROBES = 8,
 
 export type Snap = { x: number; y: number; kind: 'corner' | 'edge' | 'free' }
 
-export interface Snapper {
+interface Snapper {
   /** The point to measure from for the pointer at (x, y), `pxPerM` px to the metre on screen. */
   snap(x: number, y: number, pxPerM: number): Snap
 }

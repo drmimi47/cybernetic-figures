@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import type { LayerSchema, LayerStats, ParamSchema } from '../api'
+import type { LayerParams, LayerSchema, LayerStats, ParamSchema } from '../api'
 import { feetInches, fromIn, M_PER_FT, toIn } from '../units'
 import { EyeIcon } from './icons'
 
 interface Props {
   layers: LayerSchema[]
-  params: Record<string, Record<string, number>>
-  overrides: Record<string, Record<string, number>>
+  params: LayerParams
+  overrides: LayerParams
   stats: Record<string, LayerStats>
   /** Visible layers; empty = floor plan only. The view only: Populate samples every layer (ADR 0045). */
   shown: string[]

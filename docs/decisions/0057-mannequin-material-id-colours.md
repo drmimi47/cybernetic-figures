@@ -1,7 +1,7 @@
 # 0057 Mannequin material-ID colours in debug view; viewer only for a selection
 
 Status: accepted (2026-10-20). Amends 0054 (the mannequin's look) and 0055 (who a posture is for). The
-API and the backend are unchanged.
+API and the backend are unchanged. Debug view is removed by 0092.
 
 ## Context
 The author asked that the mannequin carry the material-ID colours (debug view's way of telling plan

@@ -3,13 +3,13 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+.ruff_cache/
 
 # Generated outputs
 runs/
 
 # Large external datasets (download via scripts; see fixtures/README.md)
 data/external/
-data/uploads/
 
 # Web
 web/node_modules/

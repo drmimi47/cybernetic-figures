@@ -33,6 +33,7 @@ Verified from primary pages unless marked *unverified*. Licences matter: use is 
 | Shapely, NumPy, SciPy, scikit-fmm | BSD | geometry + fields |
 | recast-navigation-js | MIT | browser navmesh (optional) |
 | three-edge-projection | MIT | plan/section linework from rigs (spike in B) |
+| mannequin.js 5.2.3 | GPL-3.0 | participant figures, vendored in web/src/vendor/mannequin (ADR 0054) |
 | MPFB2 / MakeHuman assets | CC0 (code GPL/AGPL) | parametric bodies |
 | Quaternius Universal Animation Library | CC0 | animation clips |
 | Mixamo | royalty-free, no raw redistribution, no ML training | academic use only, keep out of git |

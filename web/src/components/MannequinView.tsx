@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { RING_COLORS, type Axis, type Handle, type PoseOptions, type Selected } from '../mannequin/poser'
+import type { VisionField } from '../api'
+import type { Axis, Handle, PoseOptions, Selected } from '../mannequin/poser'
 import { postureKey, type Posture } from '../mannequin/posture'
-import type { Stage } from '../mannequin/stage'
+import type { ViewerStage } from '../mannequin/stage'
 import { sharedStage } from '../mannequin/viewer'
+import { RINGS } from '../rings'
 import type { UserTypeId } from '../userTypes'
 import { RedoIcon, UndoIcon } from './icons'
 
@@ -12,22 +14,26 @@ const WAY: Record<Axis, string> = { x: 'to the side', y: 'about its length', z: 
 
 /** The Participant type card's viewer (ADR 0053, 0054, 0072): the mannequin (mannequin.js) of a selected seed
  *  with a participant type, at its height; of several selected, one picked at random (App).
- *  It is white with its ball joints black; debug view colours only the plan figures (ADR 0057, 0081). Above
- *  it stands the camera that draws its plan figure, drawn as Blender draws one, shown only (ADR 0084).
+ *  It is white with its ball joints black (ADR 0081). Above
+ *  it stands the camera that draws its plan figure, drawn as Blender draws one, shown only (ADR 0084); from
+ *  its eyes spreads its field of view, as the plan's is cast, following the head as it is posed (ADR 0086).
  *  Click a part to pose it with a gumball (ADR 0079, 0081; mannequin.js's posture editor, with its inverse
  *  kinematics and biological constraints): drag a ring to turn the part about that axis, or the outer ring
- *  to spin it in the view; a key under the viewer names each ring's turn for the part. Any other drag turns
- *  the view (right or Shift + drag pans it), the wheel, a pinch or a two-finger scroll zooms, a click beside
- *  the figure selects nothing and a double-click there resets the view (ADR 0084). The posture shown is `pose`; posing reports the new one to `onPose` (ADR 0055: every
- *  selected seed takes it, and their plan figures follow it), as does Reset pose (null). Undo and redo
- *  (buttons, or Ctrl / Cmd + Z, Ctrl / Cmd + Shift + Z and Ctrl + Y) step through the poses set (App keeps
- *  the history, ADR 0061). Loaded on demand (three.js). */
+ *  to spin it in the view; a key under the viewer names each ring's turn for the part. Any other drag orbits
+ *  the view, and the wheel, the trackpad and keys move it as in Blender (stage.ts, navigation.ts, ADR 0085);
+ *  a click beside the figure selects nothing and a double-click there returns to the starting view. The
+ *  posture shown is `pose`; posing reports the new one to `onPose` (ADR 0055: every selected seed takes it,
+ *  and their plan figures follow it), as does Reset pose (null). Undo and redo (buttons, or Ctrl / Cmd + Z,
+ *  Ctrl / Cmd + Shift + Z and Ctrl + Y) step through the poses set (App keeps the history, ADR 0061). Loaded
+ *  on demand (three.js). */
 export default function MannequinView({
   type,
   height,
   pose,
   onPose,
   history,
+  vision,
+  viewColour,
 }: {
   type: UserTypeId
   /** Its standing height (m, ADR 0070). */
@@ -38,9 +44,13 @@ export default function MannequinView({
   onPose: (pose: Posture | null, done: boolean) => void
   /** The posing history (ADR 0061): undo and redo, each null when there is nothing to step to. */
   history: { undo: (() => void) | null; redo: (() => void) | null }
+  /** The visual field the field of view is drawn with (null: not known yet). */
+  vision: VisionField | null
+  /** The participant's field-of-view colour on the plan (CSS hsl), so its view here reads as the same one. */
+  viewColour: string | null
 }) {
   const host = useRef<HTMLDivElement>(null)
-  const stage = useRef<Stage | null>(null)
+  const stage = useRef<ViewerStage | null>(null)
   // the posture last reported, so it is not put back on the figure when it returns as `pose`; and the
   // current onPose, for the stage made once
   const said = useRef({ key: postureKey(pose), onPose })
@@ -99,13 +109,27 @@ export default function MannequinView({
     stage.current?.setPose(pose)
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps -- `key` stands for `pose`
   useEffect(() => stage.current?.pose(opts), [opts])
+  // the plan camera above the figure, shown or not; kept by the stage for the page, so it holds from one seed
+  // to the next (ADR 0085)
+  const [camera, setCamera] = useState(() => sharedStage().stage.cameraShown())
+  useEffect(() => stage.current?.showCamera(camera), [camera])
+  // the field of view from the eyes, likewise
+  const [view, setView] = useState(() => sharedStage().stage.viewShown())
+  useEffect(() => stage.current?.showView(view), [view])
+  // the body's cylinders that hide part of it, likewise
+  const [blockers, setBlockers] = useState(() => sharedStage().stage.blockersShown())
+  useEffect(() => stage.current?.showBlockers(blockers), [blockers])
+  useEffect(() => {
+    if (vision) stage.current?.vision(vision)
+  }, [vision])
+  useEffect(() => stage.current?.viewColour(viewColour), [viewColour])
   const part = selected?.type === type ? selected : null // a part of the figure shown
   return (
     <div className="mannequin">
       <div
         ref={host}
         className="mannequin-canvas"
-        title="The camera above the mannequin draws its figure on the plan, seen from straight above. Click a part to pose it: drag a coloured ring to turn it about that axis, or the outer ring to spin it in the view. Drag anywhere else to turn the view; the wheel, a pinch or a two-finger scroll zooms; a right drag or Shift + drag pans; double-click beside the figure resets the view"
+        title="The camera above the mannequin draws its figure on the plan, seen from straight above. Click a part to pose it: drag a coloured ring to turn it about that axis, or the outer ring to spin it in the view. Drag anywhere else to orbit; Shift + drag, a right drag or a two-finger scroll pans; the wheel or a pinch zooms toward the point under the cursor; Ctrl + drag zooms too. Keys: Home frames the figure, F the selected part; 1 front, 3 side, 7 above (again for the opposite), 0 through the plan camera; 2 4 6 8 orbit, + and − zoom. Double-click beside the figure for the starting view"
       />
       <div className="pose">
         {/* the part selected (or how to select one), reset pose once posed, and the posing history */}
@@ -161,13 +185,13 @@ export default function MannequinView({
                       : `Drag this ring to ${part.axes[a]} the part ${WAY[a]}`
                   }
                 >
-                  <i style={{ borderColor: RING_COLORS[a] }} />
+                  <i style={{ borderColor: RINGS[a] }} />
                   {part.axes[a]}
                 </li>
               )
             })}
             <li className={handle === 'spin' ? 'on' : ''} title="Drag the outer ring to turn the part in the view">
-              <i style={{ borderColor: RING_COLORS.spin }} />
+              <i style={{ borderColor: RINGS.spin }} />
               spin
             </li>
           </ul>
@@ -189,6 +213,27 @@ export default function MannequinView({
         >
           <input type="checkbox" checked={opts.ik} onChange={(e) => setOpts({ ...opts, ik: e.target.checked })} />
           <span>Inverse kinematics</span>
+        </label>
+        <label
+          className="check-row"
+          title="Show the camera above the mannequin, the one that draws its figure on the plan from straight above"
+        >
+          <input type="checkbox" checked={camera} onChange={(e) => setCamera(e.target.checked)} />
+          <span>Show camera</span>
+        </label>
+        <label
+          className="check-row"
+          title="Show the mannequin's field of view from its eyes, in its colour on the plan: faint where one eye sees, stronger where both do, stopped by its own body and the floor. It turns, nods and tilts with the head, as the field on the plan does"
+        >
+          <input type="checkbox" checked={view} onChange={(e) => setView(e.target.checked)} />
+          <span>Show view</span>
+        </label>
+        <label
+          className="check-row"
+          title="Show what blocks the mannequin's view: the two cylinders its field of view is cut by, a torso up to the shoulders and a neck up to the eyes, the same on the plan. They stand upright on the body's axis and are seen through the figure; a raised arm or a bent back is not in them"
+        >
+          <input type="checkbox" checked={blockers} onChange={(e) => setBlockers(e.target.checked)} />
+          <span>Show what blocks the view</span>
         </label>
       </div>
     </div>

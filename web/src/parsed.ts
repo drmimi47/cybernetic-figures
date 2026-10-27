@@ -1,7 +1,7 @@
 // The Parse step's results (ADR 0076, 0077): what the plan parser found, one element per room, door, window,
 // text and piece of furniture, plus the walls, the entrance, the walkable floor, warnings and the source's
-// conversion notes. Read from the PlanModel and the layers' door status only; nothing here changes what the
-// layers compute.
+// conversion notes. Read from the PlanModel and the layers' door status and warnings only; nothing here changes
+// what the layers compute.
 import type { Entrance, Geometry, LayerData, PlanResponse } from './api'
 import { area, contains, distanceTo, labelPoint, perimeterVertices, polygons } from './geometry'
 import { feetInches } from './units'
@@ -75,11 +75,13 @@ const pretty = (s: string) => s.toLowerCase().replace(/_/g, ' ')
 const SOURCE_KIND: Record<string, string> = { 'swiss-dwellings': 'Swiss Dwellings', ifc: 'IFC' }
 const sourceLabel = (kind: string) => SOURCE_KIND[kind] ?? kind
 
-/** Every element the parser found on the plan's first level, rooms renamed by `names` (space id -> name). */
+/** Every element the parser found on the plan's first level, rooms renamed by `names` (space id -> name);
+ *  `layerWarnings` (the entrance search's and the layers', from /api/layers) join the plan's warnings. */
 export function parsePlan(
   plan: PlanResponse,
   entrances: Entrance[],
   doorStatus: LayerData['doorStatus'],
+  layerWarnings: string[] = [],
   names: Record<string, string> = {},
 ): PlanElement[] {
   const level = plan.plan.levels[0]
@@ -240,9 +242,12 @@ export function parsePlan(
     })
   }
   const warnings = [
-    ...plan.issues.filter((i) => i.severity !== 'info').map((i) => i.message),
-    ...plan.plan.warnings,
-    ...(level.spaces.length ? [] : ['No rooms found']),
+    ...new Set([
+      ...plan.issues.filter((i) => i.severity !== 'info').map((i) => i.message),
+      ...plan.plan.warnings,
+      ...(level.spaces.length ? [] : ['No rooms found']),
+      ...layerWarnings,
+    ]),
   ]
   warnings.forEach((w, k) => {
     // a warning naming a door or window highlights it

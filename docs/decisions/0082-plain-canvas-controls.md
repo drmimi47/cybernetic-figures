@@ -4,6 +4,7 @@ Status: proposed (2026-10-26), on branch `ui-ux-updates`. Amends 0078 (a drag pa
 (the eased zooms). It also amends the mannequin viewer's controls (0053, 0079). The pan and zoom limits of
 0073 and 0080 stand. The backend is unchanged. The Move tool and its cursor are gone (0083).
 The viewer's wheel and two-finger scroll zoom toward its middle, and a drag on the figure turns it (0084).
+The viewer eases its jumps between views and a mouse wheel's notches, never a drag (0085).
 
 ## Context
 The author asked for the cursor to be the normal arrow. On the plan it should turn into a hand only while

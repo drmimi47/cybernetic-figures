@@ -1,41 +1,44 @@
 import * as THREE from 'three'
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import type { VisionField } from '../api'
 import type { UserTypeId } from '../userTypes'
 import type { Mannequin, Posture } from '../vendor/mannequin/index.js'
-import { wheelZoom } from '../wheel'
 import { arcticLights } from './arctic'
 import { createCameraGizmo } from './cameraGizmo'
 import { createFigure, disposeFigure } from './figure'
+import { eyesOf } from './head'
+import { createNavigation } from './navigation'
 import { planView } from './planView'
 import { createPoser, type Handle, type PoseOptions, type Poser, type Selected } from './poser'
+import { createViewCone } from './viewCone'
 
 // The Participant type card's mannequin viewer (ADR 0053, 0054, 0072): one participant type's mannequin
 // (mannequin.js), white with its ball joints black (ADR 0081), in the Arctic lighting with ambient
 // occlusion, on no background: the canvas is clear, so the panel shows through it (ADR 0058; no floor or
 // shadow). Above it stands the camera that draws its plan figure, as Blender draws a camera (cameraGizmo.ts,
-// ADR 0084), so the plan's view from above reads; it is shown only. A click on the figure selects the part
+// ADR 0084), so the plan's view from above reads, and from its eyes spreads its field of view (viewCone.ts,
+// ADR 0086), following the head as it is posed; both are shown only. A click on the figure selects the part
 // under the cursor and puts a gumball on it, drawn over the figure; dragging the gumball's rings poses it
-// (poser.ts, ADR 0079, 0081). Every other drag moves the view, as in most 3D viewers (ADR 0084): a left
-// drag, from the figure or beside it, turns it about its middle; a right or middle drag (or Shift + left)
-// pans it; the wheel, a pinch or a two-finger scroll zooms toward the middle; a double-click beside the
-// figure returns to the starting view, and a click there selects nothing. The scene is drawn only when
-// something changed. A posture changed by posing is reported a few times a second while the drag goes on,
-// and once more when it ends, marked final (the plan redraws the seeds' figures from it, ADR 0055; a drag is
-// one step of the viewer's undo history, ADR 0061).
+// (poser.ts, ADR 0079, 0081). Every other drag, the wheel and the trackpad move the view, after Blender's
+// viewport (navigation.ts, ADR 0085); a double-click beside the figure returns to the starting view, a click
+// there selects nothing, and keys (with the viewer focused) frame and turn it as Blender's do (`onKey`). The
+// scene is drawn only when something changed. A posture changed by posing is reported a few times a second
+// while the drag goes on, and once more when it ends, marked final (the plan redraws the seeds' figures from
+// it, ADR 0055; a drag is one step of the viewer's undo history, ADR 0061).
 
 const FOV = 20 // degrees, vertical: a longish lens, so the figure's proportions read with little perspective
 // radians: from the front, to the figure's left, and above, so its camera's frame reads (ADR 0084)
 const START = { azimuth: 0.35, elevation: 0.24 }
-const ZOOM_RANGE = [0.35, 2] // nearest and furthest camera distance, as multiples of the starting one (ADR 0080)
-const PAN_SLACK = 0.05 // the view's centre stays within the figure's box grown by this much of its height
+const PAN_SLACK = 0.05 // the view's pivot stays within the figure's box grown by this much of its height
+const STEP = THREE.MathUtils.degToRad(15) // an orbit by Numpad 2 / 4 / 6 / 8 (Blender's)
+const KEY_ZOOM = 1.25 // a zoom by Numpad + / -
 const REPORT = 150 // ms between postures reported while a drag goes on
 const FIGURES = 6 // mannequins (type and height) kept built, so selecting a seed again shows its figure at once
 
-export interface Stage {
+export interface ViewerStage {
   /** Shows this type's mannequin, `height` m tall, in `pose` (null: its default posture). */
   show(type: UserTypeId, height: number, pose: Posture | null): void
   /** Puts the mannequin shown in `pose` (null: its default posture). */
@@ -44,6 +47,22 @@ export interface Stage {
   resetView(): void
   /** How a drag on the figure poses it. */
   pose(options: PoseOptions): void
+  /** Shows or hides the plan figure's camera above the figure (ADR 0084, 0085). */
+  showCamera(on: boolean): void
+  /** Whether the camera is shown (kept for the page, as the stage is). */
+  cameraShown(): boolean
+  /** Shows or hides the figure's field of view, from its eyes (ADR 0086). */
+  showView(on: boolean): void
+  /** Whether the field of view is shown (kept for the page). */
+  viewShown(): boolean
+  /** Shows or hides the body's cylinders, that hide part of the field of view (ADR 0088). */
+  showBlockers(on: boolean): void
+  /** Whether they are shown (kept for the page). */
+  blockersShown(): boolean
+  /** The visual field the field of view is drawn with (the API's, ADR 0086). */
+  vision(field: VisionField): void
+  /** The field of view's colour: the participant's on the plan (CSS hsl), or null for ink (ADR 0088). */
+  viewColour(css: string | null): void
   /** Builds this mannequin ahead, so `show` has it at once (and, the first time, compiles the shaders). */
   prepare(type: UserTypeId, height: number): void
   /** Starts drawing again once its host is back in the page (sized by it). */
@@ -61,7 +80,7 @@ export function createStage(
   onSelect: (s: Selected | null, type: UserTypeId) => void,
   onHandle: (h: Handle | null) => void,
   onPose: (pose: Posture, final: boolean) => void,
-): Stage {
+): ViewerStage {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setClearColor(0x000000, 0) // the panel shows through: its own colour, whatever the tone mapping
   const pr = Math.min(window.devicePixelRatio, 2)
@@ -75,6 +94,13 @@ export function createStage(
   const guides = new THREE.Scene()
   const gizmo = createCameraGizmo()
   guides.add(gizmo.object)
+  // the field of view, drawn as the camera is: after the ambient occlusion, behind the figure where it is
+  const sight = new THREE.Scene()
+  const cone = createViewCone()
+  sight.add(cone.object)
+  // the body's cylinders, seen through the figure they stand in
+  const blockers = new THREE.Scene()
+  blockers.add(cone.blockers)
   const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false })
   // no floor to catch a shadow: a key from the front right above models the forms, a soft fill from the
   // left keeps that side from greying, and a light from behind rims the shoulders and head against the
@@ -92,12 +118,6 @@ export function createStage(
   scene.add(fill, rim)
 
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 40)
-  const controls = new OrbitControls(camera, renderer.domElement)
-  controls.enableZoom = false // the wheel is read as on the plan (onWheel)
-  controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN }
-  controls.rotateSpeed = 0.7
-  controls.minPolarAngle = 0.12
-  controls.maxPolarAngle = Math.PI - 0.12
 
   const target = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType })
   const composer = new EffectComposer(renderer, target)
@@ -147,25 +167,10 @@ export function createStage(
   let poser: Poser | null = null
   let options: PoseOptions = { ik: false, constraints: true }
   let dirty = true
+  let cameraOn = false // the plan figure's camera shown above the figure (showCamera)
+  let viewOn = false // the figure's field of view shown (showView)
+  let blockersOn = false // the body's cylinders shown (showBlockers)
   let size = { w: 1, h: 1 }
-
-  // the starting view: the figure and its camera in frame, looking at their middle from START
-  const frame = () => {
-    if (!figure) return
-    measure()
-    const h = whole.max.y - whole.min.y,
-      w = whole.max.x - whole.min.x,
-      mid = (whole.min.y + whole.max.y) / 2
-    const t = Math.tan(THREE.MathUtils.degToRad(FOV) / 2)
-    const dist = 1.08 * Math.max(h / 2 / t, w / 2 / (t * camera.aspect), 0.6)
-    controls.target.set(0, mid, 0)
-    const { azimuth: a, elevation: e } = START
-    camera.position.set(dist * Math.cos(e) * Math.sin(a), mid + dist * Math.sin(e), dist * Math.cos(e) * Math.cos(a))
-    controls.minDistance = dist * ZOOM_RANGE[0]
-    controls.maxDistance = dist * ZOOM_RANGE[1]
-    controls.update()
-    dirty = true
-  }
 
   // the cursor in normalised device coordinates
   const ndc = (e: PointerEvent | WheelEvent) => {
@@ -173,43 +178,97 @@ export function createStage(
     return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2)
   }
 
-  // a zoom by `f` (> 1 out), at once, toward or away from the point the view turns about, within the zoom
-  // range: the view keeps turning about the figure (ADR 0084)
-  const zoomBy = (f: number) => {
-    const d = camera.position.distanceTo(controls.target)
-    const k = THREE.MathUtils.clamp(d * f, controls.minDistance, controls.maxDistance) / d
-    camera.position.sub(controls.target).multiplyScalar(k).add(controls.target)
-    dirty = true
-  }
-  // the figure's camera fitted to its posture, and the view's centre kept over both (ADR 0080): a pan that
-  // would take it past `bounds`, their box as last posed (`whole`), moves the camera back with it
+  // the figure's camera fitted to its posture (ADR 0084); the figure and it (`whole`, as last posed) bound
+  // where the view's pivot may go
   const whole = new THREE.Box3()
-  const bounds = new THREE.Box3()
   const measure = () => {
     if (!figure) return
     whole.setFromObject(figure)
     gizmo.fit(planView(whole))
-    whole.union(new THREE.Box3().setFromObject(gizmo.object))
-    bounds.copy(whole).expandByScalar(PAN_SLACK * (whole.max.y - whole.min.y))
+    if (cameraOn) whole.union(new THREE.Box3().setFromObject(gizmo.object)) // hidden, only the figure is framed
+    nav.setBounds(whole.clone().expandByScalar(PAN_SLACK * (whole.max.y - whole.min.y)))
   }
-  const keepOver = () => {
-    if (bounds.isEmpty()) return
-    const c = bounds.clampPoint(controls.target, new THREE.Vector3())
-    if (c.equals(controls.target)) return
-    camera.position.add(c.clone().sub(controls.target))
-    controls.target.copy(c)
+  // the view (navigation.ts, ADR 0085): it zooms toward the figure's surface under the cursor, and a left
+  // click (a press moved under 4 px) selects the part under it, keeps the part inside the gumball, or
+  // selects nothing (poser.ts)
+  const ray = new THREE.Raycaster()
+  const shown = (o: THREE.Object3D | null) => {
+    for (; o; o = o.parent) if (!o.visible) return false
+    return true
+  }
+  let onFigure = false // the last click was on the figure or its gumball: a double-click there keeps the view
+  const nav = createNavigation(camera, renderer.domElement, {
+    pick(p) {
+      if (!figure) return null
+      ray.setFromCamera(p, camera)
+      return ray.intersectObject(figure, true).find((h) => shown(h.object))?.point ?? null
+    },
+    click(p) {
+      onFigure = poser?.click(p) ?? false
+      dirty = true
+    },
+    changed() {
+      dirty = true
+    },
+  })
+  renderer.domElement.tabIndex = 0 // focusable, for the keys below
+  // the starting view: the figure and its camera in frame, from START; also the zoom limits' measure
+  const frame = (instant = true) => {
+    if (!figure) return
+    measure()
+    const home = nav.framing(whole, START.azimuth, START.elevation)
+    nav.setHome(home)
+    nav.go(home, instant)
+  }
+  // the view through the plan figure's camera: straight down, the figure's front up, its square filling the
+  // view (Blender's Numpad 0)
+  const throughCamera = () => {
+    if (!figure) return
+    const box = new THREE.Box3().setFromObject(figure)
+    const { half } = planView(box)
+    const square = new THREE.Box3(new THREE.Vector3(-half, 0, -half), new THREE.Vector3(half, box.max.y, half))
+    nav.go(nav.framing(square, Math.PI, Math.PI / 2))
+  }
+  // a view along an axis; asked for again once there, the opposite one (Blender's Ctrl + numpad: Ctrl + a
+  // digit switches the browser's tabs)
+  const along = (yaw: number, pitch: number, back: [number, number]) => {
+    const g = nav.goal()
+    const there = Math.abs(Math.sin((g.yaw - yaw) / 2)) < 1e-3 && Math.abs(g.pitch - pitch) < 1e-3
+    nav.turn(...(there ? back : ([yaw, pitch] as [number, number])))
+  }
+  // keys, as in Blender's viewport, with the viewer focused (a press on it focuses it); the number row
+  // stands in for the numpad, which laptops lack. Ctrl / Cmd + Z and the like stay the page's
+  const onKey = (e: KeyboardEvent) => {
+    if (e.altKey || e.shiftKey || e.ctrlKey || e.metaKey || !figure) return
+    const k = e.code.replace(/^Digit/, 'Numpad')
+    const top = Math.PI / 2
+    if (k === 'Home') nav.frame(whole)
+    else if (k === 'KeyF' || k === 'NumpadDecimal' || k === 'Period') nav.frame(poser?.focus() ?? whole)
+    else if (k === 'Numpad1')
+      along(0, 0, [Math.PI, 0]) // front (back)
+    else if (k === 'Numpad3')
+      along(-top, 0, [top, 0]) // the figure's right (left)
+    else if (k === 'Numpad7')
+      along(Math.PI, top, [Math.PI, -top]) // above, its front up (below)
+    else if (k === 'Numpad0') throughCamera()
+    else if (k === 'Numpad4') nav.orbitBy(STEP, 0)
+    else if (k === 'Numpad6') nav.orbitBy(-STEP, 0)
+    else if (k === 'Numpad8') nav.orbitBy(0, -STEP)
+    else if (k === 'Numpad2') nav.orbitBy(0, STEP)
+    else if (k === 'NumpadAdd' || k === 'Equal') nav.zoomBy(1 / KEY_ZOOM)
+    else if (k === 'NumpadSubtract' || k === 'Minus') nav.zoomBy(KEY_ZOOM)
+    else if (k === 'Escape' && poser?.focus())
+      poser.deselect() // the part, before the page's selection
+    else return
+    e.preventDefault()
+    e.stopPropagation()
     dirty = true
   }
-  const onWheel = (e: WheelEvent) => {
-    e.preventDefault()
-    zoomBy(wheelZoom(e))
-  }
-  renderer.domElement.addEventListener('wheel', onWheel, { passive: false })
+  renderer.domElement.addEventListener('keydown', onKey)
 
-  // a left press on a ring poses the part, and does not reach the orbit controls (this listens on the host,
-  // in the capture phase, before the canvas). Any other press moves the view, and a left click (moved under
-  // 4 px) selects the part under it, keeps the part inside the gumball, or selects nothing (poser.ts). The
-  // cursor stays the page's arrow throughout (ADR 0082)
+  // a plain left press (or a touch) on a ring poses the part, and does not reach the navigation (this
+  // listens on the host, in the capture phase, before the canvas). The cursor stays the page's arrow
+  // throughout (ADR 0082)
   const onMove = (e: PointerEvent) => poser?.drag(ndc(e))
   const onUp = () => {
     poser?.release()
@@ -220,22 +279,10 @@ export function createStage(
     window.removeEventListener('pointerup', onUp)
     window.removeEventListener('pointercancel', onUp)
   }
-  let pressedAt: { x: number; y: number } | null = null
-  let onFigure = false // the last click was on the figure or its gumball: a double-click there keeps the view
-  const onClickUp = (e: PointerEvent) => {
-    if (pressedAt && Math.hypot(e.clientX - pressedAt.x, e.clientY - pressedAt.y) < 4) {
-      onFigure = poser?.click(ndc(e)) ?? false
-      dirty = true
-    }
-    pressedAt = null
-  }
   const onDown = (e: PointerEvent) => {
-    if (e.button !== 0) return
-    if (!poser?.grab(ndc(e))) {
-      pressedAt = { x: e.clientX, y: e.clientY }
-      window.addEventListener('pointerup', onClickUp, { once: true })
-      return
-    }
+    if (e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !e.isPrimary) return
+    if (!poser?.grab(ndc(e))) return
+    renderer.domElement.focus({ preventScroll: true })
     e.stopPropagation()
     e.preventDefault()
     dirty = true
@@ -265,22 +312,23 @@ export function createStage(
     composer.setSize(w, h)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
+    nav.apply()
     dirty = true
   }
   resize()
   const ro = new ResizeObserver(resize)
   ro.observe(host)
   const reset = () => {
-    if (!onFigure) frame()
+    if (!onFigure) frame(false)
   }
   renderer.domElement.addEventListener('dblclick', reset)
 
   const loop = () => {
     if (poser?.step()) dirty = posed = dragged = true
-    if (posed && performance.now() - reported > REPORT) report()
-    const moved = controls.update()
-    keepOver()
-    if (moved || dirty) {
+    const now = performance.now()
+    if (posed && now - reported > REPORT) report()
+    nav.update(now)
+    if (dirty) {
       composer.render()
       poser?.place(size.h)
       renderer.autoClear = false
@@ -288,7 +336,13 @@ export function createStage(
       scene.overrideMaterial = depthOnly
       renderer.render(scene, camera)
       scene.overrideMaterial = null
-      renderer.render(guides, camera)
+      if (cameraOn) renderer.render(guides, camera)
+      if ((viewOn || blockersOn) && figure) {
+        // the figure's matrices are up to date: it was just drawn; its body's axis is its origin (as on the plan)
+        cone.place(eyesOf(figure), { x: figure.position.x, z: figure.position.z })
+        if (viewOn) renderer.render(sight, camera)
+        if (blockersOn) renderer.render(blockers, camera)
+      }
       if (poser?.gumball.visible) {
         renderer.clearDepth()
         renderer.render(overlay, camera)
@@ -334,7 +388,35 @@ export function createStage(
       measure()
       dirty = true
     },
-    resetView: frame,
+    resetView: () => frame(false),
+    showCamera(on) {
+      if (on === cameraOn) return
+      cameraOn = on
+      measure()
+      // shown, the view eases out to take it in (it stands above the figure, often out of view); hidden,
+      // the view stays, and Home and the starting view frame the figure alone
+      if (on && figure) nav.frame(whole)
+      dirty = true
+    },
+    cameraShown: () => cameraOn,
+    showView(on) {
+      viewOn = on
+      dirty = true
+    },
+    viewShown: () => viewOn,
+    showBlockers(on) {
+      blockersOn = on
+      dirty = true
+    },
+    blockersShown: () => blockersOn,
+    vision(field) {
+      cone.fit(field)
+      dirty = true
+    },
+    viewColour(css) {
+      cone.colour(css)
+      dirty = true
+    },
     pose(o) {
       options = { ...o }
       if (poser) Object.assign(poser.options, options)
@@ -369,11 +451,11 @@ export function createStage(
       ro.disconnect()
       host.removeEventListener('pointerdown', onDown, { capture: true })
       host.removeEventListener('pointermove', onHover)
-      window.removeEventListener('pointerup', onClickUp)
       renderer.domElement.removeEventListener('dblclick', reset)
-      renderer.domElement.removeEventListener('wheel', onWheel)
-      controls.dispose()
+      renderer.domElement.removeEventListener('keydown', onKey)
+      nav.dispose()
       gizmo.dispose()
+      cone.dispose()
       depthOnly.dispose()
       fill.dispose()
       rim.dispose()

@@ -1,10 +1,12 @@
+import { useEffect, useState } from 'react'
 import { api, type Fits, type Placement } from './api'
 
 // Moving seeds (ADR 0064, 0083): a seed dragged on the plan, or by its gumball, goes where its body fits, by
 // Populate's rule (the backend's /api/fits, one mask per body radius): clear of walls by its body circle and
 // on the floor reached from the entrance. It walks there over that floor in small steps, sliding along walls, so it
 // passes from room to room only through doors its body fits through, and stops at the floor's edge.
-const STEP = 2 // cells: the longest step of a seed's walk (more than the 0.7 cell a slide's snap to a cell centre can lose)
+const STEP = 2 // cells: the longest step of a seed's walk (more than the 0.7 cell a slide's snap to a cell
+// centre can lose)
 const SLIDE = 3 // cells: how far from a step's end a seed looks for floor its body fits on (it slides along a
 // wall; the floor on a wall's two sides is at least a body's width plus the wall apart, so it cannot cross)
 const REACH = 1.5 // m: how far a seed dropped where its body does not fit looks for the nearest spot where it does
@@ -34,6 +36,26 @@ export function fitsFor(plan: string, res: number, radius: number): Promise<Fits
     cache.set(key, f)
   }
   return f
+}
+
+/** Where a seed moved may put bodies of these radii on `plan` (`fitsFor`), fetched while `on`. */
+export function useFits(plan: string | null, res: number, radii: number[], on: boolean): Map<string, Fits> {
+  const [fits, setFits] = useState<Map<string, Fits>>(() => new Map())
+  const wanted = plan && on ? [...new Set(radii.map((r) => fitsKey(plan, r)))].sort() : []
+  const key = wanted.join(';')
+  useEffect(() => {
+    if (!plan || !on) return
+    let live = true
+    for (const r of radii)
+      fitsFor(plan, res, r).then(
+        (f) => live && setFits((m) => (m.has(fitsKey(plan, r)) ? m : new Map(m).set(fitsKey(plan, r), f))),
+        () => {}, // a seed whose floor the API cannot give stays where it is
+      )
+    return () => {
+      live = false
+    }
+  }, [plan, res, key]) // eslint-disable-line react-hooks/exhaustive-deps -- `key` stands for `radii` and `on`
+  return fits
 }
 
 /** Where a body dropped at (x, y) goes: there when it fits, else the nearest cell centre where it fits;

@@ -1,0 +1,31 @@
+# Sense (ADR 0087, 0089): tunables of each posed figure's field of view across the plan (field/vision.py),
+# and of the measures read from it.
+# These restate the dataclass defaults; edits here are the tuning surface.
+vision:
+  # one eye's field along eight meridians from the line of sight (deg; a normal Goldmann V4e isopter)
+  temporal: 100.0
+  up_temporal: 75.0
+  up: 60.0
+  up_nasal: 55.0
+  nasal: 60.0
+  down_nasal: 60.0
+  down: 75.0
+  down_temporal: 85.0
+  step: 0.5
+  torso: 0.095
+  shoulders: 0.84
+  neck: 0.035
+
+# The Sense step's measures (ADR 0087, 0089, sense/measures/): one block each, restating the defaults.
+view_depth:
+  close: 1.0
+  long: 6.0
+view_out:
+  some: 0.02
+enclosure:
+  near: 2.0
+  enclosed: 0.5
+  open: 0.15
+floor_seen:
+  most: 0.75
+  little: 0.25

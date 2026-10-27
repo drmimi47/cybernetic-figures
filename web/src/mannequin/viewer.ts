@@ -1,14 +1,14 @@
 import type { UserTypeId } from '../userTypes'
 import type { Posture } from '../vendor/mannequin/index.js'
 import type { Handle, Selected } from './poser'
-import { createStage, type Stage } from './stage'
+import { createStage, type ViewerStage } from './stage'
 
 // One mannequin viewer for the page (ADR 0074): made on first use and kept, its canvas (in `root`) moved
 // into each viewer shown and out again, so selecting a seed neither makes a GPU context nor compiles
 // shaders; `on` routes its callbacks to the viewer shown.
 
 interface Shared {
-  stage: Stage
+  stage: ViewerStage
   root: HTMLDivElement
   on: {
     select: (s: Selected | null, type: UserTypeId) => void

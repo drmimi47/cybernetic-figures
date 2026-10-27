@@ -3,7 +3,8 @@
 Status: proposed (2026-10-26), on branch `ui-ux-updates`. Amends 0076 and 0077 (the Results tags'
 colours), 0073 (the plan's furthest zoom) and 0053 (the mannequin viewer's zoom range). The backend is
 unchanged. The easing is removed, and zooms are immediate (0082); the limits stand. The viewer zooms
-toward the point it turns about, not the cursor (0084).
+toward the point it turns about, not the cursor (0084). The viewer's zoom range is 0.08 to 2.5 times its
+home distance, and its zoom in follows the figure under the cursor (0085).
 
 ## Context
 The Results tags took their plan feature's colour, so a Window tag was grey and a Walls tag black, and a

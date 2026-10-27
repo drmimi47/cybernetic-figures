@@ -2,7 +2,8 @@
 
 Status: proposed (2026-10-26), on branch `ui-ux-updates`. Amends 0053 (the viewer) and 0081 (a press on a
 part or inside the gumball). It amends the viewer's controls in 0080 and 0082 (zoom about the cursor, a
-two-finger scroll pans). The plan figures look as before. The backend is unchanged.
+two-finger scroll pans). The plan figures look as before. The backend is unchanged. Its controls are
+replaced by 0085 (navigation after Blender's viewport); the camera shown and the seams for a look stand.
 
 ## Context
 The author asked for three things:

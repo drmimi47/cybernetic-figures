@@ -80,7 +80,7 @@ def test_doorways_never_stop_the_view(eng):
 def test_the_entrance_counts_for_exterior_visibility(eng):
     """ADR 0029: the open entrance is a sight source like a window, so the floor inside it reads bright
     and faces out through it (west); the outside beyond it is still not see-through."""
-    see = sight.sight_mask(eng.ctx, EYE, EDGE, frozenset(sight.door_cells(eng.ctx)))
+    see = sight.sight_mask(eng.ctx, EYE)
     beyond = eng.grid.rasterize(box(-1.0, 4.4, -0.25, 5.6)) & sight.outside(eng.ctx)  # outside the entrance
     assert beyond.any() and not see[beyond].any()
     src = sight.exterior_visibility_sources(eng.ctx, EYE, P["exterior_visibility"].sample_spacing, EDGE)
@@ -126,8 +126,6 @@ def test_railed_balcony_is_open_air_from_geometry(flat, eng):
     living = _region(eng, 0.3, 0.3, 5.8, 5.8)
     assert air[balcony].all() and not air[living].any()
     assert eng.layer("exterior_visibility", R)[balcony].min() > 0.9
-    door = next(o for o in flat.levels[0].openings if o.kind == "door" and shape(o.geometry).centroid.y > 5.8)
-    assert door.id in sight.glazed_doors(eng.ctx, EYE, EDGE)
 
     def walls_not_railings(lv):
         for w in lv.walls:
@@ -208,7 +206,7 @@ def test_sight_lines_are_the_layers_rays(eng):
     rays = eng.lines("exterior_visibility", R)
     assert rays and all(len(r) == 2 for r in rays) and rays == eng.lines("exterior_visibility", R)
     src = sight.exterior_visibility_sources(eng.ctx, p.eye_height, p.sample_spacing, p.open_edge).q
-    see = sight.sight_mask(eng.ctx, p.eye_height, p.open_edge, frozenset(sight.door_cells(eng.ctx)))
+    see = sight.sight_mask(eng.ctx, p.eye_height)
     starts = np.unique(np.array([r[0] for r in rays]), axis=0)
     assert all(np.hypot(*(src - s).T).min() < 1e-3 for s in starts)
     gaps = np.hypot(*(starts[:, None] - starts[None]).transpose(2, 0, 1))

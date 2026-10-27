@@ -111,7 +111,7 @@ class Params:
 def _angles(ctx, p: Params) -> tuple[np.ndarray, np.ndarray]:
     """(angle in radians, sum of angle x unit vector to the source), with every door open."""
     g = ctx.grid
-    see = sight.sight_mask(ctx, p.eye_height, p.open_edge, frozenset(sight.door_cells(ctx)))
+    see = sight.sight_mask(ctx, p.eye_height)
     src = sight.exterior_visibility_sources(ctx, p.eye_height, p.sample_spacing, p.open_edge)
     ang = np.zeros(g.shape)
     vec = np.zeros((*g.shape, 2))
@@ -152,7 +152,7 @@ def lines(ctx, radius: float, p: Params, count: int = 0, seed: int = 0) -> list[
     layer's ray march stops (`sight.march_rays`), across the same sight mask with every door open. The
     ends of one source's rays outline its isovist. `count` and `seed` are unused: nothing is sampled."""
     g = ctx.grid
-    see = sight.sight_mask(ctx, p.eye_height, p.open_edge, frozenset(sight.door_cells(ctx)))
+    see = sight.sight_mask(ctx, p.eye_height)
     q = sight.exterior_visibility_sources(ctx, p.eye_height, p.sample_spacing, p.open_edge).q
     keep: list[int] = []
     for j, pt in enumerate(q):

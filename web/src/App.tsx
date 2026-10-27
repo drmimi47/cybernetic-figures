@@ -1,21 +1,18 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   api,
-  type LayerData,
+  type LayerParams,
   type Meta,
   type Placement,
   type PlanEntry,
   type PlanResponse,
-  type Polyline,
   type Population,
 } from './api'
-import { combineLayers, gradientCss, rasterToDataURL, stackOpacity } from './colormap'
+import { combineLayers, combineValues, rasterToDataURL, stackOpacity } from './colormap'
 import { contains, type Inset } from './geometry'
-import { dealHue, hueColour, materialIdPalette } from './materialIds'
+import { dealHue, hueColour } from './materialIds'
 import { elementAt, KIND_COLOUR, KIND_LABEL, parsePlan } from './parsed'
 import { Hud } from './components/Hud'
-import { Inspector } from './components/Inspector'
-import { LayerPanel } from './components/LayerPanel'
 import type { OverlayOptions } from './components/PlanOverlay'
 import { PopulateBar } from './components/PopulateBar'
 import { ParseOptions, type ParseProfile } from './components/ParseOptions'
@@ -28,16 +25,24 @@ import { ShoulderWidth } from './components/ShoulderWidth'
 import type { Tool } from './tools'
 import { TopBar } from './components/TopBar'
 import { PIPELINE, STAGE_LABEL, type Stage } from './stages'
-import { Viewport, type Cell, type Mark } from './components/Viewport'
-import { HistoryIcon, MeasureIcon } from './components/icons'
+import { Viewport, type Cell } from './components/Viewport'
+import type { Mark } from './components/Marks'
+import { HistoryIcon } from './components/icons'
 import type { Posture } from './mannequin/posture'
 import { clearSpot, fitsFor, movedTo } from './move'
-import { AID_RADIUS, heightOf, overlapping, radiusOf, type UserTypeId } from './userTypes'
+import { ReportsPanel } from './components/ReportsPanel'
+import { useEyes, viewersOf } from './sense/gaze'
+import { useReports } from './sense/reports'
+import { fieldColours } from './fov'
+import { copyText } from './clipboard'
+import { DisplayCard } from './components/DisplayCard'
+import { SyntaxPanel } from './components/SyntaxPanel'
+import { ZoomControls } from './components/ZoomControls'
+import { useLayerData, useLayerLines } from './useLayerData'
+import { AID_RADIUS, heightOf, overlapping, radiusOf, typeLabel, type UserTypeId } from './userTypes'
 
 // the Participant type card's mannequin viewer (ADR 0053), three.js loaded with it
 const MannequinView = lazy(() => import('./components/MannequinView'))
-
-type Overrides = Record<string, Record<string, number>>
 
 /** A person customised in the Participant type card (ADR 0036, 0037); `aidFrom` (set = uses a mobility aid,
  *  ADR 0043) is the radius they return to when the aid is unchecked. */
@@ -86,19 +91,6 @@ const rollDelay = (i: number) => 60 + 280 * (i / (ROLLS - 1)) ** 3 // ms
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 // screen px kept clear round the fitted plan
 const CANVAS_INSET: Inset = { l: 32, r: 32, t: 32, b: 32 }
-// the canvas bar's − / + zoom by this much (ADR 0076)
-const ZOOM_STEP = 1.25
-// Display chips and their tooltips; all but labels are dealt a new colour each time they are switched on
-const CHIPS = ['labels', 'windows', 'doors', 'entrance', 'walkable'] as const
-const CHIP_FEATURE = { windows: 'window', doors: 'door', entrance: 'entrance', walkable: 'walkable' } as const
-const CHIP_TITLE: Record<(typeof CHIPS)[number], string | undefined> = {
-  labels: undefined,
-  windows: 'Show windows',
-  doors: 'Show doors',
-  entrance: 'Show the entrance arrow',
-  walkable:
-    'Fill the walkable floor the layers are computed on: rooms and the gaps of the doors that touch them, minus walls. Gaps, islands or missing rooms show where a plan is incomplete',
-}
 
 /** `s` with `i` added, or removed if it was in. */
 function toggled(s: ReadonlySet<number>, i: number): Set<number> {
@@ -126,7 +118,7 @@ function startPlan(plans: PlanEntry[]): string | null {
 }
 
 /** Changed layer parameters as layers.yaml entries. */
-function overridesYaml(overrides: Overrides): string {
+function overridesYaml(overrides: LayerParams): string {
   const lines = ['# layers.yaml (changed values only)']
   for (const [layer, ps] of Object.entries(overrides)) {
     lines.push(`${layer}:`, ...Object.entries(ps).map(([k, v]) => `  ${k}: ${v}`))
@@ -140,9 +132,7 @@ export default function App() {
   const [planId, setPlanId] = useState<string | null>(null) // a random Swiss plan once the list arrives
   const [plan, setPlan] = useState<PlanResponse | null>(null)
   const [bodyRadius, setBodyRadius] = useState<number | null>(null)
-  const [overrides, setOverrides] = useState<Overrides>({})
-  const [data, setData] = useState<LayerData | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [overrides, setOverrides] = useState<LayerParams>({})
   const [error, setError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   // layers visible in the viewport (their eye toggles; clicking a name shows it alone); empty = the bare
@@ -155,11 +145,10 @@ export default function App() {
     (l: string) => influence[l] ?? meta?.layers.find((x) => x.name === l)?.influence ?? 1,
     [influence, meta],
   )
-  // layers whose lines are drawn (each layer's expanded panel, ADR 0052), how many when the number is the
-  // viewer's (Path Activity's trips), and the lines last fetched for each
+  // layers whose lines are drawn (each layer's expanded panel, ADR 0052), and how many when the number is the
+  // viewer's (Path Activity's trips)
   const [linesOn, setLinesOn] = useState<Record<string, boolean>>({})
   const [lineCount, setLineCount] = useState<Record<string, number>>({})
-  const [lines, setLines] = useState<Record<string, Polyline[]>>({})
   const countOf = useCallback(
     (l: string) => lineCount[l] ?? meta?.layers.find((x) => x.name === l)?.lines?.count ?? 0,
     [lineCount, meta],
@@ -182,9 +171,8 @@ export default function App() {
     windows: false,
     entrance: false,
     walkable: false,
-    debug: false,
-    palette: materialIdPalette(),
     fov: false,
+    zbuffer: false,
     circles: true,
   }))
   // the app shell (ADR 0076): the sidebar collapsed or not; the pipeline's steps, the one shown, and the
@@ -210,7 +198,6 @@ export default function App() {
     settings: string
     /** The layers' influences it was drawn with (`mixKey`). */
     mix: string
-    seed: number
     type: UserTypeId | null
     aidFrom: number | null
     height: number | null
@@ -290,7 +277,7 @@ export default function App() {
   // --- server layers (plan / grid / body radius / layer params) -------------
   // the layer params sent: the panels', and with a mobility aid no door passed sideways (a wheelchair does
   // not turn sideways through a door narrower than it, ADR 0062)
-  const sentParams = useMemo<Overrides>(
+  const sentParams = useMemo<LayerParams>(
     () =>
       defaultAidFrom === null
         ? overrides
@@ -301,50 +288,10 @@ export default function App() {
     () => (planId ? { plan_id: planId, res: RES, body_radius: radius, layer_params: sentParams } : null),
     [planId, radius, sentParams],
   )
-  useEffect(() => {
-    if (!meta || !request) return
-    const ctrl = new AbortController()
-    const t = setTimeout(() => {
-      setBusy(true)
-      api
-        .layers(request, ctrl.signal)
-        .then((d) => {
-          setData(d)
-          setError(null)
-        })
-        .catch((e) => {
-          if (e.name !== 'AbortError') setError(e.message)
-        })
-        .finally(() => {
-          if (!ctrl.signal.aborted) setBusy(false)
-        })
-    }, 250)
-    return () => {
-      clearTimeout(t)
-      ctrl.abort()
-    }
-  }, [request, meta])
+  const { data, setData, busy } = useLayerData(meta, request, setError)
 
   // each drawn layer's lines, refetched when the plan, body, parameters or number change
-  useEffect(() => {
-    if (!request) return
-    const on = Object.keys(linesOn).filter((l) => linesOn[l])
-    const ctrl = new AbortController()
-    const t = setTimeout(() => {
-      for (const layer of on) {
-        api
-          .lines({ ...request, layer, count: countOf(layer), seed: 0 }, ctrl.signal)
-          .then((ls) => setLines((m) => ({ ...m, [layer]: ls })))
-          .catch((e) => {
-            if (e.name !== 'AbortError') setError(e.message)
-          })
-      }
-    }, 250)
-    return () => {
-      clearTimeout(t)
-      ctrl.abort()
-    }
-  }, [request, linesOn, countOf])
+  const { lines, setLines } = useLayerLines(request, linesOn, countOf, setError)
   const drawnLines = Object.keys(linesOn)
     .filter((l) => linesOn[l] && lines[l])
     .map((l) => ({ layer: l, lines: lines[l] }))
@@ -371,7 +318,9 @@ export default function App() {
   // they are (ADR 0066)
   const settings = JSON.stringify(overrides)
   const population = drawn && drawn.settings === settings ? drawn.population : null
-  const edits = population && editsOf.of === population ? editsOf : { ...NO_EDITS, of: population }
+  // edits belong to the arrangement shown: a new one starts with none
+  const ownEdits = (e: Edits): Edits => (population && e.of === population ? e : { ...NO_EDITS, of: population })
+  const edits = ownEdits(editsOf)
   const { people, poses: ownPoses, selected, hidden } = edits
   // Multi-select belongs to the seed toolbar, which goes with the selection: none left, back to Select
   // (adjusted while rendering, as React suggests for state that follows other state)
@@ -416,8 +365,18 @@ export default function App() {
         : [],
     [population, people, drawnAidFrom],
   )
+  // per participant shown: their posed figure's eyes, for their field of view (ADR 0086)
+  const eyes = useEyes(types, heights, poses, hidden)
   // Display > FOV needs a mannequin: a shown seed with a participant type (ADR 0066)
   const anyMannequin = types.some((t, i) => t !== null && !hidden.has(i))
+  // the Sense step (ADR 0087): each participant's report, cast from its eyes where it stands; each in its
+  // field of view's colour, as the plan draws them
+  const viewers = useMemo(() => (population ? viewersOf(population, eyes) : []), [population, eyes])
+  const reports = useReports(planId, viewers, stage === 'sense')
+  const viewColours = useMemo(() => {
+    const c = fieldColours(viewers.length, overlay.hues?.fov ?? 0)
+    return new Map(viewers.map((v, k) => [v.id, c[k]]))
+  }, [viewers, overlay.hues?.fov])
   // the viewer's mannequins built ahead, in idle moments, for the participants on the plan, so selecting one
   // shows it at once (ADR 0074)
   const participantsKey = [...new Set(types.flatMap((t, i) => (t ? [`${t}|${heights[i]}`] : [])))].join(';')
@@ -467,24 +426,14 @@ export default function App() {
   const roomName =
     inspected && level ? (level.spaces.find((s) => contains(s.geometry, inspected.x, inspected.y))?.name ?? null) : null
 
-  // people's colour: the debug palette's, else the one Populate dealt (index.css --person)
+  // people's colour: the one Populate dealt (index.css --person)
   const personHue = overlay.hues?.person
-  const personColour = overlay.debug
-    ? overlay.palette?.person
-    : personHue !== undefined
-      ? hueColour(personHue)
-      : undefined
+  const personColour = personHue !== undefined ? hueColour(personHue) : undefined
   const dealPersonHue = () => setOverlay((o) => ({ ...o, hues: { ...o.hues, person: dealHue('person', o.hues) } }))
-  const toggleChip = (k: (typeof CHIPS)[number], on: boolean) =>
-    setOverlay((o) => ({
-      ...o,
-      [k]: on,
-      hues: k !== 'labels' && on ? { ...o.hues, [CHIP_FEATURE[k]]: dealHue(CHIP_FEATURE[k], o.hues) } : o.hues,
-    }))
 
   // --- Parse results (ADR 0076) ----------------------------------------------
   const elements = useMemo(
-    () => (plan && data ? parsePlan(plan, data.entrances, data.doorStatus, roomNames) : []),
+    () => (plan && data ? parsePlan(plan, data.entrances, data.doorStatus, data.warnings, roomNames) : []),
     [plan, data, roomNames],
   )
   // the selected result labelled, the hovered one tinted, each in its kind's colour (ADR 0080)
@@ -510,13 +459,12 @@ export default function App() {
     if (e) setPanelTab('results')
   }
   const renameRoom = (id: string, name: string) => setRoomNames((m) => ({ ...m, [id]: name }))
-  // a step shown; the view stays as it is (each step draws the plain plan, ADR 0076)
-  const goTo = (s: Stage) => setStage(s)
-  // the next step of the pipeline, shown once added
+  // the next step of the pipeline, shown once added; a step shown keeps the view as it is (each step draws the
+  // plain plan, ADR 0076)
   const nextStep = PIPELINE[steps.length]
   const addStep = () => {
     setSteps(PIPELINE.slice(0, steps.length + 1))
-    goTo(nextStep)
+    setStage(nextStep)
   }
 
   // --- actions ---------------------------------------------------------------
@@ -542,7 +490,7 @@ export default function App() {
   const setVisible = (ids: number[], show: boolean) => {
     if (!population) return
     setEdits((cur) => {
-      const e = cur.of === population ? cur : { ...NO_EDITS, of: population }
+      const e = ownEdits(cur)
       const next = new Set(e.hidden)
       for (const i of ids) {
         if (show) next.delete(i)
@@ -589,15 +537,11 @@ export default function App() {
       const g = data.grid
       const ix = Math.floor((x - g.x0) / g.res),
         iy = Math.floor((y - g.y0) / g.res)
-      let sum = 0,
-        weight = 0
-      for (const l of layerNames) {
-        const a = data.layers[l]
-        if (!a) continue
-        sum += influenceOf(l) * a[iy * g.nx + ix]
-        weight += influenceOf(l)
-      }
-      return weight ? sum / weight : 1
+      const ls = layerNames.filter((l) => data.layers[l])
+      return combineValues(
+        ls.map((l) => data.layers[l][iy * g.nx + ix]),
+        ls.map(influenceOf),
+      )
     }
     const next: Population = {
       ...of,
@@ -651,6 +595,9 @@ export default function App() {
   }
   // the radius a person returns to when their mobility aid is unchecked
   const aidFromOf = (i: number) => people[i]?.aidFrom ?? defaultAidFrom ?? radii[i]
+  // a person as customised, or as they are now (their type, size and aid)
+  const personOf = (i: number): Person =>
+    people[i] ?? { type: types[i], radius: radii[i], ...(aids[i] ? { aidFrom: aidFromOf(i) } : {}) }
   // user type: for the selected people, or for the next Generate (ADR 0066). A type sets its shoulder
   // width; with a mobility aid the aid's width stays, and the type's width is what unchecking returns to. A
   // plain seed has no width or aid of its own (ADR 0063, 0069): Seed (no type) takes the default body.
@@ -714,7 +661,7 @@ export default function App() {
     if (selected.size) {
       customise((i) =>
         on === aids[i]
-          ? (people[i] ?? { type: types[i], radius: radii[i], ...(aids[i] ? { aidFrom: aidFromOf(i) } : {}) })
+          ? personOf(i)
           : on
             ? { type: types[i], radius: AID_RADIUS, aidFrom: radii[i] }
             : { type: types[i], radius: aidFromOf(i) },
@@ -748,11 +695,7 @@ export default function App() {
       return
     }
     const next = { ...people }
-    for (const i of selected)
-      next[i] = {
-        ...(people[i] ?? { type: types[i], radius: radii[i], ...(aids[i] ? { aidFrom: aidFromOf(i) } : {}) }),
-        height: h,
-      }
+    for (const i of selected) next[i] = { ...personOf(i), height: h }
     edit({ people: next })
   }
   const setParam = (layer: string, param: string, value: number | null) => {
@@ -786,20 +729,21 @@ export default function App() {
       layer_params: sentParams,
     })
   }
+  // an arrangement as kept: with the layer params, mix, participant type, aid and height it was drawn with
+  const drawnAs = (r: Population) => ({
+    population: r,
+    settings,
+    mix: mixKey,
+    type: defaultType,
+    aidFrom: defaultAidFrom,
+    height: defaultHeight,
+  })
   const populate = (count: number, tolerance: number) => {
     if (!layerNames.length) return
     setPopulating(true)
     draw(count, tolerance, seed)
       .then((r) => {
-        setDrawn({
-          population: r,
-          settings,
-          mix: mixKey,
-          seed,
-          type: defaultType,
-          aidFrom: defaultAidFrom,
-          height: defaultHeight,
-        })
+        setDrawn(drawnAs(r))
         setError(null)
         setSeed((s) => s + 1)
         dealPersonHue()
@@ -822,15 +766,7 @@ export default function App() {
         at += rollDelay(i)
         const [r] = await Promise.all([arrangements[i], sleep(start + at - performance.now())])
         setRoll({ step: i + 1, of: ROLLS })
-        setDrawn({
-          population: r,
-          settings,
-          mix: mixKey,
-          seed: seed + i,
-          type: defaultType,
-          aidFrom: defaultAidFrom,
-          height: defaultHeight,
-        })
+        setDrawn(drawnAs(r))
         dealPersonHue()
       }
       setSeed((s) => s + ROLLS)
@@ -846,50 +782,13 @@ export default function App() {
     setToast(m)
     setTimeout(() => setToast(null), 2200)
   }
-  const copyYaml = async () => {
-    try {
-      await navigator.clipboard.writeText(overridesYaml(overrides))
-      flash('Changed parameters copied as YAML')
-    } catch {
-      flash('Clipboard unavailable')
-    }
-  }
+  const copyYaml = () => copyText(overridesYaml(overrides), 'Changed parameters copied as YAML', flash)
 
   // the Syntax analysis (heatmap and its lines) shows in the Syntax step only; Parse and Populate show the
   // bare plan (Generate still samples every layer, ADR 0045, 0076)
   const showSyntax = stage === 'syntax'
   const planEntry = plans.find((p) => p.id === planId)
   const fileType = planEntry?.file.split('.').pop()?.toUpperCase()
-  // Display chips, in the Populate panel (Parse shows its findings in Results instead; debug view has no
-  // control, ADR 0076)
-  const displayChips = (
-    <div className="chips">
-      {CHIPS.map((k) => (
-        <label
-          key={k}
-          className={`chip${overlay[k] ? ' on' : ''}`}
-          title={CHIP_TITLE[k] && `${CHIP_TITLE[k]} (a new colour each time)`}
-        >
-          <input type="checkbox" checked={overlay[k]} onChange={(e) => toggleChip(k, e.target.checked)} />
-          {k}
-        </label>
-      ))}
-      <label
-        className={`chip${overlay.circles ? ' on' : ''}`}
-        title="Each seed's body circle at true size, dashed: the clearance Generate and Move keep from walls and other seeds. Off, it shows only on hover, selection and overlaps"
-      >
-        <input
-          type="checkbox"
-          checked={overlay.circles}
-          onChange={(e) => {
-            const on = e.target.checked
-            setOverlay((o) => ({ ...o, circles: on }))
-          }}
-        />
-        circles
-      </label>
-    </div>
-  )
 
   return (
     <div
@@ -901,10 +800,15 @@ export default function App() {
         <TopBar
           steps={steps}
           stage={stage}
-          onStage={goTo}
+          onStage={setStage}
           onAddStep={nextStep ? addStep : null}
           nextStep={nextStep ?? null}
-          done={{ parse: level !== undefined, syntax: data !== null, populate: population !== null }}
+          done={{
+            parse: level !== undefined,
+            syntax: data !== null,
+            populate: population !== null,
+            sense: reports !== null && !reports.stale,
+          }}
           onGetCode={Object.keys(overrides).length ? copyYaml : null}
         />
         <div className="split">
@@ -935,41 +839,13 @@ export default function App() {
                   </span>
                 )}
               </div>
-              <div className="zoom-ctl">
-                <button
-                  className={`flat-icon ruler${tool === 'measure' ? ' on' : ''}`}
-                  aria-pressed={tool === 'measure'}
-                  aria-label="Measure"
-                  title="Measure: click two points for the dimension between them, or drag from one to the other; it snaps to the walls' outline, corners first. Esc clears it (R)"
-                  onClick={() => setTool(tool === 'measure' ? 'select' : 'measure')}
-                >
-                  <MeasureIcon />
-                </button>
-                <span className="zoom-sep" aria-hidden />
-                <button
-                  className="flat-icon"
-                  aria-label="Zoom out"
-                  title="Zoom out"
-                  onClick={() => setZoomStep((z) => ({ n: z.n + 1, f: ZOOM_STEP }))}
-                >
-                  −
-                </button>
-                <button
-                  className="zoom-pct mono"
-                  onClick={() => setFitKey((k) => k + 1)}
-                  title="Zoom, 100% = the plan fitted to the canvas (click to fit, Shift + 1)"
-                >
-                  {Math.round(zoom * 100)}%
-                </button>
-                <button
-                  className="flat-icon"
-                  aria-label="Zoom in"
-                  title="Zoom in"
-                  onClick={() => setZoomStep((z) => ({ n: z.n + 1, f: 1 / ZOOM_STEP }))}
-                >
-                  +
-                </button>
-              </div>
+              <ZoomControls
+                tool={tool}
+                onTool={setTool}
+                zoom={zoom}
+                onZoom={(f) => setZoomStep((z) => ({ n: z.n + 1, f }))}
+                onFit={() => setFitKey((k) => k + 1)}
+              />
             </div>
             <main className="canvas">
               {data && level && (
@@ -989,6 +865,7 @@ export default function App() {
                   heights={heights}
                   poses={poses}
                   aids={aids}
+                  eyes={eyes}
                   selected={selected}
                   overlaps={overlaps}
                   hidden={hidden}
@@ -997,7 +874,8 @@ export default function App() {
                   planId={planId}
                   onMove={moveSeeds}
                   overlay={overlay}
-                  fovPlan={overlay.fov && anyMannequin ? planId : null}
+                  fovPlan={(overlay.fov || overlay.zbuffer || stage === 'sense') && anyMannequin ? planId : null}
+                  fovField={overlay.fov || stage === 'sense'}
                   opacity={heatOpacity}
                   hover={hover}
                   onHover={hoverCell}
@@ -1063,74 +941,49 @@ export default function App() {
                 </div>
               </>
             ) : stage === 'syntax' ? (
+              <SyntaxPanel
+                meta={meta}
+                data={data}
+                busy={busy}
+                hovering={hover !== null}
+                inspected={inspected}
+                roomName={roomName}
+                overrides={overrides}
+                shown={shown}
+                influence={influenceOf}
+                onSelect={(l) => setShown([l])}
+                onToggle={(l) => setShown((s) => (s.includes(l) ? s.filter((x) => x !== l) : [...s, l]))}
+                onInfluence={(l, w) => setInfluence((m) => ({ ...m, [l]: w }))}
+                linesOn={linesOn}
+                lineCount={countOf}
+                onLines={(l, on) => setLinesOn((m) => ({ ...m, [l]: on }))}
+                onLineCount={(l, n) => setLineCount((m) => ({ ...m, [l]: n }))}
+                onParam={setParam}
+              />
+            ) : stage === 'sense' ? (
               <>
                 <div className="panel-tabs">
-                  <span className="panel-tab on">Configuration</span>
+                  <span className="panel-tab on">Reports</span>
                 </div>
                 <div className="panel-body">
-                  <Hud
-                    title="Heatmap layers"
-                    aside={
-                      busy ? (
-                        <span className="busy">
-                          <i />
-                          computing
-                        </span>
-                      ) : null
-                    }
-                    className="heatmap"
-                  >
-                    {meta && data ? (
-                      <LayerPanel
-                        layers={meta.layers}
-                        params={data.layerParams}
-                        overrides={overrides}
-                        stats={data.stats}
-                        shown={shown}
-                        influence={influenceOf}
-                        onSelect={(l) => setShown([l])}
-                        onToggle={(l) => setShown((s) => (s.includes(l) ? s.filter((x) => x !== l) : [...s, l]))}
-                        onInfluence={(l, w) => setInfluence((m) => ({ ...m, [l]: w }))}
-                        linesOn={linesOn}
-                        lineCount={countOf}
-                        onLines={(l, on) => setLinesOn((m) => ({ ...m, [l]: on }))}
-                        onLineCount={(l, n) => setLineCount((m) => ({ ...m, [l]: n }))}
-                        onParam={setParam}
-                      />
-                    ) : (
-                      <p className="muted hint mono">waiting for field…</p>
-                    )}
-                  </Hud>
-                  {/* the heatmap's scale under the layers it reads, and what it means */}
-                  <div className="scale">
-                    <div
-                      className="legend"
-                      title="Generate: chance of a spot = max(value, 0.05) ^ tolerance, so black is rare but never impossible"
-                    >
-                      <span className="mono">0.0</span>
-                      <div className="ramp" style={{ backgroundImage: gradientCss }} />
-                      <span className="mono">1.0</span>
-                    </div>
-                    <p className="scale-note">
-                      How likely a figure is to stand in each spot: 0.0 (black) least likely, 1.0 (white) most. Generate
-                      places seeds by every layer's value, weighted by its influence.
+                  {!anyMannequin ? (
+                    <p className="muted hint">
+                      Generate seeds with a participant type in Populate: each reports what it sees from where it
+                      stands.
                     </p>
-                  </div>
-                  {/* the cell under the cursor, live; the last one read stays while the cursor is off the plan */}
-                  <Hud title="Cell inspector" className={`inspect${hover ? '' : ' idle'}`}>
-                    {inspected && data ? (
-                      <Inspector
-                        cell={inspected}
-                        layers={meta?.layers ?? []}
-                        data={data}
-                        shown={shown}
-                        influence={influenceOf}
-                        roomName={roomName}
-                      />
-                    ) : (
-                      <p className="muted hint mono">hover the plan to read a cell</p>
-                    )}
-                  </Hud>
+                  ) : reports && plan ? (
+                    <ReportsPanel
+                      planName={plan.plan.name}
+                      reports={reports}
+                      colours={viewColours}
+                      typeOf={(id) => typeLabel(types[id])}
+                      selected={selected}
+                      onSelect={(id) => pick(id === null ? [] : [id], false)}
+                      onCopied={flash}
+                    />
+                  ) : (
+                    <p className="muted hint mono">sensing…</p>
+                  )}
                 </div>
               </>
             ) : (
@@ -1148,7 +1001,7 @@ export default function App() {
                       placed={population ? population.placements.length : null}
                       mix={mix}
                       stale={population !== null && drawn?.mix !== mixKey}
-                      onEditLayers={() => goTo('syntax')}
+                      onEditLayers={() => setStage('syntax')}
                       onPopulate={populate}
                       onRoll={rollDice}
                     />
@@ -1164,6 +1017,8 @@ export default function App() {
                             pose={mannequinPose}
                             onPose={choosePose}
                             history={poseHistory}
+                            vision={meta?.vision ?? null}
+                            viewColour={shownSeed !== null ? (viewColours.get(shownSeed) ?? null) : null}
                           />
                         </Suspense>
                       )}
@@ -1210,36 +1065,7 @@ export default function App() {
                       <p className="muted hint mono">Generate to place seeds</p>
                     )}
                   </Hud>
-                  <Hud title="Display" className="display">
-                    {/* each mannequin's field of view (ADR 0076: a Populate option, not a Parse chip) */}
-                    <label
-                      className={`option-card${overlay.fov && anyMannequin ? ' on' : ''}${anyMannequin ? '' : ' disabled'}`}
-                      title="Each mannequin's field of view, from its eyes along its gaze, stopped by walls and the plan's outline, each in its own colour (new colours each time): faint where one eye sees (100° each side), stronger where both do (60°), and the line of sight"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={overlay.fov && anyMannequin}
-                        disabled={!anyMannequin}
-                        onChange={(e) => {
-                          const on = e.target.checked
-                          setOverlay((o) => ({
-                            ...o,
-                            fov: on,
-                            hues: on ? { ...o.hues, fov: dealHue('fov', o.hues) } : o.hues,
-                          }))
-                        }}
-                      />
-                      <span className="option-body">
-                        <span className="option-name">Field of view</span>
-                        <span className="option-text">
-                          {anyMannequin
-                            ? 'What each mannequin sees from its eyes, stopped by walls.'
-                            : 'Needs a mannequin on the plan: generate seeds with a participant type.'}
-                        </span>
-                      </span>
-                    </label>
-                    {displayChips}
-                  </Hud>
+                  <DisplayCard overlay={overlay} onOverlay={setOverlay} anyMannequin={anyMannequin} />
                 </div>
               </>
             )}

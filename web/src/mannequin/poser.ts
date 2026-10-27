@@ -1,18 +1,19 @@
 import * as THREE from 'three'
+import { wrapAngle } from '../geometry'
 import { RINGS } from '../rings'
 import { Head, type Joint, Mannequin, Pelvis, Torso } from '../vendor/mannequin/index.js'
 
 // Posing the Participant type card's mannequin with a gumball (ADR 0054, 0079, 0081), as in JustSketchMe or
 // Cascadeur: mannequin.js's posture editor (src/editor/posture-editor.js, GPL-3.0, vendor/mannequin/README.md)
 // ported to one figure in a viewer that is not the page. A click selects a part and puts a gumball on its
-// joint (a drag from the part turns the view, ADR 0084): a sphere with a ring for each of its axes (x red, y green, z blue, in the part's own frame) and an
-// outer ring facing the view, on every part. Dragging a ring turns the part about that axis toward the
-// cursor; the outer ring spins it about the line of sight. Only the part selected turns (the head with its
-// neck, which the library keeps as one), unless inverse kinematics is on: then the parts above it, up to the
-// torso or pelvis, turn too so the point held follows the cursor. Turns stay within the body's limits while
-// biological constraints are on (a ring the limits hold still is drawn faint), and go anywhere while they
-// are off. The editor's posture Get / Set / Export, Add / Remove figure and Move X / Y / Z controls are left
-// out of the workbench.
+// joint (a drag from the part turns the view, ADR 0084): a sphere with a ring for each of its axes (x red, y
+// green, z blue, in the part's own frame) and an outer ring facing the view, on every part. Dragging a ring
+// turns the part about that axis toward the cursor; the outer ring spins it about the line of sight. Only the
+// part selected turns (the head with its neck, which the library keeps as one), unless inverse kinematics is
+// on: then the parts above it, up to the torso or pelvis, turn too so the point held follows the cursor.
+// Turns stay within the body's limits while biological constraints are on (a ring the limits hold still is
+// drawn faint), and go anywhere while they are off. The editor's posture Get / Set / Export, Add / Remove
+// figure and Move X / Y / Z controls are left out of the workbench.
 
 /** An axis of the selected part. */
 export type Axis = 'x' | 'y' | 'z'
@@ -33,10 +34,6 @@ export interface Selected {
   axes: Record<Axis, string>
   locked: Record<Axis, boolean>
 }
-
-/** The gumball's rings: x red, y green, z blue (as in modelling tools), the outer spin ring amber; the plan's
- *  gumball shares them (rings.ts). */
-export const RING_COLORS: Record<Handle, string> = RINGS
 
 const EPS = 0.00001
 const TINT = new THREE.Color(0x1971c2) // index.css --accent: the selected part, as selected seeds
@@ -115,6 +112,8 @@ export interface Poser {
   release(): void
   /** Selects nothing. */
   deselect(): void
+  /** The selected part's own box (its mesh, not the parts it carries), null if none: what the view frames. */
+  focus(): THREE.Box3 | null
   /** Turns the part held toward the cursor (once a frame); true while a ring is held. */
   step(): boolean
   /** Puts the gumball on the selected part, RADIUS px across in a view `height` px high. */
@@ -375,11 +374,12 @@ export function createPoser(
     },
     release,
     deselect,
+    focus: () => (selected ? new THREE.Box3().setFromObject(selected.image) : null),
     step() {
       if (!selected || !held) return false
       if (held === 'spin') {
         const now = screenAngle()
-        const d = Math.atan2(Math.sin(now - spinFrom), Math.cos(now - spinFrom)) // the shorter way round
+        const d = wrapAngle(now - spinFrom) // the shorter way round
         spinFrom = now
         const toViewer = camera.getWorldDirection(new THREE.Vector3()).negate()
         const n = Math.ceil(Math.abs(THREE.MathUtils.radToDeg(d)) / SPIN_STEP)
@@ -451,7 +451,7 @@ function createGumball() {
   const rings: Ring[] = (['x', 'y', 'z', 'spin'] as const).map((handle) => {
     const r = handle === 'spin' ? SPIN : 1
     const thin = new THREE.TorusGeometry(r, LINE, 6, 96)
-    const line = new THREE.Mesh(thin, ink(RING_COLORS[handle]))
+    const line = new THREE.Mesh(thin, ink(RINGS[handle]))
     line.renderOrder = 1
     const pick = new THREE.Mesh(new THREE.TorusGeometry(r, REACH, 6, 48), unseen)
     pick.userData.handle = handle

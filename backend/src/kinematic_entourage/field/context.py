@@ -88,7 +88,7 @@ class Context:
         """Room floor not covered by obstacles at least `tall_height` high (unknown height = tall)."""
 
         def build():
-            tall = [p for o, p in self.obstacles if (o.height if o.height is not None else 99.0) >= tall_height]
+            tall = [p for o, p in self.obstacles if o.height is None or o.height >= tall_height]
             return self.room_floor & ~self.grid.rasterize(unary_union(tall) if tall else Polygon())
 
         return self.cached(("see_through", round(tall_height, 3)), build)

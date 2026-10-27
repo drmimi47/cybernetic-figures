@@ -19,7 +19,8 @@ export function ShoulderWidth({
   onRadius: (m: number) => void
   /** Body radius (m) while dragging. */
   onPreview?: (m: number) => void
-  /** The width is set elsewhere, e.g. a mobility aid (ADR 0043): the readout is the clear width and the slider is disabled. */
+  /** The width is set elsewhere, e.g. a mobility aid (ADR 0043): the readout is the clear width and the slider
+   *  is disabled. */
   locked?: string
 }) {
   const [draft, setDraft] = useState<number | null>(null) // inches, while dragging

@@ -15,19 +15,17 @@ import sys
 import time
 from pathlib import Path
 
+from .ingest import UnsupportedPlan
+from .ingest import load_plan as _load_plan
 from .model import PlanModel
 
 
 def load_plan(path: str | Path) -> PlanModel:
-    p = Path(path)
-    suffix = p.suffix.lower()
-    if suffix == ".ifc":
-        from .ingest.ifc import ingest_ifc
-
-        return ingest_ifc(p)
-    if suffix == ".json":
-        return PlanModel.load(p)
-    raise SystemExit(f"unsupported plan file: {p} (expected .ifc or PlanModel .json)")
+    """`ingest.load_plan`, with an unsupported file reported as a plain error, not a traceback."""
+    try:
+        return _load_plan(path)
+    except UnsupportedPlan as e:
+        raise SystemExit(str(e)) from None
 
 
 def cmd_fixtures(args) -> int:

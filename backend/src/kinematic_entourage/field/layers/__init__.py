@@ -3,11 +3,9 @@ add its defaults to `field/layers.yaml`, and add a test in backend/tests/test_la
 
 from __future__ import annotations
 
-from importlib import resources
 from pathlib import Path
 
-import yaml
-
+from ..config import read_yaml
 from . import exterior_visibility, path_activity
 from .base import LayerDef
 
@@ -16,9 +14,7 @@ REGISTRY: dict[str, LayerDef] = {m.LAYER.name: m.LAYER for m in (path_activity, 
 
 def load_layer_params(path: str | Path | None = None, overrides: dict | None = None) -> dict:
     """Resolved Params per layer: dataclass defaults <- layers.yaml <- overrides."""
-    source = Path(path) if path else resources.files("kinematic_entourage.field").joinpath("layers.yaml")
-    text = source.read_text(encoding="utf-8")
-    raw = yaml.safe_load(text) or {}
+    raw = read_yaml("layers.yaml", path)
     unknown = set(raw) - set(REGISTRY)
     if unknown:
         raise ValueError(f"layers.yaml: unknown layers {sorted(unknown)}")

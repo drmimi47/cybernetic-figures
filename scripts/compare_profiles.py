@@ -22,8 +22,8 @@ import numpy as np
 from shapely.geometry import shape
 from shapely.ops import unary_union
 
-from kinematic_entourage.cli import load_plan
 from kinematic_entourage.field.compose import DEFAULT_RES, FieldEngine, load_profiles
+from kinematic_entourage.ingest import load_plan
 
 
 def main() -> int:

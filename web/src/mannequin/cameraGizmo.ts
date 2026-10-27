@@ -12,7 +12,7 @@ const UP_BASE = 0.7 // the triangle's half base, as a multiple of the frame's ha
 const UP_HEIGHT = 0.6 // its height, likewise
 const UP_GAP = 0.12 // its gap from the frame's edge, likewise
 
-export interface CameraGizmo {
+interface CameraGizmo {
   object: THREE.Object3D
   /** Draws the camera of `view` (a new posture reaches further or less). */
   fit(view: PlanView): void

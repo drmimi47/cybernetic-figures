@@ -97,6 +97,8 @@ export interface LayerSchema {
 export interface Meta {
   layers: LayerSchema[]
   body_radius: number
+  /** The visual field each figure's view is cast with (ADR 0086). */
+  vision: VisionField
 }
 export interface PlanResponse {
   plan: PlanModel
@@ -127,10 +129,13 @@ export interface LayerStats {
   nonzero: number
 }
 
+/** Layer parameters by layer, each by name (layers.yaml's blocks, or the values changed in them). */
+export type LayerParams = Record<string, Record<string, number>>
+
 export interface LayerData {
   grid: Grid
   bodyRadius: number
-  layerParams: Record<string, Record<string, number>>
+  layerParams: LayerParams
   domain: Uint8Array
   /** Display only: wall cells painted with the value of floor cell `from` (heatmap runs under the walls). */
   wallFill: { cells: Int32Array; from: Int32Array }
@@ -147,13 +152,13 @@ export interface LayersRequest {
   plan_id: string
   res: number
   body_radius: number
-  layer_params: Record<string, Record<string, number>>
+  layer_params: LayerParams
 }
 
 /** /api/lines: polylines in plan metres, [x, y] points (ADR 0052). */
 export type Polyline = [number, number][]
 
-export interface LinesRequest extends LayersRequest {
+interface LinesRequest extends LayersRequest {
   layer: string
   count: number
   seed: number
@@ -166,10 +171,10 @@ export interface Placement {
   value: number
   /** Facing direction (radians, counter-clockwise from +x) when the layer has one (exterior_visibility). */
   heading?: number
-  /** 0-1: how clearly the layer points one way here (tick length). */
+  /** 0-1: how clearly the layer points one way here (in the seed's tooltip). */
   facing_confidence?: number
 }
-export interface PopulateRequest {
+interface PopulateRequest {
   plan_id: string
   layer: string
   res: number
@@ -182,7 +187,7 @@ export interface PopulateRequest {
   influence: Record<string, number>
   /** Sampling weight = layer value ^ tolerance (ADR 0016). */
   tolerance: number
-  layer_params: Record<string, Record<string, number>>
+  layer_params: LayerParams
 }
 export interface Population {
   layer: string
@@ -203,7 +208,7 @@ export interface Population {
 interface RawLayers {
   grid: Grid
   body_radius: number
-  layer_params: Record<string, Record<string, number>>
+  layer_params: LayerParams
   domain: string
   wall_fill: { cells: string; from: string }
   entrances: Entrance[]
@@ -246,12 +251,86 @@ function bytes(b64: string): Uint8Array {
 const f32 = (b64: string) => new Float32Array(bytes(b64).buffer)
 const i32 = (b64: string) => new Int32Array(bytes(b64).buffer)
 
-/** Display > FOV (ADR 0060), per cell for an eye at `eyeHeight` (m), every door open: 0 stops sight, 1 is
- *  seen across, 2 is the open air around the plan; [iy, ix], y up, row-major. */
-export interface Sight {
-  grid: Grid
-  eyeHeight: number
-  see: Uint8Array
+export type Vec3 = [number, number, number]
+
+/** A visual field (backend field/vision.py, ADR 0086, 0088, 0090): one eye's measured reach from the line of
+ *  sight, in degrees, along eight meridians (temporal: toward its ear, nasal: toward the nose); the other
+ *  eye's is it mirrored. The whole field is where either eye sees, the part both eyes see where both do. */
+export interface VisionField {
+  temporal: number
+  up_temporal: number
+  up: number
+  up_nasal: number
+  nasal: number
+  down_nasal: number
+  down: number
+  down_temporal: number
+  /** The body that hides what lies below and behind the eyes, in shares of the eye height: the torso's
+   *  radius and top (the shoulders), and the neck's radius above it up to the eyes (ADR 0088). */
+  torso: number
+  shoulders: number
+  neck: number
+}
+
+/** A posed figure's eyes on the plan (plan m, z above the level): where they are, the line of sight and the
+ *  head's top. `id` is the seed's placement index. */
+export interface Viewer {
+  id: number
+  eye: Vec3
+  forward: Vec3
+  up: Vec3
+  /** Where its body stands (plan m): its own body hides what lies below and behind its eyes (ADR 0088). */
+  body?: [number, number]
+}
+
+/** What ends the line of sight (ADR 0089): a wall, an obstacle, the edge of an undrawn area (a void), the
+ *  plan's outline (a view out, through a window or a door), the floor, the figure's own body, or nothing
+ *  (straight up). */
+export type ViewHit = 'wall' | 'obstacle' | 'void' | 'out' | 'floor' | 'body' | 'none'
+
+/** Plan polygons (plan m): each one's outline, then its holes. */
+export type PlanPolygons = [number, number][][][]
+
+/** A viewer's field of view where it lands on the plan (ADR 0086, 0089), as the plan draws it: the floor it
+ *  sees (`outline`) and the part both eyes see (`binocular`), exact along walls, from corners and behind what
+ *  it sees over, none, one or several polygons with holes; where the line of sight ends (`gaze`) and what
+ *  ends it; the vision z-buffer's near and far depths (`depth`, m: the straight distance from the eyes to the
+ *  nearest and farthest floor it sees; 0, 0 with none, ADR 0091). */
+export interface View {
+  id: number
+  outline: PlanPolygons
+  binocular: PlanPolygons
+  gaze: Vec3
+  gazeHit: ViewHit
+  depth: [number, number]
+}
+
+/** A measure of the Sense step (backend sense/measures, ADR 0087): its unit is "m", "m2" or "share" (a
+ *  0-1 fraction, shown as a percentage). */
+export interface Measure {
+  name: string
+  label: string
+  unit: 'm' | 'm2' | 'share'
+  summary: string
+}
+
+/** A measure's number for a viewer, and the numbers behind it. */
+export interface Reading {
+  measure: string
+  label: string
+  unit: Measure['unit']
+  value: number
+  detail: Record<string, number | string | null>
+}
+
+/** A viewer's report (ADR 0087): the room its eyes are in, every measure's reading, and the phrases they
+ *  give (each states its number). `id` is the seed's placement index. */
+export interface Report {
+  id: number
+  room: { id: string; name: string; type: string } | null
+  eye_height: number
+  readings: Reading[]
+  phrases: { measure: string; text: string }[]
 }
 
 /** Where a seed moved on the plan may put a body of `bodyRadius` (m), by Populate's rule (ADR 0064): 1 where
@@ -267,11 +346,14 @@ export const api = {
   plan: (id: string) => get<PlanResponse>(`/api/plans/${id}`),
   meta: () => get<Meta>('/api/meta'),
   populate: (req: PopulateRequest) => post<Population>('/api/populate', req),
-  sight: (planId: string, eyeHeight: number) =>
-    post<{ grid: Grid; eye_height: number; see: string }>('/api/sight', {
-      plan_id: planId,
-      eye_height: eyeHeight,
-    }).then((d): Sight => ({ grid: d.grid, eyeHeight: d.eye_height, see: bytes(d.see) })),
+  view: (planId: string, viewers: Viewer[], signal?: AbortSignal) =>
+    post<{ views: (Omit<View, 'gazeHit'> & { gaze_hit: ViewHit })[] }>(
+      '/api/view',
+      { plan_id: planId, viewers },
+      signal,
+    ).then((d) => d.views.map(({ gaze_hit, ...v }): View => ({ ...v, gazeHit: gaze_hit }))),
+  reports: (planId: string, viewers: Viewer[], signal?: AbortSignal) =>
+    post<{ measures: Measure[]; reports: Report[] }>('/api/reports', { plan_id: planId, viewers }, signal),
   fits: (planId: string, res: number, bodyRadius: number) =>
     post<{ grid: Grid; body_radius: number; fits: string }>('/api/fits', {
       plan_id: planId,

@@ -25,13 +25,15 @@ from scipy import ndimage
 from shapely.geometry import MultiPolygon, shape
 from shapely.ops import unary_union
 
-from .cli import load_plan
-from .field import sight
 from .field.compose import ADULT_BODY_RADIUS, DEFAULT_RES, FieldEngine
 from .field.layers import REGISTRY, load_layer_params
+from .field.vision import ISOPTER, load_vision_params, look, occluders, outline
 from .geometry import polygons_of
+from .ingest import load_plan
 from .model import Level, PlanModel, to_geojson
 from .seeds import TOLERANCE, layer_influence, populate
+from .sense import REGISTRY as MEASURES
+from .sense import load_measure_params, report, standpoint
 from .validate import validate, walkable_region
 
 ROOT = Path(os.environ.get("KE_ROOT", Path.cwd())).resolve()
@@ -182,13 +184,17 @@ def meta():
         for p in sch["params"]:
             p["value"] = getattr(params[name], p["name"])
         layers.append(sch)
-    return {"layers": layers, "body_radius": ADULT_BODY_RADIUS}
+    return {"layers": layers, "body_radius": ADULT_BODY_RADIUS, "vision": _field(load_vision_params())}
 
 
-class LayersRequest(BaseModel):
+# a plan on a grid, for a body: every grid request (/api/fits) has these, and the layer requests extend it
+class FitsRequest(BaseModel):
     plan_id: str
     res: float = Field(DEFAULT_RES, ge=MIN_RES, le=0.5)
     body_radius: float = Field(ADULT_BODY_RADIUS, ge=0.0, le=1.0)
+
+
+class LayersRequest(FitsRequest):
     layer_params: dict[str, dict[str, float]] = Field(default_factory=dict)
 
 
@@ -219,12 +225,8 @@ def layers(req: LayersRequest):
     }
 
 
-class LinesRequest(BaseModel):
-    plan_id: str
+class LinesRequest(LayersRequest):
     layer: str
-    res: float = Field(DEFAULT_RES, ge=MIN_RES, le=0.5)
-    body_radius: float = Field(ADULT_BODY_RADIUS, ge=0.0, le=1.0)
-    layer_params: dict[str, dict[str, float]] = Field(default_factory=dict)
     # sampled lines (Path Activity's trips); ignored by layers that sample nothing
     count: int = Field(40, ge=0, le=500)
     seed: int = Field(0, ge=0)
@@ -244,38 +246,85 @@ def layer_lines(req: LinesRequest):
     return {"layer": req.layer, "lines": out, "elapsed_s": round(time.perf_counter() - t0, 3)}
 
 
-class SightRequest(BaseModel):
+Vec3 = tuple[float, float, float]
+
+
+class Viewer(BaseModel):
+    id: int
+    # plan metres, z above the level: the eyes, and the posed head's line of sight and top (ADR 0086, 0089)
+    eye: Vec3
+    forward: Vec3
+    up: Vec3
+    # where the figure's body stands (plan x, y), hiding what lies below and behind its eyes; None: no body
+    body: tuple[float, float] | None = None
+
+
+class ViewRequest(BaseModel):
     plan_id: str
-    res: float = Field(DEFAULT_RES, ge=MIN_RES, le=0.5)
-    # m: the eye's height above the floor (a participant's, from their posed mannequin)
-    eye_height: float = Field(..., ge=0.2, le=2.5)
+    viewers: list[Viewer] = Field(..., max_length=200)
 
 
-@app.post("/api/sight")
-def sight_cells(req: SightRequest):
-    """Display only (Display > FOV, ADR 0060): the cells an eye at `eye_height` sees across, by the
-    Exterior Visibility layer's rules (field/sight.py: walls and sills below the eye pass sight, windows
-    are glass) with every door open. uint8, [iy, ix], y up: 0 stops sight, 1 is seen across, 2 is the open
-    air around the plan (where a field of view ends, at the plan's outline)."""
+def _check_viewers(req: ViewRequest) -> None:
+    for v in req.viewers:
+        if np.linalg.norm(v.forward) < 1e-9 or np.linalg.norm(v.up) < 1e-9:
+            raise HTTPException(422, f"viewer {v.id}: forward and up must not be zero")
+
+
+def _field(p) -> dict:
+    """The visual field's angles (degrees) and body (shares of the eye height): what the workbench's viewer
+    draws the field from, by the plan's rules (ADR 0088, 0089)."""
+    return {k: getattr(p, k) for k in (*ISOPTER, "torso", "shoulders", "neck")}
+
+
+def _look(ctx, v: Viewer, p):
+    """Viewer `v`'s field of view across `ctx`'s plan (field/vision.py)."""
+    return look(occluders(ctx, v.eye[2]), v.eye, v.forward, v.up, p, v.body)
+
+
+@app.post("/api/view")
+def views(req: ViewRequest):
+    """Each viewer's field of view from their posed head across the plan (field/vision.py, ADR 0089), as the
+    plan draws it (Display > FOV): `outline`, the floor it sees, and `binocular`, the part both eyes see
+    (polygons, plan metres); `gaze`, where the line of sight ends (x, y, z) and what ends it; `depth`, the
+    vision z-buffer's near and far depths (m from the eyes, Display > Vision z-buffer)."""
     t0 = time.perf_counter()
-    p = load_layer_params()["exterior_visibility"]
+    p = load_vision_params()
+    _check_viewers(req)
     with _lock:
-        eng = _engine(req.plan_id, req.res)
-        ctx = eng.ctx
-        see = sight.sight_mask(ctx, req.eye_height, p.open_edge, frozenset(sight.door_cells(ctx))).astype(np.uint8)
-        see[sight.outside(ctx)] = 2
+        ctx = _engine(req.plan_id, DEFAULT_RES).ctx
+        out = []
+        for v in req.viewers:
+            view = _look(ctx, v, p)
+            out.append(
+                {
+                    "id": v.id,
+                    "outline": outline(view.footprint),
+                    "binocular": outline(view.binocular),
+                    "gaze": [round(float(x), 3) for x in view.gaze],
+                    "gaze_hit": view.gaze_hit.name.lower(),
+                    "depth": [round(d, 3) for d in view.depth],
+                }
+            )
+    return {"views": out, "elapsed_s": round(time.perf_counter() - t0, 3)}
+
+
+@app.post("/api/reports")
+def reports(req: ViewRequest):
+    """The Sense step (ADR 0087, 0089): each viewer's report, every measure's reading of its field of view
+    (as for /api/view) and the phrases they give, with the room its eyes are in. `measures` lists the
+    measures' labels, units and summaries."""
+    t0 = time.perf_counter()
+    p = load_vision_params()
+    params = load_measure_params()
+    _check_viewers(req)
+    with _lock:
+        ctx = _engine(req.plan_id, DEFAULT_RES).ctx
+        out = [{"id": v.id, **report(_look(ctx, v, p), standpoint(ctx, v.eye), params)} for v in req.viewers]
     return {
-        "grid": eng.grid.to_dict(),
-        "eye_height": req.eye_height,
-        "see": _b64(see, "u1"),
+        "measures": [m.schema() for m in MEASURES.values()],
+        "reports": out,
         "elapsed_s": round(time.perf_counter() - t0, 3),
     }
-
-
-class FitsRequest(BaseModel):
-    plan_id: str
-    res: float = Field(DEFAULT_RES, ge=MIN_RES, le=0.5)
-    body_radius: float = Field(ADULT_BODY_RADIUS, ge=0.0, le=1.0)
 
 
 @app.post("/api/fits")
@@ -295,20 +344,16 @@ def body_fits(req: FitsRequest):
     }
 
 
-class PopulateRequest(BaseModel):
-    plan_id: str
+class PopulateRequest(LayersRequest):
     layer: str
     # layers averaged with `layer` (ADR 0018, 0026); the workbench sends every layer
     blend: list[str] = Field(default_factory=list)
     # 0-1 per layer (missing = the layer's default, ADR 0051): its weight in that mean, the influence sliders (ADR 0045)
     influence: dict[str, float] = Field(default_factory=dict)
-    res: float = Field(DEFAULT_RES, ge=MIN_RES, le=0.5)
-    body_radius: float = Field(ADULT_BODY_RADIUS, ge=0.0, le=1.0)
     count: int = Field(10, ge=0, le=500)
     seed: int = Field(0, ge=0)
     # sampling weight = max(layer value, 0.05) ** tolerance (ADR 0016, 0021, 0047, 0051); 1.5 = default, 1 = proportional
     tolerance: float = Field(TOLERANCE, ge=0.0, le=8.0)
-    layer_params: dict[str, dict[str, float]] = Field(default_factory=dict)
 
 
 @app.post("/api/populate")

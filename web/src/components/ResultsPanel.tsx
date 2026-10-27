@@ -1,18 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { KIND_COLOUR, KIND_LABEL, toJson, toMarkdown, type PlanElement } from '../parsed'
-import { CopyIcon, DownloadIcon } from './icons'
-
-type View = 'formatted' | 'markdown' | 'json'
-const VIEWS: { view: View; label: string }[] = [
-  { view: 'formatted', label: 'Formatted' },
-  { view: 'markdown', label: 'Markdown' },
-  { view: 'json', label: 'JSON' },
-]
+import { ResultsBar, type ResultsView } from './ResultsBar'
 
 interface Props {
   planName: string
   elements: PlanElement[]
-  /** Each element's tag colour (its plan feature's, ADR 0076). */
   /** The element selected (on the plan or here) and the one under the pointer here, by key. */
   selected: string | null
   onSelect: (key: string | null) => void
@@ -25,7 +17,7 @@ interface Props {
 /** The Parse step's Results tab (ADR 0076): what the parser found, as cards (Formatted), Markdown or JSON.
  *  A card hovered or selected highlights its element on the plan; a click on the plan selects its card. */
 export function ResultsPanel({ planName, elements, selected, onSelect, onHover, onRename, onCopied }: Props) {
-  const [view, setView] = useState<View>('formatted')
+  const [view, setView] = useState<ResultsView>('formatted')
   const [editing, setEditing] = useState<string | null>(null)
   const cancelled = useRef(false) // Esc: the rename is dropped, whatever blur follows
   const cards = useRef(new Map<string, HTMLElement>())
@@ -36,60 +28,17 @@ export function ResultsPanel({ planName, elements, selected, onSelect, onHover, 
 
   const rooms = elements.filter((e) => e.kind === 'room').length
   const text = () => (view === 'json' ? toJson(planName, elements) : toMarkdown(planName, elements))
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text())
-      onCopied(`Results copied as ${view === 'json' ? 'JSON' : 'Markdown'}`)
-    } catch {
-      onCopied('Clipboard unavailable')
-    }
-  }
-  const download = () => {
-    const json = view === 'json'
-    const url = URL.createObjectURL(new Blob([text()], { type: json ? 'application/json' : 'text/markdown' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${planName}.parsed.${json ? 'json' : 'md'}`
-    a.click()
-    // revoked once the click has started the download (at once, some browsers cancel it)
-    setTimeout(() => URL.revokeObjectURL(url))
-  }
 
   return (
     <div className="results">
-      <div className="results-bar">
-        <div className="segmented" role="tablist" aria-label="Results format">
-          {VIEWS.map((v) => (
-            <button
-              key={v.view}
-              role="tab"
-              aria-selected={view === v.view}
-              className={view === v.view ? 'on' : ''}
-              onClick={() => setView(v.view)}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
-        <div className="results-actions">
-          <button
-            className="flat-icon"
-            onClick={copy}
-            aria-label="Copy"
-            title={`Copy the results as ${view === 'json' ? 'JSON' : 'Markdown'}`}
-          >
-            <CopyIcon />
-          </button>
-          <button
-            className="flat-icon"
-            onClick={download}
-            aria-label="Download"
-            title={`Download the results as ${view === 'json' ? 'JSON' : 'Markdown'}`}
-          >
-            <DownloadIcon />
-          </button>
-        </div>
-      </div>
+      <ResultsBar
+        what="Results"
+        view={view}
+        onView={setView}
+        text={text}
+        file={`${planName}.parsed`}
+        onCopied={onCopied}
+      />
       <p className="results-meta">
         Parsed plan
         <span className="muted">

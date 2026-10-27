@@ -1,5 +1,5 @@
-// Line icons in currentColor: 14 px row and panel buttons (1.1 px line), 16 px tool rail, sidebar and Roll
-// buttons (1.2 px).
+// Line icons in currentColor: 14 px row and panel buttons (1.1 px line), 16 px tool (the canvas bar's ruler,
+// the seed toolbar's Multi-select), sidebar and Roll buttons (1.2 px).
 
 const LINE = {
   fill: 'none',

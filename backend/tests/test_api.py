@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import base64
+import math
 
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from shapely.geometry import Point, Polygon
+from shapely.geometry.base import BaseGeometry
+from shapely.ops import unary_union
 
 from kinematic_entourage import server
 from kinematic_entourage.seeds import TOLERANCE
@@ -149,22 +153,79 @@ def test_api_lines(client):
     assert client.post("/api/lines", json={**req, "layer": "nope"}).status_code == 422
 
 
-def test_api_sight(client):
-    """Display > FOV (ADR 0060): what an eye sees across (1), rooms but not walls; the open air around
-    the plan (2) apart; lower eyes see across less (or as much), never more."""
-    req = {"plan_id": "synthetic/apartment", "eye_height": 1.55}
-    r = client.post("/api/sight", json=req).json()
-    g = r["grid"]
-    cells = np.frombuffer(base64.b64decode(r["see"]), "u1").reshape(g["ny"], g["nx"])
-    assert set(np.unique(cells)) == {0, 1, 2}
-    assert cells[0, 0] == 2 and cells[-1, -1] == 2  # the open air at the grid's corners
-    see = cells == 1
-    assert 0 < see.mean() < 1
-    low = client.post("/api/sight", json={**req, "eye_height": 0.6}).json()
-    low_cells = np.frombuffer(base64.b64decode(low["see"]), "u1").reshape(g["ny"], g["nx"])
-    assert ((low_cells == 2) == (cells == 2)).all()  # the outline does not depend on the eye
-    assert not ((low_cells == 1) & ~see).any()
-    assert client.post("/api/sight", json={"plan_id": "synthetic/apartment"}).status_code == 422
+def _polygons(parts) -> BaseGeometry:
+    """A view's polygons as sent: each part's outline, then its holes."""
+    return unary_union([Polygon(rings[0], rings[1:]) for rings in parts])
+
+
+def test_api_view(client):
+    """Display > FOV and Sense (ADR 0086, 0089): each viewer's field of view where it lands on the plan, as
+    plan polygons with holes (the floor it sees); the binocular part inside the whole; level, the floor is
+    seen from 0.58 m ahead; looking down without a body, round the feet, and with one, not under its chest;
+    zero vectors are a 422."""
+    eye, level, down = [2.0, 2.5, 1.6], [0.0, 1.0, 0.0], [0.0, 0.5, -0.866]
+    req = {
+        "plan_id": "synthetic/single_room",
+        "viewers": [
+            {"id": 0, "eye": eye, "forward": level, "up": [0, 0, 1]},
+            {"id": 7, "eye": eye, "forward": down, "up": [0, 0.866, 0.5]},
+        ],
+    }
+    r = client.post("/api/view", json=req).json()
+    # the field the viewer draws by the plan's rules comes with /api/meta (ADR 0088)
+    assert client.get("/api/meta").json()["vision"] == {
+        "temporal": 100.0,
+        "up_temporal": 75.0,
+        "up": 60.0,
+        "up_nasal": 55.0,
+        "nasal": 60.0,
+        "down_nasal": 60.0,
+        "down": 75.0,
+        "down_temporal": 85.0,
+        "torso": 0.095,
+        "shoulders": 0.84,
+        "neck": 0.035,
+    }
+    a, b = r["views"]
+    assert (a["id"], b["id"]) == (0, 7)
+    whole, both = _polygons(a["outline"]), _polygons(a["binocular"])
+    assert whole.is_valid and both.area < whole.area and whole.buffer(2e-3).contains(both)  # each drawn to 1 mm
+    assert a["gaze_hit"] == "out" and a["gaze"][1] > 5  # through the north window, at eye height
+    near, far = a["depth"]  # the vision z-buffer's: the floor seen nearest and farthest, from the eyes
+    assert 1.6 < near < far < 5
+    assert b["gaze_hit"] == "floor" and abs(b["gaze"][1] - (2.5 + 1.6 / math.tan(math.radians(60)))) < 1e-3
+    # level, the floor is seen from where the lowest sight line (75° down) meets it; looking down (no body),
+    # round the feet
+    start = 1.6 / math.tan(math.radians(75))
+    assert whole.contains(Point(2, 2.5 + start + 0.02)) and not whole.contains(Point(2, 2.5 + start - 0.02))
+    assert _polygons(b["outline"]).contains(Point(eye[:2]))
+    # with its body, the floor under its chest and behind it is hidden
+    bodied = {**req, "viewers": [{"id": 8, "eye": eye, "forward": down, "up": [0, 0.866, 0.5], "body": [2.0, 2.43]}]}
+    c = _polygons(client.post("/api/view", json=bodied).json()["views"][0]["outline"])
+    assert not c.contains(Point(eye[:2])) and not c.contains(Point(2.0, 2.0)) and c.area > 1
+    bad = {**req, "viewers": [{"id": 0, "eye": eye, "forward": [0, 0, 0], "up": [0, 0, 1]}]}
+    assert client.post("/api/view", json=bad).status_code == 422
+    assert client.post("/api/view", json={"plan_id": "synthetic/single_room"}).status_code == 422
+
+
+def test_api_reports(client):
+    """The Sense step (ADR 0087, 0089): a report per viewer, every measure's reading and phrase, and its room."""
+    req = {
+        "plan_id": "synthetic/single_room",
+        "viewers": [
+            {"id": 3, "eye": [2.0, 3.5, 1.6], "forward": [0, 1, 0], "up": [0, 0, 1]},
+            {"id": 4, "eye": [3.6, 2.5, 1.6], "forward": [1, 0, 0], "up": [0, 0, 1]},
+        ],
+    }
+    r = client.post("/api/reports", json=req).json()
+    names = [m["name"] for m in r["measures"]]
+    assert names == ["view_depth", "view_out", "enclosure", "floor_seen"]
+    a, b = r["reports"]
+    assert (a["id"], b["id"]) == (3, 4) and a["room"]["name"] == "Room"
+    assert [x["measure"] for x in a["readings"]] == names and len(a["phrases"]) == 4
+    assert a["phrases"][0]["text"].startswith("Looks outside") and b["phrases"][0]["text"].startswith("Faces a wall")
+    bad = {**req, "viewers": [{"id": 0, "eye": [2, 2, 1.6], "forward": [0, 1, 0], "up": [0, 0, 0]}]}
+    assert client.post("/api/reports", json=bad).status_code == 422
 
 
 def test_api_fits(client):

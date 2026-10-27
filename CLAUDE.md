@@ -32,8 +32,14 @@ for phase status and `docs/decisions/` before changing architecture.
   No tunable constants inside `compute`.
 - The workbench (`server.py`, `web/`) shows layers on furniture-free plans; each layer's eye only shows or
   hides it, and its influence slider sets its weight in Populate and its opacity (ADR 0045). No other
-  weights or blend-mode UI while layers are being tuned. Profile weights live only in `field/compose.py`
-  (used by `ke field` and the M4 evaluation).
+  weights or blend-mode UI while layers are being tuned. Profile weights live only in `field/profiles.yaml`
+  (loaded by `field/compose.py`; used by `ke field` and the M4 evaluation).
+- Add a measure (Sense step, ADR 0087, 0089): new module in `sense/measures/` exporting `MEASURE = MeasureDef(...)`
+  (one-sentence `summary`, unit m / m2 / share) with a documented `Params` dataclass, `compute(view, at, params)
+  -> Reading` and `phrase(reading, params)`; register it in `sense/measures/__init__.py`; add its block to
+  `field/sense.yaml` (tests enforce yaml == params). Measures read the view across the plan (`field/vision.py`)
+  and plan geometry only, and say only what a floor plan supports; phrases come from fixed templates and
+  thresholds and always state their number (no activity inference, ADR 0015).
 - Placement seeds (`seeds/`, ADR 0010, 0016, 0018, 0026): Populate samples body centres by
   max(value, 0.05) ^ tolerance (default 1.5, ADR 0021, 0047, 0051), value = every layer's mean weighted by influence
   (ADR 0045), shown or not, black never impossible (`placement_field` builds weights, `place` samples);

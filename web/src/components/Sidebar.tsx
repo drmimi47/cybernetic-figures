@@ -1,7 +1,7 @@
 import { BuildIcon, ChevronIcon, HomeIcon, SidebarIcon, SupportIcon } from './icons'
 
 /** The app's left bar (ADR 0076): the name, Home (a placeholder), Build (the workbench: Parse, Syntax,
- *  Populate), and Support at the foot; collapsed, the icons only. Room for pages to come (home page,
+ *  Populate, Sense), and Support at the foot; collapsed, the icons only. Room for pages to come (home page,
  *  support, sign-in). */
 export function Sidebar({ collapsed, onCollapse }: { collapsed: boolean; onCollapse: (c: boolean) => void }) {
   return (

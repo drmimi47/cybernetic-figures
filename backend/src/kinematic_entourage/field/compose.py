@@ -10,6 +10,10 @@
 gates for a selection of layers, as the workbench shows it and Populate samples it: their mean
 weighted by the workbench's influence sliders (ADR 0045), every layer alike (the plain mean) by
 default (ADR 0026); web/src/colormap.ts mirrors it for display.
+
+Gates, negative weights, `seat` placement and room priors are used by no shipped profile (profiles.yaml
+holds only the baselines): they are kept for `ke field` and the M4 evaluation, and exercised by
+test_field.py's probe profiles.
 """
 
 from __future__ import annotations
@@ -19,7 +23,6 @@ import json
 import time
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
-from importlib import resources
 from pathlib import Path
 from typing import Literal
 
@@ -32,6 +35,7 @@ from shapely.ops import unary_union
 from .. import __version__
 from ..model import PlanModel
 from ..validate import walkable_region
+from .config import read_yaml
 from .context import Context
 from .grid import Grid
 from .layers import REGISTRY, load_layer_params
@@ -59,13 +63,8 @@ class Profile(BaseModel):
         return SEAT_WALK_RADIUS if self.placement == "seat" else self.body_radius
 
 
-def _read(name: str, path: str | Path | None) -> str:
-    source = Path(path) if path else resources.files(__package__).joinpath(name)
-    return source.read_text(encoding="utf-8")
-
-
 def load_profiles(path: str | Path | None = None) -> dict[str, Profile]:
-    raw = yaml.safe_load(_read("profiles.yaml", path))
+    raw = read_yaml("profiles.yaml", path)
     return {k: Profile(name=k, **v) for k, v in raw.items()}
 
 

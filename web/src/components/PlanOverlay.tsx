@@ -1,7 +1,7 @@
 import { memo, useMemo } from 'react'
 import type { Entrance, Furniture, Geometry, LayerData, Level } from '../api'
-import { labelPoint, pathD, perimeterVertices, polygons } from '../geometry'
-import { hueColour, type DebugPalette, type FeatureHues } from '../materialIds'
+import { labelPoint, pathD, polygons } from '../geometry'
+import { hueColour, type FeatureHues } from '../materialIds'
 import { feetInches } from '../units'
 
 // font size the drawing's text is set at before it is scaled to its height (PlanTexts)
@@ -16,22 +16,19 @@ export interface OverlayOptions {
   entrance: boolean
   /** The walkable floor the layers are computed on, filled in a material-ID colour. */
   walkable: boolean
-  /** Debug: draws every plan feature (doors and windows regardless of their toggles; the entrance arrow
-   *  and the walkable floor only with their chips) in its own material-ID colour from `palette`. */
-  debug: boolean
   /** Each posed figure's field of view from its eyes, stopped by walls (drawn by `PeopleLayer`, ADR 0060). */
   fov: boolean
+  /** Each posed figure's vision z-buffer: the floor its field of view sees, stronger the nearer its eyes
+   *  (drawn by `PeopleLayer`, ADR 0091). */
+  zbuffer: boolean
   /** Every seed's body circle at rest (ADR 0063, 0065); hover, selection and overlaps show it either way. */
   circles: boolean
-  palette?: DebugPalette
-  /** Door, window, entrance and walkable colours dealt by their Display chips, used outside debug view. */
+  /** Door, window, entrance and walkable colours dealt by their Display chips. */
   hues?: FeatureHues
 }
 
-/** CSS variables for the overlay's colours: the debug palette, or the chips' dealt hues. */
-function overlayColours(o: OverlayOptions): Record<string, string> | undefined {
-  if (o.debug)
-    return o.palette ? Object.fromEntries(Object.entries(o.palette).map(([k, v]) => [`--${k}`, v])) : undefined
+/** CSS variables for the overlay's colours: the chips' dealt hues. */
+function overlayColours(o: OverlayOptions): Record<string, string> {
   const vars: Record<string, string> = {}
   for (const f of ['door', 'window', 'entrance', 'walkable'] as const) {
     const h = o.hues?.[f]
@@ -42,7 +39,7 @@ function overlayColours(o: OverlayOptions): Record<string, string> | undefined {
 
 interface Props {
   /** Which part to draw: the floor's (rooms, walkable floor, doors, swings, entrance arrows), drawn under
-   *  the people, or the walls (walls, windows, ignored doors, wall vertices), drawn over them so a figure
+   *  the people, or the walls (walls, windows, ignored doors), drawn over them so a figure
    *  reaching past a wall stays on the floor, under it. */
   layer: 'floor' | 'walls'
   level: Level
@@ -65,13 +62,6 @@ const HATCH = 0.08,
 const parts = (g: Geometry) => polygons(g).length
 
 function PlanOverlayImpl({ layer, level, options, entrances, doorStatus, walkable }: Props) {
-  // one zero-length round-capped segment per wall vertex on the outside of the joined walls (corners
-  // inside another wall or on a seam between two are left out) = a dot of constant screen size
-  const joints = useMemo(() => {
-    if (!options.debug) return null
-    const pts = perimeterVertices(level.walls.map((w) => w.geometry))
-    return { d: pts.map(([x, y]) => `M${x},${-y}h0`).join(''), n: pts.length }
-  }, [level, options.debug])
   const entry = useMemo(() => {
     const byId = new Map(entrances.map((e) => [e.door, e]))
     const arrows = entrances.flatMap((e) => {
@@ -93,10 +83,7 @@ function PlanOverlayImpl({ layer, level, options, entrances, doorStatus, walkabl
   // doors touching no room: not walkable floor, no route uses them; always hatched so they don't read as
   // part of the plan (or as wall, where the heatmap is black)
   const ignored = level.openings.filter((o) => o.kind === 'door' && doorStatus[o.id] === 'no room')
-  const doors = options.doors || options.debug
-  const windows = options.windows || options.debug
-  const arrows = options.entrance // its own chip only, in debug view too
-  const cls = `plan-overlay ${layer}${options.debug ? ' debug' : ''}`
+  const cls = `plan-overlay ${layer}`
   if (layer === 'walls')
     return (
       <g className={cls} style={overlayColours(options)}>
@@ -125,7 +112,7 @@ function PlanOverlayImpl({ layer, level, options, entrances, doorStatus, walkabl
             <title>{`door ${o.id} ignored: it touches no room, so it is not walkable floor and no route uses it`}</title>
           </path>
         ))}
-        {windows &&
+        {options.windows &&
           level.openings
             .filter((o) => o.kind === 'window')
             .map((o) => (
@@ -133,11 +120,6 @@ function PlanOverlayImpl({ layer, level, options, entrances, doorStatus, walkabl
                 <title>{`${o.exterior ? 'exterior ' : ''}window, ${feetInches(o.width)}`}</title>
               </path>
             ))}
-        {joints && (
-          <path d={joints.d} className="wall-vertex" vectorEffect="non-scaling-stroke">
-            <title>{`${joints.n} wall vertices on the wall perimeter`}</title>
-          </path>
-        )}
       </g>
     )
   return (
@@ -150,7 +132,7 @@ function PlanOverlayImpl({ layer, level, options, entrances, doorStatus, walkabl
           <title>{`walkable floor: rooms and the gaps of the doors that touch them, minus walls (the floor the layers are computed on)${parts(walkable) > 1 ? `; ${parts(walkable)} separate parts` : ''}`}</title>
         </path>
       )}
-      {doors &&
+      {options.doors &&
         level.openings
           .filter((o) => o.kind === 'door' && o.swing)
           .map((o) => (
@@ -158,21 +140,19 @@ function PlanOverlayImpl({ layer, level, options, entrances, doorStatus, walkabl
               <title>{`door swing (${o.operation})`}</title>
             </path>
           ))}
-      {doors &&
+      {options.doors &&
         level.openings
           .filter((o) => o.kind === 'door')
           .map((o) => {
-            // debug: doors no walking route can use are dashed, with the reason in the tooltip
-            const unused = options.debug ? doorStatus[o.id] : undefined
-            const cls = `door${entry.byId.has(o.id) ? ' entrance' : ''}${unused ? ' unused' : ''}`
+            const cls = `door${entry.byId.has(o.id) ? ' entrance' : ''}`
             return (
               <path key={o.id} d={pathD(o.geometry)} className={cls} vectorEffect="non-scaling-stroke">
-                <title>{`${entry.byId.has(o.id) ? 'entrance ' : ''}door, ${feetInches(o.width)}${o.operation ? `, ${o.operation.toLowerCase().replace(/_/g, ' ')}` : ', swing not recorded'}${unused ? ` (not used by Path Activity: ${unused})` : ''}`}</title>
+                <title>{`${entry.byId.has(o.id) ? 'entrance ' : ''}door, ${feetInches(o.width)}${o.operation ? `, ${o.operation.toLowerCase().replace(/_/g, ' ')}` : ', swing not recorded'}`}</title>
               </path>
             )
           })}
       {/* entrances are their own feature: shown whether or not doors are */}
-      {arrows &&
+      {options.entrance &&
         entry.arrows.map((a) => (
           <path key={`ea${a.id}`} d={a.d} className="entrance-arrow">
             <title>{a.inferred ? 'entrance (inferred: no door clearly opens onto undrawn ground)' : 'entrance'}</title>

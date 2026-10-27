@@ -47,7 +47,7 @@ Option names below follow recent Revit IFC exporter versions; labels can differ 
 ## Verify
 ```sh
 uv run ke ingest fixtures/revit/two_bed_apartment.ifc
-uv run ke field fixtures/revit/two_bed_apartment.ifc --profile walking standing_conversing
+uv run ke field fixtures/revit/two_bed_apartment.ifc --profile baseline_path_activity
 ```
 Check: room count/names, door count with one exterior door, obstacle categories (no large
 `other` count), walkable region connected. Report any warning text back so the ingestion

@@ -9,7 +9,7 @@ export function fitBox(g: Grid, pad = 0.3): ViewBox {
   return [g.x0 - pad, -(g.y0 + h) - pad, w + 2 * pad, h + 2 * pad]
 }
 
-/** Screen margins (px) kept clear of the canvas's floating controls (the tool rail) when fitting the plan. */
+/** Screen margins (px) kept clear of the canvas's floating controls when fitting the plan. */
 export interface Inset {
   l: number
   r: number
@@ -29,6 +29,36 @@ export function fitInto(g: Grid, w: number, h: number, inset: Inset): ViewBox {
   return [bx + bw / 2 - (l + aw / 2) / s, by + bh / 2 - (t + ah / 2) / s, w / s, h / s]
 }
 
+// zoom limits (ADR 0073): in until the view's shorter side is NEAREST m (a figure and its circle fill it),
+// out until the plan's box spans 1 / FURTHEST of the view's width or height, whichever it fills more of
+const NEAREST = 1.2 // m
+const FURTHEST = 2.5 // ADR 0080: was 4
+// ADR 0080: a pan or zoom keeps the view's centre over the plan's box, grown by PAN_SLACK of its longer side
+const PAN_SLACK = 0.1
+
+/** The view `vb` zoomed by f about the SVG point (px, py), within the zoom limits for the plan's box
+ *  `plan` (a view already past a limit may still move back toward it). */
+export const zoomed = ([x, y, w, h]: ViewBox, f: number, px: number, py: number, plan: ViewBox): ViewBox => {
+  if (f > 1) f = Math.min(f, Math.max(1, FURTHEST / Math.min(w / plan[2], h / plan[3])))
+  else f = Math.max(f, Math.min(1, NEAREST / Math.min(w, h)))
+  return [px - (px - x) * f, py - (py - y) * f, w * f, h * f]
+}
+
+/** The view `vb` moved, if need be, so its centre stays over the plan's box `plan` (ADR 0080). */
+export const bounded = ([x, y, w, h]: ViewBox, plan: ViewBox): ViewBox => {
+  const pad = PAN_SLACK * Math.max(plan[2], plan[3])
+  const clamp = (c: number, lo: number, len: number) => Math.min(Math.max(c, lo - pad), lo + len + pad)
+  const cx = clamp(x + w / 2, plan[0], plan[2]),
+    cy = clamp(y + h / 2, plan[1], plan[3])
+  return [cx - w / 2, cy - h / 2, w, h]
+}
+
+/** The SVG point under screen point (sx, sy) of a `W`×`H` px canvas showing `vb` (fitted with 'meet'). */
+export const viewPoint = ([x, y, w, h]: ViewBox, W: number, H: number, sx: number, sy: number) => {
+  const s = Math.min(W / w, H / h)
+  return { x: x + w / 2 + (sx - W / 2) / s, y: y + h / 2 + (sy - H / 2) / s }
+}
+
 // World coordinates are metres with +y north; SVG y grows downward, so we negate y.
 function ringPath(ring: number[][]): string {
   return ring.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(3)},${(-y).toFixed(3)}`).join('') + 'Z'
@@ -40,7 +70,7 @@ export function pathD(g: Geometry): string {
 }
 
 /** Distinct ring vertices of the geometries (closing duplicates and shared joints merged to 1 mm). */
-export function vertices(gs: Geometry[]): [number, number][] {
+function vertices(gs: Geometry[]): [number, number][] {
   const seen = new Map<string, [number, number]>()
   for (const g of gs) {
     const rings = g.type === 'Polygon' ? g.coordinates : g.coordinates.flat()
@@ -116,6 +146,9 @@ function inRing(x: number, y: number, r: number[][]): boolean {
   }
   return inside
 }
+
+/** `a` (radians) within -π..π. */
+export const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
 /** The polygons of a geometry, each its rings (exterior first). */
 export const polygons = (g: Geometry) => (g.type === 'Polygon' ? [g.coordinates] : g.coordinates)

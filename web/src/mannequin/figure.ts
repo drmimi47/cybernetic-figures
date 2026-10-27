@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { materialIdHues } from '../materialIds'
 import { fromIn } from '../units'
 import { USER_TYPES, type UserTypeId } from '../userTypes'
 import { Child, GROUND_LEVEL, Mannequin } from '../vendor/mannequin/index.js'
@@ -8,8 +7,7 @@ import { reshapeHead } from './head'
 
 // A participant type's mannequin (ADR 0054): mannequin.js's articulated figure (vendor/mannequin, GPL-3.0)
 // at the type's height, in the library's default posture, recoloured (`colourFigure`): on the plan the Arctic
-// look, matte off-white with the ball joints a shade darker, or in debug view each part in its own
-// material-ID colour and the ball joints black (ADR 0057); in the viewer white with the ball joints black
+// look, matte off-white with the ball joints a shade darker; in the viewer white with the ball joints black
 // (ADR 0081). The library's generic figure (neither its Male nor its
 // Female body) for every type, and its Child for a child: it scales the head with the height, so a shorter
 // figure gets a child's larger head. The library scales a
@@ -22,10 +20,8 @@ import { reshapeHead } from './head'
 // README.md).
 
 /** The parts a look dresses, each with what hangs from it (a hand's fingers are the hand), in order down the
- *  chains: mannequin.js's joints, by its names (README.md). In debug view colour i of materialIdHues goes to
- *  the part STRIDE * i (mod the count) along, so the parts next to each other are far apart in hue and
- *  alternate light and dark. */
-export const PARTS = [
+ *  chains: mannequin.js's joints, by its names (README.md). */
+const PARTS = [
   'pelvis',
   'torso',
   'neck',
@@ -43,23 +39,14 @@ export const PARTS = [
   'r_knee',
   'r_ankle',
 ] as const
-const STRIDE = 7 // coprime to the count of PARTS, and odd
-const HUE = 0 // degrees: the first colour's hue; fixed, so a part has the same colour in the viewer and on the plan
 const SURFACE = 0xf2f2f0 // every part: one matte off-white
 const JOINTS = 0xdcdbd6 // the ball joints a shade darker, so the articulation reads
-const ID_JOINTS = 0x000000 // debug view: the ball joints black, no material ID
 const POSING = 0xffffff // the viewer: white
 const POSING_JOINTS = 0x111111 // and the ball joints black, so each joint posed reads against the parts
 const ROUGHNESS = 0.86
 
-const hues = materialIdHues(PARTS.length, HUE)
-const partColours = PARTS.map((_, i) => {
-  const { h, l } = hues[(i * STRIDE) % PARTS.length]
-  return new THREE.Color().setHSL(h / 360, 1, l / 100)
-})
-
-/** How a figure is dressed: the plan's Arctic look, debug view's material-ID colours, or the viewer's. */
-export type Look = 'arctic' | 'ids' | 'posing'
+/** How a figure is dressed: the plan's Arctic look, or the viewer's. */
+type Look = 'arctic' | 'posing'
 
 /** A look: each part's surface (by its index in PARTS) and the ball joints' colour, and how matte and how
  *  metallic both are (MeshStandardMaterial). */
@@ -71,7 +58,6 @@ interface LookSpec {
 }
 const LOOKS: Record<Look, LookSpec> = {
   arctic: { surface: () => SURFACE, joints: JOINTS, roughness: ROUGHNESS, metalness: 0 },
-  ids: { surface: (i) => partColours[i], joints: ID_JOINTS, roughness: ROUGHNESS, metalness: 0 },
   posing: { surface: () => POSING, joints: POSING_JOINTS, roughness: ROUGHNESS, metalness: 0 },
 }
 
@@ -114,7 +100,7 @@ function smoothNormals(m: Mannequin) {
 }
 
 /** Dresses a figure in `look` (LOOKS). */
-export function colourFigure(m: Mannequin, look: Look) {
+function colourFigure(m: Mannequin, look: Look) {
   const spec = LOOKS[look]
   const part = new Map<THREE.Object3D, number>(PARTS.map((k, i) => [m[k], i]))
   m.traverse((o) => {

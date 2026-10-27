@@ -8,4 +8,7 @@ export default defineConfig({
     port: 5173,
     proxy: { '/api': 'http://127.0.0.1:8000' },
   },
+  // three.js (~570 kB minified) is the largest chunk; it loads on demand, only once a seed has a participant
+  // type (the mannequins), so the page itself stays small
+  build: { chunkSizeWarningLimit: 700 },
 })

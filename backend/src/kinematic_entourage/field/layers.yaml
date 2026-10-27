@@ -1,7 +1,7 @@
 # Tunable parameters of every suitability layer (one block per layer module in field/layers/).
 # Values here override the documented defaults in each module's `Params` dataclass.
 # The web workbench and `ke field --layer-params FILE` can override them further.
-# Profile *weights* (how layers are mixed per activity) live in profiles.yaml.
+# Profile *weights* (how layers are mixed for `ke field` and the evaluation) live in profiles.yaml.
 
 path_activity:
   sideways: 0.65           # a door at least this share of the body's width (its depth) is passed sideways; 0 = never (ADR 0062)

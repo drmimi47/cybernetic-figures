@@ -1,7 +1,8 @@
 # 0067 Every body circle dashed; plan figures drawn in both colourings ahead
 
 Status: accepted (2026-10-21). Amends 0063 (only a mobility aid's circle dashed) and 0057 (debug view
-redraws the plan figures). The backend is unchanged.
+redraws the plan figures). The backend is unchanged. Amended by 0092: debug view is removed, so a plan figure
+is drawn once.
 
 ## Context
 The author asked for:

@@ -11,10 +11,10 @@ import pytest
 from shapely.geometry import box
 
 from kinematic_entourage import seeds
-from kinematic_entourage.cli import load_plan
 from kinematic_entourage.field.compose import ADULT_BODY_RADIUS, FieldEngine
 from kinematic_entourage.field.grid import Grid
 from kinematic_entourage.field.layers import REGISTRY, load_layer_params
+from kinematic_entourage.ingest import load_plan
 from kinematic_entourage.model import Level, Opening, PlanModel, SourceInfo, Space, Wall, to_geojson
 from kinematic_entourage.seeds import (
     FLOOR_VALUE,

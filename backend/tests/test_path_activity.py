@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 from shapely.geometry import box, shape
 
-from kinematic_entourage.cli import load_plan
 from kinematic_entourage.field.compose import ADULT_BODY_RADIUS, FieldEngine
 from kinematic_entourage.field.layers import load_layer_params
 from kinematic_entourage.field.layers.path_activity import SOFT, downhill, soft_white, trip_rooms, trips
+from kinematic_entourage.ingest import load_plan
 from kinematic_entourage.model import Level, Opening, PlanModel, SourceInfo, Space, Wall, to_geojson
 from kinematic_entourage.server import without_furniture
 
