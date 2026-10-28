@@ -23,7 +23,7 @@ import type { UserTypeId } from '../userTypes'
 // gaze.
 const DOT = 5 // px, dot radius on screen
 const EDGE = 1.25 // px, a plan figure's outline on screen
-const ZBUFFER = 0.6 // the vision z-buffer's opacity at the nearest floor seen
+const ZBUFFER = 0.75 // the vision z-buffer's opacity within arm's reach (ADR 0110)
 
 type Drawn = PlanFigure & { type: UserTypeId }
 type Wanted = Map<string, { type: UserTypeId; height: number; pose: Posture | null }>
@@ -156,9 +156,7 @@ function PeopleLayerImpl({
             if (!f) return null
             return (
               <g key={v.id} style={{ '--fov': colours.get(v.id) } as CSSProperties}>
-                {fields.has(v.id) && zbuffer && f.depth[1] > 0 && (
-                  <ZBuffer id={v.id} eye={v.eye} depth={f.depth} outline={f.outline} />
-                )}
+                {fields.has(v.id) && zbuffer && f.depth[1] > 0 && <ZBuffer id={v.id} eye={v.eye} outline={f.outline} />}
                 {fields.has(v.id) && !zbuffer && (
                   <>
                     <path className="fov-field" d={planPath(f.outline)} vectorEffect="non-scaling-stroke" />
@@ -223,20 +221,10 @@ function PeopleLayerImpl({
 export const PeopleLayer = memo(PeopleLayerImpl)
 
 /** One figure's vision z-buffer: the floor it sees (`outline`), filled by a radial gradient about its eyes'
- *  plan point, in its field-of-view colour, strongest at the nearest floor seen and clear at the farthest
- *  (fov.ts `zbufferStops`). */
-function ZBuffer({
-  id,
-  eye,
-  depth,
-  outline,
-}: {
-  id: number
-  eye: [number, number, number]
-  depth: [number, number]
-  outline: View['outline']
-}) {
-  const { radius, stops } = zbufferStops(depth, eye[2])
+ *  plan point, in its field-of-view colour, strongest within arm's reach and clear a few steps out (fov.ts
+ *  `zbufferStops`, ADR 0110). */
+function ZBuffer({ id, eye, outline }: { id: number; eye: [number, number, number]; outline: View['outline'] }) {
+  const { radius, stops } = zbufferStops()
   const gid = `zbuffer-${id}`
   return (
     <>

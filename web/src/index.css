@@ -14,7 +14,6 @@
   --hud-solid: #ffffff;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 10px 30px rgba(0, 0, 0, 0.07);
   --radius: 14px;
-  --bar-h: 36px; /* the heatmap's scale */
   --side-w: 208px; /* the sidebar, open (collapsed: --side-w-min) */
   --side-w-min: 56px;
   --side-bg: #131313;
@@ -337,7 +336,7 @@ input[type='range']::-moz-range-thumb {
 .viewport svg .people .person {
   cursor: inherit;
 }
-/* field recompute indicator (canvas bar, Heatmap layers card header) */
+/* field recompute indicator (canvas bar, Monochromatic heatmap card header) */
 .busy {
   display: inline-flex;
   align-items: center;
@@ -677,8 +676,8 @@ input[type='range']::-moz-range-thumb {
 .side-panel .hud + .hud {
   margin-top: 12px;
 }
-/* a card anchored under the scrolling body (Syntax's Cell inspector, ADR 0102; Sense's Display, ADR 0105); it
-   scrolls itself only if it outgrows half the panel */
+/* a card anchored under the scrolling body (Syntax's Cell inspector, ADR 0102; Sense's Display, ADR 0105;
+   Populate's Seed list, ADR 0112); it scrolls itself only if it outgrows half the panel */
 .panel-foot {
   flex: none;
   max-height: 50%;
@@ -1059,10 +1058,10 @@ input[type='range']::-moz-range-thumb {
 }
 
 /* --- seed list ------------------------------------------------------------ */
-/* Populate's Seed list, first in Results (ADR 0106): its rows scroll on their own past a quarter of the
-   window, so the mannequin viewer under it stays in view */
+/* Populate's Seed list, anchored at the foot of Results (ADR 0112): its rows scroll on their own past a fifth
+   of the window, so Participant type above it keeps the room */
 .seed-list-card .hud-body {
-  max-height: 25vh;
+  max-height: 20vh;
 }
 .seed-list {
   display: flex;
@@ -1393,35 +1392,70 @@ input[type='range']::-moz-range-thumb {
   padding-bottom: 6px;
 }
 
-/* --- legend ----------------------------------------------------------------- */
-/* the heatmap's scale and what it means, under the Heatmap layers */
-.scale {
-  margin: 12px 0;
+/* --- Syntax's Layers (SyntaxPanel.tsx, ADR 0108) ------------------------------------ */
+/* the Monochromatic heatmap's scale and its layers' influence sliders on one grid and one track: the
+   eyebrow, a 6px rounded bar, the readout */
+.heatmap .slider-row,
+.planned-layer .slider-row {
+  grid-template-columns: 72px 1fr 34px;
+}
+.heatmap input[type='range']::-webkit-slider-runnable-track,
+.planned-layer input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(17, 17, 17, 0.12);
+}
+.heatmap input[type='range']::-moz-range-track,
+.planned-layer input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(17, 17, 17, 0.12);
+}
+.heatmap input[type='range']::-webkit-slider-thumb,
+.planned-layer input[type='range']::-webkit-slider-thumb {
+  margin-top: -2.5px;
+}
+.scale-row {
+  align-items: start;
+}
+.scale-row .eyebrow {
+  line-height: 18px;
+}
+.scale-track {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 6px;
+}
+/* the gradient stays inside its outline (a gradient under the border repeats: a black sliver at 1.0) */
+.scale-track .ramp {
+  height: 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background-clip: padding-box;
+  background-repeat: no-repeat;
+}
+.scale-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--muted);
 }
 .scale-note {
-  margin: 6px 2px 0;
+  margin: 6px 0 10px;
   font-size: 11px;
   line-height: 1.45;
   color: var(--muted);
 }
-.legend {
-  height: var(--bar-h);
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
+/* spatial syntax still to come: a short card each */
+.planned-layer .hud-aside {
   font-size: 10px;
 }
-/* the gradient stays inside the outline (a gradient under the border repeats: a black sliver at 1.0) */
-.legend .ramp {
-  flex: 1;
-  height: 6px;
-  border: 1px solid var(--line);
-  border-radius: 1px;
-  background-clip: padding-box;
-  background-repeat: no-repeat;
+.planned-layer .option-help {
+  margin: 0 0 8px;
+}
+.planned-layer input[type='range']:disabled {
+  cursor: default;
 }
 
 /* --- seed toolbar (Viewport SeedToolbar, ADR 0078): under the selected seeds, icon buttons (0083) ----- */
@@ -1543,6 +1577,59 @@ input[type='range']::-moz-range-thumb {
 }
 .mix-list li.off {
   color: var(--muted);
+}
+/* Populate's Weights (WeightsPanel.tsx, ADR 0111): a spider chart, the selected mannequin's weights a polygon
+   in its colour (--weight), each vertex dragged along its axis */
+.weights-who {
+  margin: 2px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.spider {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  user-select: none;
+}
+.spider-ring {
+  fill: none;
+  stroke: var(--line);
+}
+.spider-axis {
+  stroke: var(--line);
+}
+.spider-label {
+  font-size: 11px;
+  fill: var(--ink-2);
+}
+.spider-shape {
+  fill: var(--weight, var(--accent));
+  fill-opacity: 0.22;
+  stroke: var(--weight, var(--accent));
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.spider-vertex {
+  fill: var(--weight, var(--accent));
+  stroke: #fff;
+  stroke-width: 1.5;
+  cursor: grab;
+}
+.spider-vertex:active {
+  cursor: grabbing;
+}
+.weights-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.weights-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
 }
 .option-note.stale {
   color: var(--warning);

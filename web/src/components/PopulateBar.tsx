@@ -75,7 +75,7 @@ export function PopulateBar({
         <div className="populate-field mix">
           <span className="option-body">
             <span className="option-name">
-              Heatmap layers
+              Monochromatic heatmap
               <button className="link" onClick={onEditLayers}>
                 Edit in Syntax
               </button>

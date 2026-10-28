@@ -55,7 +55,7 @@ export const roomOf = (r: Report) => r.room?.name || r.room?.type || 'No room'
 
 /** The reports as Markdown: a section per participant, its phrases, then its readings. */
 export function toMarkdown(plan: string, measures: Measure[], reports: Report[], typeOf: (id: number) => string) {
-  const out = [`# ${plan}: Sense reports`, '']
+  const out = [`# ${plan}: Umwelt reports`, '']
   for (const r of reports) {
     out.push(`## ${reportTitle(r, typeOf(r.id))}, ${roomOf(r)}`, '')
     for (const p of r.phrases) out.push(`- ${p.text}`)

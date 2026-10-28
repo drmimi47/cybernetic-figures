@@ -11,16 +11,22 @@ import { materialIdHues } from './materialIds'
 export const fieldColours = (n: number, start: number) =>
   materialIdHues(n, start).map(({ h, l }) => `hsl(${h} 100% ${l}%)`)
 
-/** The vision z-buffer (ADR 0091, backend vision.py `View.priority`) as a radial gradient about the eyes'
- *  plan point: each stop's offset (a share of the radius out to the farthest floor seen) and priority there,
- *  1 at the nearest floor seen and 0 at the farthest, linear in the straight distance from eyes `h` m above
- *  the floor. `n` stops; the gradient is straight between them. */
-export function zbufferStops([near, far]: [number, number], h: number, n = 16) {
-  const radius = Math.sqrt(Math.max(far * far - h * h, 0))
+// the vision z-buffer's falloff on the plan (ADR 0110), m along the floor from the eyes' plan point: full
+// within arm's reach, where things are within touch, then falling fast (as the cube of the way across) to
+// clear a few steps out, where things are still within a step or two
+export const ZBUFFER_REACH = 0.875
+export const ZBUFFER_CLEAR = 2.5
+
+/** The vision z-buffer (ADR 0091, 0110) as a radial gradient about the eyes' plan point, over the floor the
+ *  field of view sees: each stop's offset (a share of the radius, ZBUFFER_CLEAR) and priority there, 1 out to
+ *  ZBUFFER_REACH and falling to 0 at ZBUFFER_CLEAR, clear beyond. `n` stops; the gradient is straight between
+ *  them. (The backend's `View.priority` still ranks the whole field linearly.) */
+export function zbufferStops(n = 24) {
+  const radius = ZBUFFER_CLEAR
   const stops = Array.from({ length: n + 1 }, (_, k) => {
     const offset = k / n
-    const d = Math.hypot(offset * radius, h)
-    return { offset, priority: Math.min(1, Math.max(0, (far - d) / Math.max(far - near, 1e-9))) }
+    const t = Math.min(1, Math.max(0, (offset * radius - ZBUFFER_REACH) / (radius - ZBUFFER_REACH)))
+    return { offset, priority: (1 - t) ** 3 }
   })
   return { radius, stops }
 }

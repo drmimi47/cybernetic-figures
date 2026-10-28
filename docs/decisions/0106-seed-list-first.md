@@ -1,6 +1,6 @@
 # 0106 The Seed list first in Populate's Results, Participant type under it
 
-Status: proposed (2026-10-27). Supersedes 0104 (the Seed list in the panel's footer); amends 0094 and 0096
+Status: superseded by 0112 (2026-10-28); proposed 2026-10-27. Supersedes 0104 (the Seed list in the panel's footer); amends 0094 and 0096
 (the Results tab's order). The backend is unchanged. The list's cap is a quarter of the window (0107).
 
 ## Context

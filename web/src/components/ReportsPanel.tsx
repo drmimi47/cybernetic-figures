@@ -63,7 +63,7 @@ export function ReportsPanel({
         onCopied={onCopied}
       />
       <p className="results-meta">
-        Sense reports
+        Umwelt reports
         <span className="muted">
           {' '}
           {list.length} {list.length === 1 ? 'participant' : 'participants'} · {measures.length} measures

@@ -28,6 +28,8 @@ import { PIPELINE, STAGE_LABEL, type Stage } from './stages'
 import { Viewport, type Cell } from './components/Viewport'
 import type { Mark } from './components/Marks'
 import { PanelTabs, type PanelTab } from './components/PanelTabs'
+import { WeightsPanel } from './components/WeightsPanel'
+import { PLANNED } from './plannedLayers'
 import { PopulateInstructions } from './components/PopulateInstructions'
 import type { Posture } from './mannequin/posture'
 import { clearSpot, fitsFor, movedTo } from './move'
@@ -187,6 +189,12 @@ export default function App() {
   // Populate's tabs (ADR 0096): its options first, until a seed is picked on the plan; and its instructions,
   // kept but not read yet
   const [populateTab, setPopulateTab] = useState<PanelTab>('config')
+  // Weights (ADR 0111): each seed's weights on the spider chart, set by dragging, for the arrangement
+  // Generate drew; a placeholder, read by nothing
+  const [weightsOf, setWeightsOf] = useState<{ root: Population | null; by: Record<number, number[]> }>({
+    root: null,
+    by: {},
+  })
   const [instructions, setInstructions] = useState('')
   // Parse's profile (Configuration): kept for when Parse reads drawings of other sizes and kinds differently
   const [parseProfile, setParseProfile] = useState<ParseProfile>('balanced')
@@ -519,6 +527,28 @@ export default function App() {
   const personColour = personHue !== undefined ? hueColour(personHue) : undefined
   const dealPersonHue = () => setOverlay((o) => ({ ...o, hues: { ...o.hues, person: dealHue('person', o.hues) } }))
 
+  // Weights (ADR 0111): a vertex per Syntax layer, the heatmaps' and those to come; the seed selected (the
+  // viewer's mannequin if any), its weights as set, else the heatmaps' values where it stands and half for
+  // the layers to come. A plain seed has no polygon
+  const weightAxes = [...(meta?.layers.map((l) => l.label) ?? []), ...PLANNED.map((l) => l.name)]
+  const weightSeed = shownSeed ?? sel[0] ?? null
+  const weightsBy = weightsOf.root === root ? weightsOf.by : {}
+  const layerValuesAt = (i: number) => {
+    const q = population?.placements[i]
+    if (!q || !data || !meta) return meta?.layers.map(() => 0.5) ?? []
+    const g = data.grid
+    const ix = Math.floor((q.x - g.x0) / g.res),
+      iy = Math.floor((q.y - g.y0) / g.res)
+    return meta.layers.map((l) => Math.round((data.layers[l.name]?.[iy * g.nx + ix] ?? 0.5) * 100) / 100)
+  }
+  const weights =
+    weightSeed !== null && types[weightSeed]
+      ? (weightsBy[weightSeed] ?? [...layerValuesAt(weightSeed), ...PLANNED.map(() => 0.5)])
+      : null
+  const setWeights = (w: number[]) => {
+    if (weightSeed !== null) setWeightsOf({ root, by: { ...weightsBy, [weightSeed]: w } })
+  }
+
   // --- Parse results (ADR 0076) ----------------------------------------------
   const elements = useMemo(
     () => (plan && data ? parsePlan(plan, data.entrances, data.doorStatus, data.warnings, roomNames) : []),
@@ -562,7 +592,7 @@ export default function App() {
   // plan: a click or a drag box (add = Shift / Ctrl / Cmd held; a single person then toggles)
   const pick = (ids: number[], add: boolean) => {
     if (!population) return
-    if (ids.length) setPopulateTab('results')
+    if (ids.length && populateTab === 'config') setPopulateTab('results')
     edit({
       selected: add && ids.length === 1 ? toggled(selected, ids[0]) : new Set(add ? [...selected, ...ids] : ids),
       anchor: ids.length === 1 ? ids[0] : edits.anchor,
@@ -1075,13 +1105,22 @@ export default function App() {
                 <PanelTabs
                   tab={populateTab}
                   onTab={setPopulateTab}
+                  tabs={['config', 'results', 'weights']}
                   aside={roll && <span className="panel-aside mono">{`roll ${roll.step}/${roll.of}`}</span>}
                 />
                 <div className="panel-body">
                   {/* Configuration: what Populate is told (the instructions, not read yet) and how seeds are placed by
-                      hand; Results: the Seed list, then the participants (ADR 0094, 0096, 0106); how they are drawn
-                      is Sense's (ADR 0105) */}
-                  {populateTab === 'config' ? (
+                      hand; Results: the participants over the Seed list in the panel's foot (ADR 0094, 0096, 0112); how they are drawn
+                      is Sense's (ADR 0105); Weights: the selected mannequin's weights on a spider chart (ADR 0111) */}
+                  {populateTab === 'weights' ? (
+                    <WeightsPanel
+                      axes={weightAxes}
+                      name={weightSeed !== null ? participantName(typeLabel(types[weightSeed]), weightSeed) : null}
+                      colour={weightSeed !== null ? (viewColours.get(weightSeed) ?? null) : null}
+                      weights={weights}
+                      onWeights={setWeights}
+                    />
+                  ) : populateTab === 'config' ? (
                     <>
                       <PopulateInstructions value={instructions} onChange={setInstructions} />
                       {data && (
@@ -1100,24 +1139,6 @@ export default function App() {
                     </>
                   ) : (
                     <>
-                      {/* the Seed list first, its rows capped to scroll on their own, then Participant type, which
-                          edits the seeds selected (ADR 0106) */}
-                      <Hud title="Seed list" className="seed-list-card">
-                        {population ? (
-                          <SeedList
-                            population={population}
-                            types={types}
-                            aids={aids}
-                            selected={selected}
-                            hidden={hidden}
-                            onRow={pickRow}
-                            onVisible={setVisible}
-                            onDelete={deletePeople}
-                          />
-                        ) : (
-                          <p className="muted hint mono">Generate in Configuration to place seeds</p>
-                        )}
-                      </Hud>
                       {data && (
                         <Hud title="Participant type" className="population-card">
                           <UserType value={typeValue} selected={sel.length} onChange={chooseType} />
@@ -1168,6 +1189,28 @@ export default function App() {
                     </>
                   )}
                 </div>
+                {/* Results: the Seed list anchored at the panel's foot, as Syntax's Cell inspector is (ADR 0102,
+                    0112), its rows scrolling on their own, under Participant type */}
+                {populateTab === 'results' && (
+                  <div className="panel-foot">
+                    <Hud title="Seed list" className="seed-list-card">
+                      {population ? (
+                        <SeedList
+                          population={population}
+                          types={types}
+                          aids={aids}
+                          selected={selected}
+                          hidden={hidden}
+                          onRow={pickRow}
+                          onVisible={setVisible}
+                          onDelete={deletePeople}
+                        />
+                      ) : (
+                        <p className="muted hint mono">Generate in Configuration to place seeds</p>
+                      )}
+                    </Hud>
+                  </div>
+                )}
               </>
             )}
           </aside>
