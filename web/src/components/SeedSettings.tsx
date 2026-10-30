@@ -25,12 +25,12 @@ export function UserType({
       className="field-block"
       title={
         selected
-          ? "Participant type of the selected seeds: a type makes them that participant, redrawn at its shoulder width where they stand (one whose wider body no longer fits there moves the least distance to where it does); Seed (no type) gives them the default body's width"
-          : "Participant type of the next Generate: a type makes every seed it places that participant, at its shoulder width; Seed (no type, default) places plain seeds at the default body's width. The seeds on the plan keep theirs: select seeds on the plan or in the Seed list to change them"
+          ? "Perceptant type of the selected seeds: a type makes them that perceptant, redrawn at its shoulder width where they stand (one whose wider body no longer fits there moves the least distance to where it does); Seed (no type) gives them the default body's width"
+          : "Perceptant type of the next Generate: a type makes every seed it places that perceptant, at its shoulder width; Seed (no type, default) places plain seeds at the default body's width. The seeds on the plan keep theirs: select seeds on the plan or in the Seed list to change them"
       }
     >
       <select
-        aria-label="Participant type"
+        aria-label="Perceptant type"
         value={value ?? ''}
         onChange={(e) => onChange((e.target.value || null) as UserTypeId | null)}
       >

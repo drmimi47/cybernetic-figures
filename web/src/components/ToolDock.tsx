@@ -39,7 +39,7 @@ export function ToolDock(p: {
         disabled={!p.paintable}
         title={
           p.paintable
-            ? "Copy pose: then click other seeds to give them this one's pose (a plain seed becomes this participant too); Esc, or a click on empty floor, stops"
+            ? "Copy pose: then click other seeds to give them this one's pose (a plain seed becomes this perceptant too); Esc, or a click on empty floor, stops"
             : 'Copy pose: select one mannequin to copy its pose'
         }
         aria-label="Copy pose"

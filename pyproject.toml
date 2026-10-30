@@ -1,7 +1,7 @@
 [project]
 name = "kinematic-entourage"
 version = "0.1.0"
-description = "Spatially informed, editable architectural entourage: ingestion, spatial suitability fields, and (later) rigged figures."
+description = "Cybernetic Figures: Perceptants in an Architecture of Intention. Spatially informed, editable architectural entourage: ingestion, spatial suitability fields, and (later) rigged figures."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -15,6 +15,7 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn>=0.30",
     "scikit-fmm>=2025.6.23",
+    "watchfiles>=1.0",
 ]
 
 [project.scripts]

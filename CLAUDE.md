@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+**Cybernetic Figures: Perceptants in an Architecture of Intention** (title, ADR 0114; the code keeps the name
+kinematic-entourage, and the UI calls a seed with a participant type a perceptant, e.g. Perceptant 3).
 Architecture thesis prototype: Revit plan -> PlanModel -> layered suitability field (where a
 figure could be; no activity / gesture / body-type classification, ADR 0015) -> (later) seeds -> editable 3D rigs -> plan/section entourage. Read `docs/roadmap.md`
 for phase status and `docs/decisions/` before changing architecture.
@@ -9,7 +11,9 @@ for phase status and `docs/decisions/` before changing architecture.
 - `uv run ke field <plan.ifc|plan.json> --profile <name>`: compute a field and render PNGs to `runs/`
 - `uv run ke fixtures`: regenerate `fixtures/synthetic/*.ifc` from `synthetic/specs.py`
 - `uv run python scripts/compare_profiles.py <plan>`: metrics of every profile vs the Path Activity-only baseline
-- `uv run ke serve` + `cd web && npm run dev`: heatmap workbench (API :8000, UI :5173/5174)
+- `uv run ke dev` (or double-click `workbench.cmd`): the whole workbench in one window, API :8000 reloading on
+  backend changes + UI :5173, opened in the browser (ADR 0113); `uv run ke serve` + `cd web && npm run dev` still
+  run them apart
 - `cd web && npx tsc -b && npx oxlint src`: type-check + lint the UI
 - `cd web && npm test`: UI unit tests (Vitest, `web/tests/`; must pass before finishing a UI change)
 - `uv run ruff check backend scripts` + `uv run ruff format backend scripts`: lint + format Python (config in pyproject.toml)

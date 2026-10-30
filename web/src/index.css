@@ -388,6 +388,14 @@ input[type='range']::-moz-range-thumb {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* the subtitle under the title (ADR 0114), wrapping under the toggle too */
+.side-sub {
+  margin: -6px 0 0;
+  padding-left: 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #9a9a9a;
+}
 .side-toggle {
   flex: none;
   width: 30px;

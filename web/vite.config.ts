@@ -1,7 +1,8 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// The workbench API runs separately: `uv run ke serve` (http://127.0.0.1:8000).
+// The workbench API: `uv run ke dev` starts it with this server in one window (ADR 0113), or `uv run ke serve`
+// alone (http://127.0.0.1:8000).
 export default defineConfig({
   plugins: [react()],
   server: {

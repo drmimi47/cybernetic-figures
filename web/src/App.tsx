@@ -454,11 +454,8 @@ export default function App() {
   // pointer, whose card the Reports list marks and scrolls to; the one hovered, on the plan or its card, has
   // its field of view drawn (ADR 0101), as have those selected, so a report clicked keeps its field (ADR 0103)
   const senseNames = useMemo(
-    () =>
-      stage === 'sense'
-        ? new Map(viewers.map((v) => [v.id, participantName(typeLabel(types[v.id]), v.id)]))
-        : undefined,
-    [stage, viewers, types],
+    () => (stage === 'sense' ? new Map(viewers.map((v) => [v.id, participantName(v.id)])) : undefined),
+    [stage, viewers],
   )
   const [seedHover, setSeedHover] = useState<number | null>(null)
   const senseFields = useMemo(
@@ -1075,8 +1072,7 @@ export default function App() {
                 <div className="panel-body">
                   {!anyMannequin ? (
                     <p className="muted hint">
-                      Generate seeds with a participant type in Populate: each reports what it sees from where it
-                      stands.
+                      Generate seeds with a perceptant type in Populate: each reports what it sees from where it stands.
                     </p>
                   ) : reports && plan ? (
                     <ReportsPanel
@@ -1115,7 +1111,7 @@ export default function App() {
                   {populateTab === 'weights' ? (
                     <WeightsPanel
                       axes={weightAxes}
-                      name={weightSeed !== null ? participantName(typeLabel(types[weightSeed]), weightSeed) : null}
+                      name={weightSeed !== null ? participantName(weightSeed) : null}
                       colour={weightSeed !== null ? (viewColours.get(weightSeed) ?? null) : null}
                       weights={weights}
                       onWeights={setWeights}
@@ -1140,7 +1136,7 @@ export default function App() {
                   ) : (
                     <>
                       {data && (
-                        <Hud title="Participant type" className="population-card">
+                        <Hud title="Perceptant type" className="population-card">
                           <UserType value={typeValue} selected={sel.length} onChange={chooseType} />
                           {mannequin && (
                             <Suspense fallback={<div className="mannequin-canvas" />}>
@@ -1161,8 +1157,8 @@ export default function App() {
                               <div className="mannequin-canvas mannequin-empty">
                                 <p className="muted hint">
                                   {types.some((t) => t !== null)
-                                    ? 'Select a participant on the plan or in the Seed list to pose them here'
-                                    : 'Generate seeds with a participant type to pose them here'}
+                                    ? 'Select a perceptant on the plan or in the Seed list to pose them here'
+                                    : 'Generate seeds with a perceptant type to pose them here'}
                                 </p>
                               </div>
                             </div>

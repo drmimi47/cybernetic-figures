@@ -25,6 +25,7 @@ from scipy import ndimage
 from shapely.geometry import MultiPolygon, shape
 from shapely.ops import unary_union
 
+from . import SUBTITLE, TITLE
 from .field.compose import ADULT_BODY_RADIUS, DEFAULT_RES, FieldEngine
 from .field.layers import REGISTRY, load_layer_params
 from .field.vision import ISOPTER, load_vision_params, look, occluders, outline
@@ -50,7 +51,7 @@ MIN_RES = 0.02
 # field engines (plan, grid resolution) kept in memory, least recently used dropped first
 ENGINES_KEPT = 8
 
-app = FastAPI(title="Kinematic Entourage workbench API", version="0.2")
+app = FastAPI(title=f"{TITLE} workbench API", description=SUBTITLE, version="0.2")
 _lock = threading.Lock()
 # plan id -> (the plan without furniture, the furniture removed from its first level, how many removed)
 _plans: dict[str, tuple[PlanModel, list[dict], int]] = {}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react'
 import type { Population } from '../api'
+import { participantName } from '../sense/reports'
 import { typeLabel, type UserTypeId } from '../userTypes'
 import { EyeIcon, TrashIcon } from './icons'
 
@@ -9,7 +10,8 @@ export type RowPick = 'one' | 'toggle' | 'range'
 const rowPick = (e: MouseEvent | KeyboardEvent): RowPick =>
   e.shiftKey ? 'range' : e.ctrlKey || e.metaKey ? 'toggle' : 'one'
 
-/** Seed list panel: one row per seed (its participant type, or Seed), with a visibility and a delete
+/** Seed list panel: one row per seed (its name and participant type, e.g. Perceptant 3 · Adult, ADR
+ *  0114, or Seed), with a visibility and a delete
  *  button. Click selects a seed, Ctrl / Cmd-click toggles one, Shift-click selects a range; the
  *  selection is the plan's (ADR 0036, 0037, 0040, 0049). A selected row's eye and bin act on every
  *  selected seed; pressing an eye and dragging over other rows shows or hides them all as it did the
@@ -97,7 +99,14 @@ export function SeedList({
             title="Click to select · Ctrl / Cmd-click to add or remove · Shift-click for a range"
           >
             <span className="who">
-              {typeLabel(types[i])}
+              {types[i] ? (
+                <>
+                  {participantName(i)}
+                  <span className="muted"> · {typeLabel(types[i])}</span>
+                </>
+              ) : (
+                typeLabel(null)
+              )}
               {aids[i] && <span className="muted aid"> · mobility aid</span>}
             </span>
             <button

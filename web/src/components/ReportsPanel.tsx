@@ -66,7 +66,7 @@ export function ReportsPanel({
         Umwelt reports
         <span className="muted">
           {' '}
-          {list.length} {list.length === 1 ? 'participant' : 'participants'} · {measures.length} measures
+          {list.length} {list.length === 1 ? 'perceptant' : 'perceptants'} · {measures.length} measures
           {reports.stale ? ' · updating' : ''}
         </span>
       </p>

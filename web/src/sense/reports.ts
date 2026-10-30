@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type Measure, type Reading, type Report, type Viewer } from '../api'
+import { PERCEPTANT } from '../brand'
 import { frameKey } from './views'
 
 // The Sense step's reports (ADR 0087): each participant's readings of what it sees from where it stands
@@ -46,11 +47,11 @@ export function formatReading(r: Pick<Reading, 'unit' | 'value'>): string {
   return `${(Math.round(r.value * 10) / 10).toFixed(1)} ${r.unit === 'm2' ? 'm²' : 'm'}`
 }
 
-/** A report's heading: the participant's type and number, and the room its eyes are in. */
-/** A participant's name, as their report card and their tab on the plan give it (ADR 0098): their type and
- *  their seed's number (placement index + 1), e.g. Adult 3. */
-export const participantName = (type: string, id: number) => `${type} ${id + 1}`
-export const reportTitle = (r: Report, type: string) => participantName(type, r.id)
+/** A participant's name, as their tab on the plan and the Weights tab give it (ADR 0098, 0114): Perceptant and
+ *  their seed's number (placement index + 1), e.g. Perceptant 3. */
+export const participantName = (id: number) => `${PERCEPTANT} ${id + 1}`
+/** A report's heading: the participant's name and type, e.g. Perceptant 3 (Adult). */
+export const reportTitle = (r: Report, type: string) => `${participantName(r.id)} (${type})`
 export const roomOf = (r: Report) => r.room?.name || r.room?.type || 'No room'
 
 /** The reports as Markdown: a section per participant, its phrases, then its readings. */

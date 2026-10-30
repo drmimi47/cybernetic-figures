@@ -14,6 +14,6 @@ export const STAGE_LABEL: Record<Stage, string> = {
 export const STAGE_HINT: Record<Stage, string> = {
   parse: 'read the plan',
   syntax: 'the heatmap layers on the plan',
-  populate: 'place and pose participants',
-  sense: 'each participant reports the space it sees from where it stands',
+  populate: 'place and pose perceptants',
+  sense: 'each perceptant reports the space it sees from where it stands',
 }

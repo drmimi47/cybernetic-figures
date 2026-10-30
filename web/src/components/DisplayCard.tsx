@@ -15,19 +15,19 @@ export function DisplayCard({ overlay, onOverlay }: Props) {
       zbuffer: false,
       label: 'Field of view',
       title:
-        'The floor the participant sees from its eyes, as its head is posed: faint where either eye sees (100° each side, 60° up, 75° down), stronger where both do, with its edge and the line of sight; walls stop it, and it sees over those lower than its eyes and through windows and open doors',
+        'The floor the perceptant sees from its eyes, as its head is posed: faint where either eye sees (100° each side, 60° up, 75° down), stronger where both do, with its edge and the line of sight; walls stop it, and it sees over those lower than its eyes and through windows and open doors',
     },
     {
       zbuffer: true,
       label: 'Vision z-buffer',
       title:
-        'The floor the participant sees, strongest nearest its eyes and fading to nothing at the farthest floor it sees, linearly in the straight distance from its eyes: it ranks only nearness, within what the field of view sees',
+        'The floor the perceptant sees, strongest nearest its eyes and fading to nothing at the farthest floor it sees, linearly in the straight distance from its eyes: it ranks only nearness, within what the field of view sees',
     },
   ]
   return (
     <Hud title="Display" className="display">
       <div className="display-view">
-        <div className="segmented" role="radiogroup" aria-label="Show the participant's">
+        <div className="segmented" role="radiogroup" aria-label="Show the perceptant's">
           {views.map((v) => (
             <button
               key={v.label}
@@ -41,7 +41,7 @@ export function DisplayCard({ overlay, onOverlay }: Props) {
             </button>
           ))}
         </div>
-        <p className="option-help">For the participant hovered or selected.</p>
+        <p className="option-help">For the perceptant hovered or selected.</p>
       </div>
       {/* every seed's body circle at rest (ADR 0063, 0065); hover, selection and overlaps show it either way */}
       <label

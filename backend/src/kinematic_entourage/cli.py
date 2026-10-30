@@ -6,15 +6,19 @@ ke field PLAN [--profile P ...]   compute fields, write run dirs with PNG previe
 ke profiles                       list composition profiles
 ke layers                         list layers, their rationale and tunable params
 ke serve                          heatmap workbench API (http://127.0.0.1:8000)
+ke dev                            the whole workbench in one window: API (reloading) + UI (http://localhost:5173)
 """
 
 from __future__ import annotations
 
 import argparse
+import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
 
+from . import SUBTITLE, TITLE
 from .ingest import UnsupportedPlan
 from .ingest import load_plan as _load_plan
 from .model import PlanModel
@@ -79,6 +83,36 @@ def cmd_serve(args) -> int:
     return 0
 
 
+def cmd_dev(args) -> int:
+    """The workbench in one window (ADR 0113): Vite's dev server for the UI as a child process, run straight on
+    node (no npm.cmd, whose batch wrapper asks "Terminate batch job?" on Ctrl+C), and the API in this process,
+    reloading when the backend's code or its yaml tunables change. Ctrl+C stops both."""
+    import uvicorn
+
+    web = Path(__file__).resolve().parents[3] / "web"
+    vite = web / "node_modules" / "vite" / "bin" / "vite.js"
+    node = shutil.which("node")
+    if not node:
+        raise SystemExit("node not found on PATH; install Node.js to run the UI")
+    if not vite.exists():
+        raise SystemExit(f"{vite} is missing; run `npm install` in {web}")
+    ui = subprocess.Popen([node, str(vite), *([] if args.no_open else ["--open"])], cwd=web)
+    try:
+        pkg = Path(__file__).resolve().parent
+        uvicorn.run(
+            "kinematic_entourage.server:app",
+            host="127.0.0.1",
+            port=args.port,
+            reload=True,
+            reload_dirs=[str(pkg)],
+            reload_includes=["*.py", "*.yaml"],
+        )
+    finally:
+        ui.terminate()
+        ui.wait()
+    return 0
+
+
 def cmd_field(args) -> int:
     from .field.compose import DEFAULT_RES, FieldEngine, load_profiles, save_run
     from .field.layers import load_layer_params
@@ -110,7 +144,7 @@ def cmd_field(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="ke", description="Kinematic Entourage tools")
+    ap = argparse.ArgumentParser(prog="ke", description=f"{TITLE}: {SUBTITLE}. Tools")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("fixtures", help="regenerate synthetic IFC fixtures")
@@ -135,6 +169,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--reload", action="store_true")
     p.set_defaults(fn=cmd_serve)
+
+    p = sub.add_parser("dev", help="run the whole workbench (API + UI) in one window")
+    p.add_argument("--port", type=int, default=8000, help="the API's port (the UI's proxy expects 8000)")
+    p.add_argument("--no-open", action="store_true", help="don't open the workbench in the browser")
+    p.set_defaults(fn=cmd_dev)
 
     p = sub.add_parser("field", help="compute suitability fields")
     p.add_argument("plan")

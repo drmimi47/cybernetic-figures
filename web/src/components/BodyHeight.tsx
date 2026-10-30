@@ -21,7 +21,7 @@ export function BodyHeight({ height, onHeight }: { height: number; onHeight: (m:
   return (
     <label
       className="slider-row shoulder body-height"
-      title="Standing height of the participants (each type's mean by default): their mannequins are fitted to it, and with FOV on their eyes see from its eye height. The selected ones change when you let go, or the next Generate places them at this height"
+      title="Standing height of the perceptants (each type's mean by default): their mannequins are fitted to it, and with FOV on their eyes see from its eye height. The selected ones change when you let go, or the next Generate places them at this height"
     >
       <span className="eyebrow">body height</span>
       <input
