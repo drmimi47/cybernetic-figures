@@ -101,7 +101,7 @@ export function SeedList({
             <span className="who">
               {types[i] ? (
                 <>
-                  {participantName(i)}
+                  {participantName(types, i)}
                   <span className="muted"> · {typeLabel(types[i])}</span>
                 </>
               ) : (

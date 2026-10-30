@@ -7,7 +7,8 @@ interface Props {
   reports: Reports
   /** Each participant's colour: its field of view's on the plan. */
   colours: Map<number, string>
-  /** Each participant's type, by placement index. */
+  /** Each participant's name and type, by placement index. */
+  nameOf: (id: number) => string
   typeOf: (id: number) => string
   /** The seeds selected (on the plan, in the Seed list or here). */
   selected: ReadonlySet<number>
@@ -27,6 +28,7 @@ export function ReportsPanel({
   planName,
   reports,
   colours,
+  nameOf,
   typeOf,
   selected,
   hovered,
@@ -50,7 +52,9 @@ export function ReportsPanel({
 
   const { measures, reports: list } = reports
   const text = () =>
-    view === 'json' ? toJson(planName, measures, list, typeOf) : toMarkdown(planName, measures, list, typeOf)
+    view === 'json'
+      ? toJson(planName, measures, list, nameOf, typeOf)
+      : toMarkdown(planName, measures, list, nameOf, typeOf)
 
   return (
     <div className={`results reports${reports.stale ? ' stale' : ''}`}>
@@ -94,7 +98,7 @@ export function ReportsPanel({
               onClick={() => onSelect(selected.has(r.id) && selected.size === 1 ? null : r.id)}
             >
               <div className="result-head">
-                <span className="tag">{reportTitle(r, typeOf(r.id))}</span>
+                <span className="tag">{reportTitle(nameOf(r.id), typeOf(r.id))}</span>
                 <span className="result-id mono">eyes {r.eye_height.toFixed(2)} m</span>
               </div>
               <p className="result-title">{roomOf(r)}</p>

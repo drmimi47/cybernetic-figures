@@ -15,7 +15,7 @@ export function WeightsPanel({
   onWeights,
 }: {
   axes: string[]
-  /** The seed selected's name (Adult 3, Seed 4), or null for none. */
+  /** The seed selected's name (Perceptant 3, or Seed), or null for none. */
   name: string | null
   colour: string | null
   /** Its weight on each axis, or null: no mannequin, no polygon. */

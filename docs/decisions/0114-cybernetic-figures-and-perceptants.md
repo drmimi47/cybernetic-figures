@@ -15,10 +15,13 @@ number (Adult 3).
   holds both). The page title, the page's description, `kinematic_entourage.TITLE` and `SUBTITLE` (read by the
   API's title and `ke --help`), `pyproject.toml`'s description, `workbench.cmd`'s window title and CLAUDE.md
   repeat them. The root README holds only the two, until the author writes the rest.
-- **Perceptant N.** A seed with a participant type is named Perceptant and its seed's number (placement index
-  + 1), e.g. Perceptant 3, on its tab on the plan in Umwelt and in the Weights tab. Its Seed list row adds its
-  type (Perceptant 3 · Adult), as do its report card and the Markdown reports (Perceptant 3 (Adult)). A plain
-  seed (no type) stays a Seed: it has no eyes and reports nothing.
+- **Perceptant N.** A seed with a participant type is named Perceptant and its number among the seeds with a
+  type, in placement order, e.g. Perceptant 3, on its tab on the plan in Umwelt and in the Weights tab. Plain
+  seeds don't count, so the only perceptant among five seeds is Perceptant 1, whichever seed it is (the author's
+  correction, 2026-10-30; the number was the placement index + 1). Hidden perceptants do count, so showing or
+  hiding one renames no other. Its Seed list row adds its type (Perceptant 3 · Adult), as do its report card and
+  the Markdown reports (Perceptant 3 (Adult)); the JSON reports give the name beside the type. A plain seed (no
+  type) stays a Seed: it has no eyes and reports nothing.
 - **Perceptant in the UI's text.** The Participant type card is the Perceptant type card, and the hints,
   tooltips, the Reports count and the steps' hints say perceptant(s).
 - The code, the API, comments and earlier ADRs keep "participant", as 0049 and 0109 kept code names when

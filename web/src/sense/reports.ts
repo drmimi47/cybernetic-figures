@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type Measure, type Reading, type Report, type Viewer } from '../api'
 import { PERCEPTANT } from '../brand'
+import type { UserTypeId } from '../userTypes'
 import { frameKey } from './views'
 
 // The Sense step's reports (ADR 0087): each participant's readings of what it sees from where it stands
@@ -47,18 +48,26 @@ export function formatReading(r: Pick<Reading, 'unit' | 'value'>): string {
   return `${(Math.round(r.value * 10) / 10).toFixed(1)} ${r.unit === 'm2' ? 'm²' : 'm'}`
 }
 
-/** A participant's name, as their tab on the plan and the Weights tab give it (ADR 0098, 0114): Perceptant and
- *  their seed's number (placement index + 1), e.g. Perceptant 3. */
-export const participantName = (id: number) => `${PERCEPTANT} ${id + 1}`
+/** A participant's name, as their tab on the plan, the Seed list and the Weights tab give it (ADR 0098, 0114):
+ *  Perceptant and their number among the seeds with a type, in placement order, e.g. Perceptant 3. Plain seeds
+ *  don't count; hidden participants do, so showing or hiding one renames no other. */
+export const participantName = (types: readonly (UserTypeId | null)[], id: number) =>
+  `${PERCEPTANT} ${types.slice(0, id + 1).filter(Boolean).length}`
 /** A report's heading: the participant's name and type, e.g. Perceptant 3 (Adult). */
-export const reportTitle = (r: Report, type: string) => `${participantName(r.id)} (${type})`
+export const reportTitle = (name: string, type: string) => `${name} (${type})`
 export const roomOf = (r: Report) => r.room?.name || r.room?.type || 'No room'
 
 /** The reports as Markdown: a section per participant, its phrases, then its readings. */
-export function toMarkdown(plan: string, measures: Measure[], reports: Report[], typeOf: (id: number) => string) {
+export function toMarkdown(
+  plan: string,
+  measures: Measure[],
+  reports: Report[],
+  nameOf: (id: number) => string,
+  typeOf: (id: number) => string,
+) {
   const out = [`# ${plan}: Umwelt reports`, '']
   for (const r of reports) {
-    out.push(`## ${reportTitle(r, typeOf(r.id))}, ${roomOf(r)}`, '')
+    out.push(`## ${reportTitle(nameOf(r.id), typeOf(r.id))}, ${roomOf(r)}`, '')
     for (const p of r.phrases) out.push(`- ${p.text}`)
     out.push('', '| Measure | Value |', '| --- | --- |')
     for (const x of r.readings) out.push(`| ${x.label} | ${formatReading(x)} |`)
@@ -69,6 +78,16 @@ export function toMarkdown(plan: string, measures: Measure[], reports: Report[],
   return out.join('\n') + '\n'
 }
 
-/** The reports as JSON, each with its participant's type. */
-export const toJson = (plan: string, measures: Measure[], reports: Report[], typeOf: (id: number) => string) =>
-  JSON.stringify({ plan, measures, reports: reports.map((r) => ({ ...r, type: typeOf(r.id) })) }, null, 2)
+/** The reports as JSON, each with its participant's name and type. */
+export const toJson = (
+  plan: string,
+  measures: Measure[],
+  reports: Report[],
+  nameOf: (id: number) => string,
+  typeOf: (id: number) => string,
+) =>
+  JSON.stringify(
+    { plan, measures, reports: reports.map((r) => ({ ...r, name: nameOf(r.id), type: typeOf(r.id) })) },
+    null,
+    2,
+  )

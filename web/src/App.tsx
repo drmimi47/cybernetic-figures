@@ -454,8 +454,8 @@ export default function App() {
   // pointer, whose card the Reports list marks and scrolls to; the one hovered, on the plan or its card, has
   // its field of view drawn (ADR 0101), as have those selected, so a report clicked keeps its field (ADR 0103)
   const senseNames = useMemo(
-    () => (stage === 'sense' ? new Map(viewers.map((v) => [v.id, participantName(v.id)])) : undefined),
-    [stage, viewers],
+    () => (stage === 'sense' ? new Map(viewers.map((v) => [v.id, participantName(types, v.id)])) : undefined),
+    [stage, viewers, types],
   )
   const [seedHover, setSeedHover] = useState<number | null>(null)
   const senseFields = useMemo(
@@ -1079,6 +1079,7 @@ export default function App() {
                       planName={plan.plan.name}
                       reports={reports}
                       colours={viewColours}
+                      nameOf={(id) => participantName(types, id)}
                       typeOf={(id) => typeLabel(types[id])}
                       selected={selected}
                       hovered={seedHover}
@@ -1111,7 +1112,13 @@ export default function App() {
                   {populateTab === 'weights' ? (
                     <WeightsPanel
                       axes={weightAxes}
-                      name={weightSeed !== null ? participantName(weightSeed) : null}
+                      name={
+                        weightSeed === null
+                          ? null
+                          : types[weightSeed]
+                            ? participantName(types, weightSeed)
+                            : typeLabel(null)
+                      }
                       colour={weightSeed !== null ? (viewColours.get(weightSeed) ?? null) : null}
                       weights={weights}
                       onWeights={setWeights}
