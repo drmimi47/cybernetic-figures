@@ -1,0 +1,558 @@
+# Cybernetic Figures: v1 review, the v2 launch page, and the v3 product
+
+## Context
+v1 is a thesis prototype: a 5-stage technical workbench (Parse → Syntax → Populate → Render → Umwelt) and a 13-card
+scripted demo. The project now goes forward in two more versions:
+- **v2 is a launch page** (this winter): a product-style site, in the manner of a product launch page such as
+  unstructured.io. It **explores, explains and proposes**: what the idea is, what v1 proved, what the research says,
+  and what the product will be. It is not a working product.
+- **v3 is the product** (due at the end of the spring 2027 semester): the working tool that the v2 page describes.
+
+This document is the learning step for both:
+- what v1 got wrong;
+- what is worth carrying forward;
+- what the v2 page is, and how it is built (§0);
+- the mannequin, motion, layers and field-of-view proposals, which become the v2 page's research content and v3's
+  technical plan;
+- the product and brand shape;
+- the order of work.
+
+Evidence comes from three audits: architecture, UI and copy, and mannequin and motion research. File refs are to
+the v1 repo.
+
+---
+
+## 0. Versions, and where each one lives
+
+| Version | What it is | When | Where in git |
+|---|---|---|---|
+| **v1** | The thesis prototype: the workbench and the live demo | Oct–Nov 2026, finished | `main`, tagged `v1-thesis` |
+| **v2** | The launch page: explore, explain, propose | Dec 2026 – early 2027 | branch `v2`, in a new `site/` folder |
+| **v3** | The working product | Spring 2027 | decided when v3 starts (§5) |
+
+**Managing them (chosen):**
+- **`main` stays v1.** Everything v1 built is committed there and tagged `v1-thesis`, so the exact colloquium
+  version can always be checked out. v1 fixes (for a demo or a review) are committed and pushed to `main`.
+- **`v2` is a branch off `main`.** The launch page lives in `site/`, so v1's code stays alongside it. The site can
+  then draw on v1's real outputs: screenshots, demo recordings, renders, and numbers from the vision model. Push v2
+  work to `v2`. To bring a v1 fix into v2, merge `main` into `v2`. Nothing in `site/` touches v1's code, so those
+  merges stay clean.
+- **When v2 is the face of the project,** merge `v2` into `main`. v1 stays reachable through its tag. If v1 still
+  needs fixes after that, cut a `v1` branch from the tag.
+- **v3 is not decided now.** A marketing site and its app normally live side by side. v3 will probably be a new
+  `app/` folder beside `site/`, with the site linking to it, rather than a fourth branch. Decide this at v3's start.
+
+**Why not one long-lived branch per version:** the versions are not three takes on the same code. v2 is a site and
+v3 is a rebuild, so they belong in folders. Branches are only for keeping each one's work safe until it is ready.
+
+---
+
+## 0b. v2: the launch page
+
+### What it is for
+The thesis is due as a working tool only at the end of spring. Until then the deliverable is an argument: the idea,
+what v1 proved, what the research says, and a concrete proposal. v2 makes that argument as a product launch page,
+not as thesis slides. It addresses the colloquium and thesis reviewers first, then architects as the future users.
+
+**The reference is the launch page, not the app.** §1.1 criticises v1's *app* for copying a document-ETL
+product's interface. What is worth borrowing from a product's *marketing site* is different:
+- a one-line promise;
+- capabilities shown as clear doors;
+- a "how it works" told in pictures;
+- technical depth for anyone who clicks through;
+- real outputs as proof.
+
+### The honesty rule (carried from ADR 0015)
+Every capability on the page carries one of three labels, and the page never blurs them:
+- **Built:** it works in v1 today, shown with a real screenshot or recording.
+- **Tested:** a spike (§5) has run it, shown with its result and numbers.
+- **Proposed:** planned for v3, shown as a diagram or mock-up and labelled as such.
+
+### Site map (first draft)
+1. **Home.**
+   - **Hero:** figures walking on to a real plan (a recording of v1, or a short animation).
+   - **Promise:** one line, e.g. "Figures that see the drawing they stand in."
+   - **The doors:** Populate, Pose and Perceive (with Animate later), each labelled Built, Tested or Proposed.
+   - **The nurse example,** as the headline story.
+   - **A gallery** of outputs.
+   - **Links:** the manifesto, and the status line ("research prototype; product spring 2027").
+2. **How it works.** In plain words, with one diagram per step: drawing → plan model → where people could be
+   (layers) → figures placed and posed → what each one sees → the drawing changes. Each step shows what v1 does
+   today next to what v3 will do.
+3. **One page per service** (§4.1): what the service is for, v1 evidence where there is some, the proposed v3 flow
+   (wireframes), and its status.
+4. **Case study: the nurse station.** The demo's strongest story (ADR 0152) as a readable page, with its numbers:
+   the nurse's field takes in about 10% of the routes from the desk and about 51% from the L's corner.
+5. **Research.** §3 to §3d below, rewritten as explainers:
+   - the mannequin and pose data;
+   - placements as keyframes;
+   - layers and log-linear combination;
+   - sight computed as light;
+   - ingestion.
+
+   Each one states what is known, what is proposed, and what will be tested.
+6. **Manifesto.** 5–7 short theses (§4.3). The theory lives here: second-order cybernetics, Umwelt, Colomina &
+   Wigley, Hillier.
+7. **Roadmap.** v1 → v2 → v3, with the spikes and their pass conditions.
+8. **About / thesis.** The colloquium context, the full citations and the credits (including Swiss Dwellings
+   attribution).
+
+### Voice (from §1.3)
+- **Home and service pages** speak in verbs and results.
+- **Research and manifesto pages** carry the theory and the citations.
+- **Every number states where it came from.**
+- **No formulas on the home page.**
+
+### What v1 supplies to the page
+- screenshots and short screen recordings of the workbench;
+- a recording of the live demo, played back as video (no demo hooks are carried forward, §1.2);
+- render outputs from the Render stage;
+- numbers from the vision model and the walk (ADR 0151, 0152);
+- the hospital ward fixtures as the running example.
+
+### Small live pieces (optional, at most two)
+The page is static first. One or two interactive pieces can make the argument better than a picture. Each one draws
+precomputed JSON exported from v1's backend, so the site needs no server.
+- **A field of view:** drag a figure on the ward plan and see its field.
+- **A pose toy:** turn one mannequin and see its plan figure.
+
+### Build
+- **Folder:** a static site in `site/` on the `v2` branch.
+- **Framework:** Astro is a good fit (content-heavy pages, MDX for the research pages, small interactive islands for
+  the live pieces). A plain Vite + React site is the alternative.
+- **Hosting:** decided later. The repo stays private; a password-protected preview deploy is enough for reviewers.
+- **Brand first:** the name, the mannequin, the logo and the colour (§4.3) are chosen in a brand sprint before the
+  site's visual design.
+
+### What v2 does not do
+- no upload, accounts or working tools;
+- no demo hooks;
+- no claims beyond the Built / Tested / Proposed labels.
+
+---
+
+## 1. The critique: what v1 taught
+
+### 1.1 The UI shows the architecture, not what the user wants
+- **Why it looks like Unstructured.io.** The structure is the same: profile cards, a Configuration/Results tab
+  pair, a Formatted/JSON switch with copy and download, a "Get Code" button (which copies `layers.yaml`), and
+  "Add step" to grow the pipeline (`TopBar.tsx:59-88`, `ResultsBar.tsx:57-72`). That is a document-ETL product's
+  layout, applied to people in drawings.
+- **The first screen is the least interesting output.** The app opens on Parse → Results, a list of element cards
+  with a JSON export (`App.tsx:198-200`).
+- **Getting one populated plan:** 2× Add step, type a brief, Generate. On the way are 6 visible decisions,
+  including a Parse profile that isn't wired up (`ParseOptions.tsx:1`).
+- **Posing one figure is buried.** It takes Populate → Results → select a seed → drag rings, and it needs a plan
+  first.
+- **Density.** A 208px sidebar, a top bar with up to 7 controls, a canvas bar, a tool dock, and a 360–640px right
+  panel with 3 tabs, each holding whole forms. The base type is 12.5px and mostly 10–11px, with 178 `border`
+  rules. `index.css` is 2,990 lines.
+- **No identity.** There is no logo, brand colour or illustration. The brand is two strings in `brand.ts`. The
+  favicon disappears on light tab bars.
+
+### 1.2 The demo carries the product
+- The most persuasive story (can the nurse see the patients? → change the drawing) **exists only inside the
+  demo**: `setSight`, `revise` and the `DemoApp` remote API (`App.tsx:1067-1222`).
+- **Other demo-only stand-ins:**
+  - the household is placed by hand (`script.ts:51`);
+  - renders are cached playback (`script.ts:644-647`);
+  - card 1 says "Upload", but there is no upload; it is a `<select>` of server fixtures
+    (`server.py:46-49`, `App.tsx:1270`).
+- The intro promises "DWG, SVG or PNG" output, but only PNG and JSON exist (`Intro.tsx:40`).
+- **Lesson:** in v2, build the product the demo describes, and let the demo be a recording of that product.
+
+### 1.3 The text is thesis prose inside the UI
+- "Seed" appears about 317 times in UI sources, "perceptant" 59 times, "influence" 59 times. There are also
+  tolerance, z-buffer, Umwelt and isovist, plus tooltips like "Chance of a spot = max(layer value, 0.05) ^
+  tolerance…".
+- The intro is a set of thesis slides (Problem, Research Question, Why This Is Important to Me), and the cards
+  carry academic citations.
+- **Lesson:** split the voices.
+  - The **manifesto and launch page** carry the theory: second-order cybernetics, Umwelt, Colomina & Wigley,
+    Hillier. That is where it is strong.
+  - The **product** speaks in verbs ("Populate", "Pose", "Ask") and in results.
+  - The scoring formulas move to an "advanced" drawer, or out of the product entirely.
+
+### 1.4 Process: ADR-per-tweak, and work left uncommitted
+- **ADRs:** 152 in about two weeks, 11 of them pure removals. Sun, visibility, clearance, turning space,
+  profiles and wheelchair turning were each added, then removed. Tuning was driven by intuition and logged as
+  decisions; there was no evaluation set.
+- **Git:** 18 commits, and **93 uncommitted paths** (including the render stage, the demo and 23 ADRs). They were
+  committed on 2026-12-01 and tagged `v1-thesis` (§0).
+- **Lesson:**
+  - Keep ADRs for architecture only.
+  - Run experiments on throwaway branches.
+  - Measure placement quality against a small labelled set of drawings before tuning weights.
+  - Commit every working day.
+
+### 1.5 Code-level debt (don't port these patterns)
+- **A god component.** `App.tsx` (1,610 lines) holds 52 `useState`, 28 memos and about 51 props into `Viewport`.
+  The 9 `preserve-manual-memoization` oxlint warnings mean the React Compiler gave up on it.
+- **Demo hooks in core:** `App.tsx`, `Viewport.tsx:150,177,543`, `useRenders.ts` (28 demo references, including a
+  faked missing key), and a demo-tuned backend timeout (`providers.py:31`).
+- **Duplicated geometry that already disagrees.** The Goldmann isopter and body occlusion exist in both
+  `vision.py:335` and `viewCone.ts`, with different falloffs. Body sizes are defined in both `userTypes.ts` and
+  `compose.py`. Python has two visibility engines (`sight.py`, `vision.py`).
+- **Types mirrored by hand** in `api.ts` from the pydantic models. Server state lives in module dicts
+  (`server.py:63-68`), and `_plans` never evicts.
+- **Fixtures coupled across two languages.** `demo/script.ts:60-104` hardcodes coordinates that only make sense
+  for `specs.py:411`.
+- **Leftover machinery:** profiles, gates and room priors in `compose.py:94-105`, which the workbench never uses.
+
+### 1.6 The mannequin is a dead end (and a licence problem)
+- mannequin.js 5.2.3 is **GPL-3.0**, vendored, and `poser.ts` is a port of its editor, which makes it derivative
+  work (`poser.ts:6-8`). **It blocks a closed-source product.**
+- **Technical limits:**
+  - rigid segments, no skinning, no glTF;
+  - poses are fixed Euler tables (`poses.ts:15`);
+  - IK is a ±0.001 coordinate-descent nudge loop (`poser.ts:249-253`);
+  - **no animation** (the "walk" is a static pose slid along a route);
+  - **raster output only**, with no SVG, DXF or DWG.
+- **Worth keeping:** the technique in `planFigure.ts`, an orthographic top view with ID and depth passes and
+  shader outlines.
+
+---
+
+## 2. What to carry into v3 (concepts, not code)
+
+| Keep | Why |
+|---|---|
+| `PlanModel` (`model.py`): GeoJSON-like, metres, source IDs, `SourceInfo.notes`, content hash; "everything downstream reads PlanModel only" | The best rule in the repo. Make it a JSON Schema and generate the Python and TypeScript types from it. |
+| Layer contract: `LayerDef` + `Params` + YAML with tests that the YAML matches the params; values 0–1; combined as a weighted mean, no vetoes | A clean plugin shape. The individual layers matter less than the contract. |
+| `vision.py`: exact polygon visibility, eye height, Goldmann V4e isopters, self-occlusion | The most original, defensible code. Keep **one** copy, and let clients draw its output. |
+| Deterministic `MeasureDef.phrase`: every sentence states its number, from fixed thresholds | Honest and testable. It becomes the agent's **tools** in the Perceive service (§4). |
+| Render `Provider` protocol and content-addressed cache (`providers.py`, `cache.py`); the API key stays in the backend | Small and correct. Port as is. |
+| Seeded, reproducible placement; synthetic IFC fixtures with ground truth | They become the evaluation set. |
+| No activity inference into placement (ADR 0015) | It is a product promise: figures say only what the drawing supports. |
+
+---
+
+## 3. The mannequin and motion decision
+
+*Sections 3 to 3d are v3's technical plan. They are also the source for the v2 page's research explainers (§0b).
+Where they say "v2", read "the rebuilt product", now v3.*
+
+**Recommendation: make the *pose data* the canonical asset, not an engine.** Store poses as joint rotations on
+NVIDIA's **SOMA** skeleton. Every engine is then an adapter, and MotionBricks and Kimodo output drops in without
+conversion.
+
+**Facts about SOMA:**
+- **Skeleton:** 77 joints plus a root, with 25 per hand. The motion models predict a 30-joint subset, with
+  almost no finger motion.
+- **Licence:** Apache 2.0, commercial use allowed.
+- **Body shapes it accepts:** SMPL, SMPL-X, MHR (the default), Anny and SOMA's own. You supply the SMPL files
+  under their own licence.
+- **Mesh detail levels:** 612, 4,505 and 18,056 vertices. 612 suits plan figures and 4.5k suits sections.
+
+| Layer | Choice | Why |
+|---|---|---|
+| Body | **SOMA skeleton with the MHR shape** (both Apache 2.0); later, **your own designed mannequin mesh** skinned in Blender to the SOMA skeleton | You own the look (a brand character), with no SMPL-X licence (academic only; Epic bought Meshcapade in Feb 2026) and no Mixamo redistribution issue. |
+| Posing (web) | three.js / React Three Fiber; a real IK solver (FABRIK/CCD, including fingers); presets | Instant and free to serve. Posing has to happen in the browser to feel playful. |
+| Plan and section **vectors** | `three-edge-projection` (silhouette, visible and hidden edges, planar cut for sections) → simplify → SVG/DXF | Solves the missing vector export in the browser. The repo is quiet (last active Apr 2024), so budget some upkeep. |
+| Motion | GPU worker (Modal/RunPod): **Kimodo** for "walk this path / text + keyframes" (2D waypoints, about 17 GB VRAM, or <3 GB with the text encoder on CPU); **MotionBricks** for live inbetweening between the user's poses (real-time, TensorRT, RTX-class) | This makes the "live plan drawing" possible: joint frames stream back and the browser redraws plan figures every frame. |
+| 2D cutouts | Hosted Gemini image model with depth, normal and line renders as labelled references (holds the pose inconsistently, 3–4 tries); or self-hosted Qwen-Image + ControlNet-Union, Apache 2.0, with OpenPose drawn from your own joints | Exact pose control in the self-hosted path; the existing adapter supports both. |
+| High-end / 3D | Blender headless (Cycles, Freestyle) offline for hero axonometrics; Unreal/MetaHuman later, through glTF/USD export, for urban and 3D scenes | **Don't make Unreal the core runtime.** It costs a GPU per user, gives no vector output, and is heavy for one developer. MetaHuman's licence for a web runtime is unverified. |
+
+**Not chosen:**
+- Ready Player Me: the API shut down on 31 January 2026.
+- VRM: an anime bias.
+- Unity: no advantage over three.js here.
+- FLUX.2-dev pose ControlNet and Meta Motivo: non-commercial licences.
+
+**Open risks to check:**
+- the NVIDIA Open Model Agreement terms;
+- the effort of retargeting SOMA to MHR or a custom rig;
+- whether MotionBricks' claimed speeds hold up;
+- whether Blender 5 Line Art exports correctly headless.
+
+**On "looks cool":** architectural entourage is *drawn*. The mesh should be a clean, designed mannequin, and the
+"wow" comes from the drawing styles: line weight, poché, hatching, and motion trails in plan. That is also the
+brand.
+
+**Unreal compatibility (checked).** NVIDIA ships no Unreal plugin or Live Link for MotionBricks. Its only official
+retargeter goes from SOMA to robots. Three third-party Fab plugins import Kimodo output: a Kimodo Importer, N2 Kimodo
+for UE 5.7, and Embodied Space Studio. They retarget BVH onto Manny with UE's IK Retargeter. None of them is verified
+by us. UE 5.7 has no built-in AI inbetweening of its own, but it can do a native equivalent: a navmesh path, then
+Motion Matching, then Motion Warping to land exactly on a placement keyframe. So Unreal is a valid *output*, and SOMA
+stays the source of truth.
+
+---
+
+## 3b. The core idea: placements become keyframes, AI fills the motion between them
+
+This is the strongest original idea for v2. Spatial analysis decides *where* figures are and *what pose* they hold.
+The motion model only decides *how they get there*. The pipeline:
+
+1. **Placement solver** gives still frames: position, heading, pose and gaze target per figure (§3c).
+2. **Route planner** (v1's fast-march `walk.py`, kept) gives waypoints about 1–1.5 m apart, around walls,
+   furniture and other figures. *Neither MotionBricks nor Kimodo avoids anything:* the paper says object
+   interactions are "not explicitly modeled", and the demo has "no collision detection".
+3. **Motion fill:**
+   - **MotionBricks** for the short hops. `target.update_from_poses()` takes any pose in the 30-joint layout. Each
+     generation is 24–64 frames (0.6–1.9 s). Hops chain one after another: "stand at A → walk → sit at chair B".
+     Its "smart primitives" (sit, pick up, vault…) attach to objects through trigger volumes and keyframes.
+   - **Kimodo** for whole routes authored offline: text plus keyframes, plus 2D waypoints or a dense root path.
+     It runs for at most 10 s, accepts fewer than 20 constrained frames, and needs 17 GB of VRAM, or under 3 GB
+     with the text encoder on the CPU.
+4. **Clean-up:** foot locking from the heel and toe contact channels, which both models output; fixed hand poses
+   blended in, since fingers aren't predicted.
+5. **Bake on the backend** (NVIDIA GPU, TensorRT) → glTF clips → three.js draws the plan or section figure every
+   frame. This is the "live plan drawing".
+
+**Gaps to plan around:**
+- **Figure-to-figure interaction:** neither model does multi-person motion. Generate each person separately with
+  matched constraints: facing roots, or both hands at one point on the same frame for a handover. Research models
+  exist (InterGen, InterControl, in2IN, InterMask ICLR 2025, InterMoE AAAI 2026), but their licences are
+  unverified and the InterHuman dataset is non-commercial.
+- **Wheelchairs, canes and walkers:** almost certainly not in the training data, so they need procedural motion.
+- **Body proportions:** the models were trained on one proportion. Vary the SOMA shape, keep the rotations, and
+  scale the root path by leg-length ratio.
+- **Export:** MotionBricks has no documented BVH/FBX/USD export, and SOMA → glTF is undocumented (go via USD or
+  Blender). Kimodo writes NPZ and BVH.
+- **Licences:** the weights are under the NVIDIA Open Model Agreement (commercial allowed, with Trustworthy-AI
+  terms). Kimodo's SMPL-X model is research-only. MotionBricks' 15k FPS claim has not been reproduced. Its runtime
+  says 30 joints and its paper says 27.
+
+---
+
+## 3c. Spatial syntax and layers: critique and redesign
+
+### What v1 actually has
+- **Only 2 layers.**
+  - **Path Activity:** all-pairs room trips, fast-march routing, D-infinity flow accumulation, then blur.
+  - **Exterior Visibility:** the angle of windows each cell sees, scored on EN 17037 steps.
+- **Neither is space syntax.** There is no VGA integration, mean depth, connectivity or through-vision, and no
+  angular choice. Path Activity is closest to *metric betweenness* and should be described as that.
+- **Placeholders only:** Focal points, Approach axes, Refuge edges.
+- **Nine removed layers.** Isovist, sun, wall clearance, turning space and others were each dropped on author
+  preference or low contrast, never against data.
+- **Poses are unrelated to place.** They come from brief words in brief order (`App.tsx:1025-1031`), so "cooking"
+  does not land at the kitchen.
+- **Sitting is never done.** A `seat` placement exists but nothing uses it. Wheelchair users stand. Groups don't
+  exist. Spacing uses the largest radius for everyone.
+
+### "Logarithmic layering": what is actually standard
+There is no single standard; the log shows up in two different places.
+1. **Per measure (space syntax).** Skewed measures get logged, e.g. NACH = log(choice+1)/log(depth+3) (Hillier,
+   Yang & Turner 2012). That transforms *one layer*. Adopt it for the syntactic layers.
+2. **Combining layers (log-linear / product of experts / discrete choice).** score = Σ βᵢ·log(max(vᵢ, εᵢ)), and
+   P ∝ exp(score). This is a weighted geometric mean.
+   - **It is standard in:** pedestrian choice models (multinomial logit), ecology's habitat-suitability and
+     resource-selection models, and MaxEnt.
+   - **GIS suitability** still mostly uses the arithmetic mean, i.e. what v1 does.
+   - **v1 is already half log-linear:** `max(v,0.05)^1.5 = exp(1.5·log v)`, but the log sits *outside* an
+     arithmetic mean.
+
+**Recommendation: switch to log-linear combination.** Why it scales as layers are added:
+- **No flattening.** An arithmetic mean dilutes each layer by about 1/n, so the field goes grey as layers are
+  added. Log-linear keeps each layer's own βᵢ, so evidence adds up.
+- **Readable weights.** βᵢ reads as "0.1 more of this layer makes a cell e^(0.1β)× as likely".
+- **Soft vetoes only.** The per-layer floor εᵢ keeps "black never impossible" (ADR 0026's intent).
+- **Tolerance disappears.** Total sharpness becomes Σβ.
+- **Weights can be fitted from data,** which is the real reason. Annotate figure positions on a few plans, then fit
+  β with L1-penalised conditional logit or MaxEnt (= an inhomogeneous Poisson point process). The minimum spacing
+  makes the whole model a known *hard-core Gibbs point process*, which is defensible in a thesis.
+- **Optional UI control:** one "AND ↔ OR" slider (OWA, Yager 1988) instead of per-layer weights.
+
+### v2 layer taxonomy (4 families)
+1. **Syntactic / global:** VGA integration and through-vision (log-normalised), angular choice as NACH, and
+   metric betweenness (v1's Path Activity, renamed).
+2. **Local geometric:** isovist area and openness, a prospect-refuge ratio (Dosen & Ostwald 2016; the evidence is
+   mixed, so call it a hypothesis), exterior view, edge distance.
+3. **Affordance / furniture,** from geometry only: seat edges, counter and desk fronts, door approaches. Here the
+   placement chooses the pose (seated at a chair, standing at a counter), still without guessing activity
+   (ADR 0015).
+4. **Social / figure-to-figure:** *pairwise terms, not grids.* Proxemic distances (Hall: 0.45 / 1.2 / 3.6 m);
+   F-formations (Kendon): pick a shared o-space, then place members on a ring facing in; hard-core spacing
+   per body size. Sample one figure at a time (sequential Gibbs).
+
+### Evaluation (v1 had none)
+- **Data:** a small annotated set of plans, with positions marked by hand or taken from Gehl-style behaviour
+  mapping.
+- **Metrics:** held-out log-likelihood, the continuous Boyce index and AUC (made for presence-only data), and
+  Ripley's K or pair-correlation for the spacing.
+- **Baseline:** v1's arithmetic mean. Weight changes are justified by these numbers, not by an ADR.
+- **Learned scene-population research** (POSA, GenZI, InHabit 2026…) needs 3D meshes and activity labels, and is
+  mostly SMPL-X and non-commercial. Read it, but don't build on it.
+
+---
+
+## 3d. Field of view: what "seeing" must become
+
+### v1 today
+v1 computes an exact **2D visibility polygon with an analytic height test.** It is not 3D. The Goldmann V4e
+isopter is applied per eye, and the body counts as two cylinders. **Weaknesses:**
+- **Furniture never blocks sight:** the vision context is the stripped plan (`server.py:121-129`), although walk
+  routes *do* avoid furniture. That is inconsistent.
+- **Other figures never block sight** (`vision.py:57`).
+- **Every door is open and every glass is clear;** unknown sills count as clear.
+- **Wheelchair users see from standing eye height.** The body cylinder is scaled from eye height, not taken from
+  the posed body.
+- **No eye movement and no field of regard;** a single eye point.
+- **Two drawings of the field.** The backend's linear ranking by depth is unused. The frontend draws a fixed cubic
+  falloff from 0.875 to 2.5 m (`fov.ts:15-31`), and the docstring at `vision.py:549` says otherwise. The isopter is
+  also re-implemented in TypeScript and GLSL.
+- **Shares count plan bearings, not solid angle.**
+- **Slow and serialised:** a global lock (`server.py:381`) at about 5–10 ms per figure, plus a 50 ms debounce.
+
+### v2: sight computed from the posed 3D body, as a *light*
+"Seeing" uses the same technique as shadow mapping: each eye is a point light, so whatever it "lights" is what
+it sees.
+1. **The eyes are on the posed mesh.** Use the head joint plus an offset, or eye joints if SOMA has them
+   (unconfirmed; SMPL-X does). That gives true eye height whether seated, in a wheelchair, crouched or as a child.
+2. **Gaze = body yaw + head angle from the pose + the eyes' turn within the head.** The eyes alone move up to
+   about 20–25°, beyond which the head joins in; the eyes' limit is about ±40–45°. **Gaze targets come from
+   placement geometry:** the desk a figure sits at, the other member of an F-formation, or about 1.5 s ahead on a
+   route. Never from activity words.
+3. **A depth cube map from each eye** (6 × 128²). The occluders are walls, *furniture*, *other figures* (612-vertex
+   LOD) and the figure's own body, which replaces the cylinders. Doors take an open/closed state and glass a
+   transparency.
+4. **One pass over the floor (and walls and furniture surfaces)** per figure. Each point goes into head
+   coordinates, then through a Goldmann field-mask texture (keep v1's V4e table; cite one source), then a depth
+   test. The results add up into a plan-resolution texture:
+   - each figure's view;
+   - the union ("who sees this spot");
+   - **mutual visibility** (who sees whom): this drives the nurse example.
+5. **Two fields:** the *instant* field (where the eyes point now) and the *field of regard* (everything head and
+   eyes can reach).
+6. **Numbers come from the same buffers.** The 3D isovist volume is Σ solid angle × r³/3 (Morello & Ratti 2009).
+   Shares are weighted by solid angle. Optional weighting by eccentricity, but no learned saliency, to stay
+   interpretable.
+7. **One implementation.** It runs in the browser (WebGL or WebGPU). The backend agent calls the *same* code
+   headless, or a tested port, to answer questions. No second copy that drifts.
+8. **Budget:** about 300 small render passes plus 50 floor passes for 50 figures, an estimate only. Recompute
+   only the figures that moved, and spread updates across frames during animation.
+9. **Validation:** check it against architectural eye-tracking studies (Tural & Tural 2024 in VR; the Luo et al.
+   2026 review). Make "what the figure sees" a first-person preview, so a user can check it with their own eyes.
+
+---
+
+## 4. The product shape (v3; the v2 page proposes it)
+
+### 4.1 Services, not a pipeline
+A home screen with 3 (later 4) doors. Each starts from a different object, needs at most about 2 decisions, and
+ends in an export.
+
+1. **Populate** (start: a drawing). Upload PDF/PNG/DXF/IFC → figures appear, placed and posed → drag, or type a
+   brief → export SVG/DXF/PNG layers. Parse and the layers run silently; the weights sit behind "advanced".
+2. **Pose** (start: a figure; no plan needed). Pose one mannequin (presets, IK, body type, aid) → pick a view (plan,
+   section, elevation, axonometric) and a style (line, poché, render) → download the 2D asset. **This is the
+   easiest way in and the most shareable,** and over time it builds a pose library.
+3. **Perceive** (start: a question about a drawing). "Can the nurse see the doors?", "Where is a wheelchair user
+   cornered?" An **agent** turns the question into calls to deterministic tools (visibility, walk, measures,
+   revise), then answers with numbers and shows proposed drawing changes. The LLM only orchestrates and explains;
+   every claim comes from a tool. This turns the demo's steps 11–12 into the product.
+4. **Animate** (later). Poses plus a path → a live animated plan drawing (Kimodo/MotionBricks) → GIF/MP4/Lottie.
+
+### 4.2 The biggest technical risk v1 never faced: ingestion
+Real users have **PDFs, images and DWG**, not IFC or Swiss JSON. v2 needs to:
+- extract walls, doors and rooms from raster and PDF plans (a plan-recognition model and/or vectorisation, then a
+  vision-LLM pass);
+- read DXF (`ezdxf`);
+- let the user correct the result by hand, cheaply.
+
+This needs a spike before anything else; it decides whether Populate and Perceive work on real drawings.
+
+### 4.3 Brand
+- **Name: shortlist with meaning.** Trademark and domain checks are still needed.
+  - **Figurant**: French for a film extra, so entourage literally. It keeps the *-ant* lineage of
+    "Perceptant", and the figures become "figurants".
+  - **Staffage**: the art-historical term for the small figures added to landscape and architectural paintings.
+    Scholarly and specific.
+  - **Walk-on**: a bit-part actor, and the figures walk on to the drawing. Playful, and it suits the Animate
+    service.
+  - **Cameo** or **Extras**: lighter, more consumer.
+  - "Cybernetic Figures" survives as the **manifesto's title**, and as the thesis.
+- **Identity.**
+  - The designed mannequin is the mascot, and the logo is its silhouette in plan, a mark only this product can
+    have.
+  - One warm signature colour against paper-white and ink.
+  - Large display type and generous space.
+  - Motion is part of the identity (figures walking on to the page).
+  - Data colours stay separate from brand colours, keeping v1's good rule.
+- **Launch page:** a hero where figures walk on to a real plan, three service doors, a gallery of outputs, then
+  the manifesto link.
+- **Manifesto:** 5–7 short theses: from symbol to perceiver; drawings that look back; second-order loops;
+  honesty (figures say only what the drawing supports).
+
+The launch page described here is v2 (§0b): brand work comes before the site.
+
+### 4.4 v3 architecture, briefly
+- A monorepo:
+  - `schema/`: PlanModel and Pose as JSON Schema, with generated Python and TypeScript types;
+  - `core/`: Python geometry, vision, layers and measures, one copy only;
+  - `site/`: the launch site (v2, already there);
+  - `app/`: the product's web app;
+  - `workers/`: GPU motion and image.
+- **Frontend state:** one store (Zustand), split into slices per service. Routes per service share the plan
+  viewer and the figure viewer.
+- **Agent:** Claude with tool use, the tools being the `core` measures. Keep its transcript next to the result so
+  every answer can be audited.
+- **Demo:** a scripted Playwright/automation run, or a recorded video, against the real app. There are **no demo
+  hooks in app code**.
+- **Process:** an architecture-only decision log, a small labelled evaluation set, CI running the tests, and
+  commits every day.
+
+---
+
+## 5. Order of work
+
+### Now: archive v1 (done 2026-12-01)
+- **v1 archived:** the uncommitted work was committed on `main` and tagged `v1-thesis`.
+- **`v2` branched:** the `v2` branch was created and this document lives there.
+- **Backup branches kept:** `demo-hospital`, `demo-nurse`, `demo-render`, `demo-sight` and `demo-stress` are still
+  local. Ask before deleting them.
+
+### v2: the launch page (winter)
+1. **Brand sprint.** Pick the name, design the mannequin, the logo and the colour, and write the one-line promise
+   and the manifesto's theses.
+2. **Content plan.** Write each page of the site map (§0b) as text first, with every claim labelled Built, Tested or
+   Proposed. List the v1 screenshots, recordings and numbers each page needs.
+3. **Capture v1.**
+   - Record the live demo and short clips of each workbench stage.
+   - Export the renders, and the precomputed JSON for any live piece.
+4. **Wireframes.** The home page, one service page, and the research page template (Figma, before any code).
+5. **Build `site/`.** Static pages first, then at most two live pieces.
+6. **Explorations that become page content.** These spikes are cheap and produce visuals and numbers the research
+   pages can show as **Tested**:
+   - **2c, layer combination** (2–3 days, Python only): annotate positions on about 5 plans, then fit log-linear β
+     against v1's arithmetic mean. Report the Boyce index and the held-out log-likelihood. Pass: a clear win, or
+     a documented reason to keep the mean.
+   - **1, mannequin** (about 1 week): load the SOMA/MHR body as GLB in R3F (the 612 and 4.5k-vertex levels), add
+     IK posing, and export the plan silhouette and a section cut to SVG with three-edge-projection. Pass: a posed
+     figure exported as clean SVG in plan and section. This also yields the mascot's first drawings.
+
+### v3: the product (spring 2027)
+Start with the spikes that decide whether the product works on real drawings. Their results update the v2 page's
+labels, from Proposed to Tested.
+- **3, ingestion** (about 1 week): get walls, doors and rooms from 3 real PDF/PNG plans into a PlanModel, with a
+  correction UI. Pass: v1's layers run on them. This is the biggest risk (§4.2).
+- **4, agent** (2–3 days): wrap `vision`, `walk` and the measures as tools on the hospital fixture. Pass: "can the
+  nurse see N06's door?" answered with numbers, plus a proposed revision.
+- **2b, 3D field of view** (about 1 week): a depth cube from the posed eye, the field mask in head coordinates, and
+  furniture and other figures as occluders. Pass: the nurse example reproduced, with the desk and other people now
+  blocking sight, and its numbers compared with v1's `vision.py` on the same scene.
+- **2, keyframes → motion** (3–4 days): two v1 placements on the hospital fixture (standing at the desk, and at a
+  door) as SOMA poses, plus `walk.py` waypoints, with the motion between them filled by MotionBricks (on a local or
+  rented RTX GPU) or by Kimodo's Hugging Face demo. Pass: a 5–10 s clip with locked feet, drawn as an animated plan.
+- **Decide where v3 lives** (most likely `app/` beside `site/`, §0), then build the services in the order Populate,
+  Perceive, Pose, with Animate last.
+
+## Verification
+- **v2:** every page's claims carry a Built, Tested or Proposed label that matches the evidence. Every Built claim
+  has a real v1 capture behind it. Every Tested claim has a spike result with its numbers.
+- **Spikes:** each one's pass condition above is its test.
+- **The v3 build:** it starts once spikes 3 and 4 pass and the name and identity are chosen. Spikes 1, 2 and 2b
+  can run alongside the build.
+
+## Still unverified (check before relying on it)
+- Whether SOMA has eye joints.
+- MotionBricks: 27 joints (paper) vs 30 (runtime); its 15k FPS claim; whether it can export at all.
+- The SOMA → glTF route.
+- The Fab Kimodo plugins (untested).
+- Licences of the multi-person motion models.
+- The MetaHuman licence for a web runtime.
+- The NVIDIA Open Model Agreement terms.
+- Whether Blender 5 Line Art exports correctly headless.
+- The exact constants of NAIN.
+- The normal visual-field table: one authoritative source (38 CFR 4.77) and its values.
