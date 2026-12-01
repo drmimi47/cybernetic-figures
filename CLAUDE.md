@@ -10,11 +10,14 @@ is v1's phase history (its log stops at ADR 0113); read `docs/decisions/` before
 - **v1**, the workbench in `backend/` and `web/`, is finished: branch `main`, tag `v1-thesis` (never move the tag).
   On this branch, leave `backend/` and `web/` as v1 left them. v1 fixes are committed to `main`, then `main` is
   merged into `v2`.
-- **v2** is a product-style launch page that explores, explains and proposes. It is a static site in `site/` (not
-  started). **v3**, the working product, is due at the end of spring 2027. The plan for both is
-  `docs/v2/review-and-brief.md` (§0, §0b, §5): read it before any v2 work.
-- Every capability the site shows is labelled **Built** (works in v1), **Tested** (a spike's result) or **Proposed**
-  (planned for v3), and every number states where it came from.
+- **v2** is a product-style launch page that explores, explains and proposes, built to pitch (a funding panel, a
+  pre-seed round, a hackathon). It is hand-built in `site/` with Vite + React + TypeScript, its home page a
+  scroll-driven story in the manner of Elephant (not started). **v3**, the working product, is due at the end of
+  spring 2027. The plan for both is `docs/v2/review-and-brief.md` (§0, §0b with its design direction, §5): read it
+  before any v2 work.
+- The site carries no Built / Tested / Proposed labels: the author presents it in person and says what is in
+  development. It shows rather than tells; every image and number on it still comes from real v1 output, a spike or
+  a clearly drawn proposal.
 - To run both workbenches at once: v2 from this folder with `KE_UI_PORT=5180` (API 8000); v1 from the worktree
   `../cybernetic-figures-v1` with `KE_UI_PORT=5181`, `KE_API_PORT=8001` and `dev --port 8001`. Ports 5173 and 5174
   belong to another project.

@@ -52,7 +52,9 @@ v3 is a rebuild, so they belong in folders. Branches are only for keeping each o
 ### What it is for
 The thesis is due as a working tool only at the end of spring. Until then the deliverable is an argument: the idea,
 what v1 proved, what the research says, and a concrete proposal. v2 makes that argument as a product launch page,
-not as thesis slides. It addresses the colloquium and thesis reviewers first, then architects as the future users.
+not as thesis slides. It is shown internally and presented in person, and it should look ready for any of these
+audiences: thesis reviewers, a research-funding panel, a pre-seed pitch or a hackathon jury. It **shows rather than
+tells**, and its polish (type, colour, motion, structure) is part of the argument.
 
 **The reference is the launch page, not the app.** §1.1 criticises v1's *app* for copying a document-ETL
 product's interface. What is worth borrowing from a product's *marketing site* is different:
@@ -62,25 +64,67 @@ product's interface. What is worth borrowing from a product's *marketing site* i
 - technical depth for anyone who clicks through;
 - real outputs as proof.
 
-### The honesty rule (carried from ADR 0015)
-Every capability on the page carries one of three labels, and the page never blurs them:
-- **Built:** it works in v1 today, shown with a real screenshot or recording.
-- **Tested:** a spike (§5) has run it, shown with its result and numbers.
-- **Proposed:** planned for v3, shown as a diagram or mock-up and labelled as such.
+### The concept (author's framing, 2026-12-01)
+**Project-specific entourage.**
+- Typical entourage is generic: the same cut-out people, dropped into every drawing.
+- This product makes figures for *this* project. They have its people (the brief's users, their bodies and aids),
+  stand where its drawing lets a body stand, take poses its spaces suggest, and **perceive** it: each one reports
+  what it can see from where it is.
+- Everything on the page serves this one idea. The theory (cybernetics, Umwelt) supports it on the manifesto and
+  research pages.
+
+### Plugins (working name)
+One umbrella, separate capabilities. A user takes only what they need: someone who just wants their drawings
+populated uses Populate; someone who wants perceptant-level feedback adds Perceive. The plugins are the services of
+§4.1, renamed for now.
+
+| Plugin | What it gives the user | Starts from |
+|---|---|---|
+| **Populate** | Project-specific figures placed where the drawing supports a body, from a brief in plain words | A drawing |
+| **Pose** | Figures posed by context (seated at a desk, leaning at a counter), or posed by hand; a pose library that grows | A figure or a placed population |
+| **Perceive** | Perceptant feedback: what each figure sees, measured; questions answered with numbers ("can the nurse see the doors?"); suggested revisions | A populated drawing and a question |
+| **Animate** | A day in the space: several poses per figure at different moments, played together, so the drawing shows how it is inhabited over time | Posed figures and routes |
+| **Render** | The figures drawn in the project's own graphic style, as the people the brief describes, ready to drop into plans, sections and presentation boards | Any placed or posed figure |
+
+Something every plugin reads but the user never configures: the drawing (Parse) and the project's people (the
+brief).
+
+### Features to show (author's list, plus what v1 adds)
+The page shows each feature rather than describing it. The evidence column is for the talk, not the page.
+
+| Feature | How the page shows it | Evidence for the talk |
+|---|---|---|
+| **Perceptant feedback for better design decisions.** Figures tell the designer what they can see, so a decision can be checked before it is drawn. | The nurse example: move the desk, and the share of routes she sees jumps | v1: Umwelt reports (4 measures), the walk, the revised drawing, ~10% → ~51% (ADR 0151, 0152) |
+| **Context-aware auto-posing, across a day.** Poses come from what is around the figure. Several moments per figure, animated together, show how the space is inhabited over time. | A ward from morning to night: the same figures in different poses | v1: poses from the brief's activity words (ADR 0117); motion is spike 2 (§5) |
+| **Personalised entourage communicates intent.** Figures that are the project's real users tell clients and stakeholders what the space is for, better than generic cut-outs. | Generic entourage beside project-specific figures, on the same plan | v1: Render stage, 7 figures in `image-archive/renders/` |
+| **Inclusive by construction.** Because figures come from the project's people, they include children, older people and people using mobility aids, at their real sizes and eye heights. They reveal where an impaired user is cornered or cannot see. | One plan seen at a child's eye height, an adult's, and from a wheelchair | v1: measured statures per type, aid sized to ADA's 30" clear width, eye height per type; a wheelchair question for Perceive (§4.1) |
+| **Reads the drawing, no setup.** Rooms, doors, windows and the entrance are found in the drawing itself. | A plan resolving into rooms, doors and an entrance | v1: Parse, IFC and 50 Swiss plans; PDF/DWG is spike 3 |
+| **A brief in plain words becomes a population.** For example, "a nurse at the desk, three visitors waiting" yields figures placed, typed and posed. | Typing a brief, and figures arriving | v1: Automatic Populate (ADR 0117) |
+| **Placement you can explain.** Each figure stands where the drawing supports it (movement, view out), from inspectable layers. Nothing is guessed about who people are from where they stand. | Layers fading in under the figures | v1: Syntax layers, ADR 0015, 0026 |
+| **True to scale.** Measured body sizes; figures never stand in walls, and fit through doors only where a body fits. | A tight corridor with figures fitting | v1: Populate's fit test, ADR 0035, 0043, 0062 |
+| **Seconds, not half an hour.** | A number counting up | Survey: 65% of 20 respondents spend more than 30 min per drawing |
+| **Drawing-ready output.** Plan and section figures as clean vector, in the drawing's line weights. | A section with figures in it | Proposed: spike 1 (SOMA → SVG); v1 is raster |
+
+### No status labels on the page (decided 2026-12-01)
+The page presents the product as a whole vision and carries no Built / Tested / Proposed labels. It is presented in
+person, and the author says what works today, what is in development and what is planned. This document keeps the
+trace from each claim to its evidence (a v1 capture, a spike result or the v3 plan), so the talk can answer "does
+this work yet?".
 
 ### Site map (first draft)
 1. **Home.**
    - **Hero:** figures walking on to a real plan (a recording of v1, or a short animation).
-   - **Promise:** one line, e.g. "Figures that see the drawing they stand in."
-   - **The doors:** Populate, Pose and Perceive (with Animate later), each labelled Built, Tested or Proposed.
+   - **Promise:** one line about project-specific entourage, e.g. "Entourage made for your project. Figures that
+     see the drawing they stand in."
+   - **The plugins:** Populate, Pose, Perceive, Animate and Render, as five doors.
    - **The nurse example,** as the headline story.
+   - **Generic vs project-specific,** side by side on the same plan.
    - **A gallery** of outputs.
-   - **Links:** the manifesto, and the status line ("research prototype; product spring 2027").
+   - **A link to the manifesto.**
 2. **How it works.** In plain words, with one diagram per step: drawing → plan model → where people could be
-   (layers) → figures placed and posed → what each one sees → the drawing changes. Each step shows what v1 does
-   today next to what v3 will do.
-3. **One page per service** (§4.1): what the service is for, v1 evidence where there is some, the proposed v3 flow
-   (wireframes), and its status.
+   (layers) → figures placed and posed → what each one sees → the drawing changes.
+3. **One page per plugin:** what it is for, what it shows the user (v1 output, or the proposed flow as polished
+   mock-ups).
 4. **Case study: the nurse station.** The demo's strongest story (ADR 0152) as a readable page, with its numbers:
    the nurse's field takes in about 10% of the routes from the desk and about 51% from the L's corner.
 5. **Research.** §3 to §3d below, rewritten as explainers:
@@ -91,8 +135,27 @@ Every capability on the page carries one of three labels, and the page never blu
    - ingestion.
 
    Each one states what is known, what is proposed, and what will be tested.
-6. **Manifesto.** 5–7 short theses (§4.3). The theory lives here: second-order cybernetics, Umwelt, Colomina &
-   Wigley, Hillier.
+6. **Manifesto (the author wants one, after Rayon's).** The theory lives here: second-order cybernetics, Umwelt,
+   Colomina & Wigley, Hillier.
+
+   Rayon's "Tooling the Ordinary" (rayon.design/blog/manifesto) is the model:
+   - an essay of about 2,000 words, in a narrow reading column under a brand-coloured title card;
+   - one framing paragraph, then 4–5 short sections, the first naming an overlooked majority ("the architecture of
+     the 90%");
+   - its values as "X over Y" ("Speed over Complexity", "Open over Siloed");
+   - pull quotes in the accent colour;
+   - a closing question.
+
+   **A first draft of ours, for the author to rewrite:**
+   - **The opening argument:** entourage is the most generic thing in a specific drawing. The same cut-out
+     people stand in every project, and they are mostly the same body.
+   - **Values:**
+     - Specific over generic.
+     - Perceiving over decorating.
+     - Every body over the default body.
+     - Explained over automatic.
+     - Drawing over picture.
+   - **Closing question:** "Who is this space for, and what can they see?"
 7. **Roadmap.** v1 → v2 → v3, with the spikes and their pass conditions.
 8. **About / thesis.** The colloquium context, the full citations and the credits (including Swiss Dwellings
    attribution).
@@ -118,17 +181,75 @@ precomputed JSON exported from v1's backend, so the site needs no server.
 - **A pose toy:** turn one mannequin and see its plan figure.
 
 ### Build
-- **Folder:** a static site in `site/` on the `v2` branch.
-- **Framework:** Astro is a good fit (content-heavy pages, MDX for the research pages, small interactive islands for
-  the live pieces). A plain Vite + React site is the alternative.
-- **Hosting:** decided later. The repo stays private; a password-protected preview deploy is enough for reviewers.
+- **Folder:** `site/` on the `v2` branch.
+- **Framework (decided 2026-12-01): hand-built, the way Elephant is.** Vite + React + TypeScript, a static build
+  with no server. Hand-built rather than Framer because the motion is the identity and the live pieces draw on v1's
+  real data. The home page is one scroll-driven story; the deeper pages (research, case study) are ordinary pages.
+- **Hosting:** a Vercel preview link is enough for reviewers. The repo stays private.
 - **Brand first:** the name, the mannequin, the logo and the colour (§4.3) are chosen in a brand sprint before the
   site's visual design.
+
+### Design direction (from the reference sites, 2026-12-01)
+Studied:
+- Elephant (elephant-pitch.vercel.app, AEC Hackathon NYC 2026);
+- Rayon, Unstructured, Arcol and Motif;
+- World Labs, Linear, Stripe, Runway, Snaptrude and The Pudding.
+
+What the best of them share, as rules for this site:
+- **Story (Elephant).**
+  - The home page is a scroll story with one idea per screen, and the scroll drives the animation.
+  - Pitch order: the problem → the twist → how it works → it running → where it stands among the alternatives →
+    who made it.
+  - A small pill with the name and one action (e.g. "Watch the demo") stays at the foot of the screen.
+- **Show first.**
+  - The product or its output fills the first screen: Rayon's app in a frame, Arcol's model with live data panels
+    over it, Runway's full-bleed video.
+  - Every section leads with an image. Copy is a headline and one line under it; the depth goes on the deeper
+    pages.
+- **Characters.** Elephant's personas, Pudding's "two main characters": a person makes the idea concrete. Here, the
+  nurse and the participant types (child, adult, elderly, wheelchair user).
+- **Type: two families.**
+  - A sans-serif for headlines and text, and a monospace for small uppercase labels, figure numbers and data. Every
+    reference site does this (e.g. Inter + Berkeley Mono at Linear, Söhne + Source Code Pro at Stripe, Waldenburg
+    + Geist Mono at Rayon).
+  - Large headlines (56–88 px) with tight tracking (about −2% to −4%) and a light-to-regular weight.
+  - Optional: Linear and Stripe's two-tone headline, the first clause in ink and the rest in grey.
+  - One serif at most, for the manifesto (as World Labs and Runway do).
+- **Colour.**
+  - A warm paper background and near-black ink.
+  - **One** signature accent, kept for the action and the figures: Rayon's orange, Elephant's lime only on its
+    button.
+  - Data colours (fields, heatmaps) stay separate from the brand colours (§4.3).
+- **Motion.**
+  - Every animation tells part of the story: figures walk on, a field of view opens, a number counts up. No
+    decorative parallax.
+  - Line drawings that build themselves (Linear's isometric wireframes, Runway's sketches) suit an architecture
+    audience.
+  - Honour `prefers-reduced-motion`.
+- **Proof without customers.**
+  - The survey: 65% of 20 respondents spend more than 30 minutes populating each drawing.
+  - The nurse example: about 10% vs 51% of the routes seen.
+  - 50 real plans tested.
+  - Citations on the research pages.
+  - Stripe's live counter shows a number can be a hero element.
+- **Positioning.** Elephant's 2×2 "Everyone else does half". One example: static cut-out entourage, crowd
+  simulation and image generators each in a corner, and figures that are placed by the drawing **and** see it in
+  the fourth.
+- **Process.**
+  - Unstructured's named stages, each with a one-line headline.
+  - Runway's tabs for "how it is used".
+  - Here: Parse → Syntax → Populate → Umwelt, or the four services.
+- **Avoid:**
+  - Unstructured's four-pastel palette;
+  - AI-generated "architect's studio" photography (Motif);
+  - dark sci-fi grids (Snaptrude).
+
+  All three read as generic software marketing, not as an architect's tool.
 
 ### What v2 does not do
 - no upload, accounts or working tools;
 - no demo hooks;
-- no claims beyond the Built / Tested / Proposed labels.
+- no status labels on the page (see above).
 
 ---
 
@@ -434,7 +555,7 @@ it sees.
 ## 4. The product shape (v3; the v2 page proposes it)
 
 ### 4.1 Services, not a pipeline
-A home screen with 3 (later 4) doors. Each starts from a different object, needs at most about 2 decisions, and
+Now called **plugins** (working name, §0b), with Render as a fifth. A home screen with 3 (later 4) doors. Each starts from a different object, needs at most about 2 decisions, and
 ends in an export.
 
 1. **Populate** (start: a drawing). Upload PDF/PNG/DXF/IFC → figures appear, placed and posed → drag, or type a
@@ -460,7 +581,14 @@ This needs a spike before anything else; it decides whether Populate and Perceiv
 ### 4.3 Brand
 - **Name: shortlist with meaning.** Trademark and domain checks are still needed.
   - **Figurant**: French for a film extra, so entourage literally. It keeps the *-ant* lineage of
-    "Perceptant", and the figures become "figurants".
+    "Perceptant", and the figures become "figurants". A web search (2026-12-01) found no software product by
+    this name.
+  - **Onlooker**: a figure that stands and looks, which is the product's difference (it sees the drawing).
+  - **Stand-in**: in film, the person who stands on the actor's mark while the lights are set. The figures stand in
+    for future occupants while the design is set.
+  - **Perceptant**: v1's own word, the most ownable, but clinical.
+  - **Taken:** Umwelt (Umwelt.AI, HR software) and Isovist (isovists.org, an architecture analysis app). Avoid
+    InHabit too: it is a 2026 scene-population paper (§3c).
   - **Staffage**: the art-historical term for the small figures added to landscape and architectural paintings.
     Scholarly and specific.
   - **Walk-on**: a bit-part actor, and the figures walk on to the drawing. Playful, and it suits the Animate
@@ -504,21 +632,23 @@ The launch page described here is v2 (§0b): brand work comes before the site.
 ### Now: archive v1 (done 2026-12-01)
 - **v1 archived:** the uncommitted work was committed on `main` and tagged `v1-thesis`.
 - **`v2` branched:** the `v2` branch was created and this document lives there.
-- **Backup branches kept:** `demo-hospital`, `demo-nurse`, `demo-render`, `demo-sight` and `demo-stress` are still
-  local. Ask before deleting them.
+- **Backup branches deleted:** `demo-hospital`, `demo-nurse`, `demo-render`, `demo-sight` and `demo-stress` held
+  nothing that is not in `main` or deliberately removed by an ADR.
+- **Renders archived:** the seven Render-stage figures are in `image-archive/renders/`.
 
 ### v2: the launch page (winter)
 1. **Brand sprint.** Pick the name, design the mannequin, the logo and the colour, and write the one-line promise
    and the manifesto's theses.
-2. **Content plan.** Write each page of the site map (§0b) as text first, with every claim labelled Built, Tested or
-   Proposed. List the v1 screenshots, recordings and numbers each page needs.
+2. **Content plan.** Write each page of the site map (§0b) as text first, and note beside each claim what backs it (a
+   v1 capture, a spike or the v3 plan), for the talk rather than the page. List the v1 screenshots, recordings and
+   numbers each page needs.
 3. **Capture v1.**
    - Record the live demo and short clips of each workbench stage.
    - Export the renders, and the precomputed JSON for any live piece.
 4. **Wireframes.** The home page, one service page, and the research page template (Figma, before any code).
 5. **Build `site/`.** Static pages first, then at most two live pieces.
 6. **Explorations that become page content.** These spikes are cheap and produce visuals and numbers the research
-   pages can show as **Tested**:
+   pages can show:
    - **2c, layer combination** (2–3 days, Python only): annotate positions on about 5 plans, then fit log-linear β
      against v1's arithmetic mean. Report the Boyce index and the held-out log-likelihood. Pass: a clear win, or
      a documented reason to keep the mean.
@@ -527,8 +657,8 @@ The launch page described here is v2 (§0b): brand work comes before the site.
      figure exported as clean SVG in plan and section. This also yields the mascot's first drawings.
 
 ### v3: the product (spring 2027)
-Start with the spikes that decide whether the product works on real drawings. Their results update the v2 page's
-labels, from Proposed to Tested.
+Start with the spikes that decide whether the product works on real drawings. Their results become new content for
+the v2 page.
 - **3, ingestion** (about 1 week): get walls, doors and rooms from 3 real PDF/PNG plans into a PlanModel, with a
   correction UI. Pass: v1's layers run on them. This is the biggest risk (§4.2).
 - **4, agent** (2–3 days): wrap `vision`, `walk` and the measures as tools on the hospital fixture. Pass: "can the
@@ -543,8 +673,10 @@ labels, from Proposed to Tested.
   Perceive, Pose, with Animate last.
 
 ## Verification
-- **v2:** every page's claims carry a Built, Tested or Proposed label that matches the evidence. Every Built claim
-  has a real v1 capture behind it. Every Tested claim has a spike result with its numbers.
+- **v2:**
+  - Every image and number on the page comes from a real v1 capture, a spike result or a clearly drawn proposal.
+  - The content plan records which is which, for the talk.
+  - The page reads as one system: two type families, one accent, motion that tells the story.
 - **Spikes:** each one's pass condition above is its test.
 - **The v3 build:** it starts once spikes 3 and 4 pass and the name and identity are chosen. Spikes 1, 2 and 2b
   can run alongside the build.
