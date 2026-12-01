@@ -33,7 +33,7 @@ pages turn. Page titles are 30 px so the longest stays on one line.
 
 ## Amendment (2026-11-11): the workflow image page
 A fifth page follows **Project Brief**: the author's workflow diagram alone (`web/src/demo/workflow.png`, a copy of
-`webflow-midterm-LIVE.png`), no title or eyebrow; its name ("The workflow") is read by assistive tech only and the
+`image-archive/webflow-midterm-LIVE.png`), no title or eyebrow; its name ("The workflow") is read by assistive tech only and the
 image carries a full alt text. While it is up the sheet widens (`.intro-sheet.wide`, width transitioned over
 0.42 s) to as large as the window allows at the image's proportion (at most 1400 px), and narrows back to the
 text pages' size when the page is left either way. The image is fetched on mount so the widened sheet never
