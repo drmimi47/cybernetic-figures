@@ -1,0 +1,135 @@
+/* --- the Render step's panel (components/RenderPanel.tsx, ADR 0140) ------------------------------------- */
+.render-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+.render-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+.render-input::placeholder {
+  color: var(--muted);
+}
+.render-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(25, 113, 194, 0.12);
+}
+.render-key {
+  display: flex;
+  gap: 6px;
+}
+.render-key button {
+  flex: none;
+  border-radius: 8px;
+}
+.render-hint {
+  margin: 0;
+  font-size: 10.5px;
+}
+.render-key-set {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  min-height: 22px;
+}
+.render-key-set .key-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink);
+  font-weight: 500;
+}
+.render-key-set svg,
+.render-state svg {
+  width: 12px;
+  height: 12px;
+}
+.render-panel .link-btn {
+  padding: 0 2px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+}
+.render-panel .link-btn:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.render-view {
+  display: flex;
+}
+.render-view button {
+  flex: 1;
+}
+.render-note {
+  margin-top: 14px;
+}
+.render-list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.render-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.render-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.render-row.done .render-state {
+  color: var(--ink);
+}
+.render-row.rendering .render-state {
+  color: var(--accent);
+}
+.render-row.failed .render-state {
+  color: var(--error);
+}
+/* a figure's own note (ADR 0143): a small link after its name, one line under the row while open */
+.render-note-btn {
+  margin-left: 6px;
+  font-size: 11px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.render-row:hover .render-note-btn,
+.render-note-btn:focus-visible,
+.render-note-btn[aria-expanded='true'] {
+  opacity: 1;
+}
+.render-note {
+  flex-basis: 100%;
+  margin-top: 4px;
+}
+.render-note-text {
+  flex-basis: 100%;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.render-error {
+  flex-basis: 100%;
+  color: var(--error);
+  font-size: 11px;
+  line-height: 1.4;
+}

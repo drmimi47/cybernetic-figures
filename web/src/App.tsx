@@ -14,7 +14,7 @@ import { dealHue, hueColour } from './materialIds'
 import { elementAt, isSilent, KIND_COLOUR, markOrder, parsePlan, type PlanElement } from './parsed'
 import { Hud } from './components/Hud'
 import type { OverlayOptions } from './components/PlanOverlay'
-import { PopulateBar } from './components/PopulateBar'
+import { PopulateBar, TOLERANCE } from './components/PopulateBar'
 import { ParseOptions, type ParseProfile } from './components/ParseOptions'
 import { ResultsPanel } from './components/ResultsPanel'
 import { Sidebar } from './components/Sidebar'
@@ -32,6 +32,7 @@ import { WeightsPanel } from './components/WeightsPanel'
 import { PLANNED } from './plannedLayers'
 import { PopulateInstructions } from './components/PopulateInstructions'
 import type { Posture } from './mannequin/posture'
+import { readBrief, summarise } from './brief'
 import { clearSpot, fitsFor, movedTo } from './move'
 import { ReportsPanel } from './components/ReportsPanel'
 import { useEyes, viewersOf } from './sense/gaze'
@@ -43,6 +44,14 @@ import { SyntaxPanel } from './components/SyntaxPanel'
 import { ZoomControls } from './components/ZoomControls'
 import { useLayerData, useLayerLines } from './useLayerData'
 import { AID_RADIUS, heightOf, overlapping, radiusOf, typeLabel, type UserTypeId } from './userTypes'
+import { Demo } from './demo/Demo'
+import type { DemoApp } from './demo/engine'
+import { preloadDemo } from './demo/preload'
+import { gridRes, isLargePlan, LARGE_FIGURE_PX } from './gridRes'
+import { RenderPanel, type FigureView } from './components/RenderPanel'
+import { useRenders } from './render/useRenders'
+import { atLeast, useWalk, walkRequest, type SightCheck, type SightStatus } from './sense/walk'
+import { useRevision, type RevisionPhase } from './revision'
 
 // the Participant type card's mannequin viewer (ADR 0053), three.js loaded with it
 const MannequinView = lazy(() => import('./components/MannequinView'))
@@ -88,7 +97,8 @@ interface History {
 }
 const HISTORY = 50 // steps kept to undo
 
-const RES = 0.0254 // m (1"), fixed grid for all layer tuning and Populate (ADR 0017)
+// the grid layer tuning and Populate are computed on: 1" (ADR 0017), coarser only for a plan too large for it
+// (gridRes.ts, ADR 0130)
 // dice: arrangements played in a row, and the pause before each: a steady quick flip that eases out over
 // the last few (about 2 s in all)
 const ROLLS = 15
@@ -97,6 +107,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 // screen px kept clear round the fitted plan
 // the fitted plan's margins, px; the bottom one clears the tool dock (ADR 0099)
 const CANVAS_INSET: Inset = { l: 32, r: 32, t: 32, b: 76 }
+// ms the demo waits at most for the plan's glide back to its fit (Viewport GLIDE.max, and some)
+const GLIDE_WAIT = 1200
 
 /** `s` with `i` added, or removed if it was in. */
 function toggled(s: ReadonlySet<number>, i: number): Set<number> {
@@ -182,7 +194,7 @@ export default function App() {
   }))
   // the app shell (ADR 0076): the sidebar collapsed or not; the pipeline's steps, the one shown, and the
   // Parse step's panel tab; the plan's zoom (1 = fitted) and the canvas bar's last − / +
-  const [sideCollapsed, setSideCollapsed] = useState(false)
+  const [sideCollapsed, setSideCollapsed] = useState(true) // collapsed until opened: more room for the plan
   const [steps, setSteps] = useState<Stage[]>(['parse'])
   const [stage, setStage] = useState<Stage>('parse')
   const [panelTab, setPanelTab] = useState<PanelTab>('results')
@@ -196,6 +208,15 @@ export default function App() {
     by: {},
   })
   const [instructions, setInstructions] = useState('')
+  // Render (ADR 0140): the style line every figure's render takes, and whether the plan shows the renders or
+  // the mannequins in the Render and Umwelt steps
+  const [renderStyle, setRenderStyle] = useState('')
+  // each perceptant's own appearance note for its render (ADR 0143), for the arrangement it was written on
+  const [renderNotes, setRenderNotes] = useState<{ of: Population | null; notes: Record<number, string> }>({
+    of: null,
+    notes: {},
+  })
+  const [figureView, setFigureView] = useState<FigureView>('render')
   // Parse's profile (Configuration): kept for when Parse reads drawings of other sizes and kinds differently
   const [parseProfile, setParseProfile] = useState<ParseProfile>('balanced')
   const [zoom, setZoom] = useState(1)
@@ -235,6 +256,24 @@ export default function App() {
   const [historyOf, setHistory] = useState<History>({ root: null, undo: [], redo: [] })
   // shoulder width being dragged for the selected people only (the others keep theirs)
   const [selPreview, setSelPreview] = useState<number | null>(null)
+  // a sight check along a walk (ADR 0151), set up by the live demo, for the arrangement it was set on (`root`);
+  // the ghost's walks asked for and hurried, and what the demo waits on (WalkLayer reports it)
+  const [sightOf, setSightOf] = useState<(SightCheck & { root: Population }) | null>(null)
+  const [walkPlay, setWalkPlay] = useState(0)
+  const walkPlays = useRef(0)
+  // the arrangement the demo staged last (DemoApp.stagePeople): a sight check set right after is on it, before
+  // the workbench has drawn it
+  const staged = useRef<Population | null>(null)
+  const [walkHurry, setWalkHurry] = useState(0)
+  const sightStatus = useRef<SightStatus>({ ready: false, walked: false, watched: false, play: 0 })
+  const reportSight = useCallback((s: SightStatus) => {
+    sightStatus.current = s
+  }, [])
+  // the demo's close-ups of the plan (ADR 0151): each new key glides the view to its box
+  const [frameTo, setFrameTo] = useState<{ key: number; box: [number, number, number, number] }>()
+  // a revised drawing of the plan open (ADR 0152), set by the live demo: its change marked on the plan as it is,
+  // or made (the revision drawn, and sight cast in it; the layers, Populate and the arrangement stay the plan's)
+  const [revisionOf, setRevision] = useState<{ of: string; id: string; phase: RevisionPhase } | null>(null)
 
   // --- bootstrap -------------------------------------------------------------
   useEffect(() => {
@@ -301,11 +340,19 @@ export default function App() {
         : { ...overrides, path_activity: { ...overrides.path_activity, sideways: 0 } },
     [overrides, defaultAidFrom],
   )
+  const res = gridRes(plans.find((p) => p.id === planId)?.area)
   const request = useMemo(
-    () => (planId ? { plan_id: planId, res: RES, body_radius: radius, layer_params: sentParams } : null),
-    [planId, radius, sentParams],
+    () => (planId ? { plan_id: planId, res, body_radius: radius, layer_params: sentParams } : null),
+    [planId, res, radius, sentParams],
   )
   const { data, setData, busy } = useLayerData(meta, request, setError)
+  // the revision of the plan open, if any (ADR 0152): once its drawing is in and its change made, the plan drawn
+  // and the plan sight is cast in (the Sense step's fields, reports and routes)
+  const revision = revisionOf && revisionOf.of === planId ? revisionOf : null
+  const revised = useRevision(revision ? planId : null, revision?.id ?? null)
+  const revisedPlan = revision?.phase === 'apply' ? revised.plan : null
+  const drawing = revisedPlan ?? plan
+  const sightPlan = revisedPlan && revision ? revision.id : planId
 
   // each drawn layer's lines, refetched when the plan, body, parameters or number change
   const { lines, setLines } = useLayerLines(request, linesOn, countOf, setError)
@@ -313,8 +360,10 @@ export default function App() {
     .filter((l) => linesOn[l] && lines[l])
     .map((l) => ({ layer: l, lines: lines[l] }))
 
+  // the heatmap drawn only while it is shown (the Syntax step): a plan opened, or an influence changed, on another
+  // step encodes no image (~30 ms a time on a flat's grid)
   const image = useMemo(() => {
-    if (!data) return null
+    if (!data || stage !== 'syntax') return null
     const { nx, ny } = data.grid
     const vis = shown.filter((l) => data.layers[l])
     if (!vis.length) return null
@@ -325,7 +374,7 @@ export default function App() {
       data.wallFill,
     )
     return rasterToDataURL(combined.values, combined.region, nx, ny)
-  }, [data, shown, influenceOf])
+  }, [data, shown, influenceOf, stage])
   // the visible layers drawn as sheets of their influence's opacity (ADR 0045)
   const heatOpacity = stackOpacity(shown.map(influenceOf))
 
@@ -345,6 +394,9 @@ export default function App() {
   const edit = (change: Partial<Edits>) => setEdits({ ...edits, ...change })
   // the undo history belongs to the arrangement Generate drew (ADR 0107): a new one starts it afresh
   const root = population ? (drawn?.root ?? null) : null
+  // the sight check on the arrangement shown (ADR 0151, 0152): its seeds in focus (the others faded)
+  const sight = sightOf && population && sightOf.root === root ? sightOf : null
+  const focus = useMemo(() => (sight ? new Set(sight.focus) : undefined), [sight])
   const history = historyOf.root === root ? historyOf : { root, undo: [], redo: [] }
   // one step per pointer gesture: a drag that moves, poses or shows seeds as it goes records the state before
   // it once (a key, or an action once the pointer is up, each time)
@@ -442,14 +494,38 @@ export default function App() {
         : [],
     [population, people, drawnAidFrom],
   )
-  // per participant shown: their posed figure's eyes, for their field of view (ADR 0086)
-  const eyes = useEyes(types, heights, poses, hidden)
+  // per participant shown: their posed figure's eyes, for their field of view (ADR 0086); with a sight check
+  // on, only its watcher sees (ADR 0152)
+  const eyesAll = useEyes(types, heights, poses, hidden)
+  const watcherSeed = sight?.watcher ?? null
+  const eyes = useMemo(
+    () => (watcherSeed !== null ? eyesAll.map((e, i) => (i === watcherSeed ? e : null)) : eyesAll),
+    [eyesAll, watcherSeed],
+  )
+  // Render (ADR 0140): each perceptant's render, looked up in the cache while renders can show
+  const rendersShown = stage === 'render' || stage === 'sense'
+  const notes = useMemo(
+    () => types.map((_, i) => (renderNotes.of === population ? (renderNotes.notes[i] ?? '') : '')),
+    [types, renderNotes, population],
+  )
+  const setNote = (i: number, text: string) =>
+    setRenderNotes((r) => ({ of: population, notes: { ...(r.of === population ? r.notes : {}), [i]: text } }))
+  const renders = useRenders({
+    types,
+    heights,
+    poses,
+    aids,
+    hidden,
+    style: renderStyle,
+    notes,
+    active: rendersShown,
+  })
   // Sense needs a mannequin: a shown seed with a participant type (ADR 0066)
   const anyMannequin = types.some((t, i) => t !== null && !hidden.has(i))
   // the Sense step (ADR 0087): each participant's report, cast from its eyes where it stands; each in its
   // field of view's colour, as the plan draws them
   const viewers = useMemo(() => (population ? viewersOf(population, eyes) : []), [population, eyes])
-  const reports = useReports(planId, viewers, stage === 'sense')
+  const reports = useReports(sightPlan, viewers, stage === 'sense')
   // Sense (ADR 0098): each participant named on the plan as their report card is, and the seed under the
   // pointer, whose card the Reports list marks and scrolls to; the one hovered, on the plan or its card, has
   // its field of view drawn (ADR 0101), as have those selected, so a report clicked keeps its field (ADR 0103)
@@ -458,14 +534,28 @@ export default function App() {
     [stage, viewers, types],
   )
   const [seedHover, setSeedHover] = useState<number | null>(null)
+  // a sight check's watcher always shows its field (ADR 0152)
+  const sightFields = useMemo(() => (watcherSeed !== null ? [watcherSeed] : []), [watcherSeed])
   const senseFields = useMemo(
-    () => (stage === 'sense' ? new Set(seedHover === null ? selected : [...selected, seedHover]) : new Set<number>()),
-    [stage, selected, seedHover],
+    () =>
+      stage === 'sense'
+        ? new Set([...(seedHover === null ? selected : [...selected, seedHover]), ...sightFields])
+        : new Set<number>(),
+    [stage, selected, seedHover, sightFields],
   )
   const viewColours = useMemo(() => {
     const c = fieldColours(viewers.length, overlay.hues?.fov ?? 0)
     return new Map(viewers.map((v, k) => [v.id, c[k]]))
   }, [viewers, overlay.hues?.fov])
+  // the sight check's routes and walk (ADR 0151, 0152): asked for once it shows the routes, in Umwelt
+  const walkReq = useMemo(
+    () =>
+      stage === 'sense' && sight && sightPlan && population && atLeast(sight.stage, 'routes')
+        ? walkRequest(sightPlan, res, sight, population.placements, radii)
+        : null,
+    [stage, sight, sightPlan, population, res, radii],
+  )
+  const walk = useWalk(walkReq)
   // the viewer's mannequins built ahead, in idle moments, for the participants on the plan, so selecting one
   // shows it at once (ADR 0074)
   const participantsKey = [...new Set(types.flatMap((t, i) => (t ? [`${t}|${heights[i]}`] : [])))].join(';')
@@ -507,8 +597,13 @@ export default function App() {
   const paintFrom = sel.length === 1 && typedSel.length === 1 ? typedSel[0] : null
   if (tool === 'paint' && paintFrom === null) setTool('select')
 
-  // the plan's first level, its rooms renamed in Results
-  const planLevel = plan?.plan.levels[0]
+  // the furniture drawn: a revision's new pieces are drawn by its change instead, in the change's colour (ADR 0152)
+  const drawnFurniture = useMemo(() => {
+    const added = new Set(revisedPlan ? (revised.changes?.furniture_added.map((f) => f.id) ?? []) : [])
+    return drawing?.furniture?.filter((f) => !added.has(f.id))
+  }, [drawing, revisedPlan, revised.changes])
+  // the plan's first level as drawn (a revision's, ADR 0152), its rooms renamed in Results
+  const planLevel = drawing?.plan.levels[0]
   const level = useMemo(
     () =>
       planLevel && Object.keys(roomNames).length
@@ -691,7 +786,7 @@ export default function App() {
     const sizes = [...new Set(ids.map((i) => r[i]))]
     let masks
     try {
-      masks = new Map(await Promise.all(sizes.map(async (s) => [s, await fitsFor(planId, RES, s)] as const)))
+      masks = new Map(await Promise.all(sizes.map(async (s) => [s, await fitsFor(planId, res, s)] as const)))
     } catch {
       return // no floor to check against: the seeds stay, marked where they overlap
     }
@@ -833,19 +928,19 @@ export default function App() {
   // with another mix is out of date
   const mix = (meta?.layers ?? []).map((l) => ({ label: l.label, pct: Math.round(influenceOf(l.name) * 100) }))
   const mixKey = mix.map((m) => m.pct).join(',')
-  const draw = (count: number, tolerance: number, s: number) => {
+  const draw = (count: number, tolerance: number, s: number, body = radius, params = sentParams) => {
     if (!planId) return Promise.reject(new Error('No plan loaded'))
     return api.populate({
       plan_id: planId,
       layer: layerNames[0],
       blend: layerNames.slice(1),
       influence: Object.fromEntries(layerNames.map((l) => [l, influenceOf(l)])),
-      res: RES,
-      body_radius: radius,
+      res,
+      body_radius: body,
       count,
       seed: s,
       tolerance,
-      layer_params: sentParams,
+      layer_params: params,
     })
   }
   // an arrangement as kept: with the layer params, mix, participant type, aid and height it was drawn with
@@ -898,11 +993,244 @@ export default function App() {
       setRoll(null)
     }
   }
+  // Automatic Populate (ADR 0117): the people the brief names (brief.ts), placed as Generate places seeds (the
+  // default tolerance, at the default body or a wheelchair's if anyone uses one), each typed and posed from
+  // the brief's words
+  const autoPopulate = async (brief: string | null) => {
+    if (!brief) return flash('Describe the building and the people in it first')
+    const { people: read, notes } = readBrief(brief)
+    if (!read.length) return flash('The brief names no one: say who comes, e.g. “two parents and a child”')
+    if (!layerNames.length) return
+    const aid = read.some((p) => p.aid)
+    setPopulating(true)
+    try {
+      const [got, { posture }] = await Promise.all([
+        draw(
+          read.length,
+          TOLERANCE,
+          seed,
+          aid ? Math.max(radius, AID_RADIUS) : radius,
+          aid ? { ...sentParams, path_activity: { ...sentParams.path_activity, sideways: 0 } } : sentParams,
+        ),
+        import('./mannequin/poses'),
+      ])
+      // the live demo's household where its author placed it (DemoApp.placeNext), one spot per person read
+      const at = placeNext.current
+      const r =
+        at && at.length === read.length
+          ? { ...got, placements: at.map((p, i) => ({ value: got.placements[i]?.value ?? 0, ...p })) }
+          : got
+      const typed: Record<number, Person> = {}
+      const posed: Record<number, Posture | null> = {}
+      r.placements.forEach((_, i) => {
+        const p = read[i]
+        typed[i] = p.aid
+          ? { type: p.type, radius: AID_RADIUS, aidFrom: radiusOf(p.type) }
+          : { type: p.type, radius: radiusOf(p.type) }
+        // a wheelchair user keeps the default posture (no seated pose yet)
+        posed[i] = p.aid ? null : posture(p.type, heightOf(p.type), p.pose)
+      })
+      setDrawn({ ...drawnAs(r), type: null, aidFrom: null, height: null })
+      setEdits({ ...NO_EDITS, of: r, people: typed, poses: posed })
+      setSeed((s) => s + 1)
+      dealPersonHue()
+      setError(null)
+      const short = r.placements.length < read.length ? ` (room for ${r.placements.length})` : ''
+      flash([`Read ${summarise(read)}${short}`, ...notes].join(' · '))
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setPopulating(false)
+    }
+  }
+  // where Automatic Populate's next Generate puts the people it reads instead of drawing them (the live demo's
+  // household, ADR 0119); null: drawn
+  const placeNext = useRef<{ x: number; y: number; heading: number }[] | null>(null)
   const flash = (m: string) => {
     setToast(m)
     setTimeout(() => setToast(null), 2200)
   }
   const copyYaml = () => copyText(overridesYaml(overrides), 'Changed parameters copied as YAML', flash)
+
+  // --- the live demo (ADR 0115) ----------------------------------------------
+  // its script reads the workbench and sets what its cursor does not click through `demoApp`, the latest
+  // render's, by a getter that stays the same across renders
+  const [demoOn, setDemoOn] = useState(false)
+  // the plan's glide back to its fit as each step opens: bumped by restoreView, which resolves when the
+  // viewport reports it landed (or after GLIDE_WAIT, if no plan is drawn to glide)
+  const [glideKey, setGlideKey] = useState(0)
+  const glided = useRef<(() => void) | null>(null)
+  const onGlided = useCallback(() => {
+    glided.current?.()
+    glided.current = null
+  }, [])
+  const demoApp: DemoApp = {
+    state: {
+      planId,
+      area: plans.find((p) => p.id === planId)?.area ?? null,
+      ready: data !== null && level !== undefined && !busy,
+      stage,
+      steps,
+      placed: population ? population.placements.length : null,
+      draws: seed,
+      populating,
+      types,
+      reportsReady: reports !== null && !reports.stale && reports.reports.length === viewers.length,
+      renders: {
+        looked: renders.looked,
+        done: renders.entries.filter((e) => e?.phase === 'done').length,
+        figures: renders.entries.filter((e) => e !== null).length,
+        busy: renders.busy,
+        keySet: renders.status ? renders.status.key_set : null,
+      },
+      layers: meta?.layers.map((l) => ({ name: l.name, label: l.label })) ?? [],
+      element: elementSel,
+      // read when asked: WalkLayer reports it as it draws
+      get sight() {
+        return { on: sight !== null, ...sightStatus.current }
+      },
+      revision: !revision ? null : revision.phase === 'mark' || !revisedPlan ? 'marked' : 'made',
+      revisionReady: revised.plan !== null && revised.changes !== null,
+    },
+    parsedAt: (x, y, tol) => {
+      const e = elementAt(elements, x, y, tol)
+      return e && { key: e.key, kind: e.kind, title: e.title }
+    },
+    reset: () => {
+      setSteps(['parse'])
+      setStage('parse')
+      setPanelTab('results')
+      setPopulateTab('config')
+      setDrawn(null)
+      setEdits(NO_EDITS)
+      setInstructions('')
+      setRenderStyle('')
+      setFigureView('render')
+      setDefaultType(null)
+      setDefaultAidFrom(null)
+      setDefaultHeight(null)
+      setBodyRadius(null)
+      setShown(meta?.layers.map((l) => l.name) ?? [])
+      setInfluence({})
+      setLinesOn({})
+      setElementSel(null)
+      setElementHover(null)
+      setSeedHover(null)
+      setTool('select')
+      setSideCollapsed(true)
+      setSightOf(null)
+      setRevision(null)
+    },
+    restoreView: () =>
+      new Promise<void>((done) => {
+        glided.current?.()
+        glided.current = done
+        setTool('select')
+        setGlideKey((k) => k + 1)
+        setTimeout(done, GLIDE_WAIT)
+      }),
+    setLines: (l, on) => setLinesOn((m) => ({ ...m, [l]: on })),
+    openPlan: (id) => {
+      if (id !== planId) choosePlan(id)
+    },
+    showLayers: setShown,
+    setInfluence: (l, w) =>
+      setInfluence((m) => {
+        const next = { ...m }
+        if (w === null) delete next[l]
+        else next[l] = w
+        return next
+      }),
+    placeNext: (at) => {
+      placeNext.current = at
+    },
+    setBrief: setInstructions,
+    demoRenders: renders.setDemo,
+    hurry: () => {
+      renders.hurryDemo()
+      setWalkHurry((n) => n + 1)
+    },
+    setRenderNote: setNote,
+    stagePeople: async (clear, add) => {
+      if (!population || !drawn) return []
+      const { posture } = await import('./mannequin/poses')
+      const inside = (q: Placement) =>
+        clear !== null && q.x >= clear[0] && q.x <= clear[2] && q.y >= clear[1] && q.y <= clear[3]
+      const keep = population.placements.flatMap((q, k) => (inside(q) ? [] : [k]))
+      const at = new Map(keep.map((k, j) => [k, j])) // old index -> new
+      const next: Population = {
+        ...population,
+        requested: keep.length + add.length,
+        placements: [
+          ...keep.map((k) => population.placements[k]),
+          ...add.map((a) => ({ x: a.x, y: a.y, heading: a.heading, value: 0 })),
+        ],
+      }
+      const kept: Record<number, Person> = {}
+      const keptPoses: Record<number, Posture | null> = {}
+      for (const [k, v] of Object.entries(people)) if (at.has(+k)) kept[at.get(+k)!] = v
+      for (const [k, v] of Object.entries(ownPoses)) if (at.has(+k)) keptPoses[at.get(+k)!] = v
+      add.forEach((a, j) => {
+        kept[keep.length + j] = { type: a.type, radius: radiusOf(a.type), height: heightOf(a.type) }
+        keptPoses[keep.length + j] = a.pose ? posture(a.type, heightOf(a.type), a.pose) : null
+      })
+      // as Generate drew it: a new root, so the undo history (and any sight check) starts afresh
+      setDrawn({ ...drawn, population: next, root: next })
+      setEdits({ ...NO_EDITS, of: next, people: kept, poses: keptPoses })
+      staged.current = next
+      return add.map((_, j) => keep.length + j)
+    },
+    setSight: (check) => {
+      const on = staged.current ?? root
+      sightStatus.current = { ...sightStatus.current, ready: false, walked: false, watched: false }
+      setSightOf(check && on ? { ...check, root: on } : null)
+    },
+    updateSight: (change) => {
+      sightStatus.current = { ...sightStatus.current, ready: false, walked: false, watched: false }
+      setSightOf((s) => (s ? { ...s, ...change } : s))
+    },
+    playWalk: () => {
+      const n = ++walkPlays.current
+      setWalkPlay(n)
+      return n
+    },
+    revise: (id, phase = 'apply') => {
+      sightStatus.current = { ...sightStatus.current, ready: false, watched: false }
+      setRevision(id && planId ? { of: planId, id, phase } : null)
+    },
+    frame: (box) =>
+      new Promise<void>((done) => {
+        glided.current?.()
+        glided.current = done
+        setTool('select')
+        setFrameTo((f) => ({ key: (f?.key ?? 0) + 1, box }))
+        setTimeout(done, GLIDE_WAIT + 600)
+      }),
+    briefPose: async (i) => {
+      const p = readBrief(instructions).people[i]
+      const type = types[i]
+      if (!p || !type || !population) return
+      const { posture } = await import('./mannequin/poses')
+      const pose = p.aid ? null : posture(type, heights[i] ?? heightOf(type), p.pose)
+      setEdits((e) => (e.of === population ? { ...e, poses: { ...e.poses, [i]: pose } } : e))
+    },
+  }
+  const demoRef = useRef(demoApp)
+  useEffect(() => {
+    demoRef.current = demoApp
+  })
+  const getDemoApp = useCallback(() => demoRef.current, [])
+  // the demo's plan made ready ahead (demo/preload.ts): once the plan opened with has its layers (so the two
+  // don't queue at the server together), and again as the demo starts (nothing kept is fetched twice), then
+  // the hospital ward's (only once the demo is opened: ~28 s of the server's time cold, ADR 0130)
+  const firstLoaded = data !== null
+  useEffect(() => {
+    if (meta && firstLoaded) preloadDemo(meta, plans, meta.body_radius)
+  }, [meta, plans, firstLoaded])
+  const toggleDemo = () => {
+    if (!demoOn && meta) preloadDemo(meta, plans, meta.body_radius, true)
+    setDemoOn(!demoOn)
+  }
 
   // the Syntax analysis (heatmap and its lines) shows in the Syntax step only; Parse and Populate show the
   // bare plan (Generate still samples every layer, ADR 0045, 0076)
@@ -927,9 +1255,12 @@ export default function App() {
             parse: level !== undefined,
             syntax: data !== null,
             populate: population !== null,
+            render: renders.entries.some((e) => e?.phase === 'done'),
             sense: reports !== null && !reports.stale,
           }}
           onGetCode={Object.keys(overrides).length ? copyYaml : null}
+          onDemo={toggleDemo}
+          demoOn={demoOn}
         />
         <div className="split">
           <section className="canvas-pane">
@@ -941,11 +1272,11 @@ export default function App() {
                   value={planId ?? ''}
                   onChange={(e) => choosePlan(e.target.value)}
                   aria-label="Plan"
-                  title="Open another plan"
+                  title="Open another plan (smallest floor area first)"
                 >
                   {plans.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name}
+                      {p.name} · {Math.round(p.area)} m²
                     </option>
                   ))}
                 </select>
@@ -974,8 +1305,8 @@ export default function App() {
                   level={level}
                   entrances={data.entrances}
                   doorStatus={data.doorStatus}
-                  walkable={plan?.walkable}
-                  furniture={stage === 'parse' ? plan?.furniture : undefined}
+                  walkable={drawing?.walkable}
+                  furniture={drawnFurniture}
                   lines={showSyntax ? drawnLines : []}
                   population={population}
                   radii={radii}
@@ -983,6 +1314,8 @@ export default function App() {
                   heights={heights}
                   poses={poses}
                   aids={aids}
+                  renders={rendersShown && figureView === 'render' ? renders.images : undefined}
+                  figurePx={isLargePlan(plans.find((p) => p.id === planId)?.area) ? LARGE_FIGURE_PX : undefined}
                   eyes={eyes}
                   viewColours={viewColours}
                   selected={selected}
@@ -995,7 +1328,7 @@ export default function App() {
                   planId={planId}
                   onMove={moveByHand}
                   overlay={overlay}
-                  fovPlan={stage === 'sense' && anyMannequin ? planId : null}
+                  fovPlan={stage === 'sense' && anyMannequin ? sightPlan : null}
                   fovFields={senseFields}
                   opacity={heatOpacity}
                   hover={hover}
@@ -1004,6 +1337,8 @@ export default function App() {
                   tool={tool}
                   onTool={setTool}
                   fitKey={fitKey}
+                  glideKey={glideKey}
+                  onGlided={onGlided}
                   zoomStep={zoomStep}
                   onZoom={setZoom}
                   marks={marks}
@@ -1011,11 +1346,32 @@ export default function App() {
                   onHoverPoint={stage === 'parse' ? hoverElement : undefined}
                   names={senseNames}
                   onHoverSeed={stage === 'sense' ? setSeedHover : undefined}
+                  focus={focus}
+                  walk={
+                    stage === 'sense' && sight && sightPlan
+                      ? {
+                          plan: sightPlan,
+                          result: walk.result,
+                          stage: sight.stage,
+                          radius: radii[sight.walker] ?? seedRadius,
+                          watcher: sight.watcher,
+                          play: walkPlay,
+                          hurry: walkHurry,
+                          current: walk.current,
+                          onStatus: reportSight,
+                        }
+                      : undefined
+                  }
+                  revision={
+                    revision && revised.changes ? { changes: revised.changes, phase: revision.phase } : undefined
+                  }
+                  frameTo={frameTo}
                 />
               )}
               {!data && !error && <div className="loading mono">loading plan…</div>}
 
               {error && <div className="error hud">{error}</div>}
+              {demoOn && <Demo app={getDemoApp} onClose={() => setDemoOn(false)} />}
             </main>
           </section>
 
@@ -1064,6 +1420,25 @@ export default function App() {
                 onLineCount={(l, n) => setLineCount((m) => ({ ...m, [l]: n }))}
                 onParam={setParam}
               />
+            ) : stage === 'render' ? (
+              <>
+                <div className="panel-tabs">
+                  <span className="panel-tab on">Render</span>
+                </div>
+                <div className="panel-body">
+                  <RenderPanel
+                    renders={renders}
+                    types={types}
+                    nameOf={(i) => participantName(types, i)}
+                    style={renderStyle}
+                    onStyle={setRenderStyle}
+                    notes={notes}
+                    onNote={setNote}
+                    view={figureView}
+                    onView={setFigureView}
+                  />
+                </div>
+              </>
             ) : stage === 'sense' ? (
               <>
                 <div className="panel-tabs">
@@ -1125,7 +1500,16 @@ export default function App() {
                     />
                   ) : populateTab === 'config' ? (
                     <>
-                      <PopulateInstructions value={instructions} onChange={setInstructions} />
+                      <PopulateInstructions
+                        value={instructions}
+                        onChange={setInstructions}
+                        busy={populating}
+                        onGenerate={autoPopulate}
+                      />
+                      {/* either way of populating: the brief, or the manual options (ADR 0116) */}
+                      <div className="populate-or" role="separator">
+                        - OR -
+                      </div>
                       {data && (
                         <PopulateBar
                           busy={populating}
@@ -1193,10 +1577,11 @@ export default function App() {
                   )}
                 </div>
                 {/* Results: the Seed list anchored at the panel's foot, as Syntax's Cell inspector is (ADR 0102,
-                    0112), its rows scrolling on their own, under Participant type */}
+                    0112), its rows scrolling on their own, under Participant type; drawn collapsed, opened by
+                    its head (ADR 0112) */}
                 {populateTab === 'results' && (
                   <div className="panel-foot">
-                    <Hud title="Seed list" className="seed-list-card">
+                    <Hud title="Seed list" className="seed-list-card" defaultOpen={false}>
                       {population ? (
                         <SeedList
                           population={population}

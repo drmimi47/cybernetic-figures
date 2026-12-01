@@ -11,6 +11,10 @@ runs/
 # Large external datasets (download via scripts; see fixtures/README.md)
 data/external/
 
+# Render stage (ADR 0140): cached figures, and the API key file
+data/renders/
+.env
+
 # Web
 web/node_modules/
 web/dist/

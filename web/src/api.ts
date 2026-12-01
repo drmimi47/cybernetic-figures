@@ -8,6 +8,8 @@ export interface PlanEntry {
   group: string
   name: string
   file: string
+  /** m2: the plan's floor area (the list comes smallest first) */
+  area: number
 }
 
 export interface Space {
@@ -333,6 +335,39 @@ export interface Report {
   phrases: { measure: string; text: string }[]
 }
 
+/** The ways a figure might walk (ADR 0151, 0152, backend sense/walk.py): from where the walker stands, its body
+ *  radius, to the designer's goals (one walked), round the other figures standing there. */
+export interface WalkRequest {
+  plan_id: string
+  res: number
+  walker: { x: number; y: number; r: number }
+  goals: { name: string; x: number; y: number }[]
+  walked: number
+  others: { x: number; y: number; r: number }[]
+}
+
+/** The walk along a route: its samples ([x, y, heading]) and how far along each is (m). */
+export interface Walk {
+  samples: [number, number, number][]
+  s: number[]
+}
+
+/** /api/walk's answer: each goal's route (null: out of reach) and the walked one's walk. */
+export interface WalkResult {
+  routes: { name: string; line: [number, number][] | null; length: number | null }[]
+  walked: number
+  walk: Walk | null
+}
+
+/** What a revised drawing changes in a plan (ADR 0152, /api/changes): the walls taken out and put up (null:
+ *  none), and the furniture only the base has and only the revision has. */
+export interface PlanChanges {
+  walls_removed: Geometry | null
+  walls_added: Geometry | null
+  furniture_removed: Furniture[]
+  furniture_added: Furniture[]
+}
+
 /** Where a seed moved on the plan may put a body of `bodyRadius` (m), by Populate's rule (ADR 0064): 1 where
  *  it fits clear of walls and is reached from the entrance, else 0; [iy, ix], y up, row-major. */
 export interface Fits {
@@ -354,6 +389,9 @@ export const api = {
     ).then((d) => d.views.map(({ gaze_hit, ...v }): View => ({ ...v, gazeHit: gaze_hit }))),
   reports: (planId: string, viewers: Viewer[], signal?: AbortSignal) =>
     post<{ measures: Measure[]; reports: Report[] }>('/api/reports', { plan_id: planId, viewers }, signal),
+  walk: (req: WalkRequest, signal?: AbortSignal) => post<WalkResult>('/api/walk', req, signal),
+  changes: (base: string, revised: string) =>
+    get<PlanChanges>(`/api/changes?base=${encodeURIComponent(base)}&revised=${encodeURIComponent(revised)}`),
   fits: (planId: string, res: number, bodyRadius: number) =>
     post<{ grid: Grid; body_radius: number; fits: string }>('/api/fits', {
       plan_id: planId,

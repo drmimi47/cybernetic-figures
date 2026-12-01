@@ -18,3 +18,7 @@ axes, Refuge edges, 0109) to have sliders like the heatmaps', greyed out because
   Monochromatic heatmap's grid and track (0108).
   - The slider is disabled and greyed (the sliders' disabled style), at 0%. Its tooltip says it is not
     built yet and has no say in Generate.
+
+## Amendment (2026-11-11): collapsed by default
+At the author's request the Seed list card is drawn **collapsed** whenever Results opens, in the workbench and
+the demo alike (`Hud`'s `defaultOpen={false}`); its head opens it. The demo never reads the list.

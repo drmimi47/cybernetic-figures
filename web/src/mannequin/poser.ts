@@ -118,6 +118,11 @@ export interface Poser {
   step(): boolean
   /** Puts the gumball on the selected part, RADIUS px across in a view `height` px high. */
   place(height: number): void
+  /** A point of the selected part's ring about `axis` (world), at `t` radians round it; a larger `t` is a
+   *  positive turn about the axis. Null with no part selected. For the live demo's cursor (demo/probe.ts). */
+  ringPoint(axis: Axis, t: number): THREE.Vector3 | null
+  /** The selected part's name (PARTS), null if none. */
+  selectedPart(): string | null
   options: PoseOptions
   dispose(): void
 }
@@ -396,6 +401,14 @@ export function createPoser(
       return true
     },
     place,
+    ringPoint(axis, t) {
+      if (!selected) return null
+      place(viewHeight)
+      // the ring lies across its axis: u x v = the axis, so t grows with a positive turn
+      const [u, v] = RING_BASIS[axis]
+      return gb.frame.localToWorld(u.clone().multiplyScalar(Math.cos(t)).addScaledVector(v, Math.sin(t)))
+    },
+    selectedPart: () => (selected ? names.get(selected)! : null),
     dispose() {
       release()
       if (selected) highlight(selected, false)
@@ -414,6 +427,12 @@ export function createPoser(
       gb.outline.geometry.dispose()
     },
   }
+}
+
+const RING_BASIS: Record<Axis, [THREE.Vector3, THREE.Vector3]> = {
+  x: [new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)],
+  y: [new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)],
+  z: [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)],
 }
 
 interface Ring {

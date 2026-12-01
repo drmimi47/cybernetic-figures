@@ -15,7 +15,7 @@ Current focus (per author, 2026-10-17): **heatmap quality** first; everything af
 | M2 Heatmap v1 | 9 layers, 6 profiles + 3 baselines, CLI, invariants | done; now 2 layers (path_activity, exterior_visibility) + 2 baselines, activity profiles removed (ADR 0015) |
 | M3 Heatmap workbench | web viewer: layers, hover breakdown, weight sliders, A/B, annotation mode | core done (2026-10-17); A/B + annotation mode next |
 | M4 Evaluation + tuning | annotation benchmark, saliency metrics vs baselines, fitted weights | after M3 |
-| B Seeds + rigs | Poisson-disk seeds, MPFB2/Quaternius rig in three.js, plan SVG | seeds in the workbench: Generate samples every layer, weighted by influence (ADR 0010, 0045); posable mannequin.js figures and plan figures (ADR 0053-0055); Sense reports (ADR 0087); MPFB2/Quaternius rigs planned |
+| B Seeds + rigs | Poisson-disk seeds, MPFB2/Quaternius rig in three.js, plan SVG | seeds in the workbench: Generate samples every layer, weighted by influence (ADR 0010, 0045); posable mannequin.js figures and plan figures (ADR 0053-0055); Sense reports (ADR 0087); Automatic Populate places, types and poses the people a brief names (ADR 0117); Render paints each posed mannequin as a person seen from above with an image model, cached (ADR 0140); MPFB2/Quaternius rigs planned |
 | C Interactive | clearance sensing, alternatives, timed user study | planned |
 | D Research | learned placement (GenZI/POSA), prompt -> weights, rig-constrained stylisation | planned |
 | E Inputs/outputs | sections/elevations, Rhino, raster plans | planned |

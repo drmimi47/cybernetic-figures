@@ -58,7 +58,8 @@ interface Painter {
   composite: THREE.ShaderMaterial
   quad: THREE.Scene
 }
-let painter: Painter | null = null
+/** A painter per image side, each its own WebGL context kept for the page. */
+const painters = new Map<number, Painter>()
 /** The mannequins drawn or asked for their eyes, by type and height (the latest FIGURES kept). */
 const figures = figureCache('arctic', FIGURES)
 
@@ -73,16 +74,30 @@ export function figureEyes(type: UserTypeId, height: number, pose: Posture | nul
 }
 let queue: Promise<unknown> = Promise.resolve()
 
-/** The mannequin of `type`, `height` m tall, in `pose` (null: its default posture) as a plan figure. Draws
- *  run one at a time, on one WebGL context kept for the page. */
-export function drawPlanFigure(type: UserTypeId, height: number, pose: Posture | null): Promise<PlanFigure> {
-  const next = queue.then(() => paint(type, height, pose))
+/** The mannequin of `type`, `height` m tall, in `pose` (null: its default posture) as a plan figure, an image
+ *  `px` pixels square. Draws run one at a time, on a WebGL context kept for the page. */
+export function drawPlanFigure(
+  type: UserTypeId,
+  height: number,
+  pose: Posture | null,
+  px: number = PX,
+): Promise<PlanFigure> {
+  const next = queue.then(() => paint(type, height, pose, px))
   queue = next.catch(() => {})
   return next
 }
 
-function setUp(): Painter {
-  const S = PX * SS
+/** Built ahead (the live demo's preload, ADR 0150), so the first plan figures drawn do not wait on it: the
+ *  mannequin of `type`, `height` m tall (~0.1 s of the main thread), or with `px` also the painter for `px`
+ *  images, its WebGL context made and its shaders compiled by drawing that figure once (~0.4 s). */
+export async function preparePlanFigure(type: UserTypeId, height: number, px?: number) {
+  if (px === undefined) figures.get(type, height)
+  else if (!painters.has(px)) freePlanFigure(await drawPlanFigure(type, height, null, px))
+}
+export { PX as PLAN_FIGURE_PX }
+
+function setUp(px: number): Painter {
+  const S = px * SS
   const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true })
   renderer.setPixelRatio(1)
   renderer.setSize(S, S, false)
@@ -190,21 +205,22 @@ function idMaterials(fig: Mannequin): Map<THREE.Mesh, THREE.Material | THREE.Mat
   return out
 }
 
-/** The canvas's pixels scaled down to PX, as a PNG object URL. */
-async function snapshot(src: HTMLCanvasElement): Promise<string> {
+/** The canvas's pixels scaled down to `px`, as a PNG object URL. */
+async function snapshot(src: HTMLCanvasElement, px: number): Promise<string> {
   const c = document.createElement('canvas')
-  c.width = c.height = PX
+  c.width = c.height = px
   const g = c.getContext('2d')!
   g.imageSmoothingEnabled = true
   g.imageSmoothingQuality = 'high'
-  g.drawImage(src, 0, 0, PX, PX)
+  g.drawImage(src, 0, 0, px, px)
   const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'))
   if (!blob) throw new Error('plan figure: no image')
   return URL.createObjectURL(blob)
 }
 
-async function paint(type: UserTypeId, height: number, pose: Posture | null): Promise<PlanFigure> {
-  painter ??= setUp()
+async function paint(type: UserTypeId, height: number, pose: Posture | null, px: number): Promise<PlanFigure> {
+  let painter = painters.get(px)
+  if (!painter) painters.set(px, (painter = setUp(px)))
   const { renderer, scene, shade, ids, composite, quad } = painter
   const { fig, rest } = figures.get(type, height)
   fig.posture = pose ?? rest
@@ -236,10 +252,10 @@ async function paint(type: UserTypeId, height: number, pose: Posture | null): Pr
     renderer.setRenderTarget(null)
     composite.uniforms.silhouette.value = false
     renderer.render(quad, camera)
-    const href = await snapshot(renderer.domElement)
+    const href = await snapshot(renderer.domElement, px)
     composite.uniforms.silhouette.value = true
     renderer.render(quad, camera)
-    const silhouette = await snapshot(renderer.domElement)
+    const silhouette = await snapshot(renderer.domElement, px)
     return { href, silhouette, half }
   } finally {
     scene.remove(fig)

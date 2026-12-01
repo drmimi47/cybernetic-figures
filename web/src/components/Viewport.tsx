@@ -4,11 +4,37 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import type { Entrance, Furniture, Geometry, Grid, LayerData, Level, Placement, Polyline, Population } from '../api'
-import { bounded, fitBox, fitInto, viewPoint, wrapAngle, zoomed, type Inset, type ViewBox } from '../geometry'
+import type {
+  Entrance,
+  Furniture,
+  Geometry,
+  Grid,
+  LayerData,
+  Level,
+  Placement,
+  PlanChanges,
+  Polyline,
+  Population,
+} from '../api'
+import {
+  bounded,
+  fitBox,
+  fitInto,
+  fitRegion,
+  viewPoint,
+  wrapAngle,
+  zoomed,
+  type Inset,
+  type ViewBox,
+} from '../geometry'
+import { eyeFrame } from '../sense/gaze'
+import { WalkLayer } from './WalkLayer'
+import { RevisionLayer } from './RevisionLayer'
+import type { RevisionPhase } from '../revision'
 import { wallSnapper, type Snap } from '../measure'
 import { along, facingOf, fitsKey, movedTo, useFits, walk } from '../move'
 import { Dimension } from './Dimension'
@@ -22,6 +48,13 @@ import type { FigureEyes } from '../mannequin/planFigure'
 import type { Posture } from '../mannequin/posture'
 import type { UserTypeId } from '../userTypes'
 import { wheelReader } from '../wheel'
+import { viewBetween, viewDistance } from '../ease'
+
+// the demo's glide back to the fit (ADR 0115): ms for a slight and a large stray (a view off by its own size
+// or more), and how close (share of the plan's size) counts as there already
+const GLIDE = { min: 300, max: 700, still: 0.002 }
+// ms the demo's glide to a close-up of the plan takes (ADR 0151)
+const FRAME_GLIDE = 1100
 
 export interface Cell {
   ix: number
@@ -56,7 +89,7 @@ interface Props {
   doorStatus: LayerData['doorStatus']
   /** The plan's walkable floor (Display > walkable). */
   walkable?: Geometry
-  /** The drawing's furniture, outlined (Parse only, ADR 0077; the layers read the plan without it). */
+  /** The drawing's furniture, outlined on every step (ADR 0077, 0120; the layers read the plan without it). */
   furniture?: Furniture[]
   /** Layers' lines drawn over the plan (ADR 0052), each group styled by its layer. */
   lines: { layer: string; lines: Polyline[] }[]
@@ -71,6 +104,10 @@ interface Props {
   poses: (Posture | null)[]
   /** Per person: uses a mobility aid (ADR 0043). */
   aids: boolean[]
+  /** Per person: their render, drawn in place of their mannequin (Render, ADR 0140); absent: none shown. */
+  renders?: ({ url: string; half: number } | null)[]
+  /** The plan figures' image side (px; undefined: the usual), smaller on a large plan (ADR 0143). */
+  figurePx?: number
   /** Placement indices selected (outlined) and overlapping a neighbour (marked). */
   selected: ReadonlySet<number>
   overlaps: ReadonlySet<number>
@@ -110,6 +147,10 @@ interface Props {
   onTool: (t: Tool) => void
   /** Changes when Fit is pressed (the canvas bar's %): the plan is fitted to the screen (as Shift + 1 does). */
   fitKey: number
+  /** Changes when the demo opens a step (ADR 0115): the plan glides back to its fit, smoothly, from wherever
+   *  it was zoomed or panned; `onGlided` once it is there (or the glide was taken over by a pan or zoom). */
+  glideKey?: number
+  onGlided?: () => void
   /** The canvas bar's − / + (ADR 0076): each new `n` zooms by `f` about the view's centre (f < 1 in). */
   zoomStep?: { n: number; f: number }
   /** The zoom, 1 = the plan fitted to the canvas, reported as it changes. */
@@ -125,17 +166,60 @@ interface Props {
   onHoverSeed?: (id: number | null) => void
   /** The pointer at plan point (x, y) (m), not pressed; null once it leaves the plan. */
   onHoverPoint?: (pt: { x: number; y: number; px: number } | null) => void
+  /** The seeds in focus (a sight check, ADR 0151): the others faded. */
+  focus?: ReadonlySet<number>
+  /** A sight check (ADR 0151, 0152), drawn over the plan: WalkLayer's props but the watcher's eyes (taken here
+   *  from where the watcher stands, a drag included); `watcher` its seed. */
+  walk?: Omit<ComponentProps<typeof WalkLayer>, 'watcher'> & { watcher: number | null }
+  /** A revised drawing's change, shown as it happens (ADR 0152): marked, or made (the drawing is then the
+   *  revision's, its new furniture left out of `furniture`: drawn here instead). */
+  revision?: { changes: PlanChanges; phase: RevisionPhase }
+  /** Each new `key` glides the view to the plan region `box` (x0, y0, x1, y1, m; the demo's close-ups, ADR 0151),
+   *  `onGlided` once there. */
+  frameTo?: { key: number; box: [number, number, number, number] }
 }
 
 export function Viewport(p: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const [vb, setVb] = useState<ViewBox>(() => fitBox(p.grid))
-  // the view shown, for the handlers set up once; every pan and zoom moves it at once (ADR 0082)
+  // the view shown, for the handlers set up once; every pan and zoom moves it at once (ADR 0082), and stops a
+  // glide back to the fit (`glideKey`, ADR 0115) where it is, its `done` called as if it had landed
   const shown = useRef(vb)
-  const show = useCallback((v: ViewBox) => {
-    shown.current = v
-    setVb(v)
+  const glide = useRef<{ frame: number; done?: () => void }>({ frame: 0 })
+  // the zoom readout (App's) told in the same batch as the view it reads: one render a frame while the view
+  // glides or zooms, not the view's and then App's from an effect (which, on a long glide, React reported as an
+  // update loop)
+  const zoomTo = useRef<{ onZoom?: (z: number) => void; size: [number, number]; fitted: ViewBox | null }>({
+    size: [0, 0],
+    fitted: null,
+  })
+  const tellZoom = useCallback((v: ViewBox) => {
+    const { onZoom, size, fitted } = zoomTo.current
+    const pxPerM = Math.min(size[0] / v[2], size[1] / v[3])
+    if (onZoom && fitted && Number.isFinite(pxPerM)) onZoom(pxPerM / (size[0] / fitted[2]))
   }, [])
+  const place = useCallback(
+    (v: ViewBox) => {
+      shown.current = v
+      setVb(v)
+      tellZoom(v)
+    },
+    [tellZoom],
+  )
+  const stopGlide = useCallback(() => {
+    const { frame, done } = glide.current
+    cancelAnimationFrame(frame)
+    glide.current = { frame: 0 }
+    done?.()
+  }, [])
+  const show = useCallback(
+    (v: ViewBox) => {
+      stopGlide()
+      place(v)
+    },
+    [stopGlide, place],
+  )
+  useEffect(() => () => cancelAnimationFrame(glide.current.frame), [])
   const fitted = useRef(false)
   // one press on the plan: where it started, whether it has moved past a click, and what it drives: a
   // pan or a zoom (from the view at the press), or a selection box (`box`)
@@ -202,12 +286,9 @@ export function Viewport(p: Props) {
   useEffect(() => {
     planBox.current = fitBox(g)
   }, [g])
-  // px per metre of the plan fitted to the canvas: the zoom readout's 100%
-  const fitScale = useRef(0)
-  // the plan fitted to the canvas
+  // the plan fitted to the canvas (its px per metre is the zoom readout's 100%: `tellZoom`)
   const fit = useCallback(() => {
     const v = fitInto(g, size[0], size[1], p.inset)
-    fitScale.current = size[0] / v[2]
     show(v)
   }, [g, size, p.inset, show])
   // keys (not while typing in a field), as in Figma: Space held pans, V picks Select, R Measure; Esc clears
@@ -290,6 +371,53 @@ export function Viewport(p: Props) {
     fitKey.current = p.fitKey
     fit()
   }, [p.fitKey, fit])
+  // the demo's glide back to the fit (ADR 0115): eased, longer the further the view has strayed, at once if it
+  // is already there; any pan or zoom meanwhile takes over (`show`)
+  const glideKey = useRef(p.glideKey)
+  const onGlided = useRef(p.onGlided)
+  useEffect(() => {
+    onGlided.current = p.onGlided
+  })
+  useEffect(() => {
+    if (p.glideKey === glideKey.current) return
+    glideKey.current = p.glideKey
+    if (!size[0] || !size[1]) return onGlided.current?.()
+    stopGlide()
+    const to = fitInto(g, size[0], size[1], p.inset)
+    const from = shown.current
+    const off = viewDistance(from, to)
+    if (off < GLIDE.still) {
+      place(to)
+      return onGlided.current?.()
+    }
+    const ms = GLIDE.min + (GLIDE.max - GLIDE.min) * Math.min(1, off)
+    const start = performance.now()
+    const frame = (now: number) => {
+      const t = Math.min(1, (now - start) / ms)
+      place(t < 1 ? viewBetween(from, to, t) : to)
+      if (t < 1) glide.current.frame = requestAnimationFrame(frame)
+      else stopGlide() // landed: calls done
+    }
+    glide.current = { frame: requestAnimationFrame(frame), done: () => onGlided.current?.() }
+  }, [p.glideKey, g, size, p.inset, place, stopGlide])
+  // the demo's glide to a close-up (ADR 0151), as the glide back to the fit
+  const frameKey = useRef(p.frameTo?.key ?? 0)
+  useEffect(() => {
+    if (!p.frameTo || p.frameTo.key === frameKey.current) return
+    frameKey.current = p.frameTo.key
+    if (!size[0] || !size[1]) return onGlided.current?.()
+    stopGlide()
+    const to = fitRegion(p.frameTo.box, size[0], size[1], p.inset)
+    const from = shown.current
+    const start = performance.now()
+    const frame = (now: number) => {
+      const t = Math.min(1, (now - start) / FRAME_GLIDE)
+      place(t < 1 ? viewBetween(from, to, t) : to)
+      if (t < 1) glide.current.frame = requestAnimationFrame(frame)
+      else stopGlide()
+    }
+    glide.current = { frame: requestAnimationFrame(frame), done: () => onGlided.current?.() }
+  }, [p.frameTo, size, p.inset, place, stopGlide])
   // the canvas bar's − / +
   const zoomN = useRef(p.zoomStep?.n ?? 0)
   useEffect(() => {
@@ -412,6 +540,9 @@ export function Viewport(p: Props) {
       rulerFrom.current = false
       return
     }
+    // a press and its release in one task (the demo's clicks, ADR 0151): the box the press set is not drawn yet,
+    // so this closure has none; let it go all the same, or it stays and takes every later drag
+    if (!box && pr.mode === 'box') setBox(null)
     if (box) {
       setBox(null)
       if (pr.moved && selecting) {
@@ -538,10 +669,20 @@ export function Viewport(p: Props) {
       ? middle(shownSelected.map((i) => shownPopulation.placements[i]))
       : null
   const turnable = shownSelected.some((i) => p.types[i] && p.heights[i])
+  // a sight check's watcher's eyes where it stands now, a drag included (ADR 0151, 0152)
+  const watcher = p.walk?.watcher ?? null
+  const watcherAt = watcher !== null ? shownPopulation?.placements[watcher] : undefined
+  const watcherSees = watcher !== null ? p.eyes[watcher] : null
+  const watcherEyes = useMemo(
+    () => (watcher !== null && watcherAt && watcherSees ? eyeFrame(watcher, watcherAt, watcherSees) : null),
+    [watcher, watcherAt, watcherSees],
+  )
+  // the readout's inputs for `place`, and the readout told when the canvas is resized (the view kept)
   const { onZoom } = p
   useEffect(() => {
-    if (onZoom && fitScale.current && Number.isFinite(pxPerM)) onZoom(pxPerM / fitScale.current)
-  }, [pxPerM, onZoom])
+    zoomTo.current = { onZoom, size, fitted: size[0] && size[1] ? fitInto(g, size[0], size[1], p.inset) : null }
+    tellZoom(shown.current)
+  }, [onZoom, size, g, p.inset, tellZoom])
   return (
     <div className="viewport">
       <svg
@@ -602,6 +743,7 @@ export function Viewport(p: Props) {
           </g>
         ))}
         {p.furniture && <FurnitureOutlines furniture={p.furniture} />}
+        {p.revision && <RevisionLayer {...p.revision} part="furniture" px={1 / pxPerM} />}
         <PlanTexts level={p.level} />
         {p.overlay.labels && <SpaceLabels level={p.level} scale={pxPerM} />}
         {shownPopulation && (
@@ -612,6 +754,8 @@ export function Viewport(p: Props) {
             heights={p.heights}
             poses={p.poses}
             aids={p.aids}
+            renders={p.renders}
+            figurePx={p.figurePx}
             eyes={p.eyes}
             selected={p.selected}
             overlaps={p.overlaps}
@@ -622,6 +766,7 @@ export function Viewport(p: Props) {
             circles={p.overlay.circles}
             colours={p.viewColours}
             pxPerM={pxPerM}
+            focus={p.focus}
           />
         )}
         {/* walls over the people: a figure reaching past a wall stays on the floor, under it */}
@@ -633,6 +778,8 @@ export function Viewport(p: Props) {
           walkable={p.walkable}
           options={p.overlay}
         />
+        {p.revision && <RevisionLayer {...p.revision} part="walls" px={1 / pxPerM} />}
+        {p.walk && shownPopulation && <WalkLayer {...p.walk} watcher={watcherEyes} />}
         {gumballAt && (
           <Gumball
             x={gumballAt[0]}

@@ -194,6 +194,15 @@ export function CheckIcon() {
   )
 }
 
+/** Play: the live demo (ADR 0115). */
+export function PlayIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+      <path d="M4 2.6v6.8L9.4 6z" fill="currentColor" />
+    </svg>
+  )
+}
+
 /** Chevron to the right. */
 export function ChevronIcon() {
   return (

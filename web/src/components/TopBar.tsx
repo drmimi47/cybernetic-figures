@@ -1,5 +1,5 @@
 import { STAGE_HINT, STAGE_LABEL, type Stage } from '../stages'
-import { CheckIcon, CodeIcon, PlusIcon } from './icons'
+import { CheckIcon, CodeIcon, PlayIcon, PlusIcon } from './icons'
 
 interface Props {
   /** The steps added so far, in order, and the one shown. */
@@ -13,10 +13,14 @@ interface Props {
   done: Record<Stage, boolean>
   /** Get Code: the changed layer parameters as layers.yaml (null: none changed). */
   onGetCode: (() => void) | null
+  /** Starts or stops the live demo (ADR 0115). */
+  onDemo: () => void
+  demoOn: boolean
 }
 
-/** The bar over the canvas and panel (ADR 0076): where you are (Build / step), the pipeline's steps, Get Code. */
-export function TopBar({ steps, stage, onStage, onAddStep, nextStep, done, onGetCode }: Props) {
+/** The bar over the canvas and panel (ADR 0076): where you are (Build / step), the live demo before the
+ *  pipeline's steps (ADR 0115), Get Code. */
+export function TopBar({ steps, stage, onStage, onAddStep, nextStep, done, onGetCode, onDemo, demoOn }: Props) {
   return (
     <header className="topbar">
       <nav className="crumbs" aria-label="Breadcrumb">
@@ -25,6 +29,20 @@ export function TopBar({ steps, stage, onStage, onAddStep, nextStep, done, onGet
         <span className="crumb-here">{STAGE_LABEL[stage]}</span>
       </nav>
       <ol className="steps" aria-label="Pipeline">
+        <li className="step-item">
+          <button
+            className={`demo-step${demoOn ? ' on' : ''}`}
+            aria-pressed={demoOn}
+            onClick={onDemo}
+            title={demoOn ? 'Stop the demo' : 'Play a walkthrough of the pipeline on a sample plan, step by step'}
+          >
+            <span className="demo-dot">
+              <PlayIcon />
+            </span>
+            <span className="step-label">Demo</span>
+          </button>
+          <span className="step-link demo-link" aria-hidden />
+        </li>
         {steps.map((s, i) => (
           <li key={s} className="step-item">
             {i > 0 && <span className="step-link" aria-hidden />}

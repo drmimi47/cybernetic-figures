@@ -26,8 +26,9 @@ const EDGE = 1.25 // px, a plan figure's outline on screen
 const ZBUFFER = 0.75 // the vision z-buffer's opacity within arm's reach (ADR 0110)
 
 type Drawn = PlanFigure & { type: UserTypeId }
-type Wanted = Map<string, { type: UserTypeId; height: number; pose: Posture | null }>
-const figureKey = (type: UserTypeId, height: number, pose: Posture | null) => `${type}|${height}|${postureKey(pose)}`
+type Wanted = Map<string, { type: UserTypeId; height: number; pose: Posture | null; px?: number }>
+const figureKey = (type: UserTypeId, height: number, pose: Posture | null, px?: number) =>
+  `${type}|${height}|${postureKey(pose)}|${px ?? ''}`
 
 /** The plan figures of the `wanted` types, heights and postures, drawn one at a time in the order they are
  *  wanted (three.js, loaded on demand while any seed has a type). A figure no longer wanted is kept until every
@@ -48,8 +49,8 @@ function usePlanFigures(wanted: Wanted): Map<string, Drawn> {
         for (;;) {
           const missing = [...at.wanted].find(([k]) => !at.figs.has(k))
           if (!missing) break
-          const [k, { type, height, pose }] = missing
-          const f = await m.drawPlanFigure(type, height, pose)
+          const [k, { type, height, pose, px }] = missing
+          const f = await m.drawPlanFigure(type, height, pose, px)
           if (!at.live) return m.freePlanFigure(f)
           at.figs = new Map(at.figs).set(k, { ...f, type })
           setFigs(at.figs)
@@ -85,6 +86,7 @@ function PeopleLayerImpl({
   heights,
   poses,
   aids,
+  renders,
   eyes,
   selected,
   overlaps,
@@ -95,6 +97,8 @@ function PeopleLayerImpl({
   colours,
   circles,
   pxPerM,
+  figurePx,
+  focus,
 }: {
   population: Population
   radii: number[]
@@ -106,6 +110,9 @@ function PeopleLayerImpl({
   poses: (Posture | null)[]
   /** Per seed: uses a mobility aid (their radius is then the aid's clear width). */
   aids: boolean[]
+  /** Per seed: its render (Render, ADR 0140), drawn instead of its mannequin: a full-colour cutout seen from
+   *  above, facing up the image, filling `half` m each side of the body centre, with no outline or shadow. */
+  renders?: ({ url: string; half: number } | null)[]
   /** Per seed: its posed figure's eyes (null: none), for its field of view. */
   eyes: (FigureEyes | null)[]
   selected: ReadonlySet<number>
@@ -124,19 +131,24 @@ function PeopleLayerImpl({
   /** Sense's Display > Body circles: every seed's body circle shown at rest (else only on hover, selection, overlap). */
   circles: boolean
   pxPerM: number
+  /** The plan figures' image side (px; undefined: the usual), smaller on a large plan (ADR 0143). */
+  figurePx?: number
+  /** The seeds in focus (a sight check, ADR 0151): the others are drawn faded. Undefined: none faded. */
+  focus?: ReadonlySet<number>
 }) {
   // each typed seed's figure (each draw takes ~150 ms)
   const wanted: Wanted = new Map()
   population.placements.forEach((_, i) => {
     const t = types[i]
     const h = heights[i]
-    if (t && h && !hidden.has(i)) wanted.set(figureKey(t, h, poses[i]), { type: t, height: h, pose: poses[i] })
+    if (t && h && !hidden.has(i))
+      wanted.set(figureKey(t, h, poses[i], figurePx), { type: t, height: h, pose: poses[i], px: figurePx })
   })
   const figures = usePlanFigures(wanted)
   // a figure not drawn yet: the last one drawn of its type (a seed being posed or given a new height keeps its
   // previous figure)
   const figureOf = (t: UserTypeId, h: number, pose: Posture | null) =>
-    figures.get(figureKey(t, h, pose)) ?? [...figures.values()].reverse().find((f) => f.type === t)
+    figures.get(figureKey(t, h, pose, figurePx)) ?? [...figures.values()].reverse().find((f) => f.type === t)
   const shown = population.placements.map((_, i) => {
     const t = types[i]
     const h = heights[i]
@@ -178,7 +190,7 @@ function PeopleLayerImpl({
       )}
       {population.placements.map((p, i) => {
         if (hidden.has(i)) return null
-        const cls = `person${selected.has(i) ? ' selected' : ''}${overlaps.has(i) ? ' overlap' : ''}`
+        const cls = `person${selected.has(i) ? ' selected' : ''}${overlaps.has(i) ? ' overlap' : ''}${focus && !focus.has(i) ? ' faded' : ''}`
         const facing =
           p.heading == null
             ? 'facing random (the layer gives no direction here)'
@@ -187,7 +199,26 @@ function PeopleLayerImpl({
           <title>{`${aids[i] ? 'mobility aid, clear width' : 'body width'} ${feetInches(2 * radii[i])}, value ${p.value.toFixed(2)}, ${facing}`}</title>
         )
         const fig = shown[i] // its figure, when it has a type
+        const rendered = types[i] ? renders?.[i] : null
+        if (rendered) {
+          const deg = 90 - (facingOf(p) * 180) / Math.PI // the image faces up, as the plan figure's
+          const h = rendered.half
+          return (
+            <g
+              key={i}
+              className={`${cls} figure rendered${aids[i] ? ' aid' : ''}`}
+              data-person={i}
+              transform={`translate(${p.x} ${-p.y}) rotate(${deg})`}
+            >
+              <image href={rendered.url} x={-h} y={-h} width={2 * h} height={2 * h} />
+              <circle r={radii[i]} className="figure-ring" vectorEffect="non-scaling-stroke" />
+              {title}
+            </g>
+          )
+        }
         if (fig) {
+          // another figure of its type stands in until its own is drawn (marked, for the demo's timing, ADR 0131)
+          const standIn = fig !== figures.get(figureKey(types[i]!, heights[i]!, poses[i], figurePx))
           // the image faces up (plan +y, 90°): turned clockwise on screen by 90° - facing
           const deg = 90 - (facingOf(p) * 180) / Math.PI
           const h = fig.half,
@@ -197,6 +228,7 @@ function PeopleLayerImpl({
               key={i}
               className={`${cls} figure${aids[i] ? ' aid' : ''}`}
               data-person={i}
+              data-stand-in={standIn || undefined}
               transform={`translate(${p.x} ${-p.y}) rotate(${deg})`}
             >
               <image href={fig.silhouette} x={-o} y={-o} width={2 * o} height={2 * o} />

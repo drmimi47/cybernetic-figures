@@ -1,0 +1,7 @@
+# The ways a figure might walk (sense/walk.py, ADR 0151, 0152): routes to destinations the designer names, and a
+# walk along one for the plan to draw. These restate the dataclass defaults (WalkParams); each is a hypothesis,
+# documented there with its source or as an assumption.
+ahead: 1.0
+clearance: 0.15
+smooth: 0.8
+step: 0.25

@@ -62,6 +62,8 @@ class FurnitureSpec:
     height: float = 0.8
     name: str = ""
     round: bool = False
+    outline: tuple[XY, ...] | None = None
+    """A footprint other than a rectangle (an L-shaped desk), plan m; `center` and `size` are then its box's."""
 
 
 @dataclass
@@ -121,6 +123,8 @@ def opening_polygon(spec: PlanSpec, o: OpeningSpec, extra_depth: float = 0.0) ->
 
 def furniture_polygon(f: FurnitureSpec) -> Polygon:
     cx, cy = f.center
+    if f.outline:
+        return Polygon(f.outline)
     if f.round:
         return Point(cx, cy).buffer(min(f.size) / 2, quad_segs=8)
     w, d = f.size
@@ -131,8 +135,11 @@ def furniture_polygon(f: FurnitureSpec) -> Polygon:
 def derived_rooms(spec: PlanSpec) -> dict[str, Polygon]:
     """Room polygons = enclosed regions of the (unvoided) wall union, split by separators."""
     walls = unary_union([wall_polygon(w) for w in spec.walls])
-    holes = [Polygon(r) for g in getattr(walls, "geoms", [walls]) for r in g.interiors]
+    parts = list(getattr(walls, "geoms", [walls]))
+    holes = [Polygon(r) for g in parts for r in g.interiors]
     lines = [h.exterior for h in holes]
+    # walls standing free inside another's hole (a core ringed by corridors): their outline bounds rooms too
+    lines += [g.exterior for g in parts if any(h.contains(g) for h in holes)]
     lines += [LineString([a, b]) for a, b in spec.separators]
     faces = [f for f in polygonize(unary_union(lines)) if f.area > 1e-6]
     hole_union = unary_union(holes)
@@ -401,9 +408,232 @@ def view_flat() -> PlanSpec:
     )
 
 
+def hospital_ward(open_station: bool = False) -> PlanSpec:
+    """A hospital ward floor, 96 x 30 m (ADR 0130): the live demo's very large plan, made to be populated
+    with about a hundred perceptants. A racetrack plan: a lobby at the west end with the entrance, two
+    corridors running east from it, single patient rooms along both long facades, and a windowless core
+    between the corridors (nurse stations and waiting areas open to their corridor, support rooms behind
+    doors), crossed by two cross corridors. Beds, desks and benches are drawn for reading only (the
+    workbench strips furniture).
+
+    `open_station`: the live demo's revision of it (`hospital_ward_open`, ADR 0152): the wall between Cross
+    corridor 1 and Nurse station B taken out (the Day room's side of it stays), the two rooms kept apart by a
+    separator, and the station's straight desk made an L, a leg running south from its west end."""
+    W, D = 96.0, 30.0  # footprint, m
+    LOBBY = 14.0  # the lobby block's width, west end
+    ROOMS_Y, CORR = 6.0, 2.4  # patient room depth, corridor width
+    CORE = (ROOMS_Y + CORR, D - ROOMS_Y - CORR)  # the core's south and north faces (8.4, 21.6)
+    MID = sum(CORE) / 2  # the core's dividing wall (15.0)
+    BAYS = 20  # patient rooms on each facade
+    BAY = (W - LOBBY) / BAYS  # 4.1 m
+    T_EXT, T_CORR, T_PART = 0.3, 0.2, 0.15
+
+    walls = _rect_walls(0, 0, W, D, t=T_EXT)  # 0 S, 1 E, 2 N (east -> west), 3 W (north -> south)
+    openings: list[OpeningSpec] = []
+    rooms: list[RoomSpec] = []
+    separators: list[tuple[XY, XY]] = []
+    furniture: list[FurnitureSpec] = []
+
+    def wall(a: XY, b: XY, t: float = T_PART) -> int:
+        walls.append(WallSpec(a, b, t))
+        return len(walls) - 1
+
+    def door(w: int, at: float, width: float = 0.9, **kw) -> None:
+        openings.append(OpeningSpec(wall=w, at=at, width=width, **kw))
+
+    def window(w: int, at: float, width: float = 1.8) -> None:
+        openings.append(OpeningSpec(wall=w, at=at, width=width, kind="window", sill=0.9, exterior=True))
+
+    # the long corridor walls on the facade side: the patient rooms' and the lobby corner rooms' doors
+    south_corr = wall((0, ROOMS_Y), (W, ROOMS_Y), T_CORR)
+    north_corr = wall((0, D - ROOMS_Y), (W, D - ROOMS_Y), T_CORR)
+
+    # --- the lobby block (west): the entrance, admissions and a cafe in its corners
+    door(3, D / 2, 2.0, exterior=True, operation="DOUBLE_DOOR_SINGLE_SWING")  # the entrance
+    for y in (D / 2 - 4.5, D / 2 + 4.5):
+        window(3, D - y, 2.4)
+    wall((LOBBY, CORE[0]), (LOBBY, CORE[1]), T_CORR)  # lobby | core
+    separators += [((LOBBY, ROOMS_Y), (LOBBY, CORE[0])), ((LOBBY, CORE[1]), (LOBBY, D - ROOMS_Y))]
+    rooms.append(RoomSpec("Lobby", "lobby", (LOBBY / 2, D / 2), "000"))
+    furniture.append(FurnitureSpec("reception", (4.0, 19.5), (3.6, 0.8), height=1.05, name="Reception desk"))
+    furniture += [
+        FurnitureSpec("bench", (x, y), (2.0, 0.5), height=0.45, name="Waiting bench")
+        for x in (6.5, 10.0)
+        for y in (10.0, 12.0)
+    ]
+    corners = (("Admissions", "office", 0.0, ROOMS_Y, "001"), ("Cafe", "kitchen", D - ROOMS_Y, D, "002"))
+    for name, typ, y0, y1, num in corners:
+        south = y0 == 0
+        wall((LOBBY, y0), (LOBBY, y1))
+        rooms.append(RoomSpec(name, typ, (LOBBY / 2, (y0 + y1) / 2), num))
+        door(south_corr if south else north_corr, LOBBY / 2, 1.2)
+        window(0 if south else 2, LOBBY / 2 if south else W - LOBBY / 2, 3.0)
+        window(3, D - (y0 + y1) / 2, 2.4)
+
+    # --- patient rooms along both facades: a door off the corridor, a bed, a window
+    for side, (y0, y1) in (("S", (0.0, ROOMS_Y)), ("N", (D - ROOMS_Y, D))):
+        south = side == "S"
+        for k in range(BAYS):
+            x0 = LOBBY + k * BAY
+            if k:
+                wall((x0, y0), (x0, y1))
+            cx = x0 + BAY / 2
+            num = f"{side}{k + 1:02d}"
+            rooms.append(RoomSpec(f"Patient room {num}", "bedroom", (cx, (y0 + y1) / 2), num))
+            # the door by the room's west wall (a bed's width clear), the window centred on the facade
+            door(south_corr if south else north_corr, x0 + 1.0, 1.2)
+            window(0 if south else 2, cx if south else W - cx)
+            bed = (x0 + BAY - 1.0, 2.6 if south else D - 2.6)
+            furniture.append(FurnitureSpec("bed", bed, (1.0, 2.1), height=0.6, name="Hospital bed"))
+    window(1, ROOMS_Y / 2)  # the corner rooms see east too
+    window(1, D - ROOMS_Y / 2)
+
+    # --- the corridors, and the cross corridors through the core
+    rooms.append(RoomSpec("South corridor", "corridor", (60.0, ROOMS_Y + CORR / 2), "C01"))
+    rooms.append(RoomSpec("North corridor", "corridor", (60.0, D - ROOMS_Y - CORR / 2), "C02"))
+    window(1, ROOMS_Y + CORR / 2, 1.6)  # each corridor ends in a window
+    window(1, D - ROOMS_Y - CORR / 2, 1.6)
+    crossings = [(38.0, 40.4), (70.0, 72.4)]
+    for n, (xa, xb) in enumerate(crossings, start=1):
+        wall((xa, CORE[0]), (xa, CORE[1]), T_CORR)
+        if open_station and n == 1:  # Nurse station B open to the cross corridor; the Day room's side walled
+            wall((xb, CORE[0]), (xb, MID), T_CORR)
+            separators.append(((xb, MID), (xb, CORE[1])))
+        else:
+            wall((xb, CORE[0]), (xb, CORE[1]), T_CORR)
+        separators += [((xa, CORE[0]), (xb, CORE[0])), ((xa, CORE[1]), (xb, CORE[1]))]
+        rooms.append(RoomSpec(f"Cross corridor {n}", "corridor", ((xa + xb) / 2, MID), f"C0{n + 2}"))
+
+    # --- the core: three blocks between the lobby, the cross corridors and the east facade, each split by a
+    # wall into a south half (off the south corridor) and a north half (off the north one). A room open to
+    # its corridor is bounded there by a separator; the others have a door. (name, type, width m, open)
+    blocks = [
+        (
+            (LOBBY, crossings[0][0]),
+            [
+                ("Nurse station A", "office", 8.0, True),
+                ("Medication room A", "storage", 4.0, False),
+                ("Clean utility", "storage", 4.0, False),
+                ("Consult room 1", "office", 4.0, False),
+                ("Consult room 2", "office", 4.0, False),
+            ],
+            [
+                ("Waiting area A", "waiting", 10.0, True),
+                ("Staff room", "living", 6.0, False),
+                ("Dirty utility", "storage", 4.0, False),
+                ("Visitor WC", "bath", 4.0, False),
+            ],
+        ),
+        (
+            (crossings[0][1], crossings[1][0]),
+            [
+                ("Day room", "living", 9.6, True),
+                ("Treatment room", "office", 6.0, False),
+                ("Linen store", "storage", 4.0, False),
+                ("Ward office", "office", 10.0, False),
+            ],
+            [
+                ("Nurse station B", "office", 7.6, True),
+                ("Medication room B", "storage", 4.0, False),
+                ("Waiting area B", "waiting", 10.0, True),
+                ("Family room", "living", 8.0, False),
+            ],
+        ),
+        (
+            (crossings[1][1], W),
+            [
+                ("Physiotherapy", "office", 9.6, False),
+                ("Staff changing", "storage", 6.0, False),
+                ("Seminar room", "office", 8.0, False),
+            ],
+            [
+                ("Waiting area C", "waiting", 7.6, True),
+                ("Equipment store", "storage", 6.0, False),
+                ("Pantry", "kitchen", 5.0, False),
+                ("Charge nurse office", "office", 5.0, False),
+            ],
+        ),
+    ]
+    number = 100
+    for (xa, xb), south_half, north_half in blocks:
+        wall((xa, MID), (xb, MID))
+        for half, y_corr in ((south_half, CORE[0]), (north_half, CORE[1])):
+            assert abs(sum(r[2] for r in half) - (xb - xa)) < 1e-6, (half, xb - xa)
+            inward = 1 if y_corr < MID else -1  # from the corridor toward the dividing wall
+            x0 = xa
+            for i, (name, typ, width, open_) in enumerate(half):
+                x1 = x0 + width
+                if i:
+                    wall((x0, y_corr), (x0, MID))
+                if open_:
+                    separators.append(((x0, y_corr), (x1, y_corr)))
+                else:
+                    door(wall((x0, y_corr), (x1, y_corr), T_CORR), width / 2, 1.2 if width >= 6 else 0.9)
+                number += 1
+                rooms.append(RoomSpec(name, typ, ((x0 + x1) / 2, (y_corr + MID) / 2), str(number)))
+                if name.startswith("Nurse station"):
+                    at = ((x0 + x1) / 2, y_corr + inward * 1.6)
+                    if open_station and name == "Nurse station B":
+                        furniture.append(l_desk(at, (4.0, 0.7), leg=(0.7, MID + 1.5)))
+                    else:
+                        furniture.append(FurnitureSpec("desk", at, (4.0, 0.7), height=1.05, name="Nurse station desk"))
+                if name.startswith("Waiting area"):
+                    furniture += [
+                        FurnitureSpec(
+                            "bench", (x0 + f * width, MID - inward * 1.2), (2.0, 0.5), height=0.45, name="Waiting bench"
+                        )
+                        for f in (0.3, 0.7)
+                    ]
+                x0 = x1
+        if xb == W:  # the east block's rooms see out of the east facade
+            window(1, (CORE[0] + MID) / 2, 2.4)
+            window(1, (MID + CORE[1]) / 2, 2.4)
+
+    return PlanSpec(
+        name="hospital_ward_open" if open_station else "hospital_ward",
+        description="Hospital ward floor, 96 x 30 m: a lobby with the entrance (west), two corridors, 40 single "
+        "patient rooms on the facades, a core of nurse stations, waiting areas and support rooms, two cross "
+        "corridors." + (" Revised: Nurse station B open to Cross corridor 1, its desk an L." if open_station else ""),
+        walls=walls,
+        openings=openings,
+        rooms=rooms,
+        furniture=furniture,
+        separators=separators,
+    )
+
+
+def l_desk(at: XY, run: XY, leg: XY) -> FurnitureSpec:
+    """A nurse station's desk as an L (ADR 0152): its `run` (width, depth) centred at `at` along the corridor,
+    and a leg `leg[0]` wide down from the run's west end, outside it, to y = `leg[1]`."""
+    (cx, cy), (w, d), (lw, y_end) = at, run, leg
+    x0, x1, y0, y1 = cx - w / 2, cx + w / 2, cy - d / 2, cy + d / 2
+    pts = ((x0 - lw, y_end), (x0, y_end), (x0, y0), (x1, y0), (x1, y1), (x0 - lw, y1))
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    box_at = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
+    size = (max(xs) - min(xs), max(ys) - min(ys))
+    return FurnitureSpec("desk", box_at, size, height=1.05, name="Nurse station desk", outline=pts)
+
+
+def hospital_ward_open() -> PlanSpec:
+    """The hospital ward as the live demo revises it (ADR 0152): `hospital_ward(open_station=True)`."""
+    return hospital_ward(open_station=True)
+
+
 ALL_SPECS = {
     s.name: s
     for s in (
-        f() for f in (corridor, single_room, l_room, furnished_room, two_rooms, apartment, clinic_waiting, view_flat)
+        f()
+        for f in (
+            corridor,
+            single_room,
+            l_room,
+            furnished_room,
+            two_rooms,
+            apartment,
+            clinic_waiting,
+            view_flat,
+            hospital_ward,
+            hospital_ward_open,
+        )
     )
 }

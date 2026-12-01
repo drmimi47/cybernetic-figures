@@ -16,6 +16,7 @@ dependencies = [
     "uvicorn>=0.30",
     "scikit-fmm>=2025.6.23",
     "watchfiles>=1.0",
+    "pillow>=10",
 ]
 
 [project.scripts]

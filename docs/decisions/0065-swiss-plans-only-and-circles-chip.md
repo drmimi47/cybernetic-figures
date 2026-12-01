@@ -1,7 +1,7 @@
 # 0065 The workbench serves Swiss plans only; a Display chip for body circles
 
 Status: accepted (2026-10-21). Amends 0063 (body circles always shown). Layers, fields and Populate
-are unchanged.
+are unchanged. Since 0130 the demo's synthetic hospital ward is served too.
 
 ## Context
 The author asked for:

@@ -8,7 +8,7 @@ import math
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
-from shapely.geometry import Point, Polygon
+from shapely.geometry import Point, Polygon, shape
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
@@ -23,8 +23,8 @@ SERVED = list(server.PLAN_DIRS)
 
 @pytest.fixture(scope="module")
 def client():
-    """The API with the synthetic fixtures served too (the workbench serves Swiss plans only, ADR 0065):
-    the tests check it against their ground truth."""
+    """The API with every synthetic fixture served too (the workbench serves the Swiss plans and the demo's
+    hospital only, ADR 0065, 0130): the tests check it against their ground truth."""
     server.ROOT = ROOT
     served = server.PLAN_DIRS
     server.PLAN_DIRS = [*served, ("synthetic", "fixtures/synthetic", "*.ifc")]
@@ -41,11 +41,38 @@ def test_lists_fixture_plans(client):
     assert "synthetic/apartment" in ids and any(i.startswith("swiss/") for i in ids)
 
 
-def test_workbench_serves_swiss_plans_only(monkeypatch):
-    """ADR 0065: the workbench's plans are the Swiss Dwellings subset; no synthetic plan is listed."""
+def test_plans_come_smallest_floor_area_first(client):
+    plans = client.get("/api/plans").json()
+    areas = [p["area"] for p in plans]
+    assert all(a > 0 for a in areas) and areas == sorted(areas)
+
+
+def test_workbench_serves_swiss_plans_and_the_demo_hospital(monkeypatch):
+    """ADR 0065, 0130, 0152: the workbench's plans are the Swiss Dwellings subset and, of the synthetic plans,
+    only the live demo's hospital ward and its revision."""
     monkeypatch.setattr(server, "PLAN_DIRS", SERVED)
     ids = list(server._discover())
-    assert ids and all(i.startswith("swiss/swiss_") for i in ids)
+    synthetic = [i for i in ids if not i.startswith("swiss/swiss_")]
+    assert len(ids) > 1 and synthetic == ["synthetic/hospital_ward", "synthetic/hospital_ward_open"]
+
+
+def test_changes_between_the_ward_and_its_revision(client):
+    """ADR 0152: the revision takes out the wall between Cross corridor 1 and Nurse station B (x 40.4, north of
+    the core's dividing wall at y 15; the Day room's side stays) and makes the station's straight desk an L."""
+    ward = "synthetic/hospital_ward"
+    r = client.get("/api/changes", params={"base": ward, "revised": f"{ward}_open"}).json()
+    gone = shape(r["walls_removed"])
+    assert r["walls_added"] is None
+    x0, y0, x1, y1 = gone.bounds
+    assert (
+        (x0, x1) == pytest.approx((40.3, 40.5), abs=0.01) and 15.0 < y0 < 15.2 and y1 == pytest.approx(21.7, abs=0.01)
+    )
+    [old], [new] = r["furniture_removed"], r["furniture_added"]
+    assert old["name"] == new["name"] == "Nurse station desk"
+    assert shape(new["geometry"]).area == pytest.approx(4.0 * 0.7 + 0.7 * (20.35 - 16.5), abs=1e-3)
+    assert shape(new["geometry"]).contains(shape(old["geometry"]).buffer(-0.01))
+    same = client.get("/api/changes", params={"base": ward, "revised": ward}).json()
+    assert same == {"walls_removed": None, "walls_added": None, "furniture_removed": [], "furniture_added": []}
 
 
 def test_meta_exposes_layers(client):

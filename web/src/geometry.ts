@@ -20,7 +20,17 @@ export interface Inset {
 /** viewBox with the screen's aspect that fits `fitBox(g)` into the part of a `w`×`h` px screen
  *  left clear by `inset` (falls back to a small even margin when the screen is too narrow). */
 export function fitInto(g: Grid, w: number, h: number, inset: Inset): ViewBox {
-  const [bx, by, bw, bh] = fitBox(g)
+  return fitView(fitBox(g), w, h, inset)
+}
+
+/** viewBox with the screen's aspect that fits the plan region x0-x1, y0-y1 (m, y up) into the part of a
+ *  `w`×`h` px screen left clear by `inset` (the live demo's close-ups, ADR 0151). */
+export function fitRegion(region: [number, number, number, number], w: number, h: number, inset: Inset): ViewBox {
+  const [x0, y0, x1, y1] = region
+  return fitView([x0, -y1, x1 - x0, y1 - y0], w, h, inset)
+}
+
+function fitView([bx, by, bw, bh]: ViewBox, w: number, h: number, inset: Inset): ViewBox {
   let { l, r, t, b } = inset
   if (w - l - r < 200 || h - t - b < 160) l = r = t = b = 24
   const aw = w - l - r,

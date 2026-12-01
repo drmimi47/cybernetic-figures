@@ -90,6 +90,20 @@ const faces = (g: Geometry) =>
       .map(({ a, b }) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]),
   )
 
+type Box = [number, number, number, number]
+/** A geometry's bounding box (its outer rings'): min x, min y, max x, max y. */
+function bounds(g: Geometry): Box {
+  const b: Box = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const [ring] of polygons(g))
+    for (const [x, y] of ring) {
+      b[0] = Math.min(b[0], x)
+      b[1] = Math.min(b[1], y)
+      b[2] = Math.max(b[2], x)
+      b[3] = Math.max(b[3], y)
+    }
+  return b
+}
+
 const sqft = (m2: number) => `${Math.round(m2 * SQFT_PER_M2).toLocaleString()} sq ft (${m2.toFixed(1)} m²)`
 const pretty = (s: string) => s.toLowerCase().replace(/_/g, ' ')
 const SOURCE_KIND: Record<string, string> = { 'swiss-dwellings': 'Swiss Dwellings', ifc: 'IFC' }
@@ -107,10 +121,22 @@ export function parsePlan(
   const level = plan.plan.levels[0]
   if (!level) return []
   const name = (id: string, fallback: string) => names[id] ?? fallback
-  const spaces = level.spaces.map((s) => ({ ...s, name: name(s.id, s.name) }))
-  // the rooms an opening touches
-  const touchingRooms = (g: Geometry) =>
-    spaces.filter((s) => faces(g).some(([x, y]) => distanceTo(s.geometry, x, y) < TOUCH))
+  const spaces = level.spaces.map((s) => ({ ...s, name: name(s.id, s.name), box: bounds(s.geometry) }))
+  // the rooms an opening touches, found once per opening; a room whose box lies TOUCH or more from a face is
+  // ruled out without measuring (on a 2,700 m² floor, every room asked about every door again took ~0.6 s of
+  // the main thread as the plan opened)
+  const touched = new Map<Geometry, typeof spaces>()
+  const near = (b: Box, x: number, y: number) =>
+    x > b[0] - TOUCH && x < b[2] + TOUCH && y > b[1] - TOUCH && y < b[3] + TOUCH
+  const touchingRooms = (g: Geometry) => {
+    let rooms = touched.get(g)
+    if (!rooms) {
+      const fs = faces(g)
+      rooms = spaces.filter((s) => fs.some(([x, y]) => near(s.box, x, y) && distanceTo(s.geometry, x, y) < TOUCH))
+      touched.set(g, rooms)
+    }
+    return rooms
+  }
   const touching = (g: Geometry) => touchingRooms(g).map((s) => s.name)
   // the room a small element (a text's box, a piece of furniture) stands in
   const roomOf = (g: Geometry) => {

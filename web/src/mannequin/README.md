@@ -15,6 +15,8 @@ The participant mannequins, from the figure to its plan drawing. See ADRs 0053â€
 | `viewCone.ts`           | The figure's field of view shown from its eyes in the viewer, by the plan's rules (ADR 0086, 0088). |
 | `poser.ts`              | The gumball that poses a figure.                                                                    |
 | `posture.ts`            | A seed's posture: mannequin.js's own record, without three.js (ADR 0055).                           |
+| `poses.ts`              | The poses Automatic Populate deals from a brief's activity words (ADR 0117).                        |
+| `probe.ts`              | Where the viewer's parts and rings are on screen, for the live demo's cursor (ADR 0118).            |
 
 ## The figure's contract
 

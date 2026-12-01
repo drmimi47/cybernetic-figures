@@ -1,6 +1,9 @@
 # 0015 Remove the activity profiles: entourage is placed by where a figure could be
 
-Status: accepted (2026-10-18). Amends 0002 (activity-conditioned fields).
+Status: accepted (2026-10-18). Amends 0002 (activity-conditioned fields). Amended by 0117 for posture only:
+Automatic Populate poses figures from the activities a brief names; placement still reads none. Amended by 0140 for
+appearance: a render's person takes its age from the type, a wheelchair from the aid and its clothes from one
+style line, never from activity words.
 
 ## Context
 `profiles.yaml` held five activity profiles: walking, standing_conversing, waiting, seated and

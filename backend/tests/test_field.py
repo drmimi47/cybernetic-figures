@@ -10,9 +10,13 @@ from shapely.ops import unary_union
 
 from kinematic_entourage.field.compose import FieldEngine, Profile
 from kinematic_entourage.model import SEAT_CATEGORIES, PlanModel, to_geojson
-from kinematic_entourage.synthetic.specs import ALL_SPECS
+from kinematic_entourage.synthetic.specs import ALL_SPECS, derived_rooms
 
 from .conftest import swiss_files
+
+# m2: a synthetic plan with more floor than this (the demo's hospital ward, ADR 0130) is checked on a 0.25 m grid
+# instead of 0.1 m: the invariants hold at any resolution, and at 0.1 m its profiles took ~50 s
+LARGE_PLAN = 1000.0
 
 # Composition probes: no activity profiles ship (ADR 0015), so these exercise the machinery a profile
 # can use (weights, a gate, a wider body, seat placement). They are test fixtures, not activities.
@@ -39,7 +43,8 @@ def test_no_activity_profiles_ship(profiles):
 
 @pytest.mark.parametrize("name", list(ALL_SPECS))
 def test_invariants_all_profiles(engine_for, profiles, name):
-    eng = engine_for(name)
+    large = sum(r.area for r in derived_rooms(ALL_SPECS[name]).values()) > LARGE_PLAN
+    eng = engine_for(name, 0.25 if large else 0.1)
     for p in [*profiles.values(), *PROBES.values()]:
         r = eng.compute(p)
         s = r.suitability

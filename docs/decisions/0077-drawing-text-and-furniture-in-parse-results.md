@@ -1,7 +1,8 @@
 # 0077 Drawing text in the PlanModel; text and furniture in the Parse results
 
 Status: proposed (2026-10-25), on branch `ui-ux-updates`. Extends 0001 (IFC ingestion) and 0076 (Parse
-results). The layers and Populate are unchanged. Furniture and text tags take the colours of 0080.
+results). The layers and Populate are unchanged. Furniture and text tags take the colours of 0080. Furniture is
+outlined on every step since 0120.
 
 ## Context
 The Parse step's Results (0076) list what the parser found, so the author can check it before the layers

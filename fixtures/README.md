@@ -1,7 +1,7 @@
 # Fixtures
 
 ## synthetic/ (generated, ground truth)
-Eight controlled plans written to IFC4 by `uv run ke fixtures` from
+Nine controlled plans written to IFC4 by `uv run ke fixtures` from
 `backend/src/kinematic_entourage/synthetic/specs.py`, structured like a Revit export
 (walls voided by openings, IfcDoor/IfcWindow fills with `Pset_DoorCommon.IsExternal`, doors with an
 IFC `OperationType` and a placement whose +y is the side they open to,
@@ -17,6 +17,8 @@ IfcSanitaryTerminal). Room polygons derived from the spec are the test ground tr
 | apartment | replica of the deck's slide-12 two-bedroom plan |
 | clinic_waiting | waiting room: entrance, reception, perimeter and back-to-back seating (slides 14, 17) |
 | view_flat | view layers (ADR 0013): half wall, interior window, windowless bath, railed balcony |
+| hospital_ward | 96 x 30 m ward floor, 71 rooms (ADR 0130): the live demo's very large plan; served by the workbench with its revision |
+| hospital_ward_open | the ward with the wall between Cross corridor 1 and Nurse station B taken out and the station's desk an L (ADR 0152): the demo's revised drawing |
 
 ## swiss/ (real apartments, CC BY 4.0)
 50 apartments from **Swiss Dwellings v3.0.0** (Archilyse AG), licensed CC BY 4.0,

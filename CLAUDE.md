@@ -49,6 +49,17 @@ for phase status and `docs/decisions/` before changing architecture.
   max(value, 0.05) ^ tolerance (default 1.5, ADR 0021, 0047, 0051), value = every layer's mean weighted by influence
   (ADR 0045), shown or not, black never impossible (`placement_field` builds weights, `place` samples);
   no activity inference.
+- Live demo (ADR 0115): the walkthrough is `web/src/demo/script.ts` (steps: title, text, `run` played by the
+  fake cursor in `demo/engine.ts` on the real UI); each `run` must work from any state. Keep it under 5 minutes.
+- Automatic Populate (ADR 0117): `web/src/brief.ts` reads a brief by fixed word rules (people, types, an activity
+  word -> a pose from `mannequin/poses.ts`); no model. Activity reaches posture only, never placement or layers.
+- Render stage (ADR 0140): `render/` (backend) sends each posed mannequin's references to an image model through a
+  provider adapter (`providers.py`: Gemini, model id one constant; `mock` via KE_RENDER_PROVIDER) and keys out the
+  chroma green; the API key lives only in the backend (panel paste in memory > env > `.env`, never returned or
+  written); renders are cached in `data/renders/` by pose, type, aid, height, style, model and prompt version;
+  appearance comes only from the type, the aid, the one style line and a figure's own note in the user's words (ADR 0143;
+  never the brief's activity words); the prompt places each part as the overhead reference shows it and names the
+  parts the camera above cannot see (ADR 0144).
 - New fixture: add a spec in `synthetic/specs.py` (ground truth), run `ke fixtures`, tests
   pick it up automatically.
 - Document information lost at every conversion boundary (`SourceInfo.notes`).

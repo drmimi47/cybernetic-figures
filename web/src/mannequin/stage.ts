@@ -13,6 +13,7 @@ import { eyesOf } from './head'
 import { createNavigation } from './navigation'
 import { planView } from './planView'
 import { createPoser, type Handle, type PoseOptions, type Poser, type Selected } from './poser'
+import { setViewerProbe, type Point, type ViewerProbe } from './probe'
 import { createViewCone } from './viewCone'
 
 // The Participant type card's mannequin viewer (ADR 0053, 0054, 0072): one participant type's mannequin
@@ -336,8 +337,69 @@ export function createStage(
   }
   renderer.setAnimationLoop(loop)
 
+  // the live demo's probe (probe.ts, ADR 0118): where a part and the selected part's rings are on screen
+  const toScreen = (p: THREE.Vector3): Point => {
+    const r = renderer.domElement.getBoundingClientRect()
+    const v = p.clone().project(camera)
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }
+  }
+  const probe = (type: UserTypeId): ViewerProbe => ({
+    type,
+    selected: () => poser?.selectedPart() ?? null,
+    part(name, toward, f = 0.5) {
+      const parts = figure as unknown as Record<string, THREE.Object3D | undefined> | null
+      const joint = parts?.[name]
+      if (!figure || !joint) return null
+      figure.updateMatrixWorld(true)
+      // toward another joint: a point along the bone; else the middle of the part's own mesh
+      const to = toward ? parts[toward] : undefined
+      const image = (joint as THREE.Object3D & { image?: THREE.Object3D }).image
+      const at = to
+        ? joint.getWorldPosition(new THREE.Vector3()).lerp(to.getWorldPosition(new THREE.Vector3()), f)
+        : image
+          ? new THREE.Box3().setFromObject(image).getCenter(new THREE.Vector3())
+          : joint.getWorldPosition(new THREE.Vector3())
+      const s = toScreen(at)
+      const r = renderer.domElement.getBoundingClientRect()
+      return s.x > r.left && s.x < r.right && s.y > r.top && s.y < r.bottom ? s : null
+    },
+    ring(axis) {
+      if (!poser?.selectedPart()) return null
+      const p = poser
+      const N = 72
+      const ts = Array.from({ length: N }, (_, i) => (2 * Math.PI * i) / N)
+      const centre = p.gumball.getWorldPosition(new THREE.Vector3())
+      const eye = camera.position.clone().sub(centre).normalize()
+      const others = (['x', 'y', 'z'] as const)
+        .filter((a) => a !== axis)
+        .flatMap((a) => ts.map((t) => toScreen(p.ringPoint(a, t)!)))
+      // the point to take the ring by: on its near half, moving most on screen as the part turns, and clear of
+      // the other rings (whose picks would take the press)
+      let best = 0,
+        score = -1
+      for (const t of ts) {
+        const w = p.ringPoint(axis, t)!
+        const front = w.clone().sub(centre).normalize().dot(eye)
+        if (front < 0.25) continue
+        const s = toScreen(w),
+          s2 = toScreen(p.ringPoint(axis, t + 0.05)!)
+        const clear = Math.min(...others.map((o) => Math.hypot(o.x - s.x, o.y - s.y)))
+        const sc = Math.hypot(s2.x - s.x, s2.y - s.y) * Math.min(1, clear / 14) * front
+        if (sc > score) [best, score] = [t, sc]
+      }
+      if (score < 0) return null
+      return {
+        at: toScreen(p.ringPoint(axis, best)!),
+        turned: (deg) => toScreen(p.ringPoint(axis, best + THREE.MathUtils.degToRad(deg))!),
+      }
+    },
+  })
+
+  let shownType: UserTypeId | null = null
   // the figure shown taken off the stage (kept built, in `built`)
   const clear = () => {
+    setViewerProbe(null)
+    shownType = null
     poser?.dispose()
     poser = null
     if (figure) {
@@ -361,6 +423,8 @@ export function createStage(
       overlay.add(poser.gumball)
       onSelect(null, type)
       frame()
+      shownType = type
+      setViewerProbe(probe(type))
     },
     setPose(pose) {
       if (!figure || !rest) return
@@ -414,11 +478,13 @@ export function createStage(
       compiled = true
     },
     attach() {
+      if (figure && shownType) setViewerProbe(probe(shownType))
       resize()
       dirty = true
       renderer.setAnimationLoop(loop)
     },
     detach() {
+      setViewerProbe(null)
       renderer.setAnimationLoop(null)
       posed = dragged = false
       onUp()

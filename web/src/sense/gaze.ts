@@ -22,7 +22,7 @@ const toPlan = (v: Vec3, a: number): Vec3 => [
 
 /** The viewer of seed `id` at `p` with a figure's `eyes`: its eyes, line of sight and head's top in plan
  *  metres, and where its body stands (the seed's centre, the figure's origin). */
-function eyeFrame(id: number, p: Placement, eyes: FigureEyes): Viewer {
+export function eyeFrame(id: number, p: Placement, eyes: FigureEyes): Viewer {
   const a = facingOf(p)
   const at = toPlan(eyes.at, a)
   return {

@@ -19,10 +19,10 @@ from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 from scipy import ndimage
-from shapely.geometry import MultiPolygon, shape
+from shapely.geometry import LineString, MultiPolygon, shape
 from shapely.ops import unary_union
 
 from . import SUBTITLE, TITLE
@@ -32,16 +32,20 @@ from .field.vision import ISOPTER, load_vision_params, look, occluders, outline
 from .geometry import polygons_of
 from .ingest import load_plan
 from .model import Level, PlanModel, to_geojson
+from .render import api as render_api
 from .seeds import TOLERANCE, layer_influence, populate
 from .sense import REGISTRY as MEASURES
 from .sense import load_measure_params, report, standpoint
+from .sense.walk import Body, furniture_of, load_walk_params, passable, route, walk
 from .validate import validate, walkable_region
 
 ROOT = Path(os.environ.get("KE_ROOT", Path.cwd())).resolve()
-# the plans the workbench serves: the Swiss Dwellings subset only (ADR 0065); the synthetic fixtures stay
-# the tests' ground truth (`ke field` and the tests load them directly)
+# the plans the workbench serves: the Swiss Dwellings subset (ADR 0065) and, of the synthetic fixtures, only the
+# live demo's hospital ward (ADR 0130) and its revision (`hospital_ward_open`, ADR 0152); the others stay the
+# tests' ground truth (`ke field` and the tests load them directly)
 PLAN_DIRS = [
     ("swiss", "fixtures/swiss", "swiss_*.json"),
+    ("synthetic", "fixtures/synthetic", "hospital_ward*.ifc"),
 ]
 # m2: enclosed non-floor pockets smaller than this are gaps where wall pieces meet (filled for display);
 # larger ones are real voids (shafts, ducts) and stay empty
@@ -50,12 +54,18 @@ SLIVER_AREA = 0.05
 MIN_RES = 0.02
 # field engines (plan, grid resolution) kept in memory, least recently used dropped first
 ENGINES_KEPT = 8
+# walks along routes (/api/walk, ADR 0151) kept by their request, least recently used dropped first
+WALKS_KEPT = 16
 
 app = FastAPI(title=f"{TITLE} workbench API", description=SUBTITLE, version="0.2")
+# the Render stage (ADR 0140): its cache and .env at the root, its provider from KE_RENDER_PROVIDER
+render_api.configure(ROOT)
+app.include_router(render_api.router)
 _lock = threading.Lock()
 # plan id -> (the plan without furniture, the furniture removed from its first level, how many removed)
 _plans: dict[str, tuple[PlanModel, list[dict], int]] = {}
 _engines: OrderedDict[tuple, FieldEngine] = OrderedDict()
+_walks: OrderedDict[str, dict] = OrderedDict()
 
 
 def _discover() -> dict[str, Path]:
@@ -108,6 +118,17 @@ def _engine(plan_id: str, res: float) -> FieldEngine:
     return eng
 
 
+def _vision_ctx(plan_id: str):
+    """The context sight across `plan_id` is cast in (/api/view, /api/reports). Sight reads the
+    plan's geometry only, never its grid (field/vision.py), so any grid's context of the plan serves: the one
+    last used, else a new one at the default grid. A large plan's layers are on a coarser grid (ADR 0130), and
+    its 1" context would take seconds to build for nothing (ADR 0151)."""
+    for key in reversed(_engines):
+        if key[0] == plan_id:
+            return _engine(plan_id, key[1]).ctx
+    return _engine(plan_id, DEFAULT_RES).ctx
+
+
 def _layer_params(overrides: dict) -> dict:
     """Layer params with a request's overrides; unknown or mistyped ones are a 422."""
     try:
@@ -154,12 +175,37 @@ def _stats(a: np.ndarray, region: np.ndarray) -> dict:
     return {"min": float(v.min()), "max": float(v.max()), "mean": float(v.mean()), "nonzero": float((v > 1e-3).mean())}
 
 
+def floor_area(plan: PlanModel) -> float:
+    """m2: the plan's spaces (overlaps counted once), summed over its levels."""
+    return sum(unary_union([shape(s.geometry) for s in lv.spaces]).area for lv in plan.levels if lv.spaces)
+
+
+# plan file -> (its mtime, its floor area): the plan list loads each file once
+_areas: dict[Path, tuple[float, float]] = {}
+
+
+def _area(path: Path) -> float:
+    mtime = path.stat().st_mtime
+    if path not in _areas or _areas[path][0] != mtime:
+        _areas[path] = (mtime, floor_area(load_plan(path)))
+    return _areas[path][1]
+
+
 @app.get("/api/plans")
 def plans():
-    return [
-        {"id": pid, "group": pid.split("/")[0], "name": pid.split("/", 1)[1], "file": str(p.relative_to(ROOT))}
-        for pid, p in _discover().items()
-    ]
+    """Every plan with its floor area, smallest first (to pick out the large plans)."""
+    with _lock:
+        entries = [
+            {
+                "id": pid,
+                "group": pid.split("/")[0],
+                "name": pid.split("/", 1)[1],
+                "file": str(p.relative_to(ROOT)),
+                "area": round(_area(p), 1),
+            }
+            for pid, p in _discover().items()
+        ]
+    return sorted(entries, key=lambda e: (e["area"], e["id"]))
 
 
 @app.get("/api/plans/{plan_id:path}")
@@ -173,6 +219,47 @@ def plan(plan_id: str):
         # the first level's furniture, left out of the plan the layers read: listed in the Parse results only
         "furniture": furniture,
         "walkable": walkable_floor(pm.levels[0]),
+    }
+
+
+# m: what two drawings must differ by to count as changed (their coordinates are rounded alike); m2: smaller
+# pieces of wall changed are where two walls meet differently, not a change
+SAME = 1e-3
+CHANGE_AREA = 0.01
+
+
+def _same(a, b) -> bool:
+    """Two furniture outlines the same, give or take SAME."""
+    return a.symmetric_difference(b).area < SAME * max(a.length, b.length)
+
+
+@app.get("/api/changes")
+def changes(base: str = Query(...), revised: str = Query(...)):
+    """What a revised drawing changes in a plan (ADR 0152), for the plan to show the change as it happens: the
+    walls taken out (`walls_removed`, the base's wall area the revision no longer has) and put up
+    (`walls_added`), as GeoJSON MultiPolygons (null: none), and the furniture each has that the other has not
+    (`furniture_removed`, `furniture_added`: as /api/plans lists it)."""
+    with _lock:
+        (a, fa, _), (b, fb, _) = _plan(base), _plan(revised)
+
+    def walls(pm: PlanModel):
+        return unary_union([shape(w.geometry) for w in pm.levels[0].walls])
+
+    def pieces(g) -> dict | None:
+        kept = [p for p in polygons_of(g) if p.area >= CHANGE_AREA]
+        return to_geojson(MultiPolygon(kept)) if kept else None
+
+    wa, wb = walls(a), walls(b)
+
+    def only(xs: list[dict], ys: list[dict]) -> list[dict]:
+        other = [shape(y["geometry"]) for y in ys]
+        return [x for x in xs if not any(_same(shape(x["geometry"]), o) for o in other)]
+
+    return {
+        "walls_removed": pieces(wa.difference(wb.buffer(SAME))),
+        "walls_added": pieces(wb.difference(wa.buffer(SAME))),
+        "furniture_removed": only(fa, fb),
+        "furniture_added": only(fb, fa),
     }
 
 
@@ -292,7 +379,7 @@ def views(req: ViewRequest):
     p = load_vision_params()
     _check_viewers(req)
     with _lock:
-        ctx = _engine(req.plan_id, DEFAULT_RES).ctx
+        ctx = _vision_ctx(req.plan_id)
         out = []
         for v in req.viewers:
             view = _look(ctx, v, p)
@@ -319,7 +406,7 @@ def reports(req: ViewRequest):
     params = load_measure_params()
     _check_viewers(req)
     with _lock:
-        ctx = _engine(req.plan_id, DEFAULT_RES).ctx
+        ctx = _vision_ctx(req.plan_id)
         out = [{"id": v.id, **report(_look(ctx, v, p), standpoint(ctx, v.eye), params)} for v in req.viewers]
     return {
         "measures": [m.schema() for m in MEASURES.values()],
@@ -400,3 +487,74 @@ def populate_plan(req: PopulateRequest):
         "warnings": result.warnings,
         "elapsed_s": round(time.perf_counter() - t0, 3),
     }
+
+
+class Walker(BaseModel):
+    # where the walks start (plan m) and the walker's body radius (m)
+    x: float
+    y: float
+    r: float = Field(ADULT_BODY_RADIUS, ge=0.05, le=1.0)
+
+
+class Goal(BaseModel):
+    name: str
+    x: float
+    y: float
+
+
+class Standing(BaseModel):
+    # another figure standing on the plan: its centre (m) and body radius
+    x: float
+    y: float
+    r: float = Field(ADULT_BODY_RADIUS, ge=0.05, le=1.0)
+
+
+class WalkRequest(BaseModel):
+    plan_id: str
+    res: float = Field(DEFAULT_RES, ge=MIN_RES, le=0.5)
+    walker: Walker
+    goals: list[Goal] = Field(..., min_length=1, max_length=8)
+    # which goal's route is walked (an index into `goals`)
+    walked: int = Field(0, ge=0)
+    others: list[Standing] = Field(default_factory=list, max_length=50)
+
+
+@app.post("/api/walk")
+def walk_along(req: WalkRequest):
+    """The ways a figure might walk (sense/walk.py, ADR 0151, 0152): the routes from the walker to each of the
+    designer's goals (`routes`: polylines, plan m, and lengths; null where out of reach), round the drawing's
+    furniture and the `others` standing there, and the walk along the `walked` one: its samples ([x, y,
+    heading]) and how far along each is (`s`). The same request answers at once a second time (kept,
+    WALKS_KEPT)."""
+    if req.walked >= len(req.goals):
+        raise HTTPException(422, f"walked {req.walked}: there are {len(req.goals)} goals")
+    key = req.model_dump_json()
+    with _lock:
+        if key in _walks:
+            _walks.move_to_end(key)
+            return _walks[key]
+    t0 = time.perf_counter()
+    p = load_walk_params()
+    w = req.walker
+    with _lock:
+        eng = _engine(req.plan_id, req.res)
+        furniture = furniture_of(_plan(req.plan_id)[1])
+        others = [Body(o.x, o.y, o.r) for o in req.others]
+        free = passable(eng.ctx, w.r, furniture, others)
+        lines = [route(eng.ctx, free, (w.x, w.y), (g.x, g.y), p) for g in req.goals]
+    walked = lines[req.walked]
+    out = {
+        "routes": [
+            {"name": g.name, "line": line, "length": None if line is None else round(LineString(line).length, 2)}
+            for g, line in zip(req.goals, lines, strict=True)
+        ],
+        "walked": req.walked,
+        "walk": None if walked is None else walk(LineString(walked), p),
+        "params": asdict(p),
+        "elapsed_s": round(time.perf_counter() - t0, 3),
+    }
+    with _lock:
+        _walks[key] = out
+        while len(_walks) > WALKS_KEPT:
+            _walks.popitem(last=False)
+    return out
