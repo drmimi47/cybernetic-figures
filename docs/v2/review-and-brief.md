@@ -106,7 +106,8 @@ Every capability on the page carries one of three labels, and the page never blu
 ### What v1 supplies to the page
 - screenshots and short screen recordings of the workbench;
 - a recording of the live demo, played back as video (no demo hooks are carried forward, §1.2);
-- render outputs from the Render stage;
+- render outputs from the Render stage: the seven figures in `image-archive/renders/`, with their settings and
+  prompts;
 - numbers from the vision model and the walk (ADR 0151, 0152);
 - the hospital ward fixtures as the running example.
 
@@ -174,7 +175,8 @@ precomputed JSON exported from v1's backend, so the site needs no server.
   - The scoring formulas move to an "advanced" drawer, or out of the product entirely.
 
 ### 1.4 Process: ADR-per-tweak, and work left uncommitted
-- **ADRs:** 152 in about two weeks, 11 of them pure removals. Sun, visibility, clearance, turning space,
+- **ADRs:** 137 in about six weeks (2026-10-17 to 2026-11-30), numbered up to 0152 because 15 numbers were never
+  used (0127–0129, 0133–0139, 0145–0149); 11 of them are pure removals. Sun, visibility, clearance, turning space,
   profiles and wheelchair turning were each added, then removed. Tuning was driven by intuition and logged as
   decisions; there was no evaluation set.
 - **Git:** 18 commits, and **93 uncommitted paths** (including the render stage, the demo and 23 ADRs). They were
@@ -186,8 +188,10 @@ precomputed JSON exported from v1's backend, so the site needs no server.
   - Commit every working day.
 
 ### 1.5 Code-level debt (don't port these patterns)
-- **A god component.** `App.tsx` (1,610 lines) holds 52 `useState`, 28 memos and about 51 props into `Viewport`.
+- **A god component.** `App.tsx` (1,582 lines) holds 52 `useState`, 28 memos and about 51 props into `Viewport`.
   The 9 `preserve-manual-memoization` oxlint warnings mean the React Compiler gave up on it.
+- **One global stylesheet.** `index.css` (2,953 lines) styles the whole workbench, with no tokens, modules or
+  components behind it. The v2 site takes its styles from the brand sprint, not from this file.
 - **Demo hooks in core:** `App.tsx`, `Viewport.tsx:150,177,543`, `useRenders.ts` (28 demo references, including a
   faked missing key), and a demo-tuned backend timeout (`providers.py:31`).
 - **Duplicated geometry that already disagrees.** The Goldmann isopter and body occlusion exist in both

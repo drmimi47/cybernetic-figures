@@ -3,8 +3,21 @@
 **Cybernetic Figures: Perceptants in an Architecture of Intention** (title, ADR 0114; the code keeps the name
 kinematic-entourage, and the UI calls a seed with a participant type a perceptant, e.g. Perceptant 3).
 Architecture thesis prototype: Revit plan -> PlanModel -> layered suitability field (where a
-figure could be; no activity / gesture / body-type classification, ADR 0015) -> (later) seeds -> editable 3D rigs -> plan/section entourage. Read `docs/roadmap.md`
-for phase status and `docs/decisions/` before changing architecture.
+figure could be; no activity / gesture / body-type classification, ADR 0015) -> (later) seeds -> editable 3D rigs -> plan/section entourage. `docs/roadmap.md`
+is v1's phase history (its log stops at ADR 0113); read `docs/decisions/` before changing architecture.
+
+## Versions (this is the `v2` branch)
+- **v1**, the workbench in `backend/` and `web/`, is finished: branch `main`, tag `v1-thesis` (never move the tag).
+  On this branch, leave `backend/` and `web/` as v1 left them. v1 fixes are committed to `main`, then `main` is
+  merged into `v2`.
+- **v2** is a product-style launch page that explores, explains and proposes. It is a static site in `site/` (not
+  started). **v3**, the working product, is due at the end of spring 2027. The plan for both is
+  `docs/v2/review-and-brief.md` (§0, §0b, §5): read it before any v2 work.
+- Every capability the site shows is labelled **Built** (works in v1), **Tested** (a spike's result) or **Proposed**
+  (planned for v3), and every number states where it came from.
+- To run both workbenches at once: v2 from this folder with `KE_UI_PORT=5180` (API 8000); v1 from the worktree
+  `../cybernetic-figures-v1` with `KE_UI_PORT=5181`, `KE_API_PORT=8001` and `dev --port 8001`. Ports 5173 and 5174
+  belong to another project.
 
 ## Commands
 - `uv run pytest -q`: all tests (must pass before finishing any change)

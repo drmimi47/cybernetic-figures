@@ -1,5 +1,10 @@
 # Roadmap
 
+> **v1's history, not the current plan (2026-12-01).** v1 is finished: branch `main`, tag `v1-thesis`. This
+> roadmap's log stops at ADR 0113 (2026-10-28). ADRs 0114–0152 are recorded only in `docs/decisions/`: the title,
+> the live demo, Automatic Populate, the Render stage, the walk and the nurse station. The current plan, for v2 (the
+> launch page) and v3 (the product), is `docs/v2/review-and-brief.md`.
+
 Central hypothesis: a spatial field computed from BIM geometry (where a figure could be; activity
 profiles removed for now, ADR 0015)
 proposes figure placements that architects judge as plausible as their own, and makes
