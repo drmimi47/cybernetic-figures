@@ -1,0 +1,15 @@
+Image 1 is the overhead pose reference: a plain white mannequin seen from directly above on a green background. Match its pose, orientation, position and scale exactly. Image 2 shows the same mannequin from its right side, so it faces the image's right, only to make clear how high and how far forward each limb reaches and how each joint bends. Do not copy its viewpoint, and do not show the face.
+
+Generate one photorealistic person: an adult, about 30 to 50 years old, in exactly the pose of the mannequin. Pose: standing upright, weight on both feet; left upper arm hanging down by the side, elbow at chest height; hand at waist height, arm nearly straight; right upper arm angled forward and down from the shoulder, elbow at chest height; hand at chest height, held out in front, elbow bent about 85°; head turned about 20° to their left.
+
+Viewpoint: a true plan view, the camera directly overhead looking straight down (not a three-quarter or perspective view). We see the top of the head and shoulders, foreshortened as from above.
+
+Seen from directly above, a person shows the top of the head, the shoulders and whatever reaches out beyond them; the face, chest, back, legs and feet are mostly hidden beneath, foreshortened to almost nothing. Not a view from behind and above: do not show the back as a long surface below the head, nor legs and feet below the body, unless image 1 shows them. Show exactly what the mannequin in image 1 shows and no more; the person's outline covers the mannequin's outline, part for part.
+
+Where each part is in image 1, and so in your image (% of the width from the left edge, % of the height from the top edge): head (its centre) at (49, 51); left hand at (26, 49); right hand at (65, 7); right elbow at (71, 36); left foot at (40, 47); right foot at (60, 47). Hidden from the camera above, under the head, shoulders or arms, so they do not show: left elbow, left knee, right knee.
+
+Facing: the person faces the TOP edge of the image, exactly as the mannequin in image 1 does. Their face, chest, knees, toes and any hands held in front of them point toward the top edge; the back of the head, the back and the heels are toward the bottom edge. Their left side is on the image's left. Never turn them to face the bottom of the image or the camera.
+
+Framing: the whole body, at the same scale and in the same place as the mannequin in image 1, not re-centred: where the mannequin sits off the image's centre, so does the person. No props, furniture or objects of any kind. Clothing: casual Sunday clothes at home. Neutral appearance otherwise. Nothing green on the person.
+
+Background: a flat, uniform pure chroma green (#00FF00) everywhere around the person, with no shadow, floor, gradient, texture, text or border.
