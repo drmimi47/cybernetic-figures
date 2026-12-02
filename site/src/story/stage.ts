@@ -221,7 +221,6 @@ export class Stage {
   private readonly routes: { mesh: THREE.Mesh; u: RouteUniforms }
   private readonly sprites: THREE.Mesh[] = []
   private readonly tags: Tag[] = []
-  private readonly cutHeadings: number[]
   private readonly v = new THREE.Vector3()
   private readonly target = new THREE.Vector3()
   private width = 1
@@ -337,8 +336,9 @@ export class Stage {
       const a = add(p.type)
       a.f.pos.set(p.x, 0, -p.y)
       a.f.heading = p.context === 'lie' && p.hx !== undefined ? lieHeading(p.hx, p.hy!) : rotOf(p.h)
-      // on a bench or an exam table, a body arrives in its pose (standing, it would stand in the furniture)
-      if (p.context === 'lie' || p.context === 'sit' || p.context === 'sitRead') a.f.setPose(p.context, 0)
+      // each arrives in the pose its surroundings suggest (on a bench or an exam table, standing, it would stand in
+      // the furniture)
+      a.f.setPose(p.context, 0)
       this.placed.push(a)
     }
     c.patients.forEach((p, i) => {
@@ -400,15 +400,16 @@ export class Stage {
       example: norm(raw.example),
     }
 
-    // generic cut-outs: one body, one pose, one grey
+    // generic cut-outs: one body, one pose, one grey, flat
     this.cutCrowd = new Crowd(c.cutouts.length, { detail: CROWD_DETAIL })
     this.scene.add(this.cutCrowd.group)
-    const rc = rng(5)
-    this.cutHeadings = c.cutouts.map(() => (rc() - 0.5) * Math.PI * 2)
     for (const p of c.cutouts) {
       const f = this.cutCrowd.add('adult')
       f.pos.set(p.x, 0, -p.y)
       f.appear = 0
+      f.flat = 1
+      f.color.copy(COLOR.generic)
+      f.visorColor.copy(COLOR.generic)
       this.cutouts.push({ f, shown: 0 })
     }
 
@@ -498,7 +499,7 @@ export class Stage {
     this.nurse.f.pos.set(deskEye[0], 0, -deskEye[1])
     this.nurse.f.heading = this.nurseHeadings[0]
 
-    // every arrival marked on the floor (the other order's opening, seen from far above)
+    // every arrival marked on the floor (the opening, seen from far above)
     this.marks = arrivalMarks(
       [...this.walkers, ...this.placed, ...this.patients, ...this.clinicians, ...this.sitters, this.nurse, this.patient, this.visitor],
       new THREE.Color(PALETTE.marigold),
@@ -804,15 +805,12 @@ export class Stage {
       if (this.walkTagOn) this.walkTag.at.copy(this.walkers[this.walkTagOf].f.pos).setY(2.05)
     }
 
-    // the placements: they rise, then take the poses their surroundings suggest; they step out while the nurse looks
+    // the placements, in the poses their surroundings suggest: they rise; they step out while the nurse looks
     this.placed.forEach((a, i) => {
       const p = this.cast.placed[i]
       let k = arrive(s.placed, p.order, R.placed[i], 0.7) * s.others
       if (inDay) k = within(p.hours) ? 1 : 0
       approach(a, k * gone)
-      const seated = p.context === 'lie' || p.context === 'sit' || p.context === 'sitRead'
-      const posed = inDay || seated || s.pose > p.order * 0.6 + 0.2
-      a.f.setPose(posed ? p.context : Figure.restPose(a.f.body), 0.8)
       // rising out of the floor (a pop lands where it stands)
       a.f.pos.y = pop ? 0 : -0.25 * (1 - a.shown)
     })
@@ -849,22 +847,15 @@ export class Stage {
       this.nurse.f.dirty = true
     }
 
-    // cut-outs: dropped in flat and grey, then they become bodies and turn to the space, then sink away
-    const inflate = smooth(s.inflate)
+    // cut-outs: dropped in flat and grey, each turned to the camera as a cut-out is, then gone
+    const face = s.cam.az * D
     this.cutouts.forEach((a, i) => {
       const k = stagger(s.cut, i / this.cutouts.length, 0.6) * (1 - stagger(s.cutGone, (i * 0.37) % 1, 0.5))
       approach(a, k)
-      const f = a.f
-      const az = s.cam.az * D * (1 - inflate)
-      const target = az + this.cutHeadings[i] * inflate
-      if (Math.abs(f.heading - target) > 1e-4 || Math.abs(f.flat - (1 - inflate)) > 1e-4) {
-        f.heading = target
-        f.flat = 1 - inflate
-        f.color.copy(COLOR.generic).lerp(COLOR.porcelain, inflate)
-        f.visorColor.copy(COLOR.generic).lerp(COLOR.visor, inflate)
-        f.dirty = true
+      if (Math.abs(a.f.heading - face) > 1e-4) {
+        a.f.heading = face
+        a.f.dirty = true
       }
-      f.pos.y = -0.3 * (1 - a.shown) * inflate
     })
   }
 

@@ -198,8 +198,13 @@ Studied:
 What the best of them share, as rules for this site:
 - **Story (Elephant).**
   - The home page is a scroll story with one idea per screen, and the scroll drives the animation.
-  - Pitch order: the problem → the twist → how it works → it running → where it stands among the alternatives →
-    who made it.
+  - Pitch order (changed 2026-12-02: the biggest selling point first): automatic populating → its posed bodies →
+    the twist, in big type ("What if your entourage could help you make better decisions?") → the nurse example
+    (Perceive, Revise) → a day (Animate) → Render → the problem → how it reads the drawing and places the figures →
+    where it stands among the alternatives → who made it. Before, the problem came first.
+  - The opening plays by itself on arrival (Snaptrude's way): a brief is typed over the plain drawing and the plan
+    fills with figures as the camera pulls up to the whole floor, then the title, "Let us populate your drawings."
+    The scroll takes over from the tilt that shows the figures are bodies.
   - A small pill with the name and one action (e.g. "Watch the demo") stays at the foot of the screen.
 - **Show first.**
   - The product or its output fills the first screen: Rayon's app in a frame, Arcol's model with live data panels

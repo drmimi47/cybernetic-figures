@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { NAME } from '../brand'
+import { CHAPTERS } from '../story/script'
 import { story, useStory } from '../story/progress'
 import { link, scrollToId } from './Nav'
 import { usePageAt } from './usePageAt'
@@ -10,7 +11,7 @@ const AFTER = ['every-body', 'plugins', 'render-prompt', 'compare', 'values', 'c
 
 /** The small bar at the foot of the screen: where the reader is, a way to step on, and the one action. */
 export default function Pill() {
-  const { chapter, dark, inStory, chapters: CHAPTERS } = useStory()
+  const { chapter, dark, inStory } = useStory()
   const under = usePageAt(-40)
   const bar = useRef<HTMLSpanElement>(null)
   useEffect(() => {

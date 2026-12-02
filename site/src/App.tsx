@@ -1,16 +1,13 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 
 const Home = lazy(() => import('./pages/Home'))
-const HomeNext = lazy(() => import('./pages/HomeNext'))
 const Manifesto = lazy(() => import('./pages/Manifesto'))
 const Lab = lazy(() => import('./pages/Lab'))
 
-/** Four routes, no router library: the home page's story, the same in another order to try out, the manifesto, and
- *  a lab for the mannequins. */
+/** Three routes, no router library: the home page's story, the manifesto, and a lab for the mannequins. */
 function route(path: string) {
   if (path.startsWith('/manifesto')) return 'manifesto'
   if (path.startsWith('/lab')) return 'lab'
-  if (path.startsWith('/next')) return 'next'
   return 'home'
 }
 
@@ -29,7 +26,7 @@ export default function App() {
   }, [])
   return (
     <Suspense fallback={<div style={{ minHeight: '100vh' }} />}>
-      {page === 'manifesto' ? <Manifesto /> : page === 'lab' ? <Lab /> : page === 'next' ? <HomeNext /> : <Home />}
+      {page === 'manifesto' ? <Manifesto /> : page === 'lab' ? <Lab /> : <Home />}
     </Suspense>
   )
 }

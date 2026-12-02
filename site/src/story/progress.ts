@@ -1,13 +1,10 @@
 import { useSyncExternalStore } from 'react'
-import { CHAPTERS } from './script'
 
 /** Where the reader is in the story, for the parts of the page outside it (the progress pill). The chapter is
- *  published on change; the fine progress is read on demand. The chapters are the story's on the page (the first
- *  order's by default; /next sets its own). */
+ *  published on change; the fine progress is read on demand. */
 
-export type ChapterInfo = { readonly id: string; readonly label: string }
-type State = { chapter: number; dark: boolean; inStory: boolean; chapters: readonly ChapterInfo[] }
-let state: State = { chapter: 0, dark: false, inStory: true, chapters: CHAPTERS }
+type State = { chapter: number; dark: boolean; inStory: boolean }
+let state: State = { chapter: 0, dark: false, inStory: true }
 const listeners = new Set<() => void>()
 
 export const story = {

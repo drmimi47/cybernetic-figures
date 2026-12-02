@@ -6,17 +6,13 @@ import Mark from './Mark'
 import { usePageAt } from './usePageAt'
 import './chrome.css'
 
-/** The links; on the other order of the story (/next) its in-page links stay on it, "How it works" at its tilt. */
-function links(path: string) {
-  const next = path.startsWith('/next')
-  const home = next ? '/next' : '/'
-  return [
-    { href: `${home}#${next ? 'pose' : 'read'}`, label: 'How it works' },
-    { href: `${home}#every-body`, label: 'Every body' },
-    { href: `${home}#plugins`, label: 'Plugins' },
-    { href: '/manifesto', label: 'Manifesto' },
-  ]
-}
+/** "How it works" starts where the story is scrolled: the drawing tilting up to show the bodies. */
+const LINKS = [
+  { href: '/#pose', label: 'How it works' },
+  { href: '/#every-body', label: 'Every body' },
+  { href: '/#plugins', label: 'Plugins' },
+  { href: '/manifesto', label: 'Manifesto' },
+]
 
 export default function Nav({ solid = false }: { solid?: boolean }) {
   const { dark, inStory } = useStory()
@@ -37,7 +33,7 @@ export default function Nav({ solid = false }: { solid?: boolean }) {
           <span>{NAME}</span>
         </a>
         <nav className="nav__links" aria-label="Main">
-          {links(window.location.pathname).map((l) => (
+          {LINKS.map((l) => (
             <a key={l.href} href={l.href} onClick={link(l.href)}>
               {l.label}
             </a>

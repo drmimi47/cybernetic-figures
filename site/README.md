@@ -21,13 +21,11 @@ Ports 5180 and 5181 are the workbenches, 5173 and 5174 another project.
 ## Pages
 
 - `/`: the story (`src/story/`), then Every body, Plugins, Where it stands, Values and the closing question
-  (`src/sections/`).
-- `/next`: an experiment, the story in another order (`src/story/StoryNext.tsx`, `scriptNext.ts`), then the same
-  sections. It opens by itself: a brief is typed over the clinic as a plain drawing, the figures pop up in a wave from
-  the front desk (a marigold mark under each, so they read from far above) while the camera pulls up to the whole
-  floor, and the title arrives. Scrolled, the drawing tilts to show the bodies, porcelain and then their skeletons;
-  the question is set in big type; then Perceive, Revise, Animate, Render, the problem, Read and Populate. Not
-  linked; `/` is unchanged.
+  (`src/sections/`). The story opens by itself: a brief is typed over the clinic as a plain drawing, the figures pop
+  up in a wave from the front desk (a marigold mark under each, so they read from far above) while the camera pulls
+  up to the whole floor, and the title arrives. Scrolled, the drawing tilts to show the bodies, porcelain and then
+  their skeletons (Pose); a question is set in big type; then Perceive, Revise, Animate, Render, the problem, Read and
+  Populate. (The order before 2026-12-02, opening on the problem, is in commit `9c46d07`.)
 - `/manifesto`: the essay and its plates (`src/pages/Manifesto.tsx`).
 - `/lab`: every body and pose side by side, for tuning the mannequins; not linked.
 - `/looks/` (dev only, not in the build): the mannequin studies, five ways to draw the figures on the same rig and
@@ -36,9 +34,11 @@ Ports 5180 and 5181 are the workbenches, 5173 and 5174 another project.
 
 ## How it is built
 
-- **The story.** `script.ts` maps the scroll position P (chapter index + progress through it) to one state, purely:
-  camera shot and every value the stage shows, as keyed tracks. `stage.ts` draws that state; `Story.tsx` reads the
-  scroll, eases toward it and fades the chapter copy. To change what happens when, edit the tracks in `script.ts`.
+- **The story.** `script.ts` maps the scroll position P (chapter index + progress through it) and the opening's
+  progress (0..1, played by time and hurried on by the scroll, `OPEN`) to one state, purely: camera shot and every
+  value the stage shows, as keyed tracks. `stage.ts` draws that state; `Story.tsx` reads the scroll, plays the
+  opening, eases toward the scroll and fades the chapter copy. To change what happens when, edit the tracks in
+  `script.ts`.
 - **The plan as read, and its circulation.** `syntax3d.ts` draws the plan as read (Read, seen straight down: each
   space of the access graph a dot in its kind's ink, sized by its area, arriving a door at a time out from the main
   entrance) and Path Activity's trips (Populate), each over its layer's own heatmap; v1's Parse results are named on

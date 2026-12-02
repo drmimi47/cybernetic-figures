@@ -89,10 +89,6 @@
   will-change: opacity;
 }
 
-.card--wide {
-  max-width: 46rem;
-}
-
 .card .h2 {
   font-size: clamp(1.9rem, 1.2rem + 2.2vw, 3.1rem);
 }
@@ -175,7 +171,7 @@
   line-height: 0.98;
   letter-spacing: var(--track-display);
   text-wrap: balance;
-  max-width: 12.5ch;
+  max-width: 11ch;
 }
 
 .hero__title .soft {
@@ -201,7 +197,7 @@
   margin-top: 34px;
 }
 
-/* ---- the other order's opening (/next): a brief typed in the middle of the screen ------------------------- */
+/* ---- the opening: a brief typed in the middle of the screen ------------------------------------------------ */
 
 .story__veil {
   position: absolute;
@@ -278,10 +274,6 @@
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--marigold) 28%, transparent);
 }
 
-.hero__title--next {
-  max-width: 11ch;
-}
-
 /* big type (Elephant's way): a chapter that is one sentence, its words arriving as it is scrolled */
 .chapter--statement {
   justify-content: center;
@@ -317,9 +309,8 @@
   }
 }
 
-/* ---- brief and question ----------------------------------------------------------------------------------- */
+/* ---- the question (Perceive) ------------------------------------------------------------------------------ */
 
-.brief,
 .question {
   margin-top: 26px;
   padding: 16px 18px 18px;
@@ -329,28 +320,10 @@
   backdrop-filter: blur(10px);
 }
 
-.brief__label {
-  display: block;
-  margin-bottom: 8px;
-  color: var(--hue-deep, var(--ink-2));
-}
-
-.brief__text,
 .question p {
   margin: 0;
   font-size: 1.02rem;
   line-height: 1.45;
-  min-height: 2.9em;
-}
-
-.brief__caret {
-  display: inline-block;
-  width: 2px;
-  height: 1.05em;
-  margin-left: 2px;
-  vertical-align: -0.15em;
-  background: var(--hue-deep, var(--accent));
-  animation: caret 1s steps(1) infinite;
 }
 
 @keyframes caret {
@@ -368,10 +341,6 @@
   display: block;
   margin-bottom: 8px;
   color: var(--accent);
-}
-
-.question p {
-  min-height: 0;
 }
 
 /* ---- the Pose chapter's note on the skeleton --------------------------------------------------------------- */
@@ -779,7 +748,6 @@
     font-size: clamp(1.9rem, 1.4rem + 2vw, 2.6rem);
   }
 
-  .brief__text,
   .question p {
     font-size: 0.95rem;
   }
@@ -800,7 +768,6 @@
     margin-top: 20px;
   }
 
-  .brief,
   .question {
     margin-top: 18px;
   }

@@ -3,21 +3,21 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { pointInMulti, pointInPolygon, type Clinic, type Polygon } from '../src/data'
 import { buildCast, WalkerSim } from '../src/story/cast'
-import { CHAPTERS, hourOf, stateAt, type StoryState } from '../src/story/script'
+import { CHAPTERS, OPEN, hourOf, stateAt, type StoryState } from '../src/story/script'
 import { POSES } from '../src/three/poses'
 import type { BodyType } from '../src/three/body'
 
 /** The clinic the site draws, as exported from v1 (scripts/export_clinic.py). */
 const clinic = JSON.parse(readFileSync(new URL('../public/data/clinic.json', import.meta.url), 'utf8')) as Clinic
 
-/** The scroll from the first chapter to the last, in steps of 1/200 of a chapter. */
+/** The scroll from the first chapter to the last, in steps of 1/200 of a chapter; the opening, in 1/400ths. */
 const STEP = 0.005
 const scroll = Array.from({ length: Math.round(CHAPTERS.length / STEP) }, (_, i) => i * STEP)
+const opening = Array.from({ length: 401 }, (_, i) => i / 400)
 
 describe('the story script', () => {
   it('gives finite values, with every share between 0 and 1', () => {
-    for (const p of scroll) {
-      const s = stateAt(p)
+    for (const s of [...scroll.map((p) => stateAt(p)), ...opening.map((k) => stateAt(0, k))]) {
       for (const [k, v] of Object.entries(s) as [keyof StoryState, unknown][]) {
         if (k === 'cam') {
           for (const c of Object.values(v as object)) expect(Number.isFinite(c)).toBe(true)
@@ -31,16 +31,54 @@ describe('the story script', () => {
     }
   })
 
-  it('moves the camera smoothly, never jumping between shots', () => {
-    let a = stateAt(0).cam
-    for (const p of scroll.slice(1)) {
-      const b = stateAt(p).cam
-      expect(Math.abs(b.dist - a.dist)).toBeLessThan(5)
-      expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeLessThan(1)
-      expect(Math.abs(b.az - a.az)).toBeLessThan(1.5)
-      expect(Math.abs(b.el - a.el)).toBeLessThan(1.5)
-      a = b
+  it('moves the camera smoothly through the scroll and through the opening, never jumping between shots', () => {
+    const steps = (states: StoryState[]) => {
+      for (let i = 1; i < states.length; i++) {
+        const a = states[i - 1].cam
+        const b = states[i].cam
+        expect(Math.abs(b.dist - a.dist)).toBeLessThan(5)
+        expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeLessThan(1)
+        expect(Math.abs(b.az - a.az)).toBeLessThan(1.5)
+        expect(Math.abs(b.el - a.el)).toBeLessThan(1.5)
+      }
     }
+    steps(scroll.map((p) => stateAt(p)))
+    steps(opening.map((k) => stateAt(0, k)))
+  })
+
+  it('opens on a plain drawing, seen straight down with north up, and no one in it', () => {
+    const s = stateAt(0, 0)
+    expect(s.cam.el).toBe(90)
+    expect(s.cam.az).toBe(0)
+    expect(s.wallH).toBeLessThan(0.05)
+    expect(s.rooms).toBe(0)
+    for (const k of ['placed', 'walkers', 'beds', 'example'] as const) expect(s[k]).toBe(0)
+  })
+
+  it('fills the drawing in a wave, popping up, while the camera pulls up to the whole floor', () => {
+    const mid = stateAt(0, (OPEN.wave[0] + OPEN.wave[1]) / 2)
+    expect(mid.placed).toBeGreaterThan(0)
+    expect(mid.placed).toBeLessThan(1)
+    expect(mid.radial).toBe(1)
+    expect(mid.pop).toBe(1)
+    const start = stateAt(0, 0)
+    const end = stateAt(0, 1)
+    expect(end.cam.dist).toBeGreaterThan(start.cam.dist * 4)
+    for (const k of ['placed', 'walkers', 'beds', 'example'] as const) expect(end[k]).toBe(1)
+    expect(end.marks).toBe(1)
+    expect(end.pop).toBe(0)
+    expect(end.cam.el).toBe(90)
+  })
+
+  it('tilts the drawing up to show the bodies, porcelain first and then their skeletons', () => {
+    const tilted = stateAt(1.12)
+    expect(tilted.wallH).toBeGreaterThan(1)
+    expect(tilted.cam.el).toBeLessThan(45)
+    expect(tilted.cam.dist).toBeLessThan(40)
+    expect(tilted.marks).toBe(0)
+    expect(tilted.xray).toBe(0)
+    expect(tilted.placed).toBe(1)
+    expect(stateAt(1.5).xray).toBe(1)
   })
 
   it('runs the day only around Animate, forward, from 06:00 to midnight', () => {
@@ -48,33 +86,33 @@ describe('the story script', () => {
     for (const p of scroll) {
       const { day } = stateAt(p)
       if (day < 0) continue
-      expect(p >= 8 && p < 9.2).toBe(true)
+      expect(p >= 5 && p < 6.2).toBe(true)
       expect(day).toBeGreaterThanOrEqual(last)
       last = day
     }
-    expect(stateAt(8.5).day).toBeGreaterThan(0)
-    expect(stateAt(8.5).day).toBeLessThan(1)
+    expect(stateAt(5.5).day).toBeGreaterThan(0)
+    expect(stateAt(5.5).day).toBeLessThan(1)
     expect(hourOf(0)).toBe(6)
     expect(hourOf(1)).toBe(24)
   })
 
-  it('leaves only the example on stage while the nurse looks', () => {
-    for (const p of [6.7, 7.5]) {
+  it('leaves only the example on stage from the question through Revise, and everyone for the day', () => {
+    for (const p of [2.5, 3.5, 4.5]) {
       expect(stateAt(p).others).toBe(0)
       expect(stateAt(p).example).toBe(1)
-      expect(stateAt(p).fov).toBe(1)
     }
-    for (const p of [0.5, 3.5, 5.5, 8.5, 9.5]) expect(stateAt(p).others).toBe(1)
+    for (const p of [3.7, 4.5]) expect(stateAt(p).fov).toBe(1)
+    for (const p of [0.5, 1.5, 5.5, 9.95]) expect(stateAt(p).others).toBe(1)
   })
 
   it('draws the access graph in Read and the circulation in Populate, and nowhere else', () => {
     for (const p of scroll) {
       const s = stateAt(p)
-      if (p < 3.05 || p > 4.1) expect(s.graphOn).toBe(0)
-      if (p < 4.0 || p > 4.9) expect(s.flows).toBe(0)
+      if (p < 8.15 || p > 9.1) expect(s.graphOn).toBe(0)
+      if (p < 9.0 || p > 9.7) expect(s.flows).toBe(0)
     }
-    expect(stateAt(3.5).graphOn).toBe(1)
-    expect(stateAt(4.4).flows).toBe(1)
+    expect(stateAt(8.5).graphOn).toBe(1)
+    expect(stateAt(9.3).flows).toBe(1)
     // while the graph is shown whole, the plan is a drawing: walls down, seen straight down, north up
     for (const p of scroll) {
       const s = stateAt(p)
@@ -85,10 +123,17 @@ describe('the story script', () => {
     }
   })
 
-  it('ends on the renders, and keeps the copy at the top of a narrow screen for the hero only', () => {
-    expect(stateAt(CHAPTERS.length - 0.001).render).toBe(1)
+  it('ends on the clinic placed again, and keeps the copy at the top of a narrow screen for the title only', () => {
+    const end = stateAt(CHAPTERS.length - 0.001)
+    for (const k of ['placed', 'beds', 'example', 'field'] as const) expect(end[k]).toBe(1)
+    expect(end.pop).toBe(0)
     expect(stateAt(0).top).toBe(1)
     for (const p of [1.5, 4.5, 9.5]) expect(stateAt(p).top).toBe(0)
+  })
+
+  it('names each chapter once', () => {
+    const ids = CHAPTERS.map((c) => c.id)
+    expect(new Set(ids).size).toBe(ids.length)
   })
 })
 
@@ -297,7 +342,8 @@ describe('the cast', () => {
     expect([...new Set(through)]).toEqual([])
     // two walkers overlapping: in under 1 sampled frame in 200
     expect(near / frames).toBeLessThan(0.005)
-  })
+    // four minutes of walking at 30 frames a second: 3 to 8 s, depending on the machine
+  }, 30_000)
 
   it('drops the generic cut-outs on clear floor', () => {
     expect(cast.cutouts.length).toBeGreaterThan(30)
