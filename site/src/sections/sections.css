@@ -1,0 +1,687 @@
+/* ---- reveal ----------------------------------------------------------------------------------------------- */
+
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.9s var(--ease-out),
+    transform 1.1s var(--ease-out);
+}
+
+.reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* lists reveal item by item */
+.reveal.plugins,
+.reveal.values__list,
+.reveal.quad {
+  opacity: 1;
+  transform: none;
+}
+
+.reveal.plugins > li,
+.reveal.values__list > li,
+.reveal.quad > .quad__cell {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 0.8s var(--ease-out),
+    transform 1s var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 90ms);
+}
+
+.reveal.is-in.plugins > li,
+.reveal.is-in.values__list > li,
+.reveal.is-in.quad > .quad__cell {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---- sections --------------------------------------------------------------------------------------------- */
+
+.section {
+  position: relative;
+  padding-block: clamp(96px, 16vh, 184px) 0;
+}
+
+.section__head {
+  max-width: 50rem;
+  margin-bottom: clamp(40px, 6vh, 72px);
+}
+
+.section__head .h1 {
+  font-size: clamp(2.3rem, 1.3rem + 3.2vw, 4.4rem);
+}
+
+.section__lead {
+  margin: 22px 0 0;
+  max-width: 40rem;
+}
+
+/* a block of the section's ink, pale at the top and deepening to the floor the figures stand on */
+.panel {
+  border-radius: calc(var(--radius) + 6px);
+  background: linear-gradient(
+    180deg,
+    var(--hue-tint, var(--card)) 0%,
+    color-mix(in srgb, var(--hue-soft, var(--paper-2)) 70%, var(--paper)) 100%
+  );
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+/* ---- lineup ----------------------------------------------------------------------------------------------- */
+
+.lineup {
+  position: relative;
+}
+
+.lineup__canvas {
+  display: block;
+  width: 100%;
+  height: clamp(300px, 46vh, 480px);
+}
+
+.lineup__captions {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 6px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  border-top: 1px solid var(--line);
+}
+
+.lineup__captions li {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  padding: 16px 8px 18px;
+  text-align: center;
+  cursor: default;
+  outline: none;
+  transition: background-color 0.3s;
+}
+
+.lineup__captions li + li {
+  border-left: 1px solid var(--line);
+}
+
+.lineup__captions li.is-on {
+  background: color-mix(in srgb, var(--card) 70%, transparent);
+}
+
+.lineup__name {
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.lineup__data {
+  font-family: var(--mono);
+  font-size: var(--label);
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+}
+
+/* the eye height, in the ink of the eye line drawn across the figures (sight) */
+.lineup__captions li.is-on .lineup__data:last-child {
+  color: var(--accent-deep);
+}
+
+/* ---- access ----------------------------------------------------------------------------------------------- */
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr);
+  gap: clamp(24px, 4vw, 64px);
+  align-items: center;
+  margin-top: clamp(72px, 10vh, 120px);
+}
+
+.split__copy .h3 {
+  font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.2rem);
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.access {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  padding: clamp(16px, 2vw, 28px);
+  border-radius: calc(var(--radius) + 6px);
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+
+.access__plan canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.2;
+}
+
+.seg {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+}
+
+.seg button {
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+  color: var(--ink-2);
+  transition:
+    background-color 0.25s,
+    color 0.25s;
+}
+
+/* the chosen body, in the deep shade of the section's ink (3:1 against the track, white on it 6:1) */
+.seg button.is-on {
+  background: var(--hue-deep, var(--ink));
+  color: #ffffff;
+}
+
+.access__num {
+  margin: 24px 0 0;
+  font-size: clamp(3.4rem, 2rem + 4vw, 5.6rem);
+  font-weight: 400;
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+  color: var(--hue-deep, var(--ink));
+}
+
+.access__cap {
+  margin: 10px 0 0;
+  color: var(--ink-2);
+  font-size: var(--small);
+  max-width: 30ch;
+}
+
+.access__key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 0;
+  font-family: var(--mono);
+  font-size: var(--label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 0.5s var(--ease-out),
+    transform 0.5s var(--ease-out);
+}
+
+.access__key.is-on {
+  opacity: 1;
+  transform: none;
+}
+
+.access__key i {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--hue, var(--ink));
+  opacity: 0.9;
+}
+
+.access__note {
+  margin: 22px 0 0;
+  font-size: 0.62rem;
+}
+
+/* ---- plugins ---------------------------------------------------------------------------------------------- */
+
+.plugins {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.plugin {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  transition:
+    transform 0.4s var(--ease-out),
+    box-shadow 0.4s var(--ease-out),
+    border-color 0.4s;
+}
+
+.plugin:hover {
+  transform: translateY(-4px);
+  border-color: var(--hue, var(--line-2));
+  box-shadow: 0 18px 40px -12px color-mix(in srgb, var(--hue, var(--ink)) 45%, transparent);
+}
+
+/* each plugin's drawing on a block of its own ink (styles/tokens.css): Populate marigold, Pose rose, Perceive
+   signal, Animate jade, Render violet */
+.plugin__art {
+  aspect-ratio: 16 / 11;
+  padding: 14px;
+  background: var(--hue-soft, var(--paper));
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+}
+
+/* Perceive sees in the dark, as its chapter of the story does: the sight cone glows on the night */
+.plugin:nth-child(3) .plugin__art {
+  --paper: var(--night-2);
+  background: var(--night);
+  color: var(--night-ink);
+}
+
+.plugin__art svg {
+  width: 100%;
+  height: 100%;
+}
+
+.plugin__body {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 18px 18px 20px;
+}
+
+.plugin__name {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.plugin__line {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+/* the drawings move a little on hover */
+.art-pop > g {
+  transition:
+    transform 0.6s var(--ease-out),
+    opacity 0.6s;
+  transition-delay: calc(var(--d) * 70ms);
+}
+
+.plugin:hover .art-pop > g {
+  transform: translateY(-2px);
+}
+
+.art-cone {
+  transform-origin: 40px 70px;
+  transition: transform 0.8s var(--ease-out);
+}
+
+.plugin:hover .art-cone {
+  transform: scale(1.04);
+}
+
+.art-pose {
+  transform-origin: 66px 62px;
+  transition: transform 0.8s var(--ease-out);
+}
+
+.plugin:hover .art-pose {
+  transform: rotate(-4deg);
+}
+
+.art-render {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.6s var(--ease-out);
+}
+
+.plugin:hover .art-render {
+  transform: scale(1.07);
+}
+
+/* ---- positioning ------------------------------------------------------------------------------------------ */
+
+.compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: clamp(32px, 5vw, 80px);
+  align-items: center;
+}
+
+.compare__head {
+  margin-bottom: 0;
+}
+
+.quad {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  aspect-ratio: 1;
+  margin: 0 0 36px 36px;
+  border-left: 1.5px solid var(--ink);
+  border-bottom: 1.5px solid var(--ink);
+}
+
+.quad__axis {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.quad__axis--x {
+  right: 0;
+  bottom: -30px;
+}
+
+.quad__axis--y {
+  left: -30px;
+  top: 0;
+  transform-origin: left top;
+  transform: rotate(-90deg) translateX(-100%);
+}
+
+.quad__cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: clamp(14px, 2vw, 24px);
+  border: 1px solid var(--line);
+  margin: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--cell, var(--card));
+}
+
+/* the alternatives, each on a pale block of its own (image generators, cut-out libraries, crowd simulation); the
+   product, on the strong cobalt */
+.quad > div:nth-of-type(1) {
+  --cell: var(--rose-tint);
+  --cell-ink: var(--rose-deep);
+}
+
+.quad > div:nth-of-type(3) {
+  --cell: var(--marigold-tint);
+  --cell-ink: var(--marigold-deep);
+}
+
+.quad > div:nth-of-type(4) {
+  --cell: var(--jade-tint);
+  --cell-ink: var(--jade-deep);
+}
+
+.quad__cell h3 {
+  margin: auto 0 0;
+  font-size: 1.12rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.quad__cell p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ink-2);
+  line-height: 1.4;
+}
+
+.quad__cell--us {
+  background: var(--cobalt);
+  border-color: var(--cobalt);
+  color: #ffffff;
+  box-shadow: 0 18px 40px -16px color-mix(in srgb, var(--cobalt) 70%, transparent);
+}
+
+.quad__cell--us svg {
+  color: #ffffff;
+  --paper: var(--cobalt);
+}
+
+.quad__glyph {
+  width: 84px;
+  height: 40px;
+  color: var(--cell-ink, var(--ink-2));
+}
+
+.quad__cell--us h3 {
+  font-size: 1.5rem;
+}
+
+/* white at 85% holds 4.8:1 on the cobalt */
+.quad__cell--us p {
+  color: color-mix(in srgb, #ffffff 85%, var(--cobalt));
+}
+
+/* ---- values ----------------------------------------------------------------------------------------------- */
+
+.values {
+  margin-top: clamp(96px, 16vh, 184px);
+  padding-block: clamp(96px, 16vh, 180px);
+  background: var(--night);
+  color: var(--night-ink);
+}
+
+.values__quote {
+  margin: 0;
+  max-width: 18ch;
+  font-family: var(--serif);
+  font-size: clamp(2.6rem, 1.4rem + 4vw, 5.4rem);
+  line-height: 1;
+  letter-spacing: -0.015em;
+  font-weight: 400;
+}
+
+.values__list {
+  list-style: none;
+  margin: clamp(56px, 9vh, 96px) 0 0;
+  padding: 0;
+  border-top: 1px solid rgba(242, 240, 234, 0.14);
+}
+
+.values__list li {
+  padding: 18px 0;
+  border-bottom: 1px solid rgba(242, 240, 234, 0.14);
+  font-size: clamp(1.6rem, 1rem + 2.2vw, 2.9rem);
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+/* each value's "over" in the ink of the stage it speaks for (styles/tokens.css): specific marigold, perceiving
+   signal, every body rose, explained jade, drawing cobalt */
+.values__over {
+  font-family: var(--serif);
+  font-style: italic;
+  color: var(--hue-light, var(--night-ink));
+  letter-spacing: 0;
+  padding-inline: 0.1em;
+}
+
+.values__b {
+  color: var(--night-ink-2);
+}
+
+.values__cta {
+  margin-top: 48px;
+}
+
+/* ---- closing ---------------------------------------------------------------------------------------------- */
+
+.closing {
+  padding-block: clamp(120px, 22vh, 240px);
+  text-align: center;
+}
+
+.closing__q {
+  margin: 0 auto;
+  max-width: 16ch;
+  font-size: clamp(2.6rem, 1.2rem + 4.6vw, 6rem);
+  font-weight: 430;
+  line-height: 0.98;
+  letter-spacing: var(--track-display);
+  text-wrap: balance;
+}
+
+/* "and what can they see?", through the inks, as the hero's clause is (story.css) */
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .closing__q .soft {
+    background: var(--ink-sweep);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+.closing__actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 40px;
+}
+
+/* the five bodies under the question, looking back at the reader */
+.closing__group {
+  width: min(100%, 860px);
+  height: clamp(220px, 34vh, 360px);
+  margin: clamp(40px, 7vh, 72px) auto calc(-1 * clamp(60px, 10vh, 120px));
+}
+
+.closing__group .looking {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- footer ----------------------------------------------------------------------------------------------- */
+
+/* the six inks as one band across the top of the footer */
+.footer {
+  padding: 56px 0 110px;
+  background: linear-gradient(
+      90deg,
+      var(--cobalt) 0 16.66%,
+      var(--signal) 0 33.33%,
+      var(--marigold) 0 50%,
+      var(--jade) 0 66.66%,
+      var(--violet) 0 83.33%,
+      var(--rose) 0
+    )
+    top / 100% 6px no-repeat;
+  font-size: var(--small);
+  color: var(--ink-2);
+}
+
+.footer__grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1.3fr 0.7fr;
+  gap: 32px;
+}
+
+.footer__brand {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  color: var(--ink);
+}
+
+.footer__brand p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.footer__col p {
+  margin: 0 0 10px;
+  line-height: 1.5;
+}
+
+.footer__col a {
+  display: block;
+  padding: 2px 0;
+  text-decoration: none;
+  color: var(--ink);
+}
+
+.footer__col a:hover {
+  color: var(--action);
+}
+
+.footer__base {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 48px;
+  font-size: 0.62rem;
+}
+
+/* ---- narrow screens --------------------------------------------------------------------------------------- */
+
+@media (max-width: 1080px) {
+  .plugins {
+    grid-template-columns: repeat(5, minmax(240px, 1fr));
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 12px;
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+    /* snapping lines cards up with the gutter, not the screen's edge */
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+  }
+
+  .plugin {
+    scroll-snap-align: start;
+  }
+
+  .compare,
+  .split {
+    grid-template-columns: 1fr;
+  }
+
+  .footer__grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .access {
+    grid-template-columns: 1fr;
+  }
+
+  /* the camera fits the lineup's width: a phone gets a canvas shaped to it, not a tall empty one */
+  .lineup__canvas {
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+
+  .lineup__captions li {
+    padding: 12px 2px 14px;
+  }
+
+  .lineup__name {
+    font-size: 0.8rem;
+  }
+
+  .lineup__data {
+    font-size: 0.6rem;
+    letter-spacing: 0;
+  }
+
+  .quad {
+    margin-left: 28px;
+  }
+
+  .footer__grid {
+    grid-template-columns: 1fr;
+  }
+}

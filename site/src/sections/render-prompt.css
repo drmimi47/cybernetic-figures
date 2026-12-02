@@ -1,0 +1,933 @@
+/* ---- What Render is told (RenderPrompt.tsx) ------------------------------------------------------------------
+   One picture to drag across, sent mannequin to returned person, and the few phrases written for the figure. The
+   dots use the keypoint palette (--kp-*); the phrases are tinted by their source, four of the six inks, checked for
+   colour-blind separation (all pairs, simulated protan, deutan and tritan); what is lit takes the section's violet
+   (--hue, styles/tokens.css). */
+
+.rp {
+  --rp-type: var(--cobalt);
+  --rp-pose: var(--marigold);
+  --rp-style: var(--jade-deep);
+  --rp-note: var(--rose);
+  --rp-green: #00ff00;
+}
+
+.rp__panel {
+  padding: clamp(14px, 2.4vw, 36px);
+  border-radius: calc(var(--radius) + 6px);
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+
+.rp-stagegrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: clamp(22px, 3.4vw, 56px);
+  align-items: start;
+}
+
+/* ---- the picture: sent on the left of the cut, returned on the right ---- */
+
+.rp-stagecol {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+}
+
+.rp-wipe {
+  position: relative;
+  aspect-ratio: 1;
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--rp-green);
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.rp-wipe__fade {
+  position: absolute;
+  inset: 0;
+  animation: rp-fade 0.45s var(--ease-out);
+}
+
+.rp-wipe img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* the person comes back keyed out; it lies on the paper it is drawn on */
+.rp-wipe__back {
+  position: absolute;
+  inset: 0;
+  background: var(--paper-2);
+}
+
+.rp-wipe__tag {
+  position: absolute;
+  top: 12px;
+  z-index: 3;
+  padding: 4px 8px 3px;
+  border-radius: 5px;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+
+.rp-wipe__tag--sent {
+  left: 12px;
+  background: rgba(20, 20, 22, 0.78);
+  color: #fff;
+}
+
+.rp-wipe__tag--back {
+  right: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.rp-wipe__bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  pointer-events: none;
+}
+
+.rp-wipe__knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: 0 6px 18px rgba(20, 20, 22, 0.22);
+  pointer-events: auto;
+  cursor: ew-resize;
+  transition: transform 0.2s var(--ease-out);
+}
+
+.rp-wipe__knob svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rp-wipe:active .rp-wipe__knob,
+.rp-wipe__knob:hover {
+  transform: scale(1.08);
+}
+
+.rp-wipe__knob:focus-visible {
+  outline: 3px solid var(--action);
+  outline-offset: 2px;
+}
+
+/* the side picture, as an inset in the corner it leaves empty */
+.rp-wipe__side {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 5;
+  width: 24%;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--rp-green);
+  border: 2px solid var(--paper);
+  box-shadow: 0 6px 18px rgba(20, 20, 22, 0.2);
+  pointer-events: none;
+  animation: rp-fade 0.45s var(--ease-out);
+}
+
+.rp-wipe__side span {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 2px 5px 1px;
+  border-radius: 3px;
+  background: rgba(20, 20, 22, 0.78);
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 0.52rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.rp-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+}
+
+/* ---- dots: the parts placed, at the positions the prompt states ---- */
+
+.rp-dots {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.rp-dot {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  pointer-events: auto;
+  cursor: default;
+}
+
+.rp-dot::before {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  background: var(--part);
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 3px rgba(20, 20, 22, 0.4);
+  transition:
+    transform 0.2s var(--ease-out),
+    box-shadow 0.2s;
+}
+
+.rp-dot.is-hot::before {
+  transform: scale(1.3);
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--hue, var(--ink));
+}
+
+.rp-dot:focus-visible {
+  outline: none;
+}
+
+.rp-dot:focus-visible::before {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--action);
+}
+
+.rp-dot__tag {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 4px);
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.rp-dot--top .rp-dot__tag {
+  top: calc(100% - 4px);
+  bottom: auto;
+}
+
+/* ---- the figures, as faces ---- */
+
+.rp-told {
+  display: grid;
+  gap: clamp(18px, 2.4vw, 28px);
+  min-width: 0;
+}
+
+.rp-pick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rp-pick__btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 10px 6px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  text-align: left;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.rp-pick__btn:hover {
+  border-color: var(--ink-3);
+  color: var(--ink);
+}
+
+.rp-pick__btn.is-on {
+  border-color: var(--hue-deep, var(--ink));
+  background: var(--hue-deep, var(--ink));
+  color: #ffffff;
+}
+
+.rp-pick__btn:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+
+.rp-pick__face {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--paper-2);
+}
+
+.rp-pick__face img {
+  position: absolute;
+  inset: -45%;
+  width: 190%;
+  height: 190%;
+  max-width: none;
+}
+
+.rp-pick__who {
+  display: grid;
+  min-width: 0;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.rp-pick__who small {
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 0.56rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.75;
+}
+
+/* ---- the words written for this figure ---- */
+
+.rp-words {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+.rp-word {
+  display: grid;
+  grid-template-columns: 5.6rem minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.reveal.is-in .rp-word {
+  animation: rp-rise 0.7s var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 80ms);
+}
+
+.rp-word dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.rp-word dt::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--src, var(--ink-3));
+}
+
+.rp-word--type {
+  --src: var(--rp-type);
+}
+
+.rp-word--pose {
+  --src: var(--rp-pose);
+}
+
+.rp-word--style {
+  --src: var(--rp-style);
+}
+
+.rp-word--note {
+  --src: var(--rp-note);
+}
+
+.rp-word--marks dt::before {
+  background:
+    radial-gradient(circle at 2px 4px, var(--kp-left) 1.8px, transparent 2.2px),
+    radial-gradient(circle at 6px 4px, var(--kp-right) 1.8px, transparent 2.2px);
+}
+
+.rp-word dd {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+
+.rp-word__q {
+  font-size: clamp(1.05rem, 0.92rem + 0.45vw, 1.32rem);
+  font-weight: 450;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+  text-wrap: pretty;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--src) 70%, transparent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.rp-word small {
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+/* the parts placed, and the ones hidden from above */
+.rp-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rp-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--paper);
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  color: var(--ink);
+  cursor: default;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+
+.rp-place i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--part);
+}
+
+.rp-place b {
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.rp-place.is-hot {
+  border: 1px solid var(--hue, var(--ink));
+  background: var(--hue-tint, var(--paper-2));
+  color: var(--ink);
+}
+
+.rp-place:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 1px;
+}
+
+.rp-rest {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.rp-rest__btn {
+  height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.rp-rest__btn:hover,
+.rp-rest__btn[aria-expanded='true'] {
+  border-color: var(--hue-deep, var(--ink));
+  background: var(--hue-deep, var(--ink));
+  color: #ffffff;
+}
+
+/* ---- the whole prompt, verbatim ---- */
+
+.rp-full {
+  grid-column: 1 / -1;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  animation: rp-rise 0.5s var(--ease-out) both;
+}
+
+.rp-prompt__text {
+  margin: 0;
+  padding: 16px 18px;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+.rp-seg {
+  border-radius: 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition:
+    background-color 0.2s,
+    box-shadow 0.2s;
+}
+
+/* the sources: a wash and a bar under the words */
+.rp-seg--type,
+.rp-seg--pose,
+.rp-seg--style,
+.rp-seg--note,
+.rp-key__sw--type,
+.rp-key__sw--pose,
+.rp-key__sw--style,
+.rp-key__sw--note {
+  background: color-mix(in srgb, var(--src) 16%, transparent);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--src) 75%, transparent);
+}
+
+.rp-seg--type,
+.rp-key__sw--type {
+  --src: var(--rp-type);
+}
+
+.rp-seg--pose,
+.rp-key__sw--pose {
+  --src: var(--rp-pose);
+}
+
+.rp-seg--style,
+.rp-key__sw--style {
+  --src: var(--rp-style);
+}
+
+.rp-seg--note,
+.rp-key__sw--note {
+  --src: var(--rp-note);
+}
+
+/* a part's place: a bar in that part's colour; the sentence on both hands, a neutral one */
+.rp-seg--part {
+  box-shadow: inset 0 -2px 0 var(--part);
+}
+
+.rp-seg--parts {
+  box-shadow: inset 0 -2px 0 var(--ink-3);
+}
+
+/* a hidden part: named, never placed */
+.rp-seg--hidden.rp-seg--link {
+  text-decoration: underline dashed var(--part);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+/* grey, and still readable (ink-2 holds 4.5:1 on the paper) */
+.rp-seg--fixed {
+  color: var(--ink-2);
+}
+
+.rp-seg--link {
+  cursor: default;
+}
+
+.rp-seg--link:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 1px;
+  border-radius: 3px;
+}
+
+.rp-seg.is-hot {
+  background: color-mix(in srgb, var(--hue, var(--ink)) 22%, transparent);
+  box-shadow: inset 0 -2px 0 var(--hue, var(--ink));
+}
+
+.rp-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 10px 18px 12px;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.rp-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rp-key__sw {
+  display: inline-block;
+  width: 16px;
+  height: 11px;
+  border-radius: 2px;
+}
+
+.rp-key__sw--marks {
+  background:
+    radial-gradient(circle at 3px 5.5px, var(--kp-left) 2.5px, transparent 3px),
+    radial-gradient(circle at 8px 5.5px, var(--kp-face) 2.5px, transparent 3px),
+    radial-gradient(circle at 13px 5.5px, var(--kp-right) 2.5px, transparent 3px);
+}
+
+.rp-key__sw--hidden {
+  border-bottom: 1.5px dashed var(--ink-2);
+  border-radius: 0;
+  height: 8px;
+}
+
+.rp-key__sw--fixed {
+  background: var(--ink-3);
+  opacity: 0.45;
+}
+
+@keyframes rp-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* ---- on the plan ---- */
+
+.rp__brief-k {
+  margin-right: 6px;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.rp-plan__brief {
+  margin: 18px 0 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.rp-people {
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.rp-people li {
+  border-bottom: 1px solid var(--line);
+}
+
+.rp-person {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 2px;
+  border: 0;
+  background: none;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rp-person--quiet {
+  color: var(--ink-2);
+  cursor: default;
+}
+
+.rp-person__go {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.rp-person:hover .rp-person__go {
+  color: var(--ink);
+}
+
+.rp-person[aria-pressed='true'] {
+  font-weight: 500;
+}
+
+.rp-person[aria-pressed='true'] .rp-person__go {
+  color: var(--ink);
+}
+
+.rp-plan__credit {
+  margin: 18px 0 0;
+  font-size: 0.6rem;
+}
+
+.rp-plan__box {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: clamp(12px, 2vw, 24px);
+  align-items: center;
+  padding: clamp(12px, 2vw, 24px);
+  border-radius: calc(var(--radius) + 6px);
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+
+.rp-plan__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: hidden;
+}
+
+/* the figure shown above, close up on the plan */
+.rp-plan__close {
+  position: relative;
+  container-type: inline-size;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-2);
+  background: var(--paper);
+  overflow: hidden;
+}
+
+/* the scale: 1 m of the close-up's 4.2 m side (RenderPrompt.tsx CLOSE), from the close-up's own width */
+.rp-plan__scale {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 5px 7px 3px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  line-height: 1.2;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+
+.rp-plan__scale i {
+  display: block;
+  width: calc(100cqw / 4.2);
+  height: 4px;
+  margin-bottom: 3px;
+  border: 1px solid var(--ink-2);
+  border-top: 0;
+}
+
+.rp-plan__frame {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5px;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.rp-person__type {
+  margin-right: 4px;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.rp-plan__wall {
+  fill: var(--ink);
+}
+
+.rp-plan__window {
+  fill: #a9bccb;
+}
+
+.rp-plan__swing {
+  fill: none;
+  stroke: rgba(20, 20, 22, 0.35);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.rp-plan__room {
+  fill: var(--ink-2);
+  font-family: var(--mono);
+  text-anchor: middle;
+  dominant-baseline: middle;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rp-plan__fig.is-linked {
+  cursor: pointer;
+}
+
+.rp-plan__ring {
+  fill: none;
+  stroke: var(--hue, var(--ink));
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ---- the Render door in Plugins links here ---- */
+
+.plugin__more {
+  justify-self: start;
+  margin-top: 6px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-decoration: none;
+  border-bottom: 1px solid var(--line-2);
+  transition: border-color 0.2s;
+}
+
+.plugin__more:hover {
+  border-color: var(--ink);
+}
+
+/* ---- narrow screens ---- */
+
+@media (max-width: 900px) {
+  .rp-stagegrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* one column: the figures to pick come first, above the picture */
+  .rp-told {
+    display: contents;
+  }
+
+  .rp-pick {
+    order: -1;
+  }
+}
+
+@media (max-width: 720px) {
+  .rp-plan__box {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .rp-pick__btn {
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 4px;
+    border-radius: 14px;
+    text-align: center;
+  }
+
+  .rp-pick__who {
+    justify-items: center;
+    font-size: 0.74rem;
+  }
+
+  .rp-word {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .rp-wipe__side {
+    width: 28%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rp *,
+  .rp *::before,
+  .plugin__more {
+    transition: none !important;
+    animation: none !important;
+  }
+}

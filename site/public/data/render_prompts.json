@@ -1,0 +1,958 @@
+{
+ "brief": "A family flat in Zurich on a Sunday afternoon: two parents, one cooking and one talking on the phone, a teenager heading to their room, a young child playing and a grandparent reading.",
+ "source": "image-archive/renders/<key>.prompt.txt and .json (v1's Render stage, ADR 0140, 0143, 0144), split by site/scripts/export_render_prompts.py",
+ "figures": [
+  {
+   "key": "248d60ed0d3a28af8c8cd1ef",
+   "who": "The child",
+   "short": "playing",
+   "brief": {
+    "phrase": "a young child playing",
+    "word": "playing",
+    "pose": "crouch"
+   },
+   "type": "child",
+   "aid": false,
+   "style": "casual Sunday clothes at home",
+   "note": "a boy",
+   "model": "gemini-3.1-flash-image",
+   "seconds": 10.6,
+   "half": 0.3996,
+   "chars": 3006,
+   "marks": {
+    "head": {
+     "u": 50,
+     "v": 26,
+     "seen": true
+    },
+    "l_hand": {
+     "u": 34,
+     "v": 7,
+     "seen": true
+    },
+    "r_hand": {
+     "u": 66,
+     "v": 7,
+     "seen": true
+    },
+    "l_elbow": {
+     "u": 34,
+     "v": 32,
+     "seen": true
+    },
+    "r_elbow": {
+     "u": 66,
+     "v": 32,
+     "seen": true
+    },
+    "l_knee": {
+     "seen": false
+    },
+    "r_knee": {
+     "seen": false
+    },
+    "l_foot": {
+     "seen": false
+    },
+    "r_foot": {
+     "seen": false
+    }
+   },
+   "segments": [
+    {
+     "text": "Image 1 is the overhead pose reference: a plain white mannequin seen from directly above on a green background. Match its pose, orientation, position and scale exactly. Image 2 shows the same mannequin from its right side, so it faces the image's right, only to make clear how high and how far forward each limb reaches and how each joint bends. Do not copy its viewpoint, and do not show the face.",
+     "kind": "fixed",
+     "label": "Images 1 and 2"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Generate one photorealistic person: ",
+     "kind": "plain"
+    },
+    {
+     "text": "a child, about 8 years old",
+     "kind": "type"
+    },
+    {
+     "text": ", in exactly the pose of the mannequin. Pose: ",
+     "kind": "plain"
+    },
+    {
+     "text": "sitting down low on the floor, knees deeply bent and drawn up in front of the body",
+     "kind": "pose",
+     "marks": [
+      "l_knee",
+      "r_knee",
+      "l_foot",
+      "r_foot"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "pose"
+    },
+    {
+     "text": "upper body leaning forward about 15°",
+     "kind": "pose"
+    },
+    {
+     "text": "; ",
+     "kind": "pose"
+    },
+    {
+     "text": "left upper arm angled forward and down from the shoulder, elbow at hip height; hand held low, out in front, arm nearly straight",
+     "kind": "pose",
+     "marks": [
+      "l_hand",
+      "l_elbow"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "pose"
+    },
+    {
+     "text": "right upper arm angled forward and down from the shoulder, elbow at hip height; hand held low, out in front, arm nearly straight",
+     "kind": "pose",
+     "marks": [
+      "r_hand",
+      "r_elbow"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "pose"
+    },
+    {
+     "text": "head bowed forward, looking down at the floor in front, its crown toward the top edge",
+     "kind": "pose",
+     "marks": [
+      "head"
+     ]
+    },
+    {
+     "text": ".",
+     "kind": "pose"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Viewpoint: a true plan view, the camera directly overhead looking straight down (not a three-quarter or perspective view). We see the top of the head and shoulders, foreshortened as from above.",
+     "kind": "fixed",
+     "label": "Viewpoint"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Seen from directly above, a person shows the top of the head, the shoulders and whatever reaches out beyond them; the face, chest, back, legs and feet are mostly hidden beneath, foreshortened to almost nothing. Not a view from behind and above: do not show the back as a long surface below the head, nor legs and feet below the body, unless image 1 shows them. Show exactly what the mannequin in image 1 shows and no more; the person's outline covers the mannequin's outline, part for part.",
+     "kind": "fixed",
+     "label": "What shows from above"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Where each part is in image 1, and so in your image (% of the width from the left edge, % of the height from the top edge): ",
+     "kind": "marks"
+    },
+    {
+     "text": "head (its centre) at (50, 26)",
+     "kind": "marks",
+     "marks": [
+      "head"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "marks"
+    },
+    {
+     "text": "left hand at (34, 7)",
+     "kind": "marks",
+     "marks": [
+      "l_hand"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "marks"
+    },
+    {
+     "text": "right hand at (66, 7)",
+     "kind": "marks",
+     "marks": [
+      "r_hand"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "marks"
+    },
+    {
+     "text": "left elbow at (34, 32)",
+     "kind": "marks",
+     "marks": [
+      "l_elbow"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "marks"
+    },
+    {
+     "text": "right elbow at (66, 32)",
+     "kind": "marks",
+     "marks": [
+      "r_elbow"
+     ]
+    },
+    {
+     "text": ".",
+     "kind": "marks"
+    },
+    {
+     "text": " The left hand and the right hand are nearer the top edge than the head: in front of the person, who faces the top edge.",
+     "kind": "marks",
+     "marks": [
+      "l_hand",
+      "r_hand"
+     ]
+    },
+    {
+     "text": " Hidden from the camera above, under the head, shoulders or arms, so they do not show: ",
+     "kind": "hidden"
+    },
+    {
+     "text": "left knee",
+     "kind": "hidden",
+     "marks": [
+      "l_knee"
+     ]
+    },
+    {
+     "text": ", ",
+     "kind": "hidden"
+    },
+    {
+     "text": "right knee",
+     "kind": "hidden",
+     "marks": [
+      "r_knee"
+     ]
+    },
+    {
+     "text": ", ",
+     "kind": "hidden"
+    },
+    {
+     "text": "left foot",
+     "kind": "hidden",
+     "marks": [
+      "l_foot"
+     ]
+    },
+    {
+     "text": ", ",
+     "kind": "hidden"
+    },
+    {
+     "text": "right foot",
+     "kind": "hidden",
+     "marks": [
+      "r_foot"
+     ]
+    },
+    {
+     "text": ".",
+     "kind": "hidden"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Facing: the person faces the TOP edge of the image, exactly as the mannequin in image 1 does. Their face, chest, knees, toes and any hands held in front of them point toward the top edge; the back of the head, the back and the heels are toward the bottom edge. Their left side is on the image's left. Never turn them to face the bottom of the image or the camera.",
+     "kind": "fixed",
+     "label": "Facing"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Framing: the whole body, at the same scale and in the same place as the mannequin in image 1, not re-centred: where the mannequin sits off the image's centre, so does the person. No props, furniture or objects of any kind.",
+     "kind": "fixed",
+     "label": "Framing"
+    },
+    {
+     "text": " Clothing: ",
+     "kind": "plain"
+    },
+    {
+     "text": "casual Sunday clothes at home",
+     "kind": "style"
+    },
+    {
+     "text": ".",
+     "kind": "plain"
+    },
+    {
+     "text": " Appearance: ",
+     "kind": "plain"
+    },
+    {
+     "text": "a boy",
+     "kind": "note"
+    },
+    {
+     "text": "; otherwise neutral.",
+     "kind": "plain"
+    },
+    {
+     "text": " Nothing green on the person.",
+     "kind": "fixed",
+     "label": "No green"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Background: a flat, uniform pure chroma green (#00FF00) everywhere around the person, with no shadow, floor, gradient, texture, text or border.",
+     "kind": "fixed",
+     "label": "Background"
+    }
+   ]
+  },
+  {
+   "key": "0e5eeee01bb481a2996b3956",
+   "who": "A parent",
+   "short": "cooking",
+   "brief": {
+    "phrase": "one cooking",
+    "word": "cooking",
+    "pose": "reach"
+   },
+   "type": "adult",
+   "aid": false,
+   "style": "casual Sunday clothes at home",
+   "note": "a Black person",
+   "model": "gemini-3.1-flash-image",
+   "seconds": 8.76,
+   "half": 0.6621,
+   "chars": 2788,
+   "marks": {
+    "head": {
+     "u": 50,
+     "v": 40,
+     "seen": true
+    },
+    "l_hand": {
+     "u": 35,
+     "v": 14,
+     "seen": true
+    },
+    "r_hand": {
+     "u": 58,
+     "v": 6,
+     "seen": true
+    },
+    "l_elbow": {
+     "u": 34,
+     "v": 38,
+     "seen": true
+    },
+    "r_elbow": {
+     "u": 61,
+     "v": 30,
+     "seen": true
+    },
+    "l_knee": {
+     "seen": false
+    },
+    "r_knee": {
+     "seen": false
+    },
+    "l_foot": {
+     "seen": false
+    },
+    "r_foot": {
+     "seen": false
+    }
+   },
+   "segments": [
+    {
+     "text": "Image 1 is the overhead pose reference: a plain white mannequin seen from directly above on a green background. Match its pose, orientation, position and scale exactly. Image 2 shows the same mannequin from its right side, so it faces the image's right, only to make clear how high and how far forward each limb reaches and how each joint bends. Do not copy its viewpoint, and do not show the face.",
+     "kind": "fixed",
+     "label": "Images 1 and 2"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Generate one photorealistic person: ",
+     "kind": "plain"
+    },
+    {
+     "text": "an adult, about 30 to 50 years old",
+     "kind": "type"
+    },
+    {
+     "text": ", in exactly the pose of the mannequin. Pose: ",
+     "kind": "plain"
+    },
+    {
+     "text": "standing upright, weight on both feet",
+     "kind": "pose",
+     "marks": [
+      "l_knee",
+      "r_knee",
+      "l_foot",
+      "r_foot"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "pose"
+    },
+    {
+     "text": "left upper arm angled forward and down from the shoulder, elbow at chest height; hand at chest height, held out in front, arm nearly straight",
+     "kind": "pose",
+     "marks": [
+      "l_hand",
+      "l_elbow"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "pose"
+    },
+    {
+     "text": "right upper arm angled forward and down from the shoulder, elbow at chest height; hand at chest height, held out in front, arm nearly straight",
+     "kind": "pose",
+     "marks": [
+      "r_hand",
+      "r_elbow"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "pose"
+    },
+    {
+     "text": "head bowed, looking down",
+     "kind": "pose",
+     "marks": [
+      "head"
+     ]
+    },
+    {
+     "text": ".",
+     "kind": "pose"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Viewpoint: a true plan view, the camera directly overhead looking straight down (not a three-quarter or perspective view). We see the top of the head and shoulders, foreshortened as from above.",
+     "kind": "fixed",
+     "label": "Viewpoint"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Seen from directly above, a person shows the top of the head, the shoulders and whatever reaches out beyond them; the face, chest, back, legs and feet are mostly hidden beneath, foreshortened to almost nothing. Not a view from behind and above: do not show the back as a long surface below the head, nor legs and feet below the body, unless image 1 shows them. Show exactly what the mannequin in image 1 shows and no more; the person's outline covers the mannequin's outline, part for part.",
+     "kind": "fixed",
+     "label": "What shows from above"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Where each part is in image 1, and so in your image (% of the width from the left edge, % of the height from the top edge): ",
+     "kind": "marks"
+    },
+    {
+     "text": "head (its centre) at (50, 40)",
+     "kind": "marks",
+     "marks": [
+      "head"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "marks"
+    },
+    {
+     "text": "left hand at (35, 14)",
+     "kind": "marks",
+     "marks": [
+      "l_hand"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "marks"
+    },
+    {
+     "text": "right hand at (58, 6)",
+     "kind": "marks",
+     "marks": [
+      "r_hand"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "marks"
+    },
+    {
+     "text": "left elbow at (34, 38)",
+     "kind": "marks",
+     "marks": [
+      "l_elbow"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "marks"
+    },
+    {
+     "text": "right elbow at (61, 30)",
+     "kind": "marks",
+     "marks": [
+      "r_elbow"
+     ]
+    },
+    {
+     "text": ".",
+     "kind": "marks"
+    },
+    {
+     "text": " Hidden from the camera above, under the head, shoulders or arms, so they do not show: ",
+     "kind": "hidden"
+    },
+    {
+     "text": "left knee",
+     "kind": "hidden",
+     "marks": [
+      "l_knee"
+     ]
+    },
+    {
+     "text": ", ",
+     "kind": "hidden"
+    },
+    {
+     "text": "right knee",
+     "kind": "hidden",
+     "marks": [
+      "r_knee"
+     ]
+    },
+    {
+     "text": ", ",
+     "kind": "hidden"
+    },
+    {
+     "text": "left foot",
+     "kind": "hidden",
+     "marks": [
+      "l_foot"
+     ]
+    },
+    {
+     "text": ", ",
+     "kind": "hidden"
+    },
+    {
+     "text": "right foot",
+     "kind": "hidden",
+     "marks": [
+      "r_foot"
+     ]
+    },
+    {
+     "text": ".",
+     "kind": "hidden"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Facing: the person faces the TOP edge of the image, exactly as the mannequin in image 1 does. Their face, chest, knees, toes and any hands held in front of them point toward the top edge; the back of the head, the back and the heels are toward the bottom edge. Their left side is on the image's left. Never turn them to face the bottom of the image or the camera.",
+     "kind": "fixed",
+     "label": "Facing"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Framing: the whole body, at the same scale and in the same place as the mannequin in image 1, not re-centred: where the mannequin sits off the image's centre, so does the person. No props, furniture or objects of any kind.",
+     "kind": "fixed",
+     "label": "Framing"
+    },
+    {
+     "text": " Clothing: ",
+     "kind": "plain"
+    },
+    {
+     "text": "casual Sunday clothes at home",
+     "kind": "style"
+    },
+    {
+     "text": ".",
+     "kind": "plain"
+    },
+    {
+     "text": " Appearance: ",
+     "kind": "plain"
+    },
+    {
+     "text": "a Black person",
+     "kind": "note"
+    },
+    {
+     "text": "; otherwise neutral.",
+     "kind": "plain"
+    },
+    {
+     "text": " Nothing green on the person.",
+     "kind": "fixed",
+     "label": "No green"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Background: a flat, uniform pure chroma green (#00FF00) everywhere around the person, with no shadow, floor, gradient, texture, text or border.",
+     "kind": "fixed",
+     "label": "Background"
+    }
+   ]
+  },
+  {
+   "key": "9ed233111508a742e5fc4057",
+   "who": "A parent",
+   "short": "on the phone",
+   "brief": {
+    "phrase": "one talking on the phone",
+    "word": "talking",
+    "pose": "talk"
+   },
+   "type": "adult",
+   "aid": false,
+   "style": "casual Sunday clothes at home",
+   "note": "",
+   "model": "gemini-3.1-flash-image",
+   "seconds": 10.82,
+   "half": 0.4943,
+   "chars": 2759,
+   "marks": {
+    "head": {
+     "u": 49,
+     "v": 51,
+     "seen": true
+    },
+    "l_hand": {
+     "u": 26,
+     "v": 49,
+     "seen": true
+    },
+    "r_hand": {
+     "u": 65,
+     "v": 7,
+     "seen": true
+    },
+    "l_elbow": {
+     "seen": false
+    },
+    "r_elbow": {
+     "u": 71,
+     "v": 36,
+     "seen": true
+    },
+    "l_knee": {
+     "seen": false
+    },
+    "r_knee": {
+     "seen": false
+    },
+    "l_foot": {
+     "u": 40,
+     "v": 47,
+     "seen": true
+    },
+    "r_foot": {
+     "u": 60,
+     "v": 47,
+     "seen": true
+    }
+   },
+   "segments": [
+    {
+     "text": "Image 1 is the overhead pose reference: a plain white mannequin seen from directly above on a green background. Match its pose, orientation, position and scale exactly. Image 2 shows the same mannequin from its right side, so it faces the image's right, only to make clear how high and how far forward each limb reaches and how each joint bends. Do not copy its viewpoint, and do not show the face.",
+     "kind": "fixed",
+     "label": "Images 1 and 2"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Generate one photorealistic person: ",
+     "kind": "plain"
+    },
+    {
+     "text": "an adult, about 30 to 50 years old",
+     "kind": "type"
+    },
+    {
+     "text": ", in exactly the pose of the mannequin. Pose: ",
+     "kind": "plain"
+    },
+    {
+     "text": "standing upright, weight on both feet",
+     "kind": "pose",
+     "marks": [
+      "l_knee",
+      "r_knee",
+      "l_foot",
+      "r_foot"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "pose"
+    },
+    {
+     "text": "left upper arm hanging down by the side, elbow at chest height; hand at waist height, arm nearly straight",
+     "kind": "pose",
+     "marks": [
+      "l_hand",
+      "l_elbow"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "pose"
+    },
+    {
+     "text": "right upper arm angled forward and down from the shoulder, elbow at chest height; hand at chest height, held out in front, elbow bent about 85°",
+     "kind": "pose",
+     "marks": [
+      "r_hand",
+      "r_elbow"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "pose"
+    },
+    {
+     "text": "head turned about 20° to their left",
+     "kind": "pose",
+     "marks": [
+      "head"
+     ]
+    },
+    {
+     "text": ".",
+     "kind": "pose"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Viewpoint: a true plan view, the camera directly overhead looking straight down (not a three-quarter or perspective view). We see the top of the head and shoulders, foreshortened as from above.",
+     "kind": "fixed",
+     "label": "Viewpoint"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Seen from directly above, a person shows the top of the head, the shoulders and whatever reaches out beyond them; the face, chest, back, legs and feet are mostly hidden beneath, foreshortened to almost nothing. Not a view from behind and above: do not show the back as a long surface below the head, nor legs and feet below the body, unless image 1 shows them. Show exactly what the mannequin in image 1 shows and no more; the person's outline covers the mannequin's outline, part for part.",
+     "kind": "fixed",
+     "label": "What shows from above"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Where each part is in image 1, and so in your image (% of the width from the left edge, % of the height from the top edge): ",
+     "kind": "marks"
+    },
+    {
+     "text": "head (its centre) at (49, 51)",
+     "kind": "marks",
+     "marks": [
+      "head"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "marks"
+    },
+    {
+     "text": "left hand at (26, 49)",
+     "kind": "marks",
+     "marks": [
+      "l_hand"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "marks"
+    },
+    {
+     "text": "right hand at (65, 7)",
+     "kind": "marks",
+     "marks": [
+      "r_hand"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "marks"
+    },
+    {
+     "text": "right elbow at (71, 36)",
+     "kind": "marks",
+     "marks": [
+      "r_elbow"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "marks"
+    },
+    {
+     "text": "left foot at (40, 47)",
+     "kind": "marks",
+     "marks": [
+      "l_foot"
+     ]
+    },
+    {
+     "text": "; ",
+     "kind": "marks"
+    },
+    {
+     "text": "right foot at (60, 47)",
+     "kind": "marks",
+     "marks": [
+      "r_foot"
+     ]
+    },
+    {
+     "text": ".",
+     "kind": "marks"
+    },
+    {
+     "text": " Hidden from the camera above, under the head, shoulders or arms, so they do not show: ",
+     "kind": "hidden"
+    },
+    {
+     "text": "left elbow",
+     "kind": "hidden",
+     "marks": [
+      "l_elbow"
+     ]
+    },
+    {
+     "text": ", ",
+     "kind": "hidden"
+    },
+    {
+     "text": "left knee",
+     "kind": "hidden",
+     "marks": [
+      "l_knee"
+     ]
+    },
+    {
+     "text": ", ",
+     "kind": "hidden"
+    },
+    {
+     "text": "right knee",
+     "kind": "hidden",
+     "marks": [
+      "r_knee"
+     ]
+    },
+    {
+     "text": ".",
+     "kind": "hidden"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Facing: the person faces the TOP edge of the image, exactly as the mannequin in image 1 does. Their face, chest, knees, toes and any hands held in front of them point toward the top edge; the back of the head, the back and the heels are toward the bottom edge. Their left side is on the image's left. Never turn them to face the bottom of the image or the camera.",
+     "kind": "fixed",
+     "label": "Facing"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Framing: the whole body, at the same scale and in the same place as the mannequin in image 1, not re-centred: where the mannequin sits off the image's centre, so does the person. No props, furniture or objects of any kind.",
+     "kind": "fixed",
+     "label": "Framing"
+    },
+    {
+     "text": " Clothing: ",
+     "kind": "plain"
+    },
+    {
+     "text": "casual Sunday clothes at home",
+     "kind": "style"
+    },
+    {
+     "text": ".",
+     "kind": "plain"
+    },
+    {
+     "text": " Neutral appearance otherwise.",
+     "kind": "plain"
+    },
+    {
+     "text": " Nothing green on the person.",
+     "kind": "fixed",
+     "label": "No green"
+    },
+    {
+     "text": "\n\n",
+     "kind": "break"
+    },
+    {
+     "text": "Background: a flat, uniform pure chroma green (#00FF00) everywhere around the person, with no shadow, floor, gradient, texture, text or border.",
+     "kind": "fixed",
+     "label": "Background"
+    }
+   ]
+  }
+ ]
+}

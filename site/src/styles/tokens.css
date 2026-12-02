@@ -1,0 +1,199 @@
+/* The site's one system (docs/v2/review-and-brief.md §0b, Design direction): two families (Geist for headlines and
+   text, Geist Mono for labels and data), one serif for the manifesto only, warm paper and ink, and six inks. */
+
+:root {
+  /* colour */
+  --paper: #f3f1ec;
+  --paper-2: #ebe8e1;
+  --paper-3: #e1ddd3;
+  --card: #faf9f6;
+  --ink: #141416;
+  --ink-2: #6b6862;
+  --ink-3: #9a968e;
+  --line: rgba(20, 20, 22, 0.12);
+  --line-2: rgba(20, 20, 22, 0.22);
+
+  /* six inks (src/palette.ts holds the same values for three.js). Each: the strong colour for fills, marks and lines;
+     -deep, text on the paper and its tints (4.5:1); -soft and -tint, blocks of colour under ink text; -light, text and
+     lines on the night (4.5:1). White text sits on strong cobalt and violet, ink text on the other four. */
+  --cobalt: #254df3;
+  --cobalt-deep: #1c3dbb;
+  --cobalt-soft: #c5d7ff;
+  --cobalt-tint: #e4edff;
+  --cobalt-light: #8aaeff;
+  --signal: #fc4e2c;
+  --signal-deep: #bd3216;
+  --signal-soft: #ffc7ba;
+  --signal-tint: #ffe8e2;
+  --signal-light: #ff8066;
+  --marigold: #ffb629;
+  --marigold-deep: #9c5a00;
+  --marigold-soft: #ffd995;
+  --marigold-tint: #ffefd4;
+  --marigold-light: #ffbf4c;
+  --jade: #0bad87;
+  --jade-deep: #0f745b;
+  --jade-soft: #adead4;
+  --jade-tint: #ddf7ed;
+  --jade-light: #61d7b2;
+  --violet: #8c4ade;
+  --violet-deep: #7632c2;
+  --violet-soft: #dbcafc;
+  --violet-tint: #f0eafe;
+  --violet-light: #c1a0fb;
+  --rose: #fb77a1;
+  --rose-deep: #b52961;
+  --rose-soft: #ffc8d6;
+  --rose-tint: #feeaef;
+  --rose-light: #f99fb8;
+
+  /* the primary action, everywhere: one dependable cobalt (buttons, links, focus) */
+  --action: var(--cobalt);
+  --action-deep: var(--cobalt-deep);
+  --action-ink: #ffffff;
+  /* sight: what a figure sees (fields of view, routes seen, a lit visor, the eye line), in signal red-orange */
+  --accent: var(--signal);
+  --accent-deep: var(--signal-deep);
+  --accent-ink: #141416;
+  --accent-soft: color-mix(in srgb, var(--signal) 14%, transparent);
+  /* a headline clause run through the inks: their deep shades, so every point of it holds 5:1 on the paper */
+  --ink-sweep: linear-gradient(90deg, var(--cobalt-deep), var(--violet-deep) 50%, var(--rose-deep));
+
+  /* keypoints (three/keypoints.ts KP_COLOR): a data palette, apart from the inks. The figure's left warm, its right
+     cool, the lines across the torso and the face in their own colours */
+  --kp-left: #ff8a00;
+  --kp-right: #0a9fd8;
+  --kp-mid: #a24bf0;
+  --kp-face: #17b26a;
+  --night: #0e0f12;
+  --night-2: #17181c;
+  --night-ink: #f2f0ea;
+  --night-ink-2: #8d8b86;
+
+  /* type */
+  --sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --serif: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+
+  --display: clamp(3.2rem, 1.2rem + 7.6vw, 8.5rem);
+  --h1: clamp(2.5rem, 1.1rem + 4.6vw, 5.25rem);
+  --h2: clamp(2rem, 1.15rem + 2.9vw, 3.6rem);
+  --h3: clamp(1.35rem, 1.05rem + 1vw, 1.85rem);
+  --lead: clamp(1.06rem, 0.98rem + 0.36vw, 1.3rem);
+  --body: 1rem;
+  --small: 0.875rem;
+  --label: 0.72rem;
+
+  --track-display: -0.045em;
+  --track-head: -0.035em;
+  --track-label: 0.08em;
+
+  /* space */
+  --gutter: clamp(16px, 4vw, 56px);
+  --max: 1320px;
+  --radius: 18px;
+  --radius-sm: 10px;
+
+  /* motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* ---- who owns which ink ---------------------------------------------------------------------------------------
+   Each stage of the product owns one ink, the same in the story, its plugin, the pill and the manifesto: the drawing
+   cobalt, sight signal, people marigold, bodies rose, time jade, the picture violet. An owner sets --hue (and its
+   shades); the parts inside read them with an ink fallback, so a part nobody owns stays ink. The story's chapters are
+   matched by id, the pill by `data-at` (the chapter or section under it). */
+
+#read,
+#revise,
+#compare,
+[data-at='read'],
+[data-at='revise'],
+[data-at='compare'],
+.mf__section:nth-of-type(3),
+.values__list > li:nth-child(5),
+.mf__values li:nth-child(5) {
+  --hue: var(--cobalt);
+  --hue-deep: var(--cobalt-deep);
+  --hue-soft: var(--cobalt-soft);
+  --hue-tint: var(--cobalt-tint);
+  --hue-light: var(--cobalt-light);
+  --hue-on: #ffffff;
+}
+
+#perceive,
+[data-at='perceive'],
+.plugin:nth-child(3),
+.mf__section:nth-of-type(2),
+.values__list > li:nth-child(2),
+.mf__values li:nth-child(2) {
+  --hue: var(--signal);
+  --hue-deep: var(--signal-deep);
+  --hue-soft: var(--signal-soft);
+  --hue-tint: var(--signal-tint);
+  --hue-light: var(--signal-light);
+  --hue-on: var(--ink);
+}
+
+#populate,
+[data-at='populate'],
+.plugin:nth-child(1),
+.mf__section:nth-of-type(1),
+.values__list > li:nth-child(1),
+.mf__values li:nth-child(1) {
+  --hue: var(--marigold);
+  --hue-deep: var(--marigold-deep);
+  --hue-soft: var(--marigold-soft);
+  --hue-tint: var(--marigold-tint);
+  --hue-light: var(--marigold-light);
+  --hue-on: var(--ink);
+}
+
+#animate,
+[data-at='animate'],
+.plugin:nth-child(4),
+.mf__section:nth-of-type(5),
+.values__list > li:nth-child(4),
+.mf__values li:nth-child(4) {
+  --hue: var(--jade);
+  --hue-deep: var(--jade-deep);
+  --hue-soft: var(--jade-soft);
+  --hue-tint: var(--jade-tint);
+  --hue-light: var(--jade-light);
+  --hue-on: var(--ink);
+}
+
+#turn,
+#render,
+#render-prompt,
+#values,
+.mf,
+[data-at='turn'],
+[data-at='render'],
+[data-at='render-prompt'],
+[data-at='values'],
+.plugin:nth-child(5) {
+  --hue: var(--violet);
+  --hue-deep: var(--violet-deep);
+  --hue-soft: var(--violet-soft);
+  --hue-tint: var(--violet-tint);
+  --hue-light: var(--violet-light);
+  --hue-on: #ffffff;
+}
+
+#pose,
+#every-body,
+[data-at='pose'],
+[data-at='every-body'],
+.plugin:nth-child(2),
+.mf__section:nth-of-type(4),
+.values__list > li:nth-child(3),
+.mf__values li:nth-child(3) {
+  --hue: var(--rose);
+  --hue-deep: var(--rose-deep);
+  --hue-soft: var(--rose-soft);
+  --hue-tint: var(--rose-tint);
+  --hue-light: var(--rose-light);
+  --hue-on: var(--ink);
+}

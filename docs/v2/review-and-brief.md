@@ -215,11 +215,17 @@ What the best of them share, as rules for this site:
   - Large headlines (56–88 px) with tight tracking (about −2% to −4%) and a light-to-regular weight.
   - Optional: Linear and Stripe's two-tone headline, the first clause in ink and the rest in grey.
   - One serif at most, for the manifesto (as World Labs and Runway do).
-- **Colour.**
+- **Colour (changed 2026-12-02: many colours, not one accent).**
   - A warm paper background and near-black ink.
-  - **One** signature accent, kept for the action and the figures: Rayon's orange, Elephant's lime only on its
-    button.
-  - Data colours (fields, heatmaps) stay separate from the brand colours (§4.3).
+  - No single colour stands for the product. Six inks, used together the way Unstructured uses its colours but
+    not its colours: cobalt, signal (red-orange), marigold, jade, violet and rose. Each has a strong colour, a deep
+    shade for text, two tints for blocks of colour and a light one for the dark sections.
+  - Each stage owns one ink, the same wherever it appears (story chapter, plugin card, pill, manifesto section):
+    the drawing cobalt, sight signal, people marigold, bodies rose, time jade, the picture violet.
+  - One dependable colour for the primary action: cobalt buttons.
+  - All text meets WCAG AA (4.5:1, 3:1 for large text) on the paper and on the night.
+  - Data colours (the keypoint palette, fields, heatmaps) stay separate from the inks (§4.3).
+  - Tokens: `site/src/styles/tokens.css`; the same values for three.js in `site/src/palette.ts`.
 - **Motion.**
   - Every animation tells part of the story: figures walk on, a field of view opens, a number counts up. No
     decorative parallax.
@@ -240,11 +246,12 @@ What the best of them share, as rules for this site:
   - Runway's tabs for "how it is used".
   - Here: Parse → Syntax → Populate → Umwelt, or the four services.
 - **Avoid:**
-  - Unstructured's four-pastel palette;
+  - Unstructured's own colours (its pink, lemon, mint and cyan): take its many-colour confidence, not its palette
+    (2026-12-02);
   - AI-generated "architect's studio" photography (Motif);
   - dark sci-fi grids (Snaptrude).
 
-  All three read as generic software marketing, not as an architect's tool.
+  The last two read as generic software marketing, not as an architect's tool.
 
 ### What v2 does not do
 - no upload, accounts or working tools;
@@ -598,7 +605,8 @@ This needs a spike before anything else; it decides whether Populate and Perceiv
 - **Identity.**
   - The designed mannequin is the mascot, and the logo is its silhouette in plan, a mark only this product can
     have.
-  - One warm signature colour against paper-white and ink.
+  - Six inks against paper-white and ink, each stage owning one (§0b, Colour; changed 2026-12-02 from one warm
+    signature colour).
   - Large display type and generous space.
   - Motion is part of the identity (figures walking on to the page).
   - Data colours stay separate from brand colours, keeping v1's good rule.

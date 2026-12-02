@@ -1,0 +1,807 @@
+/* ---- the stage ------------------------------------------------------------------------------------------- */
+
+.story {
+  position: relative;
+  --scrim: var(--paper);
+  --story-ink: var(--ink);
+  --story-ink-2: var(--ink-2);
+  color: var(--story-ink);
+  transition: color 0.6s var(--ease-out);
+}
+
+.story.is-dark {
+  --scrim: var(--night);
+  --story-ink: var(--night-ink);
+  --story-ink-2: var(--night-ink-2);
+}
+
+.story__stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+}
+
+.story__host {
+  position: absolute;
+  inset: 0;
+}
+
+.story__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1.2s var(--ease-out);
+}
+
+.story__canvas.is-ready {
+  opacity: 1;
+}
+
+/* the copy sits over a soft scrim on the left (bottom on a narrow screen), never in a box */
+.story__stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    var(--scrim) 0%,
+    color-mix(in srgb, var(--scrim) 92%, transparent) 28%,
+    color-mix(in srgb, var(--scrim) 55%, transparent) 42%,
+    transparent 58%
+  );
+  opacity: var(--scrim-k, 1);
+  transition: background 0.6s var(--ease-out);
+}
+
+.story__overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.story__chapters {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.chapter {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: calc(var(--max) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* ---- chapter copy ----------------------------------------------------------------------------------------- */
+
+.card {
+  pointer-events: auto;
+  max-width: 31rem;
+  will-change: opacity;
+}
+
+.card--wide {
+  max-width: 46rem;
+}
+
+.card .h2 {
+  font-size: clamp(1.9rem, 1.2rem + 2.2vw, 3.1rem);
+}
+
+.card .h2 .soft,
+.story .soft {
+  color: var(--story-ink-2);
+  transition: color 0.6s var(--ease-out);
+}
+
+.h2--big {
+  font-size: clamp(2.3rem, 1.2rem + 3.6vw, 4.6rem) !important;
+  line-height: 1;
+}
+
+.stats {
+  margin-top: 32px;
+}
+
+.stats--row {
+  display: flex;
+  gap: clamp(20px, 3vw, 40px);
+}
+
+.stat {
+  display: grid;
+  gap: 6px;
+}
+
+.stat__num {
+  font-size: clamp(2.6rem, 1.6rem + 3vw, 4.6rem);
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  /* counted in the chapter's ink: its deep shade on the paper, its light one on the night */
+  color: var(--hue-deep, var(--story-ink));
+  transition: color 0.6s var(--ease-out);
+}
+
+.story.is-dark .stat__num {
+  color: var(--hue-light, var(--story-ink));
+}
+
+.stats--row .stat__num {
+  font-size: clamp(2.2rem, 1.5rem + 2vw, 3.4rem);
+}
+
+/* what the nurse sees: sight, whichever chapter counts it */
+.story .stat__num--accent,
+.story.is-dark .stat__num--accent {
+  color: var(--accent);
+}
+
+.stat__cap {
+  font-size: var(--small);
+  color: var(--story-ink-2);
+  max-width: 28ch;
+  line-height: 1.4;
+  margin: 0;
+}
+
+/* ---- hero ------------------------------------------------------------------------------------------------- */
+
+.chapter--hero {
+  position: relative;
+  align-items: flex-start;
+  padding-top: clamp(96px, 15vh, 168px);
+}
+
+.hero {
+  pointer-events: auto;
+  max-width: 62rem;
+}
+
+.hero__title {
+  margin: 0;
+  font-size: clamp(2.6rem, 1.2rem + 4.2vw, 5.3rem);
+  font-weight: 430;
+  line-height: 0.98;
+  letter-spacing: var(--track-display);
+  text-wrap: balance;
+  max-width: 12.5ch;
+}
+
+.hero__title .soft {
+  display: block;
+  color: var(--ink-2);
+}
+
+/* the figures that see: the clause runs through the inks (their deep shades, 5:1 and up on the paper); the closing
+   question answers it the same way (sections.css) */
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .hero__title .soft {
+    background: var(--ink-sweep);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 34px;
+}
+
+/* ---- the other order's opening (/next): a brief typed in the middle of the screen ------------------------- */
+
+.story__veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: var(--scrim);
+  opacity: 0;
+}
+
+.prompt {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(720px, calc(100vw - 2 * var(--gutter)));
+  padding: 14px 14px 14px 22px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  border: 1px solid var(--line);
+  box-shadow:
+    0 24px 60px rgba(20, 20, 22, 0.14),
+    0 2px 6px rgba(20, 20, 22, 0.06);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.prompt__field {
+  flex: 1;
+  min-height: 3.1em;
+  font-size: clamp(1rem, 0.86rem + 0.5vw, 1.28rem);
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.prompt__caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 2px;
+  vertical-align: -0.18em;
+  background: var(--marigold-deep);
+  animation: caret 1s steps(1) infinite;
+}
+
+/* the button the brief is sent with: Populate's marigold, pressed as the figures come */
+.prompt__go {
+  flex: none;
+  align-self: flex-end;
+  padding: 12px 18px;
+  border-radius: 14px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--marigold);
+  transition:
+    transform 0.18s var(--ease-out),
+    box-shadow 0.18s var(--ease-out),
+    background 0.18s var(--ease-out);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--marigold) 45%, transparent);
+}
+
+.prompt__go.is-pressed {
+  transform: scale(0.94);
+  background: var(--marigold-light);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--marigold) 28%, transparent);
+}
+
+.hero__title--next {
+  max-width: 11ch;
+}
+
+/* big type (Elephant's way): a chapter that is one sentence, its words arriving as it is scrolled */
+.chapter--statement {
+  justify-content: center;
+}
+
+.card--statement {
+  max-width: min(100%, 72rem);
+  text-align: center;
+}
+
+.statement {
+  margin: 0;
+  font-size: clamp(2.6rem, 0.9rem + 5.4vw, 7.4rem);
+  font-weight: 430;
+  line-height: 0.98;
+  letter-spacing: var(--track-display);
+  text-wrap: balance;
+}
+
+.statement .word {
+  opacity: 0.14;
+  transition: color 0.6s var(--ease-out);
+}
+
+/* the question's answer in the inks, as the hero's clause runs through them */
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .statement .word--ink {
+    background: var(--ink-sweep);
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+/* ---- brief and question ----------------------------------------------------------------------------------- */
+
+.brief,
+.question {
+  margin-top: 26px;
+  padding: 16px 18px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--hue, var(--ink)) 35%, transparent);
+  background: color-mix(in srgb, var(--hue-tint, var(--paper)) 78%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.brief__label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--hue-deep, var(--ink-2));
+}
+
+.brief__text,
+.question p {
+  margin: 0;
+  font-size: 1.02rem;
+  line-height: 1.45;
+  min-height: 2.9em;
+}
+
+.brief__caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: var(--hue-deep, var(--accent));
+  animation: caret 1s steps(1) infinite;
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+.story.is-dark .question {
+  background: color-mix(in srgb, var(--night-2) 80%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.question .label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--accent);
+}
+
+.question p {
+  min-height: 0;
+}
+
+/* ---- the Pose chapter's note on the skeleton --------------------------------------------------------------- */
+
+.pose-cap {
+  margin-top: 22px;
+  max-width: 40ch;
+}
+
+/* ---- render pair ------------------------------------------------------------------------------------------ */
+
+.renders {
+  margin-top: 28px;
+  display: grid;
+  gap: 14px;
+}
+
+.renders__pair {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.renders__pair img {
+  width: clamp(96px, 10vw, 136px);
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: var(--hue-tint, var(--paper-2));
+  border: 1px solid var(--line);
+}
+
+.renders__arrow {
+  font-family: var(--mono);
+  color: var(--ink-2);
+}
+
+/* ---- tags over the plan ----------------------------------------------------------------------------------- */
+
+.tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 18px rgba(20, 20, 22, 0.08);
+  backdrop-filter: blur(6px);
+  will-change: transform, opacity;
+}
+
+/* the figure who looks: a name tab in its sight's colour, darkened, as v1 tabs a perceptant */
+.tag--accent {
+  background: color-mix(in srgb, var(--accent) 62%, #000);
+  color: #fff;
+  border-color: transparent;
+}
+
+/* what set a figure's pose: ink, with a dot in the Pose chapter's rose */
+.tag--pose {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--ink);
+  color: var(--paper);
+  border-color: transparent;
+}
+
+.tag--pose::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rose);
+}
+
+/* the rooms the drawing is read into, in the drawing's cobalt */
+.tag--room {
+  color: var(--cobalt-deep);
+  background: color-mix(in srgb, var(--cobalt-tint) 90%, transparent);
+  border-color: color-mix(in srgb, var(--cobalt) 30%, transparent);
+}
+
+/* where the patient's routes lead */
+.tag--goal {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.tag--goal::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink-2);
+}
+
+/* v1's Parse results on the plan (Read): the kind in its ink, the element, v1's rows; a pointer to where it was
+   found */
+.tag--card {
+  display: grid;
+  gap: 3px;
+  padding: 8px 11px 9px;
+  border-radius: 10px;
+  text-transform: none;
+  letter-spacing: 0;
+  background: var(--card);
+  border: 1px solid color-mix(in srgb, var(--ink-card, var(--ink)) 28%, transparent);
+  box-shadow: 0 10px 28px rgba(20, 20, 22, 0.12);
+  margin-top: -10px;
+}
+
+.tag--card::after {
+  content: '';
+  position: absolute;
+  /* on the spot the card names: off its middle when the card is kept inside the picture (stage.ts --dx) */
+  left: calc(50% + var(--dx, 0px));
+  bottom: -11px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: 50%;
+  background: var(--ink-card, var(--ink));
+  box-shadow: 0 0 0 3px var(--card);
+}
+
+.tag__kind {
+  justify-self: start;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-card-deep, var(--ink));
+  background: var(--ink-card-tint, var(--paper-2));
+}
+
+.tag__title {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.tag__rows {
+  font-size: 10.5px;
+  color: var(--ink-2);
+}
+
+.tag--violet {
+  --ink-card: var(--violet);
+  --ink-card-deep: var(--violet-deep);
+  --ink-card-tint: var(--violet-tint);
+}
+
+.tag--marigold {
+  --ink-card: var(--marigold);
+  --ink-card-deep: var(--marigold-deep);
+  --ink-card-tint: var(--marigold-tint);
+}
+
+.tag--cobalt {
+  --ink-card: var(--cobalt);
+  --ink-card-deep: var(--cobalt-deep);
+  --ink-card-tint: var(--cobalt-tint);
+}
+
+.tag--signal {
+  --ink-card: var(--signal);
+  --ink-card-deep: var(--signal-deep);
+  --ink-card-tint: var(--signal-tint);
+}
+
+/* keys under a chapter's copy: the kinds of space in their inks (Read), the trips and rays (Populate) */
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 14px;
+}
+
+.key__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.key__dot,
+.key__line,
+.key__swatch {
+  display: inline-block;
+  flex: none;
+}
+
+.key__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.key__dot--waiting {
+  background: var(--marigold);
+}
+
+.key__dot--corridor {
+  background: var(--cobalt);
+}
+
+.key__dot--office {
+  background: var(--violet);
+}
+
+.key__dot--bath {
+  background: var(--jade);
+}
+
+.key__dot--storage {
+  background: var(--rose);
+}
+
+.key__dot--other {
+  background: var(--ink-3);
+}
+
+.key__line {
+  width: 22px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+/* a trip in jade, its walker's comet at its head */
+.key__line--trip {
+  background: linear-gradient(90deg, var(--jade) 0 70%, var(--jade-deep) 70% 100%);
+}
+
+/* Exterior Visibility's heatmap, in the drawing's cobalt */
+.key__swatch {
+  width: 14px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.key__swatch--view {
+  background: linear-gradient(90deg, var(--cobalt) 0%, var(--cobalt-soft) 100%);
+}
+
+.story.is-dark .tag:not(.tag--accent) {
+  background: color-mix(in srgb, var(--night-2) 88%, transparent);
+  color: var(--night-ink);
+  border-color: rgba(242, 240, 234, 0.16);
+}
+
+/* ---- clock and legend ------------------------------------------------------------------------------------- */
+
+.clock,
+.legend {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 92px;
+  z-index: 4;
+  opacity: 0;
+  pointer-events: none;
+  /* a soft panel of the page's ground, so the plan's walls do not run through the type */
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--scrim) 84%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.clock {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  min-width: 220px;
+}
+
+.clock__time {
+  font-family: var(--mono);
+  font-size: clamp(2.6rem, 1.6rem + 3vw, 4.4rem);
+  font-weight: 400;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock__label {
+  font-family: var(--mono);
+  font-size: var(--label);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--story-ink-2);
+}
+
+.clock__track {
+  margin-top: 8px;
+  width: 100%;
+  height: 2px;
+  background: color-mix(in srgb, var(--story-ink) 15%, transparent);
+  overflow: hidden;
+}
+
+/* the day, in Animate's jade */
+.clock__bar {
+  display: block;
+  height: 100%;
+  background: var(--jade);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+.legend {
+  display: grid;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: var(--label);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--story-ink-2);
+}
+
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.legend i {
+  display: inline-block;
+  width: 26px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.legend__seen {
+  background: var(--accent);
+}
+
+/* the routes as v1 draws them: dotted, in a dark grey */
+.legend__unseen {
+  background: radial-gradient(circle, #5d5f63 1.6px, transparent 2px) 0 50% / 7px 4px repeat-x;
+}
+
+/* ---- narrow screens: the picture above, the copy below ---------------------------------------------------- */
+
+@media (max-width: 899px) {
+  /* the scrim lies under the copy: at the foot of the screen, or at its head for the hero (--scrim-top) */
+  .story__stage::after {
+    background: linear-gradient(
+      0deg,
+      var(--scrim) 0%,
+      color-mix(in srgb, var(--scrim) 94%, transparent) 44%,
+      color-mix(in srgb, var(--scrim) 60%, transparent) 56%,
+      transparent 70%
+    );
+    opacity: calc(1 - var(--scrim-top, 0));
+  }
+
+  .story__stage::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(180deg, var(--scrim) 0%, color-mix(in srgb, var(--scrim) 90%, transparent) 40%, transparent 62%);
+    opacity: var(--scrim-top, 0);
+  }
+
+  /* the copy holds still above the pill through its chapter while the picture changes above it */
+  .chapter {
+    align-items: flex-end;
+  }
+
+  /* its resting place is 45vh below its chapter, so it stays pinned until it has faded (Story.tsx fades it out by
+     0.96 of the chapter) and never slides over the picture */
+  .chapter > .card {
+    position: sticky;
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    margin-bottom: calc(88px - 45vh);
+  }
+
+  .card .h2 {
+    font-size: clamp(1.55rem, 1.1rem + 2.2vw, 2.2rem);
+  }
+
+  .stat__num {
+    font-size: clamp(2.3rem, 1.6rem + 3vw, 3.4rem);
+  }
+
+  .stats--row .stat__num {
+    font-size: clamp(1.9rem, 1.4rem + 2vw, 2.6rem);
+  }
+
+  .brief__text,
+  .question p {
+    font-size: 0.95rem;
+  }
+
+  .chapter--hero {
+    align-items: flex-start;
+    padding-top: 96px;
+    padding-bottom: 0;
+  }
+
+  .clock,
+  .legend {
+    top: 76px;
+    bottom: auto;
+  }
+
+  .stats {
+    margin-top: 20px;
+  }
+
+  .brief,
+  .question {
+    margin-top: 18px;
+  }
+}

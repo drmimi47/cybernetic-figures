@@ -1,0 +1,709 @@
+/* Mannequin studies: the site's one system (styles/tokens.css), one deliberate paper theme. */
+
+.lk {
+  --paper: #f3f1ec;
+  --paper-2: #ebe8e1;
+  --paper-3: #e1ddd3;
+  --ink: #141416;
+  --ink-2: #6b6862;
+  --ink-3: #9a968e;
+  --line: rgba(20, 20, 22, 0.12);
+  --line-2: rgba(20, 20, 22, 0.22);
+  /* the site's cobalt (tokens.css), its primary action */
+  --accent: #254df3;
+  --accent-soft: rgba(37, 77, 243, 0.12);
+  --night: #0e0f12;
+  --sans: 'Geist', 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'Geist Mono', 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --serif: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+  --gutter: clamp(16px, 4vw, 48px);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: light;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'ss01', 'cv11';
+  min-height: 100vh;
+}
+
+.lk *,
+.lk *::before,
+.lk *::after {
+  box-sizing: border-box;
+}
+
+.lk canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lk a {
+  color: inherit;
+}
+
+.lk ::selection {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.lk :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.lk-wrap {
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
+}
+
+.lk-label {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  margin: 0;
+}
+
+.lk-soft {
+  color: var(--ink-2);
+}
+
+/* ---- top --------------------------------------------------------------------------------------------------- */
+
+.lk-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 22px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.lk-top .lk-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-right: 9px;
+  vertical-align: 1px;
+}
+
+.lk-hero {
+  padding-top: clamp(40px, 8vw, 96px);
+  padding-bottom: clamp(28px, 4vw, 48px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: clamp(20px, 4vw, 64px);
+  align-items: end;
+}
+
+.lk-h1 {
+  font-size: clamp(2.5rem, 1.2rem + 4.6vw, 5.4rem);
+  line-height: 0.96;
+  letter-spacing: -0.045em;
+  font-weight: 450;
+  margin: 14px 0 0;
+  text-wrap: balance;
+}
+
+.lk-lead {
+  font-size: clamp(1.02rem, 0.96rem + 0.3vw, 1.2rem);
+  line-height: 1.5;
+  color: var(--ink-2);
+  letter-spacing: -0.01em;
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.lk-lead strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* ---- controls ---------------------------------------------------------------------------------------------- */
+
+.lk-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.lk-bar__in {
+  display: flex;
+  gap: clamp(14px, 2.4vw, 32px);
+  align-items: center;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.lk-bar__in::-webkit-scrollbar {
+  display: none;
+}
+
+.lk-ctl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.lk-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+}
+
+.lk-seg button {
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--ink-2);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition:
+    background-color 0.25s var(--ease-out),
+    color 0.25s var(--ease-out);
+  white-space: nowrap;
+}
+
+.lk-seg button:hover {
+  color: var(--ink);
+}
+
+.lk-seg button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* ---- the strip: one figure, five drawings ------------------------------------------------------------------- */
+
+.lk-strip {
+  padding-top: clamp(20px, 3vw, 36px);
+}
+
+.lk-strip__row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.lk-col {
+  position: relative;
+  border-left: 1px solid var(--line);
+  text-decoration: none;
+  display: block;
+}
+
+.lk-col:first-child {
+  border-left: 0;
+}
+
+.lk-col__view {
+  aspect-ratio: 3 / 4.2;
+}
+
+.lk-col__cap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.lk-col__name {
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.lk-col__num {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--ink-3);
+  margin-right: 8px;
+}
+
+.lk-col:hover .lk-col__name {
+  color: var(--accent);
+}
+
+.lk-hint {
+  margin-top: 12px;
+  text-align: center;
+}
+
+/* ---- why it reads low-poly ---------------------------------------------------------------------------------- */
+
+.lk-why {
+  padding-top: clamp(56px, 8vw, 110px);
+  padding-bottom: clamp(24px, 4vw, 48px);
+}
+
+.lk-h2 {
+  font-size: clamp(1.9rem, 1.1rem + 2.6vw, 3.3rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  font-weight: 450;
+  margin: 12px 0 0;
+  text-wrap: balance;
+}
+
+.lk-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(16px, 3vw, 40px);
+  margin-top: clamp(28px, 4vw, 48px);
+  border-top: 1px solid var(--line);
+  padding-top: clamp(20px, 3vw, 32px);
+}
+
+.lk-stat__num {
+  font-size: clamp(2.4rem, 1.6rem + 2.4vw, 3.8rem);
+  font-weight: 400;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.lk-stat__num small {
+  font-size: 0.38em;
+  letter-spacing: -0.01em;
+  color: var(--ink-2);
+  margin-left: 6px;
+}
+
+.lk-stat p {
+  margin: 12px 0 0;
+  color: var(--ink-2);
+  font-size: 0.95rem;
+  text-wrap: pretty;
+}
+
+/* ---- the studies ------------------------------------------------------------------------------------------- */
+
+.lk-cards {
+  display: grid;
+  gap: clamp(20px, 3vw, 36px);
+  padding-top: clamp(28px, 4vw, 56px);
+}
+
+.lk-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--paper);
+  scroll-margin-top: 72px;
+}
+
+/* on wide screens the view takes the row's height (an aspect ratio would stop it stretching with the text) */
+.lk-card__view {
+  position: relative;
+  min-height: clamp(440px, 38vw, 620px);
+  border-right: 1px solid var(--line);
+}
+
+/* the canvas fills the cell, which the text column may stretch past its aspect ratio */
+.lk-card__view canvas {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.lk-card__view canvas.is-drag {
+  cursor: grabbing;
+}
+
+.lk-card__tag {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 10px;
+}
+
+.lk-card__tag--rec {
+  left: auto;
+  right: 14px;
+  background: var(--accent);
+  color: var(--ink);
+  border-color: transparent;
+}
+
+.lk-card__text {
+  padding: clamp(20px, 2.6vw, 36px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lk-card__head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.lk-card__num {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--ink-3);
+}
+
+.lk-card__name {
+  font-size: clamp(1.7rem, 1.2rem + 1.4vw, 2.4rem);
+  font-weight: 450;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  margin: 0;
+}
+
+.lk-card__line {
+  margin: 0;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.lk-dl {
+  margin: 0;
+  display: grid;
+  border-top: 1px solid var(--line);
+}
+
+.lk-dl > div {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.lk-dl dt {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding-top: 3px;
+}
+
+.lk-dl dd {
+  margin: 0;
+}
+
+.lk-dl dd.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.lk-card__fits {
+  margin: auto 0 0;
+  font-size: 0.92rem;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--paper-2);
+}
+
+.lk-card__fits b {
+  font-weight: 500;
+}
+
+/* ---- keyframes --------------------------------------------------------------------------------------------- */
+
+.lk-keys {
+  padding-top: clamp(72px, 10vw, 140px);
+}
+
+.lk-keys__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: clamp(20px, 4vw, 64px);
+  align-items: end;
+}
+
+.lk-keys__view {
+  margin-top: clamp(24px, 3vw, 40px);
+  aspect-ratio: 16 / 7.2;
+  min-height: 300px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.lk-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin-top: 14px;
+}
+
+.lk-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lk-legend i {
+  display: inline-block;
+  flex: none;
+}
+
+.lk-legend .ghost {
+  width: 12px;
+  height: 16px;
+  border-radius: 6px;
+  background: rgba(20, 20, 22, 0.14);
+}
+
+.lk-legend .prim {
+  width: 18px;
+  height: 11px;
+  border: 1.5px solid var(--accent);
+}
+
+.lk-legend .ring {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+}
+
+.lk-legend .path {
+  width: 22px;
+  border-top: 1.5px dashed var(--accent);
+}
+
+/* ---- recommendation ---------------------------------------------------------------------------------------- */
+
+.lk-rec {
+  padding-top: clamp(72px, 10vw, 140px);
+}
+
+.lk-rec__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: clamp(20px, 4vw, 64px);
+  margin-top: clamp(24px, 3vw, 40px);
+}
+
+.lk-quote {
+  font-family: var(--serif);
+  font-size: clamp(1.7rem, 1.2rem + 1.6vw, 2.6rem);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.lk-quote em {
+  color: var(--accent);
+  font-style: italic;
+}
+
+.lk-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  counter-reset: n;
+  border-top: 1px solid var(--line);
+}
+
+.lk-list li {
+  counter-increment: n;
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 1fr);
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  text-wrap: pretty;
+}
+
+.lk-list li::before {
+  content: counter(n, decimal-leading-zero);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--ink-3);
+  padding-top: 4px;
+}
+
+.lk-list b {
+  font-weight: 500;
+}
+
+.lk-list code,
+.lk-steps code {
+  font-family: var(--mono);
+  font-size: 0.84em;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+
+.lk-steps {
+  margin-top: clamp(40px, 6vw, 72px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 2vw, 24px);
+}
+
+.lk-step {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px 18px 20px;
+  background: var(--paper);
+}
+
+.lk-step h3 {
+  font-size: 1.05rem;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  margin: 10px 0 6px;
+}
+
+.lk-step p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.92rem;
+  text-wrap: pretty;
+}
+
+/* ---- sources ----------------------------------------------------------------------------------------------- */
+
+.lk-src {
+  padding-top: clamp(64px, 9vw, 120px);
+  padding-bottom: clamp(48px, 8vw, 96px);
+}
+
+.lk-src ul {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.lk-src li {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.92rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.lk-src a {
+  text-decoration: none;
+}
+
+.lk-src a:hover {
+  color: var(--accent);
+}
+
+.lk-src li span:last-child {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--ink-3);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.lk-foot {
+  margin-top: 28px;
+  color: var(--ink-3);
+  font-size: 0.85rem;
+}
+
+/* ---- narrow ------------------------------------------------------------------------------------------------ */
+
+@media (max-width: 980px) {
+  .lk-hero,
+  .lk-keys__grid,
+  .lk-rec__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lk-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lk-card__view {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    min-height: 0;
+    aspect-ratio: 4 / 3.4;
+  }
+  .lk-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .lk-strip__row {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .lk-strip__row::-webkit-scrollbar {
+    display: none;
+  }
+  .lk-col {
+    flex: 0 0 46%;
+    scroll-snap-align: start;
+  }
+  .lk-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lk-top .lk-label:last-child {
+    display: none;
+  }
+  .lk-src li {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .lk-src li span:last-child {
+    text-align: left;
+  }
+  /* no min-height here: through the aspect ratio it would set a minimum width wider than the phone */
+  .lk-keys__view {
+    aspect-ratio: 4 / 3;
+    min-height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lk *,
+  .lk *::before,
+  .lk *::after {
+    transition-duration: 0.001ms !important;
+  }
+}
