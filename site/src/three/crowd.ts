@@ -3,21 +3,22 @@ import { BODIES, type Body, type BodyType } from './body'
 import { bodyStyle, type BodyStyle } from './bodyStyle'
 import { breath } from './build'
 import { caneGeometry, wheelchairGeometry } from './chair'
-import { COLOR, materials } from './materials'
+import { COLOR, bodyMaterial, materials, type Finish } from './materials'
 import { DUTY, Gait } from './gait'
 import { kitAt, placePart, type Kit } from './kit'
 import { applyPose, blankPose, evalPose, mixPose, POSES, pushPose, walkPose, type PoseName, type PoseQ, type PoseSpec } from './poses'
 import { Rig } from './rig'
-import { Skeleton } from './skeleton'
+import { Skeleton, skeletonStrength } from './skeleton'
 
 /** Many mannequins at the cost of a few draw calls: each part (pelvis, waist, chest, ... foot, the joint balls) is one
  *  InstancedMesh and every figure fills its slots in each; wheelchairs and canes are instanced the same way. A Figure is
  *  plain state (where, facing, pose, colour); `Crowd.sync` writes the matrices of the figures that changed.
  *
  *  The bodies are porcelain, the site's switch's style (bodyStyle.ts, kit.ts) unless `body` says: the lay figure
- *  (lay.ts) or the earlier jointed body (sculpt.ts). They are built at `detail` 1 for close-ups and lower for a crowd
- *  seen from afar. A crowd can show the skeleton its figures are posed by (`setXray`): the bodies fade to a glaze and
- *  the keypoints and bones show through them (skeleton.ts). */
+ *  (lay.ts) or the earlier jointed body (sculpt.ts), in the site's finish (materials.ts `finish`: the Pose window's
+ *  glaze, or the satin porcelain before it) unless `finish` says. They are built at `detail` 1 for close-ups and lower
+ *  for a crowd seen from afar. A crowd can show the skeleton its figures are posed by (`setXray`): the bodies fade to a
+ *  glaze and the keypoints and bones show through them (skeleton.ts). */
 
 /** the detail a crowd of figures seen from afar is built at (about 9k triangles a figure) */
 export const CROWD_DETAIL = 0.42
@@ -237,14 +238,15 @@ export class Crowd {
   /** the body it draws */
   readonly body: BodyStyle
 
-  /** `detail`: 1 for close-ups, CROWD_DETAIL for a crowd seen from afar; `body`: the site's switch unless given */
-  constructor(capacity: number, { detail = 1, body = bodyStyle() }: { detail?: number; body?: BodyStyle } = {}) {
+  /** `detail`: 1 for close-ups, CROWD_DETAIL for a crowd seen from afar; `body`, `finish`: the site's switches unless
+   *  given */
+  constructor(capacity: number, { detail = 1, body = bodyStyle(), finish }: { detail?: number; body?: BodyStyle; finish?: Finish } = {}) {
     this.capacity = capacity
     this.body = body
     const kit = kitAt(detail, body)
     this.kit = kit
     const mat = materials()
-    this.bodyMat = mat.porcelain.clone()
+    this.bodyMat = bodyMaterial(finish)
     this.visorMat = mat.visor.clone()
     this.visorMat.transparent = true
     // the lay figure has no dark visor under its glow, so while it glazes (the lineup's look) the glow lies on a
@@ -308,8 +310,10 @@ export class Crowd {
   }
 
   /** Show the skeletons the figures are posed by: 0 porcelain bodies, 1 the bodies a faint glaze over their
-   *  keypoints and bones. The visor and its glow go entirely, so the head is its one keypoint. The skeleton is built
-   *  the first time it is asked for. */
+   *  keypoints and bones. The visor and its glow go entirely, so the head is its one keypoint. The skeleton fades with
+   *  its own strength (skeleton.ts `skeletonStrength`), every bone alike, not only as the body covers it: it is gone
+   *  while the body is still mostly glazed, and comes in once the body has begun to glaze. The skeleton is built the
+   *  first time it is asked for. */
   setXray(k: number): void {
     k = Math.max(0, Math.min(1, k))
     if (k === this.xray) return
@@ -324,7 +328,7 @@ export class Crowd {
     this.bodyMat.opacity = 1 - 0.74 * k
     this.visorMat.opacity = 1 - k
     this.visorMat.depthWrite = k < 0.5
-    if (this.skeleton) this.skeleton.group.visible = k > 0.01
+    this.skeleton?.setStrength(skeletonStrength(k))
   }
 
   /** The shadow strengths, and every shadow-casting mesh's shadow pass made to read them. */

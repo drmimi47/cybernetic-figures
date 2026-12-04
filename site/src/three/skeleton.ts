@@ -7,12 +7,39 @@ import type { Rig } from './rig'
 
 /** A crowd's skeletons, drawn as a pose overlay is: each keypoint a dot with a light ring, each bone a line of
  *  constant pixel width, coloured by side (keypoints.ts). All figures in two draw calls: one LineSegments2 for the
- *  bones, one Points for the dots. Both are opaque and depth-tested, so walls hide them and a translucent body drawn
- *  after them (crowd.ts `setXray`) lies over them: the skeleton reads as inside the figure. */
+ *  bones, one Points for the dots. Both are drawn with the opaque things and depth-tested, so walls hide them and a
+ *  translucent body drawn after them (crowd.ts `setXray`) lies over them: the skeleton reads as inside the figure.
+ *  Whole, they are opaque; faded (`setStrength`), they are blended over what is behind them. */
 
 // where a hidden figure's points go: far above the camera's reach, and every bone of zero length
 const FAR = 1e5
 const RING = new THREE.Color('#fbfaf6')
+
+/** the x-ray at and below which the skeleton is gone (`skeletonStrength`) */
+const SHOW_FROM = 0.25
+
+/** How strongly a crowd's skeletons show at x-ray `k` (crowd.ts `setXray`: 0 porcelain .. 1 glazed): none up to
+ *  SHOW_FROM, then rising smoothly to whole at 1. The fading body covers most of a skeleton, but not all of it: the
+ *  torso's sides (shoulder to hip) run outside the lay figure's narrow waist, where no body lies over them, so shown
+ *  whole until the body was solid they stayed after every other bone had gone under it (and came first the other
+ *  way). So the skeleton fades itself, every bone alike, gone while the body is still mostly glazed. */
+export function skeletonStrength(k: number): number {
+  const t = Math.max(0, Math.min(1, (k - SHOW_FROM) / (1 - SHOW_FROM)))
+  return t * t * (3 - 2 * t)
+}
+
+/** Blend a skeleton material over what is behind it by its alpha (the canvas's alpha as a transparent body's is), as
+ *  an opaque one at alpha 1, while it is still drawn with the opaque things, before the bodies. */
+function fadeable<M extends THREE.Material>(m: M): M {
+  m.blending = THREE.CustomBlending
+  m.blendEquation = THREE.AddEquation
+  m.blendSrc = THREE.SrcAlphaFactor
+  m.blendDst = THREE.OneMinusSrcAlphaFactor
+  m.blendEquationAlpha = THREE.AddEquation
+  m.blendSrcAlpha = THREE.OneFactor
+  m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor
+  return m
+}
 
 export class Skeleton {
   readonly group = new THREE.Group()
@@ -50,7 +77,7 @@ export class Skeleton {
     geom.setColors(cols)
     this.segBuf = (geom.getAttribute('instanceStart') as THREE.InterleavedBufferAttribute).data as THREE.InstancedInterleavedBuffer
     this.segBuf.setUsage(THREE.DynamicDrawUsage)
-    this.lineMat = new LineMaterial({ linewidth: width, vertexColors: true, worldUnits: false })
+    this.lineMat = fadeable(new LineMaterial({ linewidth: width, vertexColors: true, worldUnits: false }))
     this.lineMat.toneMapped = false
     this.lines = new LineSegments2(geom, this.lineMat)
     this.lines.frustumCulled = false
@@ -73,6 +100,7 @@ export class Skeleton {
         uMin: { value: dotPx[0] },
         uMax: { value: dotPx[1] },
         uRing: { value: RING.clone() },
+        uAlpha: { value: 1 },
       },
       // a dot of `dot` m at its depth, in device pixels, kept between uMin and uMax
       vertexShader: /* glsl */ `
@@ -92,17 +120,19 @@ export class Skeleton {
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 uRing;
+        uniform float uAlpha;
         varying vec3 vColor;
         void main() {
           vec2 c = gl_PointCoord * 2.0 - 1.0;
           float d = length(c);
           if (d > 1.0) discard;
           float aa = fwidth(d);
-          gl_FragColor = vec4(mix(vColor, uRing, smoothstep(0.6 - aa, 0.6 + aa, d)), 1.0);
+          gl_FragColor = vec4(mix(vColor, uRing, smoothstep(0.6 - aa, 0.6 + aa, d)), uAlpha);
           #include <colorspace_fragment>
         }`,
       toneMapped: false,
     })
+    fadeable(this.dotMat)
     this.pts = new THREE.Points(pg, this.dotMat)
     this.pts.frustumCulled = false
     this.pts.renderOrder = 2
@@ -143,6 +173,17 @@ export class Skeleton {
       this.segs[s + 4] = this.kp[z + 1]
       this.segs[s + 5] = this.kp[z + 2]
     }
+  }
+
+  /** How strongly the skeletons show, 0 gone .. 1 whole (`skeletonStrength`). Every bone and dot fades alike. Faded,
+   *  they write no depth, so a body drawn after them still lies over the bones inside it and none punches a hole
+   *  through a body behind it; whole, they draw as they always have. */
+  setStrength(s: number): void {
+    s = Math.max(0, Math.min(1, s))
+    this.lineMat.opacity = s
+    this.dotMat.uniforms.uAlpha.value = s
+    this.lineMat.depthWrite = this.dotMat.depthWrite = s >= 1
+    this.group.visible = s > 0
   }
 
   /** Upload what `write` changed. */

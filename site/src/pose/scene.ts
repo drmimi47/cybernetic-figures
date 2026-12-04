@@ -5,7 +5,7 @@ import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'
 import { PALETTE } from '../palette'
 import { BODIES } from '../three/body'
-import { breath, queued, warm } from '../three/build'
+import { breath, glazeRoom, queued, warm } from '../three/build'
 import type { BodyStyle } from '../three/bodyStyle'
 import { bodiesReady } from '../three/crowd'
 import { kitAt, placePart, type Attach } from '../three/kit'
@@ -17,10 +17,11 @@ import { Gumball } from './gumball'
 import { JointsOverlay, dotOf } from './joints'
 import { BLOCKS, gumballAt, solvedAt, viewAt, type Block, type Ring } from './moves'
 
-/** The Pose window's picture: one mannequin, an adult, in a high-gloss white glaze (this window's own: every other
- *  figure on the site keeps the shared porcelain), on a plain floor with two plaster plinth blocks it sits and steps
- *  on, in the studio light the site's close-ups share (three/studio.ts) with the room's reflections turned up for
- *  crisp highlights, and soft contact shadows. Under it, concentric rings and spokes on the floor, as a posing stage
+/** The Pose window's picture: one mannequin, an adult, in the high-gloss white glaze (first this window's own, since
+ *  2026-12-04 every figure's on the site: three/materials.ts `FINISH`), on a plain floor with two plaster plinth blocks
+ *  it sits and steps on, in the studio light the site's close-ups share (three/studio.ts) with the glaze's room of
+ *  softboxes (three/build.ts `glazeRoom`) for its whole scene's reflections, turned up for crisp highlights, and soft
+ *  contact shadows. Under it, concentric rings and spokes on the floor, as a posing stage
  *  draws them. Over it, its skeleton and a dot on every joint (joints.ts), and v1's gumball (gumball.ts) going from
  *  joint to joint as moves.ts plays it. As v1 shows the part selected, the part the gumball is on, and the parts it
  *  carries, take a little of v1's accent (web/src/mannequin/poser.ts TINT). The figure is drawn part by part, each with
@@ -60,43 +61,14 @@ interface Part {
   glaze: THREE.MeshPhysicalMaterial | null
 }
 
-/** This window's glaze: the shared porcelain (three/materials.ts) made glossier, a clear coat with crisp highlights. */
-const GLAZE = new THREE.Color('#efece6')
+/** This window's glaze: the figures' glaze (three/materials.ts), in its own white (this figure has no colour of its
+ *  own) and opaque (it never fades); one for each part, so a part can take the tint. */
+const GLAZE = COLOR.glaze
 function glossy(): THREE.MeshPhysicalMaterial {
-  const m = materials().porcelain.clone()
+  const m = materials().glaze.clone()
   m.transparent = false
   m.color.copy(GLAZE)
-  m.roughness = 0.16
-  m.clearcoat = 1
-  m.clearcoatRoughness = 0.03
-  m.sheen = 0.1
-  m.specularIntensity = 1
   return m
-}
-
-/** This window's room, as the glaze reflects it: a grey studio with three softboxes (a long one overhead, a tall strip
- *  on the camera's side, a narrow one behind on the other), so the glaze shows the crisp streaks of a glazed piece
- *  under studio light rather than the even sheen of the room the other close-ups share (RoomEnvironment). */
-function softboxes(renderer: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
-  const room = new THREE.Scene()
-  const dispose: { dispose(): void }[] = []
-  const add = (geom: THREE.BufferGeometry, k: number, side: THREE.Side, at: [number, number, number], look = true) => {
-    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(k), side })
-    const mesh = new THREE.Mesh(geom, mat)
-    mesh.position.set(...at)
-    if (look) mesh.lookAt(0, 0, 0)
-    room.add(mesh)
-    dispose.push(geom, mat)
-  }
-  add(new THREE.BoxGeometry(12, 8, 12), 0.16, THREE.BackSide, [0, 2.5, 0], false)
-  add(new THREE.PlaneGeometry(3.2, 0.9), 7, THREE.DoubleSide, [0.3, 5, 0.6])
-  add(new THREE.PlaneGeometry(0.8, 3.4), 9, THREE.DoubleSide, [-3.6, 1.2, 3.4])
-  add(new THREE.PlaneGeometry(0.45, 2.8), 6, THREE.DoubleSide, [3.6, 1.6, -3.2])
-  const pmrem = new THREE.PMREMGenerator(renderer)
-  const rt = pmrem.fromScene(room, 0.008)
-  pmrem.dispose()
-  for (const d of dispose) d.dispose()
-  return rt
 }
 
 /** The floor's rings and spokes, fading out with distance into the paper. */
@@ -172,7 +144,7 @@ export class PoseScene {
       await breath()
       const renderer = makeRenderer(canvas)
       await breath()
-      const env = softboxes(renderer)
+      const env = glazeRoom(renderer)
       await bodiesReady([1])
       await breath()
       const scene = new PoseScene(canvas, { renderer, env })
@@ -189,7 +161,7 @@ export class PoseScene {
     this.scene.background = new THREE.Color(PALETTE.paper)
     // the glaze reflects a studio of softboxes, not the shared room: its highlights crisp, as on a glazed piece (the
     // studio's lights without its room, which would only be thrown away)
-    this.env = prebuilt?.env ?? softboxes(r)
+    this.env = prebuilt?.env ?? glazeRoom(r)
     this.light = studioLight(this.scene, r, 2.6, { texture: this.env.texture, dispose: () => undefined })
     this.scene.environment = this.env.texture
     this.scene.environmentIntensity = 1

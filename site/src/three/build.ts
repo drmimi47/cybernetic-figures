@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { finish, glazeRoomOf, setGlazeRoom } from './materials'
 
 /** A scene's build, a step at a time. The slowest steps of making any of the site's scenes are its WebGL context, the
  *  studio's environment light prefiltered for it (PMREM), and its shaders: made in one go they hold the page for
@@ -32,18 +33,78 @@ export interface Environment {
   dispose: () => void
 }
 
+/** The glaze's room (materials.ts `GLAZE`, the figures' finish): a grey studio with three softboxes facing its middle,
+ *  a long one overhead, a tall strip on one side and a narrow one behind on the other, so the glaze shows the crisp
+ *  streaks of a glazed piece under studio light rather than the even sheen of the room the rest of a scene reflects
+ *  (RoomEnvironment). The Pose window's since 2026-12-03 (pose/scene.ts), every figure's since 2026-12-04. Each
+ *  softbox: its size and where it hangs (m), facing the middle, and how bright it is. */
+const SOFTBOXES: { size: [number, number]; at: [number, number, number]; k: number }[] = [
+  { size: [3.2, 0.9], at: [0.3, 5, 0.6], k: 7 },
+  { size: [0.8, 3.4], at: [-3.6, 1.2, 3.4], k: 9 },
+  { size: [0.45, 2.8], at: [3.6, 1.6, -3.2], k: 6 },
+]
+/** the studio's grey, round the softboxes */
+const STUDIO_GREY = 0.16
+/** px, a side of the cube the glaze's room is drawn into: the room's own (PMREMGenerator's), so both are prefiltered
+ *  by the same shaders into textures of one size, and a glazed figure is drawn by the same shader as one in porcelain */
+const GLAZE_ROOM_PX = 256
+
+/** The softboxes in their studio, as a scene to draw into a cube: the studio its background. */
+function softboxStudio(): { scene: THREE.Scene; dispose: () => void } {
+  const scene = new THREE.Scene()
+  scene.background = new THREE.Color().setScalar(STUDIO_GREY)
+  const made: { dispose(): void }[] = []
+  for (const b of SOFTBOXES) {
+    const geom = new THREE.PlaneGeometry(...b.size)
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(b.k), side: THREE.DoubleSide })
+    const mesh = new THREE.Mesh(geom, mat)
+    mesh.position.set(...b.at)
+    mesh.lookAt(0, 0, 0)
+    scene.add(mesh)
+    made.push(geom, mat)
+  }
+  return { scene, dispose: () => made.forEach((m) => m.dispose()) }
+}
+
+/** The glaze's room drawn for `renderer` and prefiltered by `pmrem` (its own, freed after, unless given). Drawn into a
+ *  cube with no depth buffer (no softbox hides another), which is freed once prefiltered, so the room leaves only its
+ *  prefiltered texture on the GPU. */
+export function glazeRoom(renderer: THREE.WebGLRenderer, pmrem?: THREE.PMREMGenerator): THREE.WebGLRenderTarget {
+  const gen = pmrem ?? new THREE.PMREMGenerator(renderer)
+  const studio = softboxStudio()
+  const cube = new THREE.WebGLCubeRenderTarget(GLAZE_ROOM_PX, { type: THREE.HalfFloatType, depthBuffer: false })
+  new THREE.CubeCamera(0.1, 100, cube).update(renderer, studio.scene)
+  const target = gen.fromCubemap(cube.texture)
+  cube.dispose()
+  studio.dispose()
+  if (!pmrem) gen.dispose()
+  return target
+}
+
+/** The room's environment and, with the figures glazed (materials.ts `finish`), the glaze's room for the same
+ *  renderer, prefiltered by the same generator, which is then freed: the scratch target it held on to until the room's
+ *  end is as large as the glaze's room, so with the glaze the renderer keeps no more on the GPU than it did before. */
+function withGlaze(renderer: THREE.WebGLRenderer, pmrem: THREE.PMREMGenerator, room: THREE.WebGLRenderTarget): Environment {
+  const glaze = finish() === 'glaze' ? glazeRoom(renderer, pmrem) : null
+  pmrem.dispose()
+  if (glaze) setGlazeRoom(renderer, glaze.texture)
+  return {
+    texture: room.texture,
+    dispose: () => {
+      room.dispose()
+      if (!glaze) return
+      if (glazeRoomOf(renderer) === glaze.texture) setGlazeRoom(renderer, null)
+      glaze.dispose()
+    },
+  }
+}
+
 export function roomEnvironment(renderer: THREE.WebGLRenderer): Environment {
   const pmrem = new THREE.PMREMGenerator(renderer)
   const room = new RoomEnvironment()
   const target = pmrem.fromScene(room, 0.04)
   room.dispose()
-  return {
-    texture: target.texture,
-    dispose: () => {
-      target.dispose()
-      pmrem.dispose()
-    },
-  }
+  return withGlaze(renderer, pmrem, target)
 }
 
 /** three's PMREMGenerator, the parts of it `prepareEnvironment` compiles ahead (r186; private, so checked before use) */
@@ -53,6 +114,7 @@ interface PmremParts {
   _lodMeshes: THREE.Mesh[]
   _blurMaterial: THREE.Material
   _ggxMaterial: THREE.Material
+  _cubemapMaterial: THREE.Material | null
 }
 
 /** The studio's environment as `roomEnvironment` makes it, its shaders compiled first, off the main thread where the
@@ -82,22 +144,26 @@ export async function prepareEnvironment(renderer: THREE.WebGLRenderer): Promise
       jobs.push(renderer.compileAsync(new THREE.Mesh(plane, parts._ggxMaterial), flat))
     }
     jobs.push(renderer.compileAsync(room, cube), renderer.compileAsync(backdrop, cube))
+    // the glaze's room: its softboxes as its cube draws them, and the shader that lays a cube out to be prefiltered
+    const studio = finish() === 'glaze' ? softboxStudio() : null
+    if (studio) {
+      jobs.push(renderer.compileAsync(studio.scene, cube))
+      pmrem.compileCubemapShader()
+      if (plane && parts._cubemapMaterial) jobs.push(renderer.compileAsync(new THREE.Mesh(plane, parts._cubemapMaterial), flat))
+    }
     renderer.setRenderTarget(was)
     await Promise.all(jobs)
     cubeUv.dispose()
     backdrop.geometry.dispose()
     backdrop.material.dispose()
+    studio?.dispose()
     await breath()
   }
   const target = pmrem.fromScene(room, 0.04)
   room.dispose()
-  return {
-    texture: target.texture,
-    dispose: () => {
-      target.dispose()
-      pmrem.dispose()
-    },
-  }
+  // the glaze's room in a step of its own
+  if (finish() === 'glaze') await breath()
+  return withGlaze(renderer, pmrem, target)
 }
 
 /** a scene's renderer and its environment, made ahead of the scene, each after a frame */

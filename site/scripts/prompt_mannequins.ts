@@ -50,7 +50,9 @@ async function main() {
   // the studio's light (its key set for each picture in `shoot`)
   const light = studioLight(scene, renderer, 1.2)
   await bodiesReady([1], 'lay')
-  const crowd = new Crowd(household.people.length, { detail: 1, body: 'lay' })
+  // the satin porcelain, not the site's glaze: from straight above, under this key, the glaze only darkens the figure
+  // and dots its crown with specks (tried 2026-12-04: the same silhouettes and fits)
+  const crowd = new Crowd(household.people.length, { detail: 1, body: 'lay', finish: 'porcelain' })
   scene.add(crowd.group)
   const figs = new Map<string, { m: Member; f: Figure; scale: number }>()
   for (const m of household.people) {
