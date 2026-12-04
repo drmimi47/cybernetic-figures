@@ -138,6 +138,32 @@
   --flow-product-mark: var(--marigold);
 }
 
+/* ---- Where it stands' kinds of tool (sections/Positioning.tsx, positioning/data.ts KINDS) ----------------------
+   One place to put the colour back: each kind's dots are drawn through its token. Greys for now, set apart by tone;
+   the product in the marigold, its corner of the plane washed in it. */
+:root {
+  --pos-k-us: var(--marigold);
+  --pos-us-deep: var(--marigold-deep);
+  --pos-wash: color-mix(in srgb, var(--marigold) 8%, transparent);
+  --pos-k-cutout: color-mix(in srgb, var(--ink) 60%, var(--paper));
+  --pos-k-lib3d: color-mix(in srgb, var(--ink) 55%, var(--paper));
+  --pos-k-ai: color-mix(in srgb, var(--ink) 68%, var(--paper));
+  --pos-k-crowd: color-mix(in srgb, var(--ink) 50%, var(--paper));
+  --pos-k-ergo: color-mix(in srgb, var(--ink) 64%, var(--paper));
+  --pos-k-vis: color-mix(in srgb, var(--ink) 58%, var(--paper));
+  --pos-k-gen: color-mix(in srgb, var(--ink) 53%, var(--paper));
+  /* the cube: its edges, the mid-planes round its faces, the axes through its middle; the axes' end words (the depth's
+     a shade lighter), the tools' names, the halo behind text that crosses a line, and the keyboard's focus */
+  --pos-cube-edge: color-mix(in srgb, var(--ink) 42%, transparent);
+  --pos-cube-mid: color-mix(in srgb, var(--ink) 16%, transparent);
+  --pos-cube-axis: var(--ink);
+  --pos-word: var(--ink);
+  --pos-word-depth: color-mix(in srgb, var(--ink) 78%, var(--paper));
+  --pos-name: var(--ink-2);
+  --pos-halo: var(--frame-fill);
+  --pos-focus: var(--ink);
+}
+
 /* ---- who owns which ink ---------------------------------------------------------------------------------------
    Each stage of the product owns one ink, the same in the story, its plugin, the pill and the manifesto: the drawing
    cobalt, sight signal, people marigold, bodies rose, time jade, the picture violet. An owner sets --hue (and its

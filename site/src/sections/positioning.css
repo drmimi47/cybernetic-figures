@@ -1,0 +1,462 @@
+/* ---- Where it stands (Positioning.tsx, positioning/) ----------------------------------------------------------
+   The cube in the site's frame: the depth picker and Reset view over it, the cube under them, a footnote below.
+   Each kind of tool draws its marks through one token (--pos-k-*, styles/tokens.css), and the cube's lines, words and
+   names through --pos-* too: greys for now, the product in the marigold. */
+
+.pos__frame {
+  padding: var(--frame-pad);
+  border-radius: var(--frame-radius);
+  background: var(--frame-fill);
+  border: var(--frame-edge);
+}
+
+/* ---- the depth, Reset view; a hint at the far end ---- */
+
+.pos__axes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 0 0 clamp(14px, 2vw, 22px);
+}
+
+.pos__pick {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.pos__pick-name {
+  font-size: 0.66rem;
+}
+
+.pos__sel {
+  position: relative;
+  display: block;
+}
+
+.pos__sel::after {
+  content: '';
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-right: 1.4px solid var(--ink-2);
+  border-bottom: 1.4px solid var(--ink-2);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.pos__sel select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 40px;
+  min-width: 220px;
+  padding: 6px 38px 6px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.pos__reset {
+  flex: none;
+  min-height: 40px;
+  padding: 6px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition:
+    opacity 0.2s,
+    background 0.2s;
+}
+
+.pos__reset:hover:not(:disabled) {
+  background: var(--line);
+}
+
+.pos__reset:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pos__hint {
+  margin: 0 0 10px auto;
+  font-size: var(--small);
+  color: var(--ink-2);
+}
+
+/* ---- the plane ---- */
+
+.pos__chart {
+  position: relative;
+  width: 100%;
+}
+
+.pos__plane {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  /* the page still scrolls under a finger; a drag across turns the cube */
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  outline: none;
+  border-radius: var(--radius-sm);
+}
+
+.pos__plane:focus-visible {
+  box-shadow: 0 0 0 2px var(--pos-focus);
+}
+
+.pos__plane.is-turning {
+  cursor: grabbing;
+}
+
+.pos__plane text {
+  font-family: var(--mono);
+  fill: var(--ink-2);
+}
+
+.pos__wash {
+  fill: var(--pos-wash);
+}
+
+/* the cube: its edges, the mid-planes round its faces, the three axes through its middle */
+.pos__ln {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.pos__ln--edge {
+  stroke: var(--pos-cube-edge);
+  stroke-width: 1;
+}
+
+.pos__ln--mid {
+  stroke: var(--pos-cube-mid);
+  stroke-width: 1;
+}
+
+.pos__ln--axis {
+  stroke: var(--pos-cube-axis);
+  stroke-width: 1.2;
+}
+
+/* the axes' ends, upright at any angle, haloed where they cross a line */
+.pos__plane .pos__end {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  fill: var(--pos-word);
+  stroke: var(--pos-halo);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.pos__plane .pos__end--z {
+  fill: var(--pos-word-depth);
+}
+
+.pos__quad {
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+/* corner names: head-on only */
+.pos__quads {
+  transition: opacity 0.25s;
+}
+
+.pos__quads.is-hidden {
+  opacity: 0;
+  transition-duration: 0.12s;
+}
+
+.pos__plane .pos__quad--us {
+  fill: var(--pos-us-deep);
+}
+
+/* ---- the marks: small flat squares, the far a little fainter and smaller as the cube turns (--d) ---- */
+
+.pos__mk {
+  --k: var(--ink-2);
+  opacity: var(--d, 1);
+  transition:
+    transform 0.32s var(--ease-out),
+    opacity 0.2s;
+}
+
+.pos__mk[data-kind='cutout'] {
+  --k: var(--pos-k-cutout);
+}
+.pos__mk[data-kind='lib3d'] {
+  --k: var(--pos-k-lib3d);
+}
+.pos__mk[data-kind='ai'] {
+  --k: var(--pos-k-ai);
+}
+.pos__mk[data-kind='crowd'] {
+  --k: var(--pos-k-crowd);
+}
+.pos__mk[data-kind='ergo'] {
+  --k: var(--pos-k-ergo);
+}
+.pos__mk[data-kind='vis'] {
+  --k: var(--pos-k-vis);
+}
+.pos__mk[data-kind='gen'] {
+  --k: var(--pos-k-gen);
+}
+
+.pos__mk rect {
+  fill: var(--k);
+  stroke: var(--pos-halo);
+  stroke-width: 1.5;
+  transition: fill 0.2s;
+}
+
+.pos__mk--us rect {
+  fill: var(--pos-k-us);
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+
+.pos__mk.is-on rect {
+  fill: var(--ink);
+}
+
+.pos__mk--us.is-on rect {
+  fill: var(--pos-k-us);
+  stroke-width: 2.4;
+}
+
+/* an aim, not a measured fact: the product drawn as a hollow marigold square */
+.pos__mk--us.is-hollow rect,
+.pos__mk--us.is-hollow.is-on rect {
+  fill: var(--frame-fill);
+  stroke: var(--pos-k-us);
+  stroke-width: 3;
+}
+
+/* what a pointer or the keyboard reaches, over the marks, in tab order */
+.pos__dot {
+  cursor: pointer;
+  outline: none;
+  transition: transform 0.32s var(--ease-out);
+}
+
+.pos__dot:focus-visible {
+  outline: none;
+}
+
+.pos__hit {
+  fill: transparent;
+}
+
+.pos__ring {
+  fill: none;
+  stroke: var(--pos-focus);
+  stroke-width: 1.6;
+  opacity: 0;
+}
+
+.pos__dot:focus-visible .pos__ring {
+  opacity: 1;
+}
+
+/* while turning, every mark follows the pointer at once; at rest they ease to their settled places */
+.pos__plane.is-turning .pos__mk,
+.pos__plane.is-turning .pos__dot {
+  transition: none;
+}
+
+.pos__plane.is-turning .pos__dot {
+  pointer-events: none;
+}
+
+/* a new depth on a turned cube: the marks slide, then their names settle */
+.pos__plane.is-moving .pos__mk,
+.pos__plane.is-moving .pos__dot {
+  transition:
+    transform 0.7s var(--ease-out),
+    opacity 0.2s;
+}
+
+/* ---- the names ---- */
+
+.pos__names {
+  transition: opacity 0.25s 0.2s;
+}
+
+.pos__names.is-hidden {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.pos__plane .pos__names text {
+  font-family: var(--sans);
+  fill: var(--pos-name);
+  pointer-events: none;
+  transition:
+    opacity 0.2s,
+    fill 0.2s;
+}
+
+.pos__plane .pos__names .pos__name--us {
+  font-weight: 600;
+  fill: var(--ink);
+}
+
+/* a name across the upright axis, or anywhere on a turned cube, haloed in the frame's fill */
+.pos__names .pos__name--x,
+.pos__names.is-turned text {
+  stroke: var(--pos-halo);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.pos__plane .pos__names .is-on {
+  fill: var(--ink);
+}
+
+.pos__plane.has-on .pos__mk:not(.is-on):not(.pos__mk--us) {
+  opacity: calc(var(--d, 1) * 0.45);
+}
+
+.pos__plane.has-on .pos__names text:not(.is-on):not(.pos__name--us) {
+  opacity: 0.45;
+}
+
+/* ---- the tooltip: name, kind, one line ---- */
+
+.pos__tip {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  top: 0;
+  width: max-content;
+  max-width: min(260px, 100%);
+  padding: 10px 12px 11px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  box-shadow:
+    0 18px 36px -18px color-mix(in srgb, var(--ink) 35%, transparent),
+    0 2px 6px color-mix(in srgb, var(--ink) 6%, transparent);
+  font-size: 0.84rem;
+  line-height: 1.38;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.15s,
+    visibility 0s 0.15s;
+}
+
+.pos__tip.is-open {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.15s;
+}
+
+.pos__tip--us {
+  border-color: var(--pos-k-us);
+  box-shadow:
+    0 0 0 1px var(--pos-k-us),
+    0 18px 36px -18px color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+.pos__tip p {
+  margin: 0;
+}
+
+.pos__tip .pos__tip-name {
+  font-weight: 500;
+  font-size: 0.98rem;
+  letter-spacing: -0.01em;
+}
+
+.pos__tip .pos__tip-z {
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+  color: var(--ink-2);
+}
+
+.pos__tip .pos__tip-kind {
+  margin: 1px 0 6px;
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+/* ---- under the frame ---- */
+
+.pos__foot {
+  max-width: 52rem;
+  margin: 14px 0 0;
+  font-size: 0.78rem;
+  color: var(--ink-2);
+}
+
+/* ---- a phone: the picker and Reset view on one row, the hint under them ---- */
+
+@media (max-width: 560px) {
+  .pos__pick {
+    flex: 1 1 0;
+  }
+
+  .pos__sel select {
+    min-width: 0;
+    width: 100%;
+    font-size: 0.88rem;
+    padding-left: 12px;
+    padding-right: 32px;
+  }
+
+  .pos__sel::after {
+    right: 14px;
+  }
+
+  .pos__hint {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  /* the plane takes most of the frame's padding on a phone: every px across names more dots */
+  .pos__chart {
+    width: auto;
+    margin-inline: calc(8px - var(--frame-pad));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pos__dot,
+  .pos__mk,
+  .pos__mk rect,
+  .pos__names,
+  .pos__names text,
+  .pos__quads,
+  .pos__tip,
+  .pos__plane.is-moving .pos__mk,
+  .pos__plane.is-moving .pos__dot {
+    transition: none;
+  }
+}
