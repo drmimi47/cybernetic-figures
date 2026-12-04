@@ -22,6 +22,27 @@ is v1's phase history (its log stops at ADR 0113); read `docs/decisions/` before
   `../cybernetic-figures-v1` with `KE_UI_PORT=5181`, `KE_API_PORT=8001` and `dev --port 8001`. Ports 5173 and 5174
   belong to another project.
 
+## Working style
+- Subagents by default: when the user asks for a task, run it as a background subagent (one per independent task,
+  each with a full brief), so the terminal stays free for the user to keep working and asking for other things at the
+  same time. The main session coordinates: it briefs the agents, keeps them out of each other's files, reviews what
+  they report (with screenshots), runs the final checks, and commits only when asked. Quick lookups, answers and
+  one-line edits can be done directly.
+- Parallel agents and git (decided 2026-12-04):
+  - Commit often: once the user approves a finished task, offer to commit it to `v2`, so little work lives long
+    uncommitted (worktrees start from the last commit and would not see it).
+  - Snapshot before each parallel run: before starting agents, save the whole working tree to a hidden ref
+    (`git stash create` + `git update-ref refs/wip/<timestamp> <sha>`; nothing in the tree or branch changes), so any
+    lost or clobbered edit can be recovered. Untracked files need `git add` to an index copy first, or a note.
+  - Shared tree by default: agents work in the main folder so the user can watch changes live on the dev server (v2
+    site :5190). Each brief names the files the other running agents own; agents re-read a file right before editing
+    it, never swap files in the tree while the dev server serves them, and never restart the dev server.
+  - Worktrees only for large or risky refactors, experiments the user may throw away, two tasks that must edit the
+    same files, or work that needs no live preview. Each worktree gets its own dev server port (not 5173/5174/5190),
+    links the existing `site/node_modules` instead of downloading, and links what it needs from the git-ignored
+    `data/external/`, `runs/` and `.env` (never copied into commits). The main session merges it back and resolves
+    clashes, `site/README.md` and re-exported images especially.
+
 ## Commands
 - `uv run pytest -q`: all tests (must pass before finishing any change)
 - `uv run ke field <plan.ifc|plan.json> --profile <name>`: compute a field and render PNGs to `runs/`
