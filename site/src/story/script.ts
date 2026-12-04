@@ -1,11 +1,15 @@
-/** The home page's story: its chapters in order, and what the stage shows at every point. It opens on the product's
- *  biggest promise and works back to how it is done.
+/** The home page's opening and its story: the chapters in order, and what the stage shows at every point. It opens on
+ *  the product's biggest promise and works back to how it is done.
  *
- *  0 Open      plays by itself on arrival: the clinic as a flat drawing, straight down; a brief is typed in the middle
- *              of the screen and the plan fills with figures popping up in a wave from the front desk while the camera
- *              pulls up to the whole floor. Then the title.
- *  1 Pose      scrolled from here on: the drawing tilts, the walls rise, and the figures seen from above are bodies:
- *              porcelain, then the skeletons that pose them.
+ *  The opening fills the head of the page on its own stage (Opening.tsx, `openingAt`), looped like a video and
+ *  scrolled away like one: the clinic as a flat drawing, straight down on its middle; a brief is typed at the foot of
+ *  the screen and the plan fills with figures popping up in a wave out from its middle while the camera pulls up to
+ *  the whole floor. Then two more drawings in turn, each with its own brief (`DRAWINGS`, `TIMING`): a loft's section
+ *  and a riverfront's master plan (opening/). The title follows it, on a band of its own.
+ *
+ *  0 Open      the story comes up after the title: Central Waiting as a drawing, close and straight down, its figures
+ *              placed and marked; then the drawing tilts, the walls rise,
+ *  1 Pose      and the figures seen from above are bodies: porcelain, then the skeletons that pose them.
  *  2 Question  big type: what if your entourage could help you make better decisions? The clinic empties to the
  *              nurse example.
  *  3 Perceive  the nurse's view from the front desk, and the patient's routes it takes in.
@@ -13,12 +17,13 @@
  *  5 Animate   a day in the clinic, its people coming and going.
  *  6 Render    photoreal people laid on the plan.
  *  7 Problem   every other drawing gets the same people: grey cut-outs, the survey's number.
- *  8 Read      how: the plan as read, straight down.
- *  9 Populate  and where the figures go: the layers, the field, the figures arriving again.
+ *  8 Read      how: the plan as read, the whole floor tilted as Populate sees it.
+ *  9 Populate  and where the figures go: Path Activity's trips and heatmap, Exterior Visibility's, the field they make.
+ *  10 Place    the figures v1's Populate placed fall onto the field, large, arms up, the likeliest floor first, and land
+ *              in their own poses, each on its spot; the field fades back under them (`PLACE`, rain.ts).
  *
- *  `stateAt(p, intro)` is pure: the scroll position p (chapter index + progress through it) and the opening's
- *  progress `intro` (0..1, played by time, hurried on by the scroll) give one state, whichever way the reader
- *  scrolls. */
+ *  Both are pure: `stateAt(p)` gives the story's state at the scroll position p (chapter index + progress through it),
+ *  whichever way the reader scrolls; `openingAt(intro)` the card's at the opening's progress (0..1, played by time). */
 
 export const CHAPTERS = [
   { id: 'open', label: 'Figurant' },
@@ -31,6 +36,7 @@ export const CHAPTERS = [
   { id: 'problem', label: 'The problem' },
   { id: 'read', label: 'Read' },
   { id: 'populate', label: 'Populate' },
+  { id: 'place', label: 'Place' },
 ] as const
 
 export type ChapterId = (typeof CHAPTERS)[number]['id']
@@ -48,6 +54,11 @@ export interface Shot {
   shift: number
   /** share of the screen's height the picture is shifted down */
   lift: number
+  /** the opening's (`openShot`) on a screen taller than it is wide, a phone: the floor's width and height, each over
+   *  the distance of the shot that shows it whole, so the stage can stand every shot back alike until the whole floor
+   *  fills the screen's width (`fillFit`) */
+  wide?: number
+  tall?: number
 }
 
 export interface StoryState {
@@ -60,7 +71,6 @@ export interface StoryState {
   windows: number
   /** v1's Parse results named on the flat plan: a room, a door, a window, the entrance (Read) */
   parse: number
-  labels: number
   /** the access graph's spaces (Read): shown, and grown out from the main entrance (0..1 of its depth) */
   graphOn: number
   graph: number
@@ -92,14 +102,15 @@ export interface StoryState {
   poseTags: number
   /** 1 while the figures' bodies fade to show the skeletons they are posed by (the Pose chapter) */
   xray: number
-  /** 1 while the copy sits at the top of a narrow screen (the opening's title), 0 when it sits at the bottom */
-  top: number
   /** arrivals ordered out from the plan's middle (1) instead of each body's own order (0) */
   radial: number
   /** arrivals pop up, overshooting a little, without rising out of the floor (1), or ease in (0) */
   pop: number
   /** the arrivals marked on the floor, so they read from far above: a dot under each body, a ripple as it lands */
   marks: number
+  /** the Place chapter's rain, 0..1: each of Populate's figures is let go at its own share of it, the likeliest floor
+   *  first (rain.ts) */
+  rain: number
 }
 
 export type Key = [number, number]
@@ -127,27 +138,194 @@ export function track(keys: Key[]) {
   }
 }
 
-/** s: how long the opening plays */
-export const INTRO_S = 10.5
+/** s: how long each of the opening's drawings plays, from the empty drawing to the populated one; the same for all
+ *  three, so that with the same hold each is on screen as long as the others (decided 2026-12-02: 15 s each, about
+ *  12 s of it from the typing to the populated drawing; until then the clinic played 10.5 s and held 7 s) */
+export const INTRO_S = 12.5
 
-/** The opening, as shares of `intro`: the brief typed, its button pressed, the brief away, the figures' wave, the
- *  camera's pull, the title. */
+/** The clinic's opening, as shares of `intro`: the brief typed, its button pressed, the button let go (the brief sent;
+ *  the box stays where it is, at the picture's foot), the figures' wave, the camera's pull up to the whole floor,
+ *  which ends just before the hold. */
 export const OPEN = {
-  type: [0.05, 0.36] as const,
-  press: [0.37, 0.43] as const,
-  away: [0.43, 0.5] as const,
-  wave: [0.44, 0.9] as const,
-  pull: [0.4, 0.98] as const,
-  title: [0.84, 1] as const,
+  type: [0.04, 0.3] as const,
+  press: [0.308, 0.36] as const,
+  away: [0.36, 0.42] as const,
+  wave: [0.368, 0.85] as const,
+  pull: [0.336, 0.98] as const,
+}
+
+/** The opening loops like a video (Cascadeur's and Snaptrude's heroes): each drawing plays, holds full of people and
+ *  fades out as it stands into the next, for as long as it is on screen. Brought back into view while it holds, it
+ *  holds only a moment more before it moves on. */
+export const LOOP = {
+  /** s each drawing holds, populated, before it fades to the next */
+  hold: 2.5,
+  /** s of that hold left when the opening comes back into view */
+  back: 1.6,
+  /** s to rewind from the full floor to the typing, when the box is taken back or the reader's brief is sent */
+  rewind: 2.4,
+}
+
+/** The drawings the opening plays in turn: the clinic's plan (v1's own), a loft's section close, then a riverfront's
+ *  master plan, the largest (both drawn for the page: opening/; decided 2026-12-03, until then the riverfront came
+ *  second). Each types its own brief, presses, populates, holds and fades into the next. */
+export const DRAWINGS = ['clinic', 'house', 'park'] as const
+export type DrawingId = (typeof DRAWINGS)[number]
+
+/** One drawing's run: `intro` s from the empty drawing to the populated one, its moments as shares of that (as `OPEN`
+ *  is the clinic's), then `hold` s on it and `rewind` s back to its typing. */
+export interface Timing {
+  intro: number
+  open: {
+    type: readonly [number, number]
+    press: readonly [number, number]
+    /** the button let go, the brief sent */
+    away: readonly [number, number]
+    /** the figures arriving */
+    wave: readonly [number, number]
+    /** the camera's move */
+    pull: readonly [number, number]
+  }
+  hold: number
+  rewind: number
+}
+
+export const TIMING: Record<DrawingId, Timing> = {
+  clinic: { intro: INTRO_S, open: OPEN, hold: LOOP.hold, rewind: LOOP.rewind },
+  // the riverfront: the camera pulls up from the seating steps to the whole of it as the figures arrive, holds on it in
+  // the middle of its 15 s, then comes down along the road bridge (opening/park.ts `parkAt`; decided 2026-12-03 with
+  // the Bend, the wave done before the camera leaves the whole)
+  park: {
+    intro: INTRO_S,
+    open: { type: [0.04, 0.3], press: [0.308, 0.352], away: [0.352, 0.405], wave: [0.361, 0.66], pull: [0.326, 1] },
+    hold: LOOP.hold,
+    rewind: 2,
+  },
+  // the loft: close on where its figures will be, a longer brief, the three figures one after another as porcelain,
+  // close on them as they turn into flat cutouts with their skeletons and then, still close, as real people's
+  // silhouettes fill them up in poché; only then the pull out to the whole section (opening/house.ts, its LOOKS;
+  // decided 2026-12-03, the typing 0.4 s shorter to make room: until then the pull came before the fill, and the fill
+  // was seen only from afar; 2026-12-02: until then it opened whole and pushed in)
+  house: {
+    intro: INTRO_S,
+    open: { type: [0.04, 0.45], press: [0.46, 0.5], away: [0.5, 0.55], wave: [0.51, 0.61], pull: [0.86, 1] },
+    hold: LOOP.hold,
+    rewind: 2,
+  },
+}
+
+/** s: going from one drawing to the next, it fades to the paper where it ends, as it is (never rewound; decided
+ *  2026-12-02), and the next fades in */
+export const FADE_S = 0.5
+/** s each drawing is shown, populated and still, when the reader asks for less motion */
+export const STILL_S = 8
+
+export interface Opening {
+  /** the drawing on screen: its index in DRAWINGS */
+  drawing: number
+  /** its progress, 0..1 */
+  intro: number
+  /** 'out': fading to the paper after its hold, as it stands, before the next drawing; 'rewind': back to its own
+   *  typing, only when the box is taken back or the reader's brief is sent */
+  phase: 'play' | 'hold' | 'out' | 'rewind'
+  /** s held on it so far (in 'out', s faded so far) */
+  held: number
+  /** fading out after its hold, to go on to the next drawing */
+  leave: boolean
+  /** s since this drawing came on */
+  since: number
+}
+
+export const OPENING_START: Opening = { drawing: 0, intro: 0, phase: 'play', held: 0, leave: false, since: FADE_S }
+
+/** Reduced motion: the first drawing, populated and still. */
+export const OPENING_STILL: Opening = { drawing: 0, intro: 1, phase: 'hold', held: 0, leave: false, since: FADE_S }
+
+export const timingOf = (o: Pick<Opening, 'drawing'>): Timing => TIMING[DRAWINGS[o.drawing]]
+
+/** The opening `dt` seconds on. Pure. */
+export function nextOpening(o: Opening, dt: number): Opening {
+  const T = timingOf(o)
+  const since = o.since + dt
+  if (o.phase === 'play') {
+    const intro = Math.min(1, o.intro + dt / T.intro)
+    return intro >= 1 ? { ...o, intro: 1, phase: 'hold', held: 0, since } : { ...o, intro, since }
+  }
+  if (o.phase === 'hold') {
+    const held = o.held + dt
+    return held >= T.hold ? { ...o, intro: 1, phase: 'out', held: 0, leave: true, since } : { ...o, held, since }
+  }
+  if (o.phase === 'out') {
+    // faded out where it ended, the next drawing comes on at its typing
+    const held = o.held + dt
+    if (held < FADE_S) return { ...o, held, since }
+    const drawing = (o.drawing + 1) % DRAWINGS.length
+    return { drawing, intro: TIMING[DRAWINGS[drawing]].open.type[0], phase: 'play', held: 0, leave: false, since: 0 }
+  }
+  // rewinding (the box taken back): back at the start of the typing, this drawing plays again
+  const start = T.open.type[0]
+  const intro = o.intro - (dt / T.rewind) * (1 - start)
+  if (intro > start) return { ...o, intro, since }
+  return { ...o, intro: start, phase: 'play', held: 0, leave: false, since }
+}
+
+/** Reduced motion `dt` seconds on: each drawing populated and still for `STILL_S`, then the next. Pure. */
+export function nextStill(o: Opening, dt: number): Opening {
+  const held = o.held + dt
+  const since = o.since + dt
+  if (held < STILL_S) return { ...o, intro: 1, phase: 'hold', held, since }
+  return { ...OPENING_STILL, drawing: (o.drawing + 1) % DRAWINGS.length, since: 0 }
+}
+
+/** 0 the paper .. 1 the drawing: the drawing fades in as it comes on, and out where it ended, after its hold (or,
+ *  still, over the end of its time on screen). */
+export function openingShown(o: Opening, still = false): number {
+  const fadeIn = clamp01(o.since / FADE_S)
+  let left = Infinity
+  if (still) left = STILL_S - o.held
+  else if (o.phase === 'out') left = FADE_S - o.held
+  return Math.min(fadeIn, clamp01(left / FADE_S))
+}
+
+/** The reader starts writing while a drawing fades out: it stays, fading back in, and holds a moment more. */
+export function stayOn(o: Opening): Opening {
+  if (o.phase !== 'out') return o
+  return { ...o, phase: 'hold', held: Math.max(0, timingOf(o).hold - LOOP.back), leave: false, since: FADE_S * openingShown(o) }
+}
+
+/** The opening brought back into view: holding, only a moment of its hold is left. */
+export function backInView(o: Opening): Opening {
+  return o.phase === 'hold' ? { ...o, held: Math.max(o.held, timingOf(o).hold - LOOP.back) } : o
+}
+
+/** The opening `dt` seconds on toward a brief the reader has just sent: back, at the rewind's pace, to the plain
+ *  drawing with the brief written and not yet sent (the end of its typing, before the camera moves), from where
+ *  `nextOpening` plays it as its own: the button pressed, the figures arriving. The drawing on screen plays it, with
+ *  its own figures. Pure. */
+export function toBrief(o: Opening, dt: number): Opening {
+  const T = timingOf(o)
+  const at = T.open.type[1]
+  // a rewind that was fading out to the next drawing stays on this one, fading back in from where it was
+  const since = (o.leave ? FADE_S * openingShown(o) : o.since) + dt
+  const shown = { ...o, leave: false, since }
+  const intro = o.intro - (dt / T.rewind) * (1 - T.open.type[0])
+  return intro <= at ? { ...shown, intro: at, phase: 'play', held: 0 } : { ...shown, intro, phase: 'rewind', held: 0 }
 }
 
 // camera shots in the clinic's plan metres (x -53..0.5, y -9..56; the main entrance on the east at (0.3, 31.7)),
 // held through the middle of each chapter and moved between them
 const S = {
-  // the opening: straight down on Central Waiting, close enough to read the drawing; then the whole floor, right of
-  // the title
-  openNear: { x: -10.5, y: 31.6, dist: 34, az: 0, el: 90, shift: 0, lift: 0 },
-  openFar: { x: -26.3, y: 24.5, dist: 205, az: 0, el: 90, shift: 0.19, lift: 0 },
+  // the opening: straight down on Central Waiting and the front desk below it, close enough to read the drawing, the
+  // people v1 placed there spread across the screen, as many left of its middle as right; then the whole floor, in the
+  // middle of the screen (the plan's bounds without the yard, data.ts OUTSIDE: x -52.3..0.4, y -0.4..56.5). The pull
+  // is a zoom about one point of the floor that holds still on the screen (`openShot`). Decided 2026-12-03, in turn:
+  // the close shot was on Central Waiting (x -10.5) and the floor slid across to the middle as the pull zoomed out;
+  // then on the hall at the floor's middle across (x -25.95, y 31.6), where v1's people crowded its right half (13 of
+  // 38 left of the middle on a 1880 x 963 screen, 24 of 48 now); now on Central Waiting again, the pull a pure zoom.
+  openNear: { x: -11, y: 31.5, dist: 34, az: 0, el: 90, shift: 0, lift: 0 },
+  openFar: { x: -25.95, y: 28.07, dist: 212, az: 0, el: 90, shift: 0, lift: 0 },
+  // the story's first shot, after the title: Central Waiting again, straight down, now full of people
+  flat: { x: -10.5, y: 31.6, dist: 40, az: 0, el: 90, shift: 0, lift: 0 },
   // the drawing tipped up, close over Central Waiting: its walls risen, the marks on the floor are people standing;
   // then drifting round the same bodies while their skeletons come through
   tilt: { x: -10, y: 31.2, dist: 30, az: -26, el: 34, shift: 0.19, lift: 0 },
@@ -164,10 +342,10 @@ const S = {
   animate: { x: -20, y: 31, dist: 62, az: -36, el: 40, shift: 0.18, lift: 0 },
   render: { x: -6, y: 31.2, dist: 22, az: 0, el: 89, shift: 0.19, lift: 0 },
   problem: { x: -10.5, y: 32, dist: 44, az: -12, el: 30, shift: 0.18, lift: 0.02 },
-  // the whole floor as a drawing: straight down, north up
-  read: { x: -26.3, y: 24.5, dist: 222, az: 0, el: 90, shift: 0.19, lift: 0 },
+  // the whole floor tilted, its walls standing: from the problem straight to it, held still through Read and Populate
+  // to the story's end while the plan is read and the layers and the figures arrive. (Until 2026-12-02 Read was seen
+  // straight down, north up, the walls laid flat: x -26.3, y 24.5, dist 222.)
   populate: { x: -26.3, y: 25.5, dist: 205, az: -20, el: 48, shift: 0.19, lift: 0 },
-  populateClose: { x: -22, y: 31, dist: 74, az: -26, el: 42, shift: 0.19, lift: 0 },
 } satisfies Record<string, Shot>
 
 /** The two ends of the Pose chapter's glide: its tags name the counter and the exam table nearest the first, the
@@ -175,9 +353,31 @@ const S = {
 export const POSE_A = { x: S.poseA.x, y: S.poseA.y }
 export const POSE_B = { x: S.poseB.x, y: S.poseB.y }
 
+/** Where the opening's figures' wave starts from (stage.ts): the front desk, where the nurse stands behind it (cast.ts
+ *  `nurse.desk`), so they pop up as if arriving at it, the first ones in the close shot, a little below and left of
+ *  its middle, and the rest out from there as the camera pulls up (decided 2026-12-03: for a while the same day it
+ *  started from the middle of the floor, where the camera first looked then). */
+export const OPEN_FROM = { x: -13.1, y: 27.0 }
+
+/** the clinic's floor as drawn (data.ts OUTSIDE: x -52.3..0.4, y -0.4..56.5), m: its width and height */
+const FLOOR = { w: 52.7, h: 56.9 }
+/** On a phone the opening's whole floor fills this share of the screen's width, the rest its margins (decided
+ *  2026-12-03: until then a phone fitted it as a wide screen steps back, and it took 56% of the width) */
+export const FLOOR_FILL = 0.9
+
+/** The opening's camera on a screen taller than it is wide (a phone): the share of its shots' distances it stands at,
+ *  as far as shows the whole floor across FLOOR_FILL of the screen's width and its height inside `clear` of the
+ *  screen's usable height (clear of the header), whichever stands further back; null for any other shot or screen.
+ *  `aspect` is the screen's width over its usable height (above the brief's box), `k` the camera's 2 tan(fov / 2).
+ *  Every shot of the opening takes the same share, so the pull stays one zoom. Pure. */
+export function fillFit(c: Pick<Shot, 'wide' | 'tall'>, aspect: number, clear: number, k: number): number | null {
+  if (!c.wide || aspect >= 1) return null
+  return Math.max(c.wide / (k * aspect), (c.tall ?? 0) / (k * Math.max(0.2, clear)))
+}
+
 const SHOTS: [number, Shot][] = [
-  [0, S.openFar],
-  [0.55, S.openFar],
+  [0, S.flat],
+  [0.55, S.flat],
   [1.08, S.tilt],
   [1.36, S.tiltOn],
   [1.56, S.poseA],
@@ -195,14 +395,23 @@ const SHOTS: [number, Shot][] = [
   [6.8, S.render],
   [7.2, S.problem],
   [7.75, S.problem],
-  [8.15, S.read],
-  [8.9, S.read],
-  [9.2, S.populate],
-  [9.5, S.populate],
-  [9.95, S.populateClose],
+  [8.15, S.populate],
 ]
 
-const shotKeys = (k: keyof Shot) => track(SHOTS.map(([p, s]) => [p, s[k]]))
+/** The Place chapter (10), on Populate's shot, the camera still. The rain runs through the first 0.45 of it, so every
+ *  figure has landed before the story's stage scrolls away (the last chapter's stage is pinned for its first 0.62, then
+ *  goes up as the library comes in under it; until 2026-12-03 the rain ran to 10.5 and the last were still landing as
+ *  it went); the field fades back to a trace under them as the last come down. Until 2026-12-03 the story ended on
+ *  Populate's figures easing in where they stand (P 9.5 to 9.9) with the furniture's own occupants and the nurse
+ *  example; now only Populate's own come back, and only in the rain. */
+export const PLACE = {
+  rain: [10, 10.45] as const,
+  fade: [10.25, 10.55] as const,
+  /** the field's strength left under the figures */
+  trace: 0.45,
+}
+
+const shotKeys = (k: Exclude<keyof Shot, 'wide' | 'tall'>) => track(SHOTS.map(([p, s]) => [p, s[k]]))
 const cam = {
   x: shotKeys('x'),
   y: shotKeys('y'),
@@ -213,29 +422,29 @@ const cam = {
   lift: shotKeys('lift'),
 }
 
+/** the rooms' kinds, faint, outside Read: the floors are steps of grey (kinds.ts), as faint as the pale tints they
+ *  replaced were at 0.45 (decided 2026-12-03 with them, so only Read changes) */
+const ROOMS_FAINT = 0.12
+
 const T = {
-  // the opening's drawing is flat and plain; the tilt raises its walls and tints its rooms; Read lays them down again
+  // the opening's drawing is flat and plain; the tilt raises its walls and tints its rooms; they stand from there on
   wallH: track([
     [0.6, 0.004],
     [1.05, 1.35],
-    [7.85, 1.35],
-    [8.05, 0.004],
-    [8.98, 0.004],
-    [9.25, 1.35],
   ]),
   rooms: track([
     [0.7, 0],
-    [1.05, 0.45],
-    [1.95, 0.45],
+    [1.05, ROOMS_FAINT],
+    [1.95, ROOMS_FAINT],
     [2.15, 0],
     [4.95, 0],
-    [5.1, 0.45],
-    [6.9, 0.45],
+    [5.1, ROOMS_FAINT],
+    [6.9, ROOMS_FAINT],
     [7.05, 0],
     [8.12, 0],
     [8.2, 1],
     [9.1, 1],
-    [9.3, 0.45],
+    [9.3, ROOMS_FAINT],
   ]),
   // Read: the rooms take their kinds' colours, and each its dot, a door at a time out from the main entrance; its
   // windows and doors are marked and v1's Parse results named (a room, a door, a window, the entrance)
@@ -267,12 +476,6 @@ const T = {
     [8.5, 1],
     [8.58, 0],
   ]),
-  labels: track([
-    [8.58, 0],
-    [8.68, 1],
-    [8.9, 1],
-    [9.02, 0],
-  ]),
   graphOn: track([
     [8.18, 0],
     [8.26, 1],
@@ -284,8 +487,8 @@ const T = {
     [8.58, 1],
   ]),
   // Populate: Path Activity's trips walked one by one leave its heatmap where they gather; Exterior Visibility's
-  // heatmap follows, brightest by the windows; the two make the field, its likeliest floor first; then the figures
-  // arrive
+  // heatmap follows, brightest by the windows; the two make the field, its likeliest floor first; the figures come in
+  // the next chapter, Place
   flows: track([
     [9.02, 0],
     [9.08, 1],
@@ -308,9 +511,12 @@ const T = {
     [9.44, 1],
     [9.56, 0],
   ]),
+  // the field, held under the rain while the first figures fall on its strongest floor, then a trace under them
   field: track([
     [9.44, 0],
     [9.56, 1],
+    [PLACE.fade[0], 1],
+    [PLACE.fade[1], PLACE.trace],
   ]),
   fieldReveal: track([
     [9.44, 0],
@@ -325,24 +531,19 @@ const T = {
     [7.75, 0],
     [8.0, 1],
   ]),
-  // everyone, from the opening on, until the problem clears the floor; back at the very end, posed where they stand
+  // everyone, from the opening on, until the problem clears the floor; Populate's own come back in Place's rain
+  // (`rain`), the furniture's occupants and the example not at all (until 2026-12-03 all eased back in at P 9.5-9.9)
   placed: track([
     [6.9, 1],
     [7.0, 0],
-    [9.5, 0],
-    [9.9, 1],
   ]),
   beds: track([
     [6.9, 1],
     [7.0, 0],
-    [9.55, 0],
-    [9.92, 1],
   ]),
   example: track([
     [6.9, 1],
     [7.0, 0],
-    [9.5, 0],
-    [9.85, 1],
   ]),
   walkers: track([
     [1.95, 1],
@@ -417,10 +618,6 @@ const T = {
     [6.85, 1],
     [7.0, 0],
   ]),
-  top: track([
-    [0.55, 1],
-    [1.0, 0],
-  ]),
   // the arrivals' marks: while the drawing is seen straight down; gone as it tilts and the bodies stand
   marks: track([
     [0.6, 1],
@@ -428,50 +625,58 @@ const T = {
   ]),
 }
 
-/** The opening's camera: straight down on Central Waiting, pulled up to the whole floor as the figures arrive. */
+/** The opening's camera: straight down on Central Waiting, pulled up to the whole floor as the figures arrive. The
+ *  distance is eased in its ratio, so the pull feels even from near to far, and the point looked at moves as the
+ *  distance does (as the park's: opening/park.ts `mixShot`), so the pull is a zoom about one point of the floor that
+ *  holds still on the screen, never sliding across: east of Central Waiting's middle (x -8.1, y 32.2), as the close
+ *  shot is east of the floor's (decided 2026-12-03: until then the point looked at moved with the pull's progress while
+ *  the distance moved in its ratio, so the point that held still slid across the floor as it went). On a phone every
+ *  distance is stood back alike to fill its width (`wide`, `tall`: `fillFit`). */
 function openShot(intro: number): Shot {
   const k = smooth(span(intro, OPEN.pull))
   const near = S.openNear
   const far = S.openFar
-  const mix = (a: number, b: number) => a + (b - a) * k
+  const dist = near.dist * Math.pow(far.dist / near.dist, k)
+  const c = far.dist === near.dist ? k : (dist - near.dist) / (far.dist - near.dist)
   return {
-    x: mix(near.x, far.x),
-    y: mix(near.y, far.y),
-    // eased in the distance's ratio, so the pull feels even from near to far
-    dist: near.dist * Math.pow(far.dist / near.dist, k),
+    x: near.x + (far.x - near.x) * c,
+    y: near.y + (far.y - near.y) * c,
+    dist,
     az: 0,
     el: 90,
-    shift: mix(near.shift, far.shift),
+    shift: 0,
     lift: 0,
+    wide: FLOOR.w / FLOOR_FILL / far.dist,
+    tall: FLOOR.h / far.dist,
   }
 }
 
-export function stateAt(p: number, intro = 1): StoryState {
-  // the opening's wave of arrivals; once it has played, the scroll's own tracks hold
+/** The opening's state: the story's first moment (the plain drawing, walls flat, no tints), seen by the opening's
+ *  camera, its figures arriving in a wave out from the front desk (`OPEN_FROM`), popping up. */
+export function openingAt(intro: number): StoryState {
+  const s = stateAt(0)
   const wave = span(intro, OPEN.wave)
-  const scrolled: Shot = { x: cam.x(p), y: cam.y(p), dist: cam.dist(p), az: cam.az(p), el: cam.el(p), shift: cam.shift(p), lift: cam.lift(p) }
-  // the opening's camera leads at the top of the page (pulled all the way up, it is the scroll's first shot); the
-  // scroll's shots take over from it
-  const o = openShot(intro)
-  const w = 1 - smooth((p - 0.5) / 0.15)
-  const shot: Shot = {
-    x: scrolled.x + (o.x - scrolled.x) * w,
-    y: scrolled.y + (o.y - scrolled.y) * w,
-    dist: scrolled.dist + (o.dist - scrolled.dist) * w,
-    az: scrolled.az + (o.az - scrolled.az) * w,
-    el: scrolled.el + (o.el - scrolled.el) * w,
-    shift: scrolled.shift + (o.shift - scrolled.shift) * w,
-    lift: 0,
-  }
   return {
-    cam: shot,
+    ...s,
+    cam: openShot(intro),
+    walkers: s.walkers * wave,
+    placed: s.placed * wave,
+    beds: s.beds * wave,
+    example: s.example * wave,
+    radial: 1,
+    pop: intro < 1 ? 1 : 0,
+  }
+}
+
+export function stateAt(p: number): StoryState {
+  return {
+    cam: { x: cam.x(p), y: cam.y(p), dist: cam.dist(p), az: cam.az(p), el: cam.el(p), shift: cam.shift(p), lift: cam.lift(p) },
     wallH: T.wallH(p),
     rooms: T.rooms(p),
     sweep: T.sweep(p),
     doors: T.doors(p),
     windows: T.windows(p),
     parse: T.parse(p),
-    labels: T.labels(p),
     graphOn: T.graphOn(p),
     graph: T.graph(p),
     trips: T.trips(p),
@@ -482,10 +687,10 @@ export function stateAt(p: number, intro = 1): StoryState {
     fieldReveal: T.fieldReveal(p),
     cut: T.cut(p),
     cutGone: T.cutGone(p),
-    walkers: T.walkers(p) * wave,
-    placed: T.placed(p) * wave,
-    beds: T.beds(p) * wave,
-    example: T.example(p) * wave,
+    walkers: T.walkers(p),
+    placed: T.placed(p),
+    beds: T.beds(p),
+    example: T.example(p),
     others: T.others(p),
     glow: T.glow(p),
     fov: T.fov(p),
@@ -497,11 +702,12 @@ export function stateAt(p: number, intro = 1): StoryState {
     tags: T.tags(p),
     poseTags: T.poseTags(p),
     xray: T.xray(p),
-    top: T.top(p),
-    // the opening's figures arrive in a wave from the front desk, popping up; the end's ease in
-    radial: p < 2 ? 1 : 0,
-    pop: p < 2 && intro < 1 ? 1 : 0,
+    // arrivals ease in, each in its own order (the opening's pop up in a wave)
+    radial: 0,
+    pop: 0,
     marks: T.marks(p),
+    // even through the chapter: the figures' own moments in it (rain.ts `rainOrder`) give the rain its law
+    rain: clamp01((p - PLACE.rain[0]) / (PLACE.rain[1] - PLACE.rain[0])),
   }
 }
 

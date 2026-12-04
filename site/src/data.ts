@@ -156,7 +156,66 @@ function json<T>(path: string): Promise<T> {
   return cache.get(path) as Promise<T>
 }
 
-export const loadClinic = () => json<Clinic>('/data/clinic.json')
+let clinic: Promise<Clinic> | null = null
+export const loadClinic = () => (clinic ??= json<Clinic>('/data/clinic.json').then(withoutOutside))
+
+/** Spaces the clinic's model has outside the building, left off the site's drawing: the mechanical yard behind
+ *  Receiving is an open yard (hairline screen walls, two gates), and drawn as floor it read as part of the building. */
+export const OUTSIDE = ['MECH. YARD']
+/** m: how near a wall, door or entrance must lie to an outside space, all of it, to go with it */
+const OUTSIDE_NEAR = 0.1
+
+/** The clinic without its outside spaces (OUTSIDE): each space, with the walls and doors that lie wholly in it or on
+ *  its edge, its node in the access graph and its links (the links' ends renumbered), the entrances through it, and
+ *  Path Activity's trips into it, the placements Populate made there, and the slab's bounds drawn in to what is left
+ *  (the stage crops v1's layers to the plan). The cast is staged from the export as it is and leaves out whoever
+ *  stands outside the rooms drawn (cast.ts), so everyone else is cast as before; the chapters count what is drawn.
+ *  A drawing decision of the site's, not v1's reading. */
+export function withoutOutside(c: Clinic): Clinic {
+  const gone = new Set(c.plan.spaces.flatMap((s, i) => (OUTSIDE.includes(s.name) ? [i] : [])))
+  if (!gone.size) return c
+  const zones = [...gone].map((i) => c.plan.spaces[i].poly)
+  const near = (x: number, y: number) => zones.some((z) => distToPolygon(x, y, z) <= OUTSIDE_NEAR)
+  const outside = (poly: Polygon) => poly[0].every(([x, y]) => near(x, y))
+  const keepPlan = (p: Plan): Plan => {
+    const spaces = p.spaces.filter((s) => !OUTSIDE.includes(s.name))
+    const walls = p.walls.filter((w) => !outside(w))
+    const doors = p.doors.filter((d) => !outside(d.poly))
+    return { ...p, spaces, walls, doors, bounds: boundsOf([...walls, ...spaces.map((s) => s.poly)]) }
+  }
+  const index = new Map<number, number>()
+  const nodes = c.graph.nodes.filter((_, i) => {
+    if (gone.has(i)) return false
+    index.set(i, index.size)
+    return true
+  })
+  const links = c.graph.links
+    .filter((l) => !gone.has(l.a) && !gone.has(l.b))
+    .map((l) => ({ ...l, a: index.get(l.a)!, b: l.b < 0 ? l.b : index.get(l.b)! }))
+  const entrances = c.graph.entrances.filter((e) => !near(e.x, e.y))
+  const trips = c.trips.filter((t) => !t.some(([x, y]) => zones.some((z) => pointInPolygon(x, y, z))))
+  const population = c.population.filter((p) => !near(p.x, p.y))
+  return {
+    ...c,
+    plan: keepPlan(c.plan),
+    revised: keepPlan(c.revised),
+    graph: { ...c.graph, nodes, links, entrances },
+    trips,
+    population,
+  }
+}
+
+function boundsOf(polys: Polygon[]): [number, number, number, number] {
+  const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const p of polys) {
+    const [x0, y0, x1, y1] = bbox(p)
+    b[0] = Math.min(b[0], x0)
+    b[1] = Math.min(b[1], y0)
+    b[2] = Math.max(b[2], x1)
+    b[3] = Math.max(b[3], y1)
+  }
+  return b
+}
 export const loadAccess = () => json<Access>('/data/access.json')
 
 /** Any polygon nesting as a multipolygon. */
@@ -185,6 +244,24 @@ export function pointInPolygon(x: number, y: number, poly: Polygon): boolean {
 
 export function pointInMulti(x: number, y: number, mp: MultiPolygon): boolean {
   return mp.some((p) => pointInPolygon(x, y, p))
+}
+
+/** The walls' main direction (rad), from their edges weighted by length, folded to a quarter turn: a plan turned by
+ *  minus this lies square to the page. */
+export function mainAngle(walls: Polygon[]): number {
+  let sx = 0
+  let sy = 0
+  for (const wall of walls)
+    for (const ring of wall)
+      for (let i = 1; i < ring.length; i++) {
+        const dx = ring[i][0] - ring[i - 1][0]
+        const dy = ring[i][1] - ring[i - 1][1]
+        const len = Math.hypot(dx, dy)
+        const a = Math.atan2(dy, dx) * 4
+        sx += Math.cos(a) * len
+        sy += Math.sin(a) * len
+      }
+  return Math.atan2(sy, sx) / 4
 }
 
 /** Axis-aligned bounds of a polygon's outer ring. */

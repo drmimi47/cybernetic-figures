@@ -10,8 +10,9 @@ repo root:
 Writes:
 - access.json: an apartment where a wheelchair reaches less of the floor than a walking adult, with both reachable
   floors (`/api/fits`, Populate's own rule).
-- household.json: the Swiss flat the Render stage's household stands in (the live demo's plan), where each of the
-  five stands and faces, and the render each one was drawn as (image-archive/renders/; ADR 0119, 0143, 0144).
+
+household.json (the live demo's flat and household, with their renders) is export_household.py's, which runs v1
+in-process and uses `compact_plan` from here.
 """
 
 from __future__ import annotations
@@ -33,18 +34,6 @@ ADULT_R = 0.2413
 CHAIR_R = 0.381
 # share of the adult's floor a wheelchair must reach for its plan to be the access example (see export_access)
 MIN_REACHED = 0.3
-# the household the renders were made for (web/src/demo/script.ts: DEMO_PLAN, BRIEF, HOUSEHOLD_AT, placed by hand by
-# the demo's author, ADR 0119), in the brief's order: plan m, heading radians counter-clockwise from +x, and the
-# render each one was last drawn as (perceptants 1, 2 and 4 drawn again, 3 and 5 kept: ADR 0143, 0144)
-HOUSEHOLD_PLAN = "swiss/swiss_8af7d4bf82"
-HOUSEHOLD = [
-    ("one cooking", "adult", -5.806, 10.057, -1.771, "0e5eeee01bb481a2996b3956"),
-    ("one talking on the phone", "adult", -3.836, 19.906, -1.967, "9ed233111508a742e5fc4057"),
-    ("a teenager heading to their room", "teenager", -7.748, 13.47, 2.858, "2848aa8099db37c5c6381a06"),
-    ("a young child playing", "child", -4.872, 13.712, 0.22, "248d60ed0d3a28af8c8cd1ef"),
-    ("a grandparent reading", "elderly", -9.088, 14.917, -0.868, "7fc6bfc7decff707989fd3ac"),
-]
-RENDERS = Path(__file__).resolve().parents[2] / "image-archive" / "renders"
 
 
 def call(api: str, path: str, body: dict | None = None, timeout: float = 300) -> dict:
@@ -164,49 +153,12 @@ def export_access(api: str) -> None:
     print(f"access.json: {pid}, wheelchair reaches {100 * (1 - lost):.0f}% of the adult's floor")
 
 
-def export_household(api: str) -> None:
-    """The flat the household's renders were made for, and the five as the plan draws them: each render's square
-    (`half`, m, from its settings) centred on where the figure stands, its top toward the way it faces
-    (web/src/components/PeopleLayer.tsx)."""
-    print("household ...")
-    plan = compact_plan(call(api, f"/api/plans/{HOUSEHOLD_PLAN}"))
-    people = []
-    for phrase, type_, x, y, heading, key in HOUSEHOLD:
-        settings = json.loads((RENDERS / f"{key}.json").read_text(encoding="utf-8"))
-        assert settings["type"] == type_, (key, settings["type"], type_)
-        people.append(
-            {
-                "phrase": phrase,
-                "type": type_,
-                "x": x,
-                "y": y,
-                "heading": heading,
-                "render": key,
-                "half": round(settings["half"], 4),
-            }
-        )
-    data = {
-        "source": "v1 workbench API and web/src/demo/script.ts, exported by site/scripts/export_v1_data.py",
-        "plan_id": HOUSEHOLD_PLAN,
-        "plan": plan,
-        "people": people,
-    }
-    (OUT / "household.json").write_text(json.dumps(data, separators=(",", ":")))
-    print(
-        f"household.json: {HOUSEHOLD_PLAN}, {len(people)} people, {(OUT / 'household.json').stat().st_size // 1024} KB"
-    )
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--api", default="http://localhost:8000")
-    ap.add_argument("--only", choices=["access", "household"], default=None)
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    if args.only in (None, "access"):
-        export_access(args.api)
-    if args.only in (None, "household"):
-        export_household(args.api)
+    export_access(args.api)
 
 
 if __name__ == "__main__":

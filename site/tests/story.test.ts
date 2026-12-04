@@ -1,14 +1,46 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { pointInMulti, pointInPolygon, type Clinic, type Polygon } from '../src/data'
+import { pointInMulti, pointInPolygon, withoutOutside, type Clinic, type Polygon } from '../src/data'
 import { buildCast, WalkerSim } from '../src/story/cast'
-import { CHAPTERS, OPEN, hourOf, stateAt, type StoryState } from '../src/story/script'
+import {
+  CHAPTERS,
+  FLOOR_FILL,
+  OPEN,
+  OPEN_FROM,
+  PLACE,
+  fillFit,
+  hourOf,
+  openingAt,
+  stateAt,
+  type StoryState,
+} from '../src/story/script'
 import { POSES } from '../src/three/poses'
 import type { BodyType } from '../src/three/body'
 
 /** The clinic the site draws, as exported from v1 (scripts/export_clinic.py). */
 const clinic = JSON.parse(readFileSync(new URL('../public/data/clinic.json', import.meta.url), 'utf8')) as Clinic
+
+/** tan of half the stage's camera's 20 degrees top to bottom (stage.ts) */
+const HALF = Math.tan((10 * Math.PI) / 180)
+/** two screens the opening is framed on, px: wide and its height above the brief's box (measured 2026-12-03) */
+const SCREENS = { desktop: { w: 1880, usable: 822 }, phone: { w: 390, usable: 673 } }
+/** the share of a screen's usable height clear of the header (stage.ts placeCamera: 66 px and 8 more, top and foot) */
+const clearOf = (scr: { usable: number }) => (scr.usable - 2 * (66 + 8)) / scr.usable
+/** plan m from a shot's middle to its side and to its top on a screen, as stage.ts placeCamera frames it */
+function frame(c: StoryState['cam'], scr: { w: number; usable: number }): { x: number; y: number } {
+  const aspect = scr.w / scr.usable
+  const fit = fillFit(c, aspect, clearOf(scr), 2 * HALF) ?? (aspect < 1.5 ? Math.pow(1.5 / aspect, 0.82) : 1)
+  const y = HALF * c.dist * fit
+  return { x: y * aspect, y }
+}
+/** where v1's people stand in the opening: placed, seated, in bed, at work, walking, and the nurse, patient, visitor */
+function people(c: Clinic): { x: number; y: number }[] {
+  const cast = buildCast(c)
+  const pt = (p: readonly number[]) => ({ x: p[0], y: p[1] })
+  const at = [...cast.placed, ...cast.sitters, ...cast.patients, ...cast.clinicians, ...new WalkerSim(cast.walkers).at]
+  return [...at.map((p) => ({ x: p.x, y: p.y })), pt(cast.nurse.desk), pt(cast.patient), pt(cast.visitor)]
+}
 
 /** The scroll from the first chapter to the last, in steps of 1/200 of a chapter; the opening, in 1/400ths. */
 const STEP = 0.005
@@ -17,7 +49,7 @@ const opening = Array.from({ length: 401 }, (_, i) => i / 400)
 
 describe('the story script', () => {
   it('gives finite values, with every share between 0 and 1', () => {
-    for (const s of [...scroll.map((p) => stateAt(p)), ...opening.map((k) => stateAt(0, k))]) {
+    for (const s of [...scroll.map((p) => stateAt(p)), ...opening.map((k) => openingAt(k))]) {
       for (const [k, v] of Object.entries(s) as [keyof StoryState, unknown][]) {
         if (k === 'cam') {
           for (const c of Object.values(v as object)) expect(Number.isFinite(c)).toBe(true)
@@ -43,11 +75,11 @@ describe('the story script', () => {
       }
     }
     steps(scroll.map((p) => stateAt(p)))
-    steps(opening.map((k) => stateAt(0, k)))
+    steps(opening.map((k) => openingAt(k)))
   })
 
   it('opens on a plain drawing, seen straight down with north up, and no one in it', () => {
-    const s = stateAt(0, 0)
+    const s = openingAt(0)
     expect(s.cam.el).toBe(90)
     expect(s.cam.az).toBe(0)
     expect(s.wallH).toBeLessThan(0.05)
@@ -56,18 +88,29 @@ describe('the story script', () => {
   })
 
   it('fills the drawing in a wave, popping up, while the camera pulls up to the whole floor', () => {
-    const mid = stateAt(0, (OPEN.wave[0] + OPEN.wave[1]) / 2)
+    const mid = openingAt((OPEN.wave[0] + OPEN.wave[1]) / 2)
     expect(mid.placed).toBeGreaterThan(0)
     expect(mid.placed).toBeLessThan(1)
     expect(mid.radial).toBe(1)
     expect(mid.pop).toBe(1)
-    const start = stateAt(0, 0)
-    const end = stateAt(0, 1)
+    const start = openingAt(0)
+    const end = openingAt(1)
     expect(end.cam.dist).toBeGreaterThan(start.cam.dist * 4)
     for (const k of ['placed', 'walkers', 'beds', 'example'] as const) expect(end[k]).toBe(1)
     expect(end.marks).toBe(1)
     expect(end.pop).toBe(0)
     expect(end.cam.el).toBe(90)
+  })
+
+  it('comes up under the opening card on the same drawing, close, flat and full of people', () => {
+    const s = stateAt(0)
+    expect(s.cam.el).toBe(90)
+    expect(s.cam.az).toBe(0)
+    expect(s.cam.dist).toBeLessThan(openingAt(1).cam.dist / 3)
+    expect(s.wallH).toBeLessThan(0.05)
+    expect(s.marks).toBe(1)
+    for (const k of ['placed', 'walkers', 'beds', 'example'] as const) expect(s[k]).toBe(1)
+    expect(s.pop).toBe(0)
   })
 
   it('tilts the drawing up to show the bodies, porcelain first and then their skeletons', () => {
@@ -113,22 +156,109 @@ describe('the story script', () => {
     }
     expect(stateAt(8.5).graphOn).toBe(1)
     expect(stateAt(9.3).flows).toBe(1)
-    // while the graph is shown whole, the plan is a drawing: walls down, seen straight down, north up
+    // Read is seen as Populate is, with no straight-down view between them: the whole floor tilted, the walls
+    // standing, the camera still from the moment it gets there
+    const populate = stateAt(9.5).cam
+    expect(populate.el).toBeLessThan(60)
     for (const p of scroll) {
+      if (p < 7.75) continue
       const s = stateAt(p)
-      if (s.graphOn < 1) continue
-      expect(s.wallH).toBeLessThan(0.05)
-      expect(s.cam.el).toBe(90)
-      expect(s.cam.az).toBe(0)
+      expect(s.cam.el).toBeLessThan(60)
+      expect(s.wallH).toBeGreaterThan(1)
+      if (p >= 8.15) expect(s.cam).toEqual(populate)
     }
   })
 
-  it('ends on the clinic placed again, and keeps the copy at the top of a narrow screen for the title only', () => {
+  it("ends on Populate's figures rained in, the field a trace under them", () => {
     const end = stateAt(CHAPTERS.length - 0.001)
-    for (const k of ['placed', 'beds', 'example', 'field'] as const) expect(end[k]).toBe(1)
+    expect(end.rain).toBe(1)
+    expect(end.field).toBe(PLACE.trace)
+    expect(end.field).toBeGreaterThan(0)
+    // only Populate's own come back, and only in the rain: the story's own arrivals stay off
+    for (const k of ['placed', 'beds', 'example'] as const) expect(end[k]).toBe(0)
     expect(end.pop).toBe(0)
-    expect(stateAt(0).top).toBe(1)
-    for (const p of [1.5, 4.5, 9.5]) expect(stateAt(p).top).toBe(0)
+  })
+
+  it('keeps the opening in the middle of the screen, nothing shifted aside for copy', () => {
+    for (const k of opening) expect(openingAt(k).cam.shift).toBe(0)
+  })
+
+  it("pulls up about one point of the floor, never sliding across, to the whole floor centred", () => {
+    // the plan as drawn (without the yard: data.ts OUTSIDE), and its middle
+    const plan = withoutOutside(clinic).plan
+    const [x0, y0, x1, y1] = plan.bounds
+    const mid = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }
+    const end = openingAt(1).cam
+    expect(end.x).toBeCloseTo(mid.x, 1)
+    expect(end.y).toBeCloseTo(mid.y, 1)
+    // a zoom about one point of the floor, which holds still on the screen: for every two frames of the pull, the
+    // point whose offset from the point looked at, over the distance, is the same in both, across and up the screen
+    const pull = opening.map((k) => openingAt(k).cam).filter((c, i, all) => i > 0 && c.dist > all[i - 1].dist + 1e-6)
+    const still = (q: 'x' | 'y') =>
+      pull.slice(1).map((b, i) => {
+        const a = pull[i]
+        return (a[q] * b.dist - b[q] * a.dist) / (b.dist - a.dist)
+      })
+    const at = { x: still('x'), y: still('y') }
+    expect(at.x.length).toBeGreaterThan(100)
+    for (const q of ['x', 'y'] as const) for (const v of at[q]) expect(v).toBeCloseTo(at[q][0], 3)
+    // and that point is on the screen all along: right of its middle, as the close shot is east of the floor's, by
+    // under 0.6 of the half-height, and a little above it (the stage's camera sees 20 degrees top to bottom, stage.ts;
+    // more on a narrow screen, which only brings it nearer)
+    for (const c of pull) {
+      expect(Math.abs(at.x[0] - c.x) / (c.dist * HALF)).toBeLessThan(0.6)
+      expect(Math.abs(at.y[0] - c.y) / (c.dist * HALF)).toBeLessThan(0.15)
+    }
+  })
+
+  it("starts the opening's wave at the front desk, its first arrivals in the close shot on any screen", () => {
+    const c = withoutOutside(clinic)
+    const cast = buildCast(c)
+    expect(Math.hypot(OPEN_FROM.x - cast.nurse.desk[0], OPEN_FROM.y - cast.nurse.desk[1])).toBeLessThan(1)
+    const desk = c.plan.spaces.filter((s) => s.name === 'RECEPTION')
+    expect(desk.some((s) => pointInPolygon(OPEN_FROM.x, OPEN_FROM.y, s.poly))).toBe(true)
+    // the desk and the first to arrive (the nearest it: the nurse at it, then one in Central Waiting) stand inside the
+    // close shot, a margin in from its edges; on a wide screen the first ten (the third is just off a phone's left edge)
+    const near = openingAt(0).cam
+    const from = (p: { x: number; y: number }) => Math.hypot(p.x - OPEN_FROM.x, p.y - OPEN_FROM.y)
+    const order = people(c).sort((a, b) => from(a) - from(b))
+    for (const [name, scr] of Object.entries(SCREENS)) {
+      const f = frame(near, scr)
+      for (const p of [OPEN_FROM, ...order.slice(0, name === 'phone' ? 2 : 10)]) {
+        expect(Math.abs(p.x - near.x)).toBeLessThan(f.x * 0.9)
+        expect(Math.abs(p.y - near.y)).toBeLessThan(f.y * 0.9)
+      }
+    }
+  })
+
+  it("balances the opening's close shot: as many of v1's people left of its middle as right, on any screen", () => {
+    // until 2026-12-03 13 of 38 stood left of the middle on the desktop and 25 right
+    const near = openingAt(0).cam
+    for (const scr of Object.values(SCREENS)) {
+      const f = frame(near, scr)
+      const seen = people(withoutOutside(clinic)).filter((p) => Math.abs(p.x - near.x) <= f.x && Math.abs(p.y - near.y) <= f.y)
+      const left = seen.filter((p) => p.x < near.x).length
+      expect(seen.length).toBeGreaterThan(12)
+      expect(Math.abs(seen.length - 2 * left)).toBeLessThanOrEqual(Math.max(2, seen.length * 0.15))
+    }
+  })
+
+  it('fills a phone with the whole floor across its width, clear of the header, and fits a wide screen as before', () => {
+    const plan = withoutOutside(clinic).plan
+    const [x0, y0, x1, y1] = plan.bounds
+    const phone = SCREENS.phone
+    const end = openingAt(1).cam
+    const aspect = phone.w / phone.usable
+    const fit = fillFit(end, aspect, clearOf(phone), 2 * HALF)!
+    expect((x1 - x0) / (2 * HALF * end.dist * fit * aspect)).toBeCloseTo(FLOOR_FILL, 2)
+    expect((y1 - y0) / (2 * HALF * end.dist * fit)).toBeLessThanOrEqual(clearOf(phone))
+    // one share for every frame of the opening, so the pull stays one zoom; until 2026-12-03 it stood 2.2 x back
+    for (const k of opening) expect(fillFit(openingAt(k).cam, aspect, clearOf(phone), 2 * HALF)).toBeCloseTo(fit, 9)
+    expect(fit).toBeLessThan(1.6)
+    // a screen as wide as it is tall or wider, and every shot of the story, fit as they did
+    expect(fillFit(end, 1, 0.8, 2 * HALF)).toBeNull()
+    expect(fillFit(end, 2.3, 0.8, 2 * HALF)).toBeNull()
+    for (const p of scroll) expect(fillFit(stateAt(p).cam, aspect, 0.8, 2 * HALF)).toBeNull()
   })
 
   it('names each chapter once', () => {

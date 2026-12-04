@@ -1,15 +1,18 @@
 import * as THREE from 'three'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { multi, pointInMulti, rng, type Clinic, type Polygon, type Pt, type View } from '../data'
 import { PALETTE } from '../palette'
+import { breath, prebuild, queued, roomEnvironment, warm, type Environment, type Prebuilt } from '../three/build'
 import { COLOR } from '../three/materials'
-import { Crowd, CROWD_DETAIL, Figure } from '../three/crowd'
+import { bodiesReady, Crowd, CROWD_DETAIL, Figure } from '../three/crowd'
 import type { BodyType } from '../three/body'
+import { blankPose, evalPose, mixPose, POSES, type PoseName, type PoseQ } from '../three/poses'
 import { buildCast, isCorridor, spaceAt, WalkerSim, type Cast } from './cast'
+import { kindFloor, kindInk } from './kinds'
 import { buildField, buildPlan, CUT, pocheUniforms, ribbon, shapeOf, type PlanModel } from './plan3d'
+import { DROP, dropAt, dropStyle, fallSpec, flailSpecs, letGo, onFeet, rainOrder, stepDrop, type DropStyle } from './rain'
 import { buildFlows, buildGraph, type FlowUniforms, type GraphUniforms } from './syntax3d'
-import { hourOf, POSE_A, POSE_B, type StoryState } from './script'
+import { fillFit, hourOf, OPEN_FROM, POSE_A, POSE_B, type StoryState } from './script'
 
 /** px: the page's fixed header (chrome.css .nav), which tags fade under */
 const HEADER = 66
@@ -27,15 +30,16 @@ const smooth = (t: number) => {
   return c * c * (3 - 2 * c)
 }
 /** A value 0..1 that arrives later for later `order`s, so a crowd comes in as a wave. */
-const stagger = (k: number, order: number, spread = 0.6) => smooth((k - order * spread) / (1 - spread))
+export const stagger = (k: number, order: number, spread = 0.6) => smooth((k - order * spread) / (1 - spread))
 /** 0..1, overshooting a little before it settles: a figure popping up */
-const backOut = (t: number) => {
+export const backOut = (t: number) => {
   const c = 1.9
   const u = clamp01(t) - 1
   return 1 + (c + 1) * u * u * u + c * u * u
 }
-/** plan m: where arrivals that come in a wave start from (Central Waiting, by the front desk) */
-const WAVE_FROM: Pt = [-10.5, 31.6]
+/** plan m: where arrivals that come in a wave start from: the front desk, in the opening's close shot, so its figures
+ *  pop up as if arriving there (script.ts `OPEN_FROM`; for a while on 2026-12-03 the middle of the floor) */
+const WAVE_FROM: Pt = [OPEN_FROM.x, OPEN_FROM.y]
 
 const LIGHT = {
   bg: new THREE.Color(PALETTE.paper),
@@ -52,25 +56,10 @@ const DARK = {
   furn: new THREE.Color('#303137'),
 }
 
-/** v1's kinds of space, each in one of the six inks: a pale tint for its floor, the ink itself for its node in the
- *  access graph. v1 reads a kind from a room's name; most of a clinic's rooms (exam rooms among them) it calls
- *  `other`, drawn in the paper's own grey. */
-const KIND_INK: Record<string, keyof typeof PALETTE> = {
-  entrance: 'marigold',
-  waiting: 'marigold',
-  living: 'marigold',
-  corridor: 'cobalt',
-  office: 'violet',
-  bath: 'jade',
-  storage: 'rose',
-  kitchen: 'signal',
-  bedroom: 'signal',
-}
-const kindColor = (type: string) => new THREE.Color(KIND_INK[type] ? PALETTE[KIND_INK[type]] : PALETTE.ink3)
-const kindTint = (type: string) => {
-  const ink = KIND_INK[type]
-  return new THREE.Color(ink ? PALETTE[`${ink}Tint` as keyof typeof PALETTE] : PALETTE.paper2)
-}
+/** v1's kinds of space (kinds.ts): the ink itself for its node in the access graph, and a floor of the same hue at
+ *  its own step of grey, so the kinds stay apart under the page's grey layer */
+const kindColor = (type: string) => new THREE.Color(kindInk(type))
+const kindTint = (type: string) => new THREE.Color(kindFloor(type))
 
 // the renders v1 kept; its two rejected tries (one faces the wrong way, one is drawn from behind) are not shown
 export const RENDERS = [
@@ -81,20 +70,20 @@ export const RENDERS = [
   { file: '2848aa8099db37c5c6381a06', half: 0.4674, type: 'teen' },
 ] as const
 
-/** Rooms named over the plan: the plan's name, the tag's, a point in the room (several share a name), and whether
- *  a narrow screen shows it. */
-const ROOM_TAGS: [string, string, number, number, boolean][] = [
-  ['CENTRAL WAITING', 'Central waiting', -9.9, 31.7, true],
-  ['WAITING / ACTIVITY AREA', 'Waiting & activity', -34, 31.7, false],
-  ['RECEPTION', 'Reception', -12.4, 26.0, false],
-  ['PHARM. DISP.', 'Pharmacy', -10.2, 42.6, false],
-  ['LAB', 'Lab', -2.5, 19.8, false],
-  ['TEAM INTERACTION', 'Team room', -50, 31.7, false],
-  ['PROVIDER CUBICLES', 'Provider cubicles', -46.3, 42.7, false],
-  ["IMMUNIZ'N ROOM", 'Immunizations', -21.3, 24.2, false],
-  ['INTERACTION STATION', 'Exam room', -30.8, 42.8, true],
-  ['PEDIATRIC WAITING', 'Pediatric waiting', -32, 26.4, false],
-]
+/** Plain names for some of the plan's rooms, for the Parse cards that name them (the plan itself is not labelled:
+ *  the Read chapter had more text than picture). */
+const ROOM_NAMES = new Map<string, string>([
+  ['CENTRAL WAITING', 'Central waiting'],
+  ['WAITING / ACTIVITY AREA', 'Waiting & activity'],
+  ['RECEPTION', 'Reception'],
+  ['PHARM. DISP.', 'Pharmacy'],
+  ['LAB', 'Lab'],
+  ['TEAM INTERACTION', 'Team room'],
+  ['PROVIDER CUBICLES', 'Provider cubicles'],
+  ["IMMUNIZ'N ROOM", 'Immunizations'],
+  ['INTERACTION STATION', 'Exam room'],
+  ['PEDIATRIC WAITING', 'Pediatric waiting'],
+])
 
 interface Actor {
   f: Figure
@@ -112,6 +101,26 @@ interface Tag {
   card?: boolean
   /** px: the tag's width, measured once (a tag's text never changes) */
   w?: number
+}
+
+/** Crop a layer's plane (plan3d.ts `buildField`: one quad over the field's grid) to the plan's bounds, the outer
+ *  walls' faces, its texture with it. */
+function cropToPlan(mesh: THREE.Mesh, grid: Clinic['field'], bounds: [number, number, number, number]): void {
+  const w = grid.nx * grid.res
+  const h = grid.ny * grid.res
+  const [x0, y0, x1, y1] = bounds
+  const pos = mesh.geometry.getAttribute('position')
+  const uv = mesh.geometry.getAttribute('uv')
+  for (let i = 0; i < pos.count; i++) {
+    const x = Math.max(x0, Math.min(x1, pos.getX(i)))
+    const y = Math.max(y0, Math.min(y1, -pos.getZ(i)))
+    pos.setX(i, x)
+    pos.setZ(i, -y)
+    uv.setXY(i, (x - grid.x0) / w, (y - grid.y0) / h)
+  }
+  pos.needsUpdate = true
+  uv.needsUpdate = true
+  mesh.geometry.computeBoundingSphere()
 }
 
 /** The copy column's share of the screen the shots were framed for (2276 px wide, the copy's right edge at 964 px):
@@ -228,8 +237,30 @@ export class Stage {
   private time = 0
   private pixelRatio: number
   private slow = 0
-  private readonly pmrem: THREE.PMREMGenerator
+  private readonly env: Environment
   reducedMotion = false
+
+  /** The stage built a step at a time, once the page's builds before it are done (three/build.ts): its renderer, its
+   *  light, its figures' bodies (`bodiesReady`), the rest, then its shaders compiled and its textures sent, so no one
+   *  frame holds the page for long. */
+  static create(
+    canvas: HTMLCanvasElement,
+    overlay: HTMLElement,
+    clinic: Clinic,
+    fields: { field: THREE.Texture; path: THREE.Texture; view: THREE.Texture },
+    renderTex: THREE.Texture[],
+    { alpha = false }: { alpha?: boolean } = {},
+  ): Promise<Stage> {
+    return queued(async () => {
+      const prebuilt = await prebuild(canvas, { alpha })
+      // its figures' bodies, built in a worker while the renderer and its light were made
+      await bodiesReady([CROWD_DETAIL])
+      await breath()
+      const stage = new Stage(canvas, overlay, clinic, fields, renderTex, { alpha, prebuilt })
+      await warm(stage.renderer, stage.scene, stage.camera, [fields.field, fields.path, fields.view, ...renderTex])
+      return stage
+    })
+  }
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -237,9 +268,13 @@ export class Stage {
     clinic: Clinic,
     fields: { field: THREE.Texture; path: THREE.Texture; view: THREE.Texture },
     renderTex: THREE.Texture[],
+    /** `alpha`: a canvas that can be cleared see-through, so other scenes drawn with this renderer can show what lies
+     *  under it (the opening's loft section). The clinic clears to its opaque background either way. `prebuilt`: its
+     *  renderer and light made ahead, a step each (`create`). */
+    { alpha = false, prebuilt }: { alpha?: boolean; prebuilt?: Prebuilt } = {},
   ) {
     this.overlay = overlay
-    const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+    const r = prebuilt?.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, alpha, powerPreference: 'high-performance' })
     this.pixelRatio = Math.min(1.75, window.devicePixelRatio || 1)
     r.setPixelRatio(this.pixelRatio)
     r.outputColorSpace = THREE.SRGBColorSpace
@@ -250,8 +285,8 @@ export class Stage {
     this.scene.background = LIGHT.bg.clone()
 
     // light
-    this.pmrem = new THREE.PMREMGenerator(r)
-    this.scene.environment = this.pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+    this.env = prebuilt?.env ?? roomEnvironment(r)
+    this.scene.environment = this.env.texture
     this.scene.environmentIntensity = 0.42
     this.hemi = new THREE.HemisphereLight(0xffffff, '#e7e3da', 0.55)
     this.scene.add(this.hemi)
@@ -269,7 +304,7 @@ export class Stage {
     // the plan, its rooms tinted a door at a time out from the main entrance, on a ground that shows only shadows
     const g = clinic.graph
     const sweep = g.nodes.map((n) => (n.depth < 0 ? 1 : ((n.depth - 1) / Math.max(1, g.max_depth)) * 0.92))
-    this.plan = buildPlan(clinic.plan, clinic.change, clinic.revised.walls, sweep, kindTint, new THREE.Color(PALETTE.cobaltLight))
+    this.plan = buildPlan(clinic.plan, clinic.change, clinic.revised, sweep, kindTint, new THREE.Color(PALETTE.cobaltLight))
     this.scene.add(this.plan.group)
     const [bx0, by0, bx1, by1] = clinic.plan.bounds
     this.ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.ShadowMaterial({ opacity: 0.12, color: 0x2a2620 }))
@@ -286,6 +321,8 @@ export class Stage {
       view: buildField(clinic.field, fields.view, PALETTE.cobalt),
     }
     this.scene.add(this.layers.path.mesh, this.layers.view.mesh)
+    // v1's layers cover the floor of the whole model, outside spaces too (data.ts OUTSIDE): drawn inside the plan only
+    for (const m of [this.field.mesh, this.layers.path.mesh, this.layers.view.mesh]) cropToPlan(m, clinic.field, clinic.plan.bounds)
 
     // the plan as read (Read), and its circulation (Populate)
     const graph = buildGraph(g, kindColor, new THREE.Color(PALETTE.cobalt), new THREE.Color(PALETTE.card))
@@ -435,23 +472,8 @@ export class Stage {
       this.scene.add(m)
     })
 
-    // tags over the plan: the rooms named
-    const tagName = new Map<string, string>(ROOM_TAGS.map(([name, label]) => [name, label]))
-    for (const [name, label, hx, hy, few] of ROOM_TAGS) {
-      let best = -1
-      let bd = Infinity
-      g.nodes.forEach((n, i) => {
-        if (n.name !== name) return
-        const d = Math.hypot(n.x - hx, n.y - hy)
-        if (d < bd) [best, bd] = [i, d]
-      })
-      if (best < 0) continue
-      const n = g.nodes[best]
-      const t = this.addTag(label, 'tag tag--room', new THREE.Vector3(n.x, 0.5, -n.y), (s) => s.labels)
-      t.wideOnly = !few
-    }
     // v1's Parse results, named where they are found
-    const cardName = (n: Clinic['graph']['nodes'][number]) => tagName.get(n.name) ?? sentence(n.name)
+    const cardName = (n: Clinic['graph']['nodes'][number]) => ROOM_NAMES.get(n.name) ?? sentence(n.name)
     for (const card of parseCards(clinic, cardName)) {
       const el = this.addTag('', `tag tag--card tag--${card.ink}`, new THREE.Vector3(card.at[0], 0.3, -card.at[1]), (s) => s.parse)
       // a narrow screen has room for one card beside the plan: the room's
@@ -507,9 +529,57 @@ export class Stage {
     )
     this.scene.add(this.marks.mesh)
 
+    // the Place chapter's drop: Populate's figures, each let go at its moment (the field's value at its spot, the
+    // likeliest first), falling large in its arms-up pose, flailing, and landing in its own, its mark on the spot
+    // under it
+    const rainMarks = arrivalMarks(this.placed, new THREE.Color(PALETTE.marigold), new THREE.Color(PALETTE.marigoldDeep), RAIN_MARK)
+    this.placed.forEach((a, j) => rainMarks.at.setXY(j, a.f.pos.x, a.f.pos.z))
+    this.scene.add(rainMarks.mesh)
+    this.rain = {
+      at: rainOrder(c.placed.map((p) => p.value)),
+      u: new Float32Array(this.placed.length),
+      own: this.placed.map((a) => a.f.poseName),
+      ownQ: this.placed.map((a) => evalPose(POSES[a.f.poseName as keyof typeof POSES], a.f.rig)),
+      fallQ: this.placed.map((a) => evalPose(fallSpec(a.f.poseName), a.f.rig)),
+      flailQ: this.placed.map((a) => flailSpecs(a.f.poseName).map((s) => evalPose(s, a.f.rig)) as [PoseQ, PoseQ]),
+      airQ: blankPose(),
+      style: this.placed.map((_, i) => dropStyle(i)),
+      feet: this.placed.map((a) => onFeet(a.f.poseName)),
+      heading: this.placed.map((a) => a.f.heading),
+      held: this.placed.map(() => false),
+      drawn: new Float32Array(this.placed.length),
+      marks: rainMarks,
+      primed: false,
+    }
+
     this.crowd.sync(true)
     this.cutCrowd.sync(true)
   }
+
+  /** the Place chapter's drop, figure by figure in the cast's order (`placed`): each one's moment in it, its drop's
+   *  clock (s, rain.ts), its own pose, the arms-up one it falls in and the two it flails between, its style, whether it
+   *  lands on its feet, its heading, and whether the drop has it (rather than the story's own arrivals) */
+  private readonly rain: {
+    at: number[]
+    u: Float32Array
+    own: PoseName[]
+    ownQ: PoseQ[]
+    fallQ: PoseQ[]
+    flailQ: [PoseQ, PoseQ][]
+    /** the pose in the air, before the arms come down (each frame's, for one figure at a time) */
+    airQ: PoseQ
+    style: DropStyle[]
+    feet: boolean[]
+    heading: number[]
+    held: boolean[]
+    /** each clock as last drawn: a figure whose clock stands still is not drawn again */
+    drawn: Float32Array
+    marks: ReturnType<typeof arrivalMarks>
+    /** false until the first frame: a page opened in the middle of the drop shows those already let go landed */
+    primed: boolean
+  }
+  /** how many of the dropped figures stand on the floor (Story.tsx counts them) */
+  landed = 0
 
   private readonly marks: ReturnType<typeof arrivalMarks>
   private nurseTag: Tag
@@ -521,6 +591,17 @@ export class Stage {
   private spaces: Clinic['plan']['spaces']
   /** px from the stage's left: the copy column's right edge (Story.tsx measures it), 0 when unknown */
   copyRight = 0
+  /** a window in a panel (Plugins) rather than the story's full screen: framed by its own box, with no copy column
+   *  beside it, no narrow-screen layout and no page header over it */
+  panel = false
+  /** px at a panel's foot kept clear for what docks there (the opening's brief box: Opening.tsx `dockPx`): the shot is
+   *  framed in the area above it, in its middle, as the park's is (opening/park.ts `fitShot`). Decided 2026-12-03:
+   *  until then the opening's clinic was framed in its whole box, the box under it left out, so the whole floor sat low
+   *  on the screen, its foot against the brief on a wide screen and under it on a shorter one. */
+  dock = 0
+  /** whether the day ends and begins in the dark (Plugins' Animate window, which wraps under a night curtain); the
+   *  story keeps the paper all day, as a night lasting a moment of scroll only flickered */
+  nights = true
   private walkTagOn = false
   private walkTagOf = -1
   private deskEye: Pt
@@ -553,7 +634,7 @@ export class Stage {
     this.time += this.reducedMotion ? dt * 0.25 : dt
     const t = this.time
     const day = s.day >= 0 ? hourOf(s.day) : -1
-    const night = day >= 0 ? Math.max(smooth((day - 19.6) / 1.8), smooth((6.8 - day) / 1.2) * 0.6) : 0
+    const night = day >= 0 && this.nights ? Math.max(smooth((day - 19.6) / 1.8), smooth((6.8 - day) / 1.2) * 0.6) : 0
     const dark = night * 0.92
 
     this.placeCamera(s)
@@ -574,6 +655,8 @@ export class Stage {
     this.plan.doors.visible = s.doors > 0.01
     ;(this.plan.windowMarks.material as THREE.MeshBasicMaterial).opacity = s.windows
     this.plan.windowMarks.visible = s.windows > 0.01
+    // on the walls' cut, over the glass, whatever height the walls stand at
+    this.plan.windowMarks.position.y = Math.max(0.004, s.wallH)
     this.field.uniforms.uOpacity.value = s.field
     this.field.uniforms.uReveal.value = s.fieldReveal
     this.field.mesh.visible = s.field > 0.001
@@ -654,20 +737,98 @@ export class Stage {
     m.age.needsUpdate = true
   }
 
+  /** The rain's clocks a frame on (rain.ts): each drop the scroll has let go plays forward in real time, each it no
+   *  longer has plays back up to the sky, faster. A figure is the rain's from its let-go until it is back in the sky.
+   *  Outside the chapter's reach (an earlier chapter, where everyone stands placed) and on the first frame none is in
+   *  the air; asking for less motion, none ever is. */
+  private rainClocks(s: StoryState, dt: number): void {
+    const R = this.rain
+    const reduced = this.reducedMotion
+    const snap = !R.primed || (s.rain <= 0 && s.placed > 0)
+    R.primed = true
+    let landed = 0
+    for (let i = 0; i < this.placed.length; i++) {
+      const go = letGo(s.rain, R.at[i], reduced)
+      const u = snap ? (go ? DROP.end : 0) : stepDrop(R.u[i], go, dt, reduced)
+      R.u[i] = u
+      R.held[i] = u > 0
+      if (u >= DROP.fall) landed++
+    }
+    this.landed = landed
+  }
+
+  /** The dropped figures and their marks, drawn from their clocks: falling large, arms up, flailing, stretched and
+   *  turning, coming down to their own size, casting no shadow; then landing on their spots, squashed, their shadows
+   *  coming in, springing back up with a hop, the arms coming down into their own poses; a ripple under each as it
+   *  lands. One back out of sight is the story's again, hidden, in its own pose, its shadow its own. */
+  private rainFigures(): void {
+    const R = this.rain
+    const m = R.marks
+    let shown = false
+    let changed = false
+    this.placed.forEach((a, i) => {
+      const u = R.u[i]
+      if (u > 0) shown = true
+      if (u === R.drawn[i]) return
+      R.drawn[i] = u
+      changed = true
+      const f = a.f
+      const d = dropAt(u, R.feet[i] ? 1 : RAIN_SOFT, R.feet[i], R.style[i])
+      m.k.setX(i, d.dot)
+      m.age.setX(i, d.landed < 0 || this.reducedMotion ? 99 : d.landed)
+      if (u <= 0) {
+        mixPose(R.ownQ[i], R.ownQ[i], 1, f.pose)
+        f.poseName = R.own[i]
+        f.stretch = 1
+        f.shadow = 1
+        f.heading = R.heading[i]
+        f.appear = 0
+        f.pos.y = -0.25
+        a.shown = 0
+        f.dirty = true
+        return
+      }
+      // drawn larger than itself in the air (appear scales the whole figure, crowd.ts), its own size on the floor
+      f.appear = d.appear * d.size
+      f.pos.y = d.y
+      f.stretch = d.stretch
+      // no shadow in the air (it would lie on the floor away from the spot), coming in as it lands
+      f.shadow = d.shadow
+      f.heading = R.heading[i] + d.turn
+      // flailing about its arms-up pose, toward one side or the other, then the arms down into its own
+      mixPose(R.fallQ[i], R.flailQ[i][d.flail >= 0 ? 0 : 1], Math.abs(d.flail), R.airQ)
+      mixPose(R.airQ, R.ownQ[i], d.arms, f.pose)
+      // a cane is drawn from the hand to the floor: it comes into the hand once the arm is nearly down
+      f.poseName = d.arms >= 0.9 ? R.own[i] : 'armsUp'
+      f.dirty = true
+    })
+    m.mesh.visible = shown
+    m.u.uOpacity.value = shown ? 1 : 0
+    if (!changed) return
+    m.k.needsUpdate = true
+    m.age.needsUpdate = true
+  }
+
   private placeCamera(s: StoryState): void {
     const c = s.cam
-    const aspect = this.width / Math.max(1, this.height)
-    const narrow = this.width < 900
+    // a panel's foot kept clear (`dock`): the picture fitted to the area above it, and stepped back to fit there
+    const dock = this.panel ? Math.min(this.dock, this.height * 0.5) : 0
+    const usable = Math.max(1, this.height - dock)
+    const aspect = this.width / usable
+    const narrow = !this.panel && this.width < 900
     // a narrow screen fits less width: step back; so does a wide one whose copy column takes more of it than the
     // shots were framed for, and the picture moves right with the copy's edge
-    const copy = !narrow && this.copyRight ? Math.min(0.7, this.copyRight / this.width) : FRAMED_COPY
+    const copy = !narrow && !this.panel && this.copyRight ? Math.min(0.7, this.copyRight / this.width) : FRAMED_COPY
     const roomier = Math.max(1, Math.pow((1 - FRAMED_COPY) / (1 - copy), 0.82))
-    const fit = Math.max(aspect < 1.5 ? Math.pow(1.5 / aspect, 0.82) : 1, roomier)
+    // the opening on a phone: stood back only as far as fills its width with the whole floor, clear of the header
+    // (script.ts `fillFit`; until 2026-12-03 a phone stepped back as a wide screen does, the floor 56% of its width)
+    const fill = fillFit(c, aspect, (usable - 2 * (HEADER + 8)) / usable, 2 * Math.tan((this.camera.fov / 2) * D))
+    const fit = fill ?? Math.max(aspect < 1.5 ? Math.pow(1.5 / aspect, 0.82) : 1, roomier)
     const shift = c.shift * Math.max(1, copy / FRAMED_COPY)
     const drift = this.reducedMotion ? 0 : Math.sin(this.time * 0.07) * 3
     const az = (c.az + drift * (1 - Math.min(1, c.el / 85))) * D
     const el = Math.min(90, c.el) * D
-    const dist = c.dist * fit
+    const dist = c.dist * fit * (this.height / usable)
     this.target.set(c.x, 0, -c.y)
     this.camera.position.set(
       this.target.x + dist * Math.cos(el) * Math.sin(az),
@@ -683,9 +844,9 @@ export class Stage {
     this.camera.near = Math.min(60, Math.max(0.5, dist * 0.25))
     const w = this.width
     const h = this.height
-    // narrow: the picture sits above copy at the foot of the screen, or below the hero's copy at its head
-    if (narrow) this.camera.setViewOffset(w, h, 0, h * (0.2 - 0.42 * s.top), w, h)
-    else this.camera.setViewOffset(w, h, -shift * w, -c.lift * h, w, h)
+    // narrow: the picture sits above the copy at the foot of the screen; a dock: in the middle of the area above it
+    if (narrow) this.camera.setViewOffset(w, h, 0, h * 0.2, w, h)
+    else this.camera.setViewOffset(w, h, -shift * w, dock / 2 - c.lift * h, w, h)
     this.camera.updateProjectionMatrix()
   }
 
@@ -710,6 +871,8 @@ export class Stage {
       dir = this.v.set(Math.cos(th) * 0.8, 0.18 + Math.sin(th) * 0.85, 0.42).normalize()
       warm = 1 - Math.sin(th)
       sunK = smooth(Math.sin(th) * 3)
+      // without the night the sun never quite sets: a low, warm light at the day's ends, not a grey one
+      if (!this.nights) sunK = 0.5 + 0.5 * sunK
     }
     const span = Math.max(14, Math.min(64, s.cam.dist * 0.62))
     this.key.position.copy(T).addScaledVector(dir, 80)
@@ -805,8 +968,11 @@ export class Stage {
       if (this.walkTagOn) this.walkTag.at.copy(this.walkers[this.walkTagOf].f.pos).setY(2.05)
     }
 
-    // the placements, in the poses their surroundings suggest: they rise; they step out while the nurse looks
+    // the placements, in the poses their surroundings suggest: they rise; they step out while the nurse looks (in the
+    // Place chapter the rain has them instead)
+    this.rainClocks(s, dt)
     this.placed.forEach((a, i) => {
+      if (this.rain.held[i]) return
       const p = this.cast.placed[i]
       let k = arrive(s.placed, p.order, R.placed[i], 0.7) * s.others
       if (inDay) k = within(p.hours) ? 1 : 0
@@ -814,6 +980,7 @@ export class Stage {
       // rising out of the floor (a pop lands where it stands)
       a.f.pos.y = pop ? 0 : -0.25 * (1 - a.shown)
     })
+    this.rainFigures()
 
     // the furniture's own occupants: patients on the exam tables, a clinician beside each, people on the benches
     const occupants = (list: Actor[], items: { order: number; hours: [number, number][] }[], out: number[]) =>
@@ -883,7 +1050,7 @@ export class Stage {
       const beside = !narrow && this.copyRight > 0
       // a card fades only once the spot it names (its dot) goes under the copy; its body is kept clear of it below
       let o = !beside ? k : k * clamp01(tag.card ? (x - this.copyRight) / 24 : (x - this.copyRight - 12) / 48)
-      o *= clamp01((y - HEADER - 16) / 32)
+      o *= clamp01((y - (this.panel ? 0 : HEADER) - 16) / 32)
       // every tag is kept whole on the screen, a card between the copy (or the screen's edge) and the screen's other
       // edge, its dot moving along it to stay on its spot
       let cx = x
@@ -921,14 +1088,14 @@ export class Stage {
     for (const t of this.tags) t.el.remove()
     this.crowd.dispose()
     this.cutCrowd.dispose()
-    this.pmrem.dispose()
+    this.env.dispose()
     this.renderer.dispose()
   }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 
-interface FovUniforms {
+export interface FovUniforms {
   uOpacity: { value: number }
   uReveal: { value: number }
   uEye: { value: THREE.Vector2 }
@@ -970,8 +1137,8 @@ const REVEAL = /* glsl */ `
 /** A figure's field of view as v1 draws it (web/src/components/PeopleLayer.tsx): the floor it sees as a flat fill in
  *  its colour, the part both eyes see a little stronger over it, the field's edge as a thin line, and a dashed line
  *  out along its line of sight to where it ends. No glow and no falloff: the walls, drawn over it, cut it off. Here it
- *  is revealed outward from the eye as it arrives. */
-function fovGroup(view: View, eye: Pt): { group: THREE.Group; u: FovUniforms } {
+ *  is revealed outward from the eye as it arrives. (Also the Plugins section's Perceive window's: perceive/scene.ts.) */
+export function fovGroup(view: View, eye: Pt): { group: THREE.Group; u: FovUniforms } {
   const polys = multi(view.outline)
   let maxR = 1
   for (const p of polys) for (const [x, y] of p[0]) maxR = Math.max(maxR, Math.hypot(x - eye[0], y - eye[1]))
@@ -1032,7 +1199,7 @@ function fovGroup(view: View, eye: Pt): { group: THREE.Group; u: FovUniforms } {
 
 /** Lines on the floor (plan segments at height y) a fixed `width` px wide on the screen, as v1 draws its strokes
  *  (non-scaling), in the field's colour at FOV_LINE, revealed with it; dashed (m on, m off) when `dash` is given. */
-function screenLines(segs: [Pt, Pt][], y: number, width: number, dash: [number, number] | null, uniforms: Record<string, THREE.IUniform>) {
+export function screenLines(segs: [Pt, Pt][], y: number, width: number, dash: [number, number] | null, uniforms: Record<string, THREE.IUniform>) {
   const pos: number[] = []
   const other: number[] = []
   const side: number[] = []
@@ -1184,14 +1351,21 @@ function routeMesh(geoms: THREE.BufferGeometry[]): { mesh: THREE.Mesh; u: RouteU
 }
 
 /** m: an arrival's dot under its body; how far its ripple runs */
-const MARK_DOT = 0.5
-const MARK_RIPPLE = 1.9
+const MARK_DOT_M = 0.5
+const MARK_RIPPLE_M = 1.9
 /** s: how long a ripple runs */
 const MARK_RIPPLE_S = 0.8
+/** the Place chapter's marks, against the opening's (its floor is seen tilted, so a little larger) */
+const RAIN_MARK = 1.1
+/** how much of a standing figure's stretch and squash a seated or lying one takes, landing on its seat or table */
+const RAIN_SOFT = 0.4
 
 /** A mark on the floor for each body: a dot in people's marigold that pops with it, and a ripple out from it as it
- *  lands. One instance each, placed every frame where its body stands (walkers move). */
-function arrivalMarks(actors: Actor[], ink: THREE.Color, deep: THREE.Color) {
+ *  lands. One instance each, placed every frame where its body stands (walkers move). `size` scales the dot and the
+ *  ripple, for a drawing seen from farther away (the opening's park). */
+export function arrivalMarks<A extends { f: Figure }>(actors: A[], ink: THREE.Color, deep: THREE.Color, size = 1) {
+  const MARK_DOT = MARK_DOT_M * size
+  const MARK_RIPPLE = MARK_RIPPLE_M * size
   const n = actors.length
   const base = new THREE.PlaneGeometry(2, 2)
   base.rotateX(-Math.PI / 2)

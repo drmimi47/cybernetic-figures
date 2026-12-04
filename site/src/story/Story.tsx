@@ -2,30 +2,18 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { mountCanvas } from '../three/studio'
 import { loadClinic, type Clinic } from '../data'
-import { PROMISE, PROMISE_2 } from '../brand'
-import { CHAPTERS, DAY_MOMENTS, INTRO_S, OPEN, hourOf, stateAt, track } from './script'
+import { CHAPTERS, DAY_MOMENTS, hourOf, stateAt, track } from './script'
 import { RENDERS, Stage } from './stage'
-import { story } from './progress'
-import { link } from '../components/Nav'
+import { openingSettled, story } from './progress'
 import './story.css'
 
-/** The home page's story (script.ts): it opens by itself on the product's biggest promise, a brief typed over a plain
- *  drawing that fills with figures, and is then scrolled, chapter by chapter, on one stage. One chapter is set in big
- *  type. */
+/** The home page's story (script.ts), scrolled chapter by chapter on one stage. It comes up under the opening card
+ *  (Opening.tsx) on the drawing the card filled with people, and tilts it to show they are bodies. One chapter is set
+ *  in big type. */
 
 /** vh of scroll per chapter */
 const CH = 130
-const KEY_KINDS: [string, string][] = [
-  ['waiting', 'waiting'],
-  ['corridor', 'corridor'],
-  ['office', 'office'],
-  ['bath', 'washroom'],
-  ['storage', 'storage'],
-  ['other', 'other'],
-]
 
-const BRIEF =
-  'A primary care clinic. Staff at the front desk and in the exam rooms, patients waiting, a child, and a wheelchair user.'
 const QUESTION = 'What if your entourage could help you make better decisions?'
 /** the question's words in the inks, from this one on */
 const QUESTION_INK_FROM = 6
@@ -44,7 +32,6 @@ function numbers(c: Clinic): Record<string, number> {
     doors: c.plan.doors.length,
     windows: c.plan.windows.length,
     depth: c.graph.max_depth,
-    placed: c.population.length,
     seenDesk: Math.round(c.example.routes_seen.desk * 100),
     seenCounter: Math.round(c.example.routes_seen.counter * 100),
   }
@@ -55,7 +42,23 @@ const smooth = (t: number) => {
   const c = clamp01(t)
   return c * c * (3 - 2 * c)
 }
-const span = (k: number, [a, b]: readonly [number, number]) => clamp01((k - a) / (b - a))
+
+/** Settled once the opening card has played to its title, or the reader scrolls, or the page was opened further down:
+ *  then the story's stage is built without stalling the opening. */
+function whenOpeningAllows(): Promise<void> {
+  if (window.scrollY > window.innerHeight * 0.5) return Promise.resolve()
+  return new Promise((go) => {
+    const done = () => {
+      window.removeEventListener('scroll', done)
+      clearTimeout(late)
+      go()
+    }
+    window.addEventListener('scroll', done, { passive: true })
+    // and in any case, not long after the opening's first play
+    const late = setTimeout(done, 15000)
+    void openingSettled.then(done)
+  })
+}
 
 export default function Story() {
   const root = useRef<HTMLElement>(null)
@@ -64,9 +67,6 @@ export default function Story() {
   const chapters = useRef<HTMLDivElement>(null)
   const clock = useRef<HTMLDivElement>(null)
   const legend = useRef<HTMLDivElement>(null)
-  const prompt = useRef<HTMLDivElement>(null)
-  const typed = useRef<HTMLSpanElement>(null)
-  const hero = useRef<HTMLDivElement>(null)
   const veilEl = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -77,6 +77,7 @@ export default function Story() {
     let ro: ResizeObserver | null = null
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     ;(async () => {
+      await whenOpeningAllows()
       const clinic = await loadClinic()
       const loader = new THREE.TextureLoader()
       const [fieldTex, pathTex, viewTex, ...renderTex] = await Promise.all([
@@ -93,8 +94,15 @@ export default function Story() {
         if (v !== undefined && el.dataset.fromKey) el.dataset.from = String(values[el.dataset.fromKey] ?? 0)
       }
       mount = mountCanvas(host.current, 'story__canvas')
-      stage = new Stage(mount.canvas, overlay.current, clinic, { field: fieldTex, path: pathTex, view: viewTex }, renderTex)
+      const built = await Stage.create(mount.canvas, overlay.current, clinic, { field: fieldTex, path: pathTex, view: viewTex }, renderTex)
+      if (!alive) {
+        built.dispose()
+        mount.release(built.renderer)
+        return
+      }
+      stage = built
       stage.reducedMotion = reduced.matches
+      stage.nights = false
       const box = host.current
       const copy = chapters.current!.querySelector<HTMLElement>('.chapter > .card:not(.card--statement)')
       const fit = () => {
@@ -107,18 +115,18 @@ export default function Story() {
 
       const cards = Array.from(chapters.current!.querySelectorAll<HTMLElement>('[data-chapter]'))
       const counters = Array.from(root.current!.querySelectorAll<HTMLElement>('[data-count]'))
+      // the Place chapter's figures, counted as they land
+      const landings = Array.from(root.current!.querySelectorAll<HTMLElement>('[data-landed]'))
       const statements = Array.from(root.current!.querySelectorAll<HTMLElement>('[data-reveal]')).map((el) => ({
         el,
         range: el.dataset.reveal!.split(',').map(Number) as [number, number],
         words: Array.from(el.querySelectorAll<HTMLElement>('.word')),
       }))
-      const button = prompt.current?.querySelector<HTMLElement>('.prompt__go')
       let shown = -1
       let last = performance.now()
       let active = -1
       let asleep = false
-      // the opening: played by time from here, hurried on by the scroll, never played backwards
-      let intro = reduced.matches ? 1 : 0
+      let warm = false
       const tick = (now: number) => {
         raf = requestAnimationFrame(tick)
         const real = Math.min(0.5, (now - last) / 1000)
@@ -127,43 +135,28 @@ export default function Story() {
         const rect = root.current!.getBoundingClientRect()
         const vh = window.innerHeight
         if (rect.bottom < -vh || rect.top > vh * 1.5) {
-          if (story.get().inStory) story.set({ inStory: false, dark: false })
+          if (story.get().inStory) story.set({ inStory: false })
           if (!asleep) for (const el of cards) el.style.visibility = 'hidden'
           asleep = true
           story.progress = rect.bottom < 0 ? 1 : 0
-          intro = 1
           return
         }
         asleep = false
         const P = Math.max(0, Math.min(CHAPTERS.length - 0.001, (-rect.top + vh / 2) / ((CH / 100) * vh)))
-        if (P > 1) intro = 1
-        else if (intro < 1) intro = Math.min(1, intro + (real / INTRO_S) * (P > 0.47 ? 6 : 1))
         shown = shown < 0 || reduced.matches ? P : shown + (P - shown) * (1 - Math.exp(-real * 7.5))
-        const s = stateAt(shown, intro)
-        stage!.frame(s, dt, real)
+        const s = stateAt(shown)
+        // drawn only while some of it is on the screen (and once as soon as it is built, so its first frame on screen
+        // finds everything compiled): just below the opening it drew every frame behind it, a fifth of the opening's
+        // frame rate on an integrated GPU
+        if ((rect.top < vh && rect.bottom > 0) || !warm) {
+          stage!.frame(s, dt, real)
+          warm = true
+        }
 
-        // the opening: the brief typed in the middle of the screen, its button pressed, then away; the title after
-        if (prompt.current && typed.current) {
-          const n = Math.round(BRIEF.length * span(intro, OPEN.type))
-          const txt = BRIEF.slice(0, n)
-          if (typed.current.textContent !== txt) typed.current.textContent = txt
-          const on = smooth(intro / 0.04) * (1 - smooth(span(intro, OPEN.away)))
-          prompt.current.style.opacity = on.toFixed(3)
-          prompt.current.style.visibility = on < 0.01 ? 'hidden' : 'visible'
-          prompt.current.style.transform = `translate(-50%, -50%) scale(${(0.96 + 0.04 * on).toFixed(4)})`
-          button?.classList.toggle('is-pressed', intro >= OPEN.press[0] && intro < OPEN.away[1])
-        }
-        if (hero.current) {
-          const o = smooth(span(intro, OPEN.title)) * (1 - smooth((P - 0.75) / 0.25))
-          hero.current.style.opacity = o.toFixed(3)
-          hero.current.style.visibility = o < 0.01 ? 'hidden' : 'visible'
-          hero.current.style.transform = `translateY(${((1 - smooth(span(intro, OPEN.title))) * 18).toFixed(1)}px)`
-        }
         if (veilEl.current) veilEl.current.style.opacity = veil(shown).toFixed(3)
 
         for (const el of cards) {
           const i = Number(el.dataset.chapter)
-          if (i === 0) continue
           const d = Math.abs(P - (i + 0.5))
           const o = 1 - smooth((d - 0.26) / 0.2)
           el.style.opacity = o.toFixed(3)
@@ -188,6 +181,10 @@ export default function Story() {
           const txt = el.dataset.fixed ? v.toFixed(Number(el.dataset.fixed)) : Math.round(v).toString()
           if (el.textContent !== txt) el.textContent = txt
         }
+        for (const el of landings) {
+          const txt = String(stage!.landed)
+          if (el.textContent !== txt) el.textContent = txt
+        }
         if (clock.current) {
           const on = s.day >= 0 ? smooth(Math.min(s.day * 12, (1 - s.day) * 12, 1)) : 0
           clock.current.style.opacity = on.toFixed(3)
@@ -204,21 +201,24 @@ export default function Story() {
         if (legend.current) legend.current.style.opacity = (s.routes * (1 - s.render)).toFixed(3)
         const scrim = window.innerWidth < 900 ? 1 : Math.min(1, s.cam.shift / 0.12)
         root.current!.style.setProperty('--scrim-k', scrim.toFixed(3))
-        root.current!.style.setProperty('--scrim-top', s.top.toFixed(3))
-        const dark = s.day >= 0 && (hourOf(s.day) > 20.4 || hourOf(s.day) < 6.3)
-        root.current!.classList.toggle('is-dark', dark)
         const idx = Math.min(CHAPTERS.length - 1, Math.floor(P))
         const inStory = rect.bottom > vh * 0.5
         const cur = story.get()
-        if (idx !== active || cur.dark !== dark || cur.inStory !== inStory) {
+        if (idx !== active || cur.inStory !== inStory) {
           active = idx
-          story.set({ chapter: idx, dark, inStory })
+          story.set({ chapter: idx, inStory })
         }
         story.progress = P / CHAPTERS.length
       }
       raf = requestAnimationFrame(tick)
-      requestAnimationFrame(() => mount?.canvas.classList.add('is-ready'))
-    })()
+      requestAnimationFrame(() => {
+        mount?.canvas.classList.add('is-ready')
+        root.current?.classList.add('is-live')
+      })
+    })().catch(() => {
+      // without the clinic the copy still reads, over the paper
+      root.current?.classList.add('is-live')
+    })
     return () => {
       alive = false
       cancelAnimationFrame(raf)
@@ -236,13 +236,6 @@ export default function Story() {
         <div className="story__host" ref={host} />
         <div className="story__veil" ref={veilEl} aria-hidden="true" />
         <div className="story__overlay" ref={overlay} aria-hidden="true" />
-        <div className="prompt" ref={prompt} aria-hidden="true">
-          <span className="prompt__field">
-            <span className="prompt__text" ref={typed} />
-            <span className="prompt__caret" />
-          </span>
-          <span className="prompt__go">Populate</span>
-        </div>
         <div className="clock" ref={clock} aria-hidden="true">
           <span className="clock__time">07:00</span>
           <span className="clock__label">Morning rounds</span>
@@ -261,23 +254,8 @@ export default function Story() {
       </div>
 
       <div className="story__chapters" ref={chapters}>
-        <article className="chapter chapter--hero" id="open" style={{ height: `${CH}vh` }}>
-          <div className="hero" data-chapter="0" ref={hero}>
-            <h1 className="hero__title">
-              {PROMISE}
-              <span className="soft"> {PROMISE_2}</span>
-            </h1>
-            <div className="hero__actions">
-              <a className="btn btn--accent" href="/#pose" onClick={link('/#pose')}>
-                See it work
-                <span aria-hidden="true">↓</span>
-              </a>
-              <a className="btn btn--ghost" href="/manifesto" onClick={link('/manifesto')}>
-                Read the manifesto
-              </a>
-            </div>
-          </div>
-        </article>
+        {/* no copy: the drawing the opening card filled, seen close, tilting up */}
+        <article className="chapter" id="open" style={{ height: `${CH}vh` }} aria-hidden="true" />
 
         <Chapter i={1} id="pose">
           <h2 className="h2">
@@ -287,9 +265,6 @@ export default function Story() {
               At a counter, they lean on it. On a bench, they sit. On an exam table, they lie. In a corridor, they walk.
             </span>
           </h2>
-          <p className="stat__cap pose-cap">
-            Under the porcelain, a skeleton of <strong>18 keypoints</strong>: its left in orange, its right in blue.
-          </p>
         </Chapter>
 
         <Chapter i={2} id="question" statement>
@@ -402,14 +377,6 @@ export default function Story() {
             <Stat k="windows" at={8.4} cap="windows" />
             <Stat k="depth" at={8.5} cap="doors deep, at most" />
           </div>
-          <p className="stat__cap key">
-            {KEY_KINDS.map(([k, label]) => (
-              <span key={k} className="key__item">
-                <i className={`key__dot key__dot--${k}`} />
-                {label}
-              </span>
-            ))}
-          </p>
         </Chapter>
 
         <Chapter i={9} id="populate">
@@ -417,19 +384,22 @@ export default function Story() {
             It finds each a place.
             <span className="soft"> Figures arrive where the drawing supports a body: near movement, with a view out.</span>
           </h2>
-          <p className="stat__cap key">
-            <span className="key__item">
-              <i className="key__line key__line--trip" />
-              trips between every pair of rooms
-            </span>
-            <span className="key__item">
-              <i className="key__swatch key__swatch--view" />
-              views out of the windows
-            </span>
-          </p>
+        </Chapter>
+
+        <Chapter i={10} id="place">
+          <h2 className="h2">
+            Then they fall into place.
+            <span className="soft"> The likeliest floor first, every body on a spot the drawing gave it. None placed by hand.</span>
+          </h2>
           <div className="stats stats--row">
-            <Stat k="placed" at={9.52} cap="figures placed" />
-            <Stat n={5} at={9.57} cap="body types" />
+            <div className="stat">
+              <span className="stat__num">
+                {/* counted as they land (the stage's count) */}
+                <span data-landed="">0</span>
+              </span>
+              <span className="stat__cap">figures placed</span>
+            </div>
+            <Stat n={5} at={10.3} cap="body types" />
           </div>
         </Chapter>
       </div>

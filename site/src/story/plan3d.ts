@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { multi, type Grid, type MultiPolygon, type Plan, type Polygon, type Pt } from '../data'
+import { multi, samePolygon, type Grid, type MultiPolygon, type Plan, type Polygon, type Pt } from '../data'
 import { COLOR } from '../three/materials'
+import { wallInfill, type Rect } from './poche'
 
 /** The plan as a model: walls cut at a plan height with ink caps (poché), sills and glass at the windows, door
  *  swings drawn on the floor, furniture, room tints, and the field Populate samples. Plan (x, y) is world
@@ -65,6 +66,34 @@ export function pocheMaterial(): THREE.MeshStandardMaterial {
   return m
 }
 
+const rectPolygon = ([x0, y0, x1, y1]: Rect): Polygon => [
+  [
+    [x0, y0],
+    [x1, y0],
+    [x1, y1],
+    [x0, y1],
+    [x0, y0],
+  ],
+]
+
+// the poché fill of a plan's walls, worked out once for every stage that draws the same plan and revision
+const infills = new WeakMap<Polygon[], { revised: Plan['spaces']; fill: ReturnType<typeof wallInfill> }>()
+
+/** Poché (poche.ts): the voids v1's wall pieces close round, filled as wall. `kept` stand with the revised plan's
+ *  walls; `removed` lie in the floor the revision opens (the rooms it changes), and go with the wall it takes out. */
+function pocheInfill(plan: Plan, revisedSpaces: Plan['spaces']) {
+  const known = infills.get(plan.walls)
+  if (known?.revised === revisedSpaces) return known.fill
+  const opened = revisedSpaces.filter((s) => !plan.spaces.some((p) => samePolygon(p.poly, s.poly)))
+  const fill = wallInfill(
+    plan.walls,
+    plan.spaces.map((s) => s.poly),
+    opened.map((s) => s.poly),
+  )
+  infills.set(plan.walls, { revised: revisedSpaces, fill })
+  return fill
+}
+
 export interface PlanModel {
   group: THREE.Group
   walls: THREE.Mesh
@@ -82,12 +111,13 @@ export interface PlanModel {
   setWallHeight(h: number): void
 }
 
-/** `sweep[i]`: when space i's tint arrives in the Read sweep, 0..1 (its depth from the main entrance); `tint`: the
- *  colour of a kind of space. */
+/** `revised`: the plan as the revision leaves it (its walls, and its rooms, to find the floor it opens); `sweep[i]`:
+ *  when space i's tint arrives in the Read sweep, 0..1 (its depth from the main entrance); `tint`: the colour of a
+ *  kind of space. */
 export function buildPlan(
   plan: Plan,
   change: { walls_removed: MultiPolygon; furniture_removed: Polygon[]; furniture_added: Polygon[] },
-  revisedWalls: Polygon[],
+  revised: Pick<Plan, 'walls' | 'spaces'>,
   sweep: number[],
   tint: (type: string) => THREE.Color,
   windowColor: THREE.Color,
@@ -95,8 +125,14 @@ export function buildPlan(
   const group = new THREE.Group()
   group.name = 'plan'
 
-  // the walls of the revised plan, plus the piece the revision removes as its own mesh, so it can sink away
-  const wallGeoms = revisedWalls.map((p) => markCaps(extrude(p, 0, 1)))
+  // the walls of the revised plan, plus the piece the revision removes as its own mesh, so it can sink away.
+  // Poché: a drawing convention applied to v1's geometry (poche.ts), not a change to it. v1's wall pieces leave the
+  // cavity of a double or furred wall empty, so the wall drew as an ink outline round paper. Each void the pieces close
+  // round on every side, no wider than CAVITY_MAX and in no room, is filled here as wall, with the same ink cap and
+  // light sides (in the clinic, 100 cavities 0.04 to 0.38 m wide). Doorways, openings and rooms are never filled. The
+  // fill in the opening the revision makes goes with the wall it removes, and sinks with it.
+  const infill = pocheInfill(plan, revised.spaces)
+  const wallGeoms = [...revised.walls, ...infill.kept.map(rectPolygon)].map((p) => markCaps(extrude(p, 0, 1)))
   const sills = plan.windows.map((w) => markCaps(extrude(w.poly, 0, w.sill / CUT)))
   const walls = new THREE.Mesh(mergeGeometries([...wallGeoms, ...sills]), pocheMaterial())
   walls.castShadow = true
@@ -104,7 +140,9 @@ export function buildPlan(
   group.add(walls)
 
   const removedWall = new THREE.Mesh(
-    mergeGeometries(change.walls_removed.map((p) => markCaps(extrude(p, 0, 1)))),
+    mergeGeometries(
+      [...change.walls_removed, ...infill.removed.map(rectPolygon)].map((p) => markCaps(extrude(p, 0, 1))),
+    ),
     walls.material,
   )
   removedWall.castShadow = true
@@ -167,7 +205,7 @@ export function buildPlan(
   )
   group.add(doors)
 
-  // the windows, marked on the floor while the plan lies flat (Read)
+  // the windows, marked while the plan is read (Read), on the walls' cut (stage.ts lifts them to the walls' height)
   const windowMarks = new THREE.Mesh(
     mergeGeometries(
       plan.windows.map((w) => {

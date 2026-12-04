@@ -1,0 +1,13 @@
+Image 1 is the pose reference: a plain white mannequin seen exactly from the side, as an architectural section shows a person, on a green background. Match its pose, orientation, position and scale exactly.
+
+Generate one photorealistic person: an adult, about 30 to 50 years old, in exactly the pose of the mannequin, with real human proportions (a real head, neck, shoulders, hands and feet, not the mannequin's simplified ones). Pose: standing on both feet, legs straight, the upper body bent forward from the hips, both forearms held out level in front of the chest, elbows bent, the head bowed a little, looking down ahead.
+
+Viewpoint: a true side elevation, the camera level with the person and exactly side-on, looking straight across: orthographic, no perspective, not from above or below, not a three-quarter view. We see the person in profile, as the mannequin is seen.
+
+Facing: the person faces the RIGHT edge of the image, exactly as the mannequin in image 1 does: their face, chest, knees and toes point toward the right edge; the back of the head, the back and the heels toward the left edge. Never turn them toward the camera or the other way.
+
+Framing: the whole body inside the image, at the same scale and in the same place as the mannequin in image 1, not re-centred; the lowest point of the body at the same height in the image as the mannequin's.
+
+The mannequin leans its forearms on a railing that is not shown: draw no railing; the forearms stay in the air exactly where the mannequin's are. No props, furniture or objects of any kind; the hands are empty. Clothing: everyday casual clothing in plain muted colours. Neutral appearance otherwise. Nothing green on the person.
+
+Background: a flat, uniform pure chroma green (#00FF00) everywhere around the person, with no shadow, floor, gradient, texture, text or border.

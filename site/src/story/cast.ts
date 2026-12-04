@@ -1,4 +1,4 @@
-import { pointInPolygon, rng, type Clinic, type Space, type StagedWalk } from '../data'
+import { distToPolygon, pointInPolygon, rng, type Clinic, type Space, type StagedWalk } from '../data'
 import type { BodyType } from '../three/body'
 import type { PoseName } from '../three/poses'
 
@@ -6,7 +6,8 @@ import type { PoseName } from '../three/poses'
  *  radians counter-clockwise from +x); stage.ts turns it into figures. Every position comes from the export's
  *  staging (scripts/export_clinic.py), already clear of walls, furniture and one another; this file only chooses
  *  who each body is, the pose it takes and when in the day it is there.
- *  - placed: Populate's 110 body centres from v1 (seed 11), each given a body type and the pose its surroundings
+ *  - placed: Populate's 110 body centres from v1 (seed 11), less the 10 in the yard outside the drawing (100), each
+ *    given a body type and the pose its surroundings
  *    suggest (the Pose plugin, proposed): on a bench it sits, on an exam table it lies, at a counter it leans;
  *  - walkers: figures walking v1's routes between the clinic's rooms (the hero, and the day);
  *  - patients, clinicians: on the exam tables, and beside them;
@@ -21,6 +22,8 @@ export interface Placed {
   context: PoseName
   space: Space | null
   order: number
+  /** the field's value where v1's Populate placed it (0..1): the Place chapter's rain lets the likeliest go first */
+  value: number
   /** hours of the day it is here, [from, to) */
   hours: [number, number][]
   /** lying: the direction from the table's middle to its head end */
@@ -97,6 +100,8 @@ export const isCorridor = (space: Space | null) => !!space && (space.type === 'c
 const PUBLIC = /WAITING|ACTIVITY|ENTRY|VESTIBULE|LOBBY/i
 /** Rooms where a clinician sees a patient. */
 const CLINICAL = /INTERACTION|EXAM|TRMT|ECG|IMMUNIZ|BLOOD|WTS|LAB|SPECIMEN|PHARM|AUDIO|SCREEN|FITTING|FUNDUS/i
+/** m: how far from a room a placement may stand and still be in the drawing (in a doorway, between two rooms) */
+const IN_DOORWAY = 0.3
 /** m: a wheelchair's clear radius plus a margin, the least room a placed wheelchair user is given */
 const CHAIR_ROOM = 0.42
 /** m: an adult's radius (the export's ADULT_R) */
@@ -176,7 +181,7 @@ export function buildCast(clinic: Clinic): Cast {
       context = 'lie'
       hours = [[9 + j(), 10.6 + j()], [14 + j(), 15.6 + j()]]
       const on = staged.patients.find((q) => q.placed && q.table === p.table)
-      return { x: p.x, y: p.y, h, type, context, space, order: r(), hours, hx: on?.hx ?? 1, hy: on?.hy ?? 0 }
+      return { x: p.x, y: p.y, h, type, context, space, order: r(), value: p.value, hours, hx: on?.hx ?? 1, hy: on?.hy ?? 0 }
     } else if (p.kind === 'sit') {
       type = pick(r(), [['adult', 0.5], ['elderly', 0.35], ['teen', 0.15]] as [BodyType, number][])
       context = r() < 0.55 ? 'sitRead' : 'sit'
@@ -204,7 +209,7 @@ export function buildCast(clinic: Clinic): Cast {
       if (type === 'wheelchair') context = 'wheel'
       if (p.h === undefined) h = r() * Math.PI * 2
     }
-    return { x: p.x, y: p.y, h, type, context, space, order: r(), hours }
+    return { x: p.x, y: p.y, h, type, context, space, order: r(), value: p.value, hours }
   })
   // at least MIN_CHAIRS wheelchair users wait in the public rooms: the first standing adults there with room for one
   let chairs = placed.filter((p) => p.type === 'wheelchair').length
@@ -283,8 +288,11 @@ export function buildCast(clinic: Clinic): Cast {
     }
   })
 
+  // everyone stands in the drawing: a placement outside every room of the plan as drawn (data.ts OUTSIDE: the
+  // clinic's yard) is left out here, after the draws above, so everyone else is cast just as before
+  const inDrawing = placed.filter((p) => p.space || plan.spaces.some((s) => distToPolygon(p.x, p.y, s.poly) <= IN_DOORWAY))
   return {
-    placed,
+    placed: inDrawing,
     walkers,
     patients,
     clinicians,

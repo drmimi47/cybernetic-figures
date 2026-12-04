@@ -9,12 +9,6 @@
   transition: color 0.6s var(--ease-out);
 }
 
-.story.is-dark {
-  --scrim: var(--night);
-  --story-ink: var(--night-ink);
-  --story-ink-2: var(--night-ink-2);
-}
-
 .story__stage {
   position: sticky;
   top: 0;
@@ -34,11 +28,18 @@
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 1.2s var(--ease-out);
+  transition: opacity 0.5s var(--ease-out);
 }
 
 .story__canvas.is-ready {
   opacity: 1;
+}
+
+/* the copy waits for the story's first frame (Story.tsx sets each card's opacity from then on): on a reload further
+   down the page, no copy shows before its picture */
+.story:not(.is-live) [data-chapter] {
+  opacity: 0;
+  visibility: hidden;
 }
 
 /* the copy sits over a soft scrim on the left (bottom on a narrow screen), never in a box */
@@ -124,13 +125,9 @@
   line-height: 0.95;
   letter-spacing: -0.045em;
   font-variant-numeric: tabular-nums;
-  /* counted in the chapter's ink: its deep shade on the paper, its light one on the night */
+  /* counted in the chapter's ink, its deep shade on the paper */
   color: var(--hue-deep, var(--story-ink));
   transition: color 0.6s var(--ease-out);
-}
-
-.story.is-dark .stat__num {
-  color: var(--hue-light, var(--story-ink));
 }
 
 .stats--row .stat__num {
@@ -138,8 +135,7 @@
 }
 
 /* what the nurse sees: sight, whichever chapter counts it */
-.story .stat__num--accent,
-.story.is-dark .stat__num--accent {
+.story .stat__num--accent {
   color: var(--accent);
 }
 
@@ -151,30 +147,96 @@
   margin: 0;
 }
 
-/* ---- hero ------------------------------------------------------------------------------------------------- */
+/* ---- the opening (Opening.tsx) ---------------------------------------------------------------------------------
+   One picture across the whole screen that plays on a loop, as Cascadeur's and Snaptrude's heads do, and scrolls away
+   like any block: a little short of the screen, so the white band after it shows at its foot and the reader knows
+   there is more. */
 
-.chapter--hero {
+.opening {
+  --peek: clamp(48px, 7vh, 80px);
   position: relative;
-  align-items: flex-start;
-  padding-top: clamp(96px, 15vh, 168px);
+  height: calc(100vh - var(--peek));
+  height: calc(100svh - var(--peek));
+  background: var(--paper);
+  overflow: hidden;
+  isolation: isolate;
 }
 
-.hero {
-  pointer-events: auto;
-  max-width: 62rem;
+.opening__host,
+.opening__overlay {
+  position: absolute;
+  inset: 0;
 }
 
-.hero__title {
-  margin: 0;
-  font-size: clamp(2.6rem, 1.2rem + 4.2vw, 5.3rem);
+.opening__overlay {
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.opening__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.5s var(--ease-out);
+}
+
+.opening__canvas.is-ready {
+  opacity: 1;
+}
+
+/* the loft's section (opening/house.ts): its linework beyond under the canvas, its near things and poché over it,
+   each an SVG on the same region of the section as the figures between them */
+.opening__svg {
+  position: absolute;
+  inset: 0;
+  display: none;
+  pointer-events: none;
+}
+
+.opening__svg.is-on {
+  display: block;
+}
+
+.opening__svg svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  overflow: hidden;
+}
+
+/* the paper between one drawing and the next */
+.opening__veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--paper);
+  opacity: 0;
+}
+
+/* ---- the title, on a white band between the opening and the story ------------------------------------------- */
+
+.promise {
+  position: relative;
+  padding: clamp(84px, 13vh, 152px) var(--gutter) clamp(76px, 12vh, 136px);
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+
+.promise__title {
+  max-width: 22ch;
+  margin: 0 auto;
+  font-size: clamp(2.4rem, 1rem + 4.4vw, 5.6rem);
   font-weight: 430;
-  line-height: 0.98;
+  line-height: 1;
   letter-spacing: var(--track-display);
   text-wrap: balance;
-  max-width: 11ch;
 }
 
-.hero__title .soft {
+.promise__title .soft {
   display: block;
   color: var(--ink-2);
 }
@@ -182,7 +244,7 @@
 /* the figures that see: the clause runs through the inks (their deep shades, 5:1 and up on the paper); the closing
    question answers it the same way (sections.css) */
 @supports (background-clip: text) or (-webkit-background-clip: text) {
-  .hero__title .soft {
+  .promise__title .soft {
     background: var(--ink-sweep);
     -webkit-background-clip: text;
     background-clip: text;
@@ -190,14 +252,15 @@
   }
 }
 
-.hero__actions {
+.promise__actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 12px;
-  margin-top: 34px;
+  margin-top: clamp(28px, 4.5vh, 44px);
 }
 
-/* ---- the opening: a brief typed in the middle of the screen ------------------------------------------------ */
+/* ---- the opening: a brief typed in the middle of the screen, or written by the reader ---------------------- */
 
 .story__veil {
   position: absolute;
@@ -208,11 +271,16 @@
   opacity: 0;
 }
 
+/* a real box (Opening.tsx): its own brief typed while no one writes in it. It sits at the foot of the picture, in the
+   middle (`--dock`, from the box's foot to the picture's; where the arrow down was until 2026-12-03), and never moves:
+   it types there, is sent from there and can always be written in there. It scrolls away with the opening. */
 .prompt {
+  --dock: clamp(20px, 4vh, 40px);
   position: absolute;
   left: 50%;
-  top: 50%;
+  bottom: var(--dock);
   z-index: 4;
+  cursor: text;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -228,17 +296,73 @@
   -webkit-backdrop-filter: blur(12px);
   opacity: 0;
   visibility: hidden;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
+  transform: translateX(-50%);
+  transition:
+    border-color 0.2s var(--ease-out),
+    box-shadow 0.2s var(--ease-out);
+}
+
+/* written in: a ring round the whole box, not the field */
+.prompt:focus-within {
+  border-color: var(--line-2);
+  box-shadow:
+    0 24px 60px rgba(20, 20, 22, 0.14),
+    0 2px 6px rgba(20, 20, 22, 0.06),
+    0 0 0 3px color-mix(in srgb, var(--ink) 14%, transparent);
 }
 
 .prompt__field {
+  position: relative;
   flex: 1;
-  min-height: 3.1em;
+  min-height: 3em;
   font-size: clamp(1rem, 0.86rem + 0.5vw, 1.28rem);
   line-height: 1.5;
   letter-spacing: -0.01em;
   color: var(--ink);
+}
+
+/* the reader's field, two lines; its text shows only while the reader writes, the typed brief over it otherwise */
+.prompt__input {
+  display: block;
+  width: 100%;
+  height: 3em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  color: transparent;
+  caret-color: transparent;
+}
+
+.prompt__input::placeholder {
+  color: transparent;
+}
+
+.prompt.is-writing .prompt__input {
+  color: var(--ink);
+  caret-color: var(--ink);
+}
+
+.prompt.is-writing .prompt__input::placeholder {
+  color: var(--ink-3);
+}
+
+.prompt__show {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.prompt.is-writing .prompt__show {
+  visibility: hidden;
 }
 
 .prompt__caret {
@@ -256,7 +380,9 @@
   flex: none;
   align-self: flex-end;
   padding: 12px 18px;
+  border: 0;
   border-radius: 14px;
+  cursor: pointer;
   font-size: 0.95rem;
   font-weight: 500;
   color: var(--ink);
@@ -266,6 +392,10 @@
     box-shadow 0.18s var(--ease-out),
     background 0.18s var(--ease-out);
   box-shadow: 0 6px 16px color-mix(in srgb, var(--marigold) 45%, transparent);
+}
+
+.prompt__go:hover {
+  transform: translateY(-1px);
 }
 
 .prompt__go.is-pressed {
@@ -298,7 +428,7 @@
   transition: color 0.6s var(--ease-out);
 }
 
-/* the question's answer in the inks, as the hero's clause runs through them */
+/* the question's answer in the inks, as the title's clause runs through them */
 @supports (background-clip: text) or (-webkit-background-clip: text) {
   .statement .word--ink {
     background: var(--ink-sweep);
@@ -332,22 +462,10 @@
   }
 }
 
-.story.is-dark .question {
-  background: color-mix(in srgb, var(--night-2) 80%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-}
-
 .question .label {
   display: block;
   margin-bottom: 8px;
   color: var(--accent);
-}
-
-/* ---- the Pose chapter's note on the skeleton --------------------------------------------------------------- */
-
-.pose-cap {
-  margin-top: 22px;
-  max-width: 40ch;
 }
 
 /* ---- render pair ------------------------------------------------------------------------------------------ */
@@ -424,13 +542,6 @@
   height: 6px;
   border-radius: 50%;
   background: var(--rose);
-}
-
-/* the rooms the drawing is read into, in the drawing's cobalt */
-.tag--room {
-  color: var(--cobalt-deep);
-  background: color-mix(in srgb, var(--cobalt-tint) 90%, transparent);
-  border-color: color-mix(in srgb, var(--cobalt) 30%, transparent);
 }
 
 /* where the patient's routes lead */
@@ -524,87 +635,6 @@
   --ink-card: var(--signal);
   --ink-card-deep: var(--signal-deep);
   --ink-card-tint: var(--signal-tint);
-}
-
-/* keys under a chapter's copy: the kinds of space in their inks (Read), the trips and rays (Populate) */
-.key {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  margin-top: 14px;
-}
-
-.key__item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-
-.key__dot,
-.key__line,
-.key__swatch {
-  display: inline-block;
-  flex: none;
-}
-
-.key__dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-}
-
-.key__dot--waiting {
-  background: var(--marigold);
-}
-
-.key__dot--corridor {
-  background: var(--cobalt);
-}
-
-.key__dot--office {
-  background: var(--violet);
-}
-
-.key__dot--bath {
-  background: var(--jade);
-}
-
-.key__dot--storage {
-  background: var(--rose);
-}
-
-.key__dot--other {
-  background: var(--ink-3);
-}
-
-.key__line {
-  width: 22px;
-  height: 3px;
-  border-radius: 2px;
-}
-
-/* a trip in jade, its walker's comet at its head */
-.key__line--trip {
-  background: linear-gradient(90deg, var(--jade) 0 70%, var(--jade-deep) 70% 100%);
-}
-
-/* Exterior Visibility's heatmap, in the drawing's cobalt */
-.key__swatch {
-  width: 14px;
-  height: 10px;
-  border-radius: 3px;
-}
-
-.key__swatch--view {
-  background: linear-gradient(90deg, var(--cobalt) 0%, var(--cobalt-soft) 100%);
-}
-
-.story.is-dark .tag:not(.tag--accent) {
-  background: color-mix(in srgb, var(--night-2) 88%, transparent);
-  color: var(--night-ink);
-  border-color: rgba(242, 240, 234, 0.16);
 }
 
 /* ---- clock and legend ------------------------------------------------------------------------------------- */
@@ -701,7 +731,7 @@
 /* ---- narrow screens: the picture above, the copy below ---------------------------------------------------- */
 
 @media (max-width: 899px) {
-  /* the scrim lies under the copy: at the foot of the screen, or at its head for the hero (--scrim-top) */
+  /* the scrim lies under the copy, at the foot of the screen */
   .story__stage::after {
     background: linear-gradient(
       0deg,
@@ -710,17 +740,6 @@
       color-mix(in srgb, var(--scrim) 60%, transparent) 56%,
       transparent 70%
     );
-    opacity: calc(1 - var(--scrim-top, 0));
-  }
-
-  .story__stage::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    background: linear-gradient(180deg, var(--scrim) 0%, color-mix(in srgb, var(--scrim) 90%, transparent) 40%, transparent 62%);
-    opacity: var(--scrim-top, 0);
   }
 
   /* the copy holds still above the pill through its chapter while the picture changes above it */
@@ -750,12 +769,6 @@
 
   .question p {
     font-size: 0.95rem;
-  }
-
-  .chapter--hero {
-    align-items: flex-start;
-    padding-top: 96px;
-    padding-bottom: 0;
   }
 
   .clock,

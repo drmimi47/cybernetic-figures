@@ -1,0 +1,13 @@
+Image 1 is the pose reference: a plain white mannequin seen exactly from the side, as an architectural section shows a person, on a green background. Match its pose, orientation, position and scale exactly.
+
+Generate one photorealistic person: a teenager, about 14 years old, in exactly the pose of the mannequin, with real human proportions (a real head, neck, shoulders, hands and feet, not the mannequin's simplified ones). Pose: lying on the back, face up, the head at the image's left end, propped up so the upper body is a little raised; one knee bent up high with that foot flat; the other leg straight out, the heel down and the toes up; both hands raised together in front of the face, elbows bent.
+
+Viewpoint: a true side elevation, the camera level with the person and exactly side-on, looking straight across: orthographic, no perspective, not from above or below, not a three-quarter view. We see the person in profile, as the mannequin is seen.
+
+Facing: the person lies with their face and chest toward the TOP edge of the image, the head at the left end and the feet toward the right edge, exactly as the mannequin in image 1 does. Never turn them toward the camera, face down, or end to end.
+
+Framing: the whole body inside the image, at the same scale and in the same place as the mannequin in image 1, not re-centred; the lowest point of the body at the same height in the image as the mannequin's.
+
+The mannequin lies on a sofa that is not shown: draw no sofa, cushion, bed or anything else under or behind them; the body lies in the air exactly where the mannequin's does. No props, furniture or objects of any kind; the hands are empty. Clothing: everyday casual clothing in plain muted colours. Neutral appearance otherwise. Nothing green on the person.
+
+Background: a flat, uniform pure chroma green (#00FF00) everywhere around the person, with no shadow, floor, gradient, texture, text or border.

@@ -1,0 +1,122 @@
+{
+ "note": "Each loft figure's silhouette: a real person made by v1's image model from the posed mannequin seen side-on (<id>.ref.png, <id>.prompt.txt), keyed, registered to the mannequin and cut at one half (scripts/export_loft_figures.py).",
+ "prompt_version": "loft-1",
+ "style": "everyday casual clothing in plain muted colours",
+ "size": 1024,
+ "figures": {
+  "B1": {
+   "type": "adult",
+   "region": [
+    2.7564,
+    4.8412,
+    2.6075,
+    4.6923
+   ],
+   "model": "gemini-3.1-flash-image",
+   "generation": 1,
+   "generations": 1,
+   "why": "faces right as the mannequin does, bent forward from the hips, the forearms out where the rail's top is, no rail drawn; its outline follows the mannequin's from the soles to the hands",
+   "model_image_px": [
+    1024,
+    1024
+   ],
+   "mirrored": false,
+   "scale": 0.9912,
+   "offset_px": [
+    -12.1,
+    4.0
+   ],
+   "iou": 0.66,
+   "iou_other_way": 0.188,
+   "islands_dropped": 0,
+   "box": [
+    3.3509,
+    4.1795,
+    2.8477,
+    4.4521
+   ],
+   "mannequin_box": [
+    3.3998,
+    4.1979,
+    2.8477,
+    4.4521
+   ]
+  },
+  "B2": {
+   "type": "adult",
+   "region": [
+    3.7256,
+    5.9054,
+    -0.2634,
+    1.9164
+   ],
+   "model": "gemini-3.1-flash-image",
+   "generation": 1,
+   "generations": 1,
+   "why": "faces left, the head back looking up, the near hand open at shoulder height and the other by the thigh, as the mannequin is; the closest of the three to its mannequin",
+   "model_image_px": [
+    1024,
+    1024
+   ],
+   "mirrored": false,
+   "scale": 0.9949,
+   "offset_px": [
+    -4.9,
+    0.6
+   ],
+   "iou": 0.699,
+   "iou_other_way": 0.302,
+   "islands_dropped": 0,
+   "box": [
+    4.4664,
+    5.1284,
+    -0.0101,
+    1.6652
+   ],
+   "mannequin_box": [
+    4.4685,
+    5.1625,
+    -0.0101,
+    1.6652
+   ]
+  },
+  "B3": {
+   "type": "teenager",
+   "region": [
+    5.4092,
+    7.52,
+    -0.2721,
+    1.8387
+   ],
+   "model": "gemini-3.1-flash-image",
+   "generation": 1,
+   "generations": 1,
+   "why": "lies face up, head at the left, the knee up and the other leg out, the hands raised where the book is drawn; nothing drawn under them",
+   "model_image_px": [
+    1024,
+    1024
+   ],
+   "mirrored": false,
+   "scale": 0.968,
+   "offset_px": [
+    11.4,
+    21.8
+   ],
+   "iou": 0.766,
+   "iou_other_way": 0.378,
+   "islands_dropped": 0,
+   "box": [
+    5.6463,
+    7.2685,
+    0.4308,
+    1.111
+   ],
+   "mannequin_box": [
+    5.6525,
+    7.2747,
+    0.4308,
+    1.1358
+   ]
+  }
+ }
+}
