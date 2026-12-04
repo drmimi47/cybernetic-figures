@@ -363,8 +363,8 @@
   aspect-ratio: 16 / 9;
   max-height: 74vh;
   width: 100%;
-  border-radius: calc(var(--radius) + 6px);
-  border: 1px solid var(--line);
+  border-radius: var(--frame-radius);
+  border: var(--frame-edge);
   background: var(--paper);
   overflow: hidden;
   isolation: isolate;

@@ -7,7 +7,7 @@ import { usePageAt } from './usePageAt'
 import './chrome.css'
 
 /** The sections after the story, in order, for the pill's step button. */
-const AFTER = ['library', 'every-body', 'plugins', 'render-prompt', 'compare', 'values', 'closing']
+const AFTER = ['library', 'every-body', 'plugins', 'render-prompt', 'system', 'compare', 'values', 'closing']
 
 /** The small bar at the foot of the screen: where the reader is, a way to step on, and the one action. */
 export default function Pill() {

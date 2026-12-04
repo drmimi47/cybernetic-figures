@@ -38,6 +38,9 @@ export default function Footer() {
           <a href="/#plugins" onClick={link('/#plugins')}>
             Plugins
           </a>
+          <a href="/#system" onClick={link('/#system')}>
+            The system
+          </a>
           <a href="/manifesto" onClick={link('/manifesto')}>
             Manifesto
           </a>

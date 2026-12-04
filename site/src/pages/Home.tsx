@@ -9,6 +9,7 @@ import Library from '../sections/Library'
 import Plugins from '../sections/Plugins'
 import RenderPrompt from '../sections/RenderPrompt'
 import Positioning from '../sections/Positioning'
+import SystemFlow from '../sections/SystemFlow'
 import Values from '../sections/Values'
 import Closing from '../sections/Closing'
 import '../sections/sections.css'
@@ -24,6 +25,7 @@ export default function Home() {
         <EveryBody />
         <Plugins />
         <RenderPrompt />
+        <SystemFlow />
         <Positioning />
         <Values />
         <Closing />

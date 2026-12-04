@@ -13,10 +13,10 @@
 }
 
 .rp__panel {
-  padding: clamp(14px, 2.4vw, 36px);
-  border-radius: calc(var(--radius) + 6px);
-  background: var(--card);
-  border: 1px solid var(--line);
+  padding: var(--frame-pad);
+  border-radius: var(--frame-radius);
+  background: var(--frame-fill);
+  border: var(--frame-edge);
 }
 
 /* the picture's column holds the style slider too, so it takes a little more than half */

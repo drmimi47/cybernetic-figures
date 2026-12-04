@@ -94,9 +94,48 @@
   --radius: 18px;
   --radius-sm: 10px;
 
+  /* the framed canvas a section's piece sits in: Plugins' window (its edge), Render's panel and the System
+     diagram's frame (all of it) */
+  --frame-radius: calc(var(--radius) + 6px);
+  --frame-edge: 1px solid var(--line);
+  --frame-fill: var(--card);
+  --frame-pad: clamp(14px, 2.4vw, 36px);
+
   /* motion */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* ---- the System section's categories (sections/SystemFlow.tsx, flow/graph.ts) --------------------------------
+   One place to put the colour back: each category of the author's hand diagram draws its chips through these. Greys
+   for now, told apart by tone and by fill or outline. The author's colours, to restore (flow/graph.ts CATEGORY_HAND):
+   source #fff6b6 yellow, environment #adf0c7 green, ingestion #f8d3af orange, kinematic #dedaff lilac, feedback
+   #c6dcff blue, output #ffc6c6 red, the tools white (their logos); the product, the Kinematic adaptation group's
+   marker, marigold. To restore one: its -fill to the colour, its -line to the same colour darkened, its -ink to
+   var(--ink) (output's too). */
+:root {
+  --flow-tool-fill: var(--card);
+  --flow-tool-ink: var(--ink);
+  --flow-tool-line: color-mix(in srgb, var(--ink) 30%, transparent);
+  --flow-source-fill: color-mix(in srgb, var(--ink) 9%, var(--card));
+  --flow-source-ink: var(--ink);
+  --flow-source-line: color-mix(in srgb, var(--ink) 22%, transparent);
+  --flow-environment-fill: color-mix(in srgb, var(--ink) 18%, var(--card));
+  --flow-environment-ink: var(--ink);
+  --flow-environment-line: color-mix(in srgb, var(--ink) 28%, transparent);
+  --flow-ingestion-fill: color-mix(in srgb, var(--ink) 4%, var(--card));
+  --flow-ingestion-ink: var(--ink);
+  --flow-ingestion-line: color-mix(in srgb, var(--ink) 16%, transparent);
+  --flow-kinematic-fill: color-mix(in srgb, var(--ink) 30%, var(--card));
+  --flow-kinematic-ink: var(--ink);
+  --flow-kinematic-line: color-mix(in srgb, var(--ink) 38%, transparent);
+  --flow-feedback-fill: var(--paper);
+  --flow-feedback-ink: var(--ink);
+  --flow-feedback-line: var(--ink);
+  --flow-output-fill: var(--ink);
+  --flow-output-ink: var(--paper);
+  --flow-output-line: var(--ink);
+  --flow-product-mark: var(--marigold);
 }
 
 /* ---- who owns which ink ---------------------------------------------------------------------------------------

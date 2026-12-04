@@ -1,0 +1,323 @@
+/* ---- the system (SystemFlow.tsx) ------------------------------------------------------------------------------
+   After Stripe's integration diagrams: chips in a frame, dotted routes that are always there with a solid line drawn
+   along each, chips popping in (fade, and scale from .75) as their lines reach them. Each category's colours are its
+   tokens (--flow-<category>-fill / -ink / -line, styles/tokens.css). */
+
+/* the frame Plugins' window and Render's panel sit in: the same edge, corners, fill and padding (styles/tokens.css) */
+.flow__frame {
+  padding: var(--frame-pad);
+  border-radius: var(--frame-radius);
+  background: var(--frame-fill);
+  border: var(--frame-edge);
+}
+
+.flow {
+  position: relative;
+  margin: 0;
+  --flow-route: var(--ink-3);
+  /* opaque, so the dotted route under a line does not show through it */
+  --flow-drawn: color-mix(in srgb, var(--ink) 55%, var(--paper));
+  --flow-group: color-mix(in srgb, var(--ink) 38%, transparent);
+  --flow-group-fill: color-mix(in srgb, var(--ink) 2.5%, transparent);
+  --flow-chevron: color-mix(in srgb, var(--ink) 55%, transparent);
+  --flow-chevron-fill: var(--paper);
+  --flow-chevron-on: color-mix(in srgb, var(--ink) 9%, var(--paper));
+}
+
+.flow__stage {
+  position: relative;
+  margin-inline: auto;
+}
+
+.flow__svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* the wide diagram on a desktop: the frame's width, its viewBox scaled to it (about 1100 px across, its text 10 px or
+   more, at a 1280 px screen; 1134 px from 1400 px up, the page's widest) */
+.flow__stage--wide {
+  width: 100%;
+}
+
+.flow__stage--tall {
+  display: none;
+  max-width: 520px;
+}
+
+@media (max-width: 899.98px) {
+  .flow__stage--wide {
+    display: none;
+  }
+
+  .flow__stage--tall {
+    display: block;
+  }
+}
+
+/* ---- groups and chevrons ---- */
+
+.fg__panel {
+  fill: var(--flow-group-fill);
+  stroke: var(--flow-group);
+  stroke-width: 1;
+  stroke-dasharray: 5 4;
+}
+
+.fg__title {
+  font-size: var(--tfont);
+  font-weight: 600;
+  font-style: italic;
+  fill: var(--ink-2);
+  letter-spacing: -0.005em;
+}
+
+.fg__mark {
+  fill: var(--flow-product-mark);
+}
+
+.fc {
+  outline: none;
+}
+
+/* a piece of only one loop: pointing at it shows the loop */
+.is-hot {
+  cursor: pointer;
+}
+
+.fc__shape {
+  fill: var(--flow-chevron-fill);
+  stroke: var(--flow-chevron);
+  stroke-width: 1;
+  stroke-dasharray: 5 4;
+  transition:
+    fill 0.6s var(--ease-out),
+    stroke 0.6s var(--ease-out),
+    opacity 0.6s var(--ease-out) var(--d);
+}
+
+/* groups and chevrons fade in first */
+.fg > *,
+.fc__shape,
+.fc__text {
+  opacity: 0;
+}
+
+.fg > *,
+.fc__text {
+  transition: opacity 0.6s var(--ease-out) var(--d);
+}
+
+.flow.is-in .fg > *,
+.flow.is-in .fc__shape,
+.flow.is-in .fc__text {
+  opacity: 1;
+}
+
+.fc__text text {
+  font-size: var(--cfont);
+  fill: var(--ink);
+}
+
+/* the loop pointed at */
+.fc.is-lit .fc__shape {
+  fill: var(--flow-chevron-on);
+  stroke: var(--ink);
+}
+
+.fc:focus-visible .fc__shape {
+  stroke: var(--action);
+  stroke-width: 2;
+  stroke-dasharray: none;
+}
+
+/* ---- lines ---- */
+
+.fe__base,
+.fe__line,
+.fe__hit {
+  fill: none;
+}
+
+/* a wide unseen stroke along a line of one loop, to point at it by */
+.fe__hit {
+  stroke: transparent;
+  stroke-width: 14;
+  pointer-events: stroke;
+}
+
+.fe__base {
+  stroke: var(--flow-route);
+  stroke-width: 1;
+  stroke-dasharray: 1.5 3.5;
+  opacity: 0;
+  transition: opacity 0.4s linear calc(var(--d) - 0.3s);
+}
+
+.fe__line {
+  stroke: var(--flow-drawn);
+  stroke-width: 1.25;
+  /* --len: the line's length, so it is drawn along its route by its dash offset */
+  stroke-dasharray: var(--len) var(--len);
+  stroke-dashoffset: var(--len);
+  transition:
+    stroke-dashoffset var(--t) cubic-bezier(0.66, 0, 0.34, 1) var(--d),
+    stroke 0.6s var(--ease-out);
+}
+
+.fe__head {
+  fill: var(--flow-drawn);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0.4);
+  transition:
+    opacity 0.15s linear calc(var(--d) + var(--t) - 0.08s),
+    transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--d) + var(--t) - 0.08s),
+    fill 0.6s var(--ease-out);
+}
+
+.flow.is-in .fe__base {
+  opacity: 1;
+}
+
+.flow.is-in .fe__line {
+  stroke-dashoffset: 0;
+}
+
+.flow.is-in .fe__head {
+  opacity: 1;
+  transform: none;
+}
+
+/* the lines of the loop shown, in ink */
+.fe.is-lit {
+  --flow-drawn: var(--ink);
+}
+
+/* ---- nodes ---- */
+
+.fn__slot {
+  fill: none;
+  stroke: var(--flow-route);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1) var(--d);
+}
+
+.fn__chip {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0.75);
+  transition:
+    opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1) var(--d),
+    transform 0.5s cubic-bezier(0.4, 0, 0.2, 1) var(--d);
+}
+
+.flow.is-in .fn__chip {
+  opacity: 1;
+  transform: none;
+}
+
+.flow.is-in .fn__slot {
+  opacity: 0;
+}
+
+.fn__box {
+  fill: var(--fn-fill);
+  stroke: var(--fn-line);
+  stroke-width: 1;
+  transition:
+    stroke 0.3s var(--ease-out),
+    stroke-width 0.3s var(--ease-out);
+}
+
+.fn text {
+  font-size: var(--font);
+  fill: var(--fn-ink);
+  letter-spacing: -0.01em;
+}
+
+.is-b {
+  font-weight: 600;
+}
+
+.is-i {
+  font-style: italic;
+}
+
+.fn--tool {
+  --fn-fill: var(--flow-tool-fill);
+  --fn-ink: var(--flow-tool-ink);
+  --fn-line: var(--flow-tool-line);
+}
+
+.fn--tool text {
+  font-weight: 560;
+}
+
+.fn--source {
+  --fn-fill: var(--flow-source-fill);
+  --fn-ink: var(--flow-source-ink);
+  --fn-line: var(--flow-source-line);
+}
+
+.fn--environment {
+  --fn-fill: var(--flow-environment-fill);
+  --fn-ink: var(--flow-environment-ink);
+  --fn-line: var(--flow-environment-line);
+}
+
+.fn--ingestion {
+  --fn-fill: var(--flow-ingestion-fill);
+  --fn-ink: var(--flow-ingestion-ink);
+  --fn-line: var(--flow-ingestion-line);
+}
+
+.fn--kinematic {
+  --fn-fill: var(--flow-kinematic-fill);
+  --fn-ink: var(--flow-kinematic-ink);
+  --fn-line: var(--flow-kinematic-line);
+}
+
+.fn--feedback {
+  --fn-fill: var(--flow-feedback-fill);
+  --fn-ink: var(--flow-feedback-ink);
+  --fn-line: var(--flow-feedback-line);
+}
+
+.fn--feedback .fn__box {
+  stroke-width: 1.4;
+}
+
+.fn--output {
+  --fn-fill: var(--flow-output-fill);
+  --fn-ink: var(--flow-output-ink);
+  --fn-line: var(--flow-output-line);
+}
+
+/* the nodes of the loop shown, a firmer edge */
+.fn.is-lit .fn__box {
+  stroke: var(--ink);
+}
+
+/* ---- pointing at a loop: the rest steps back ---- */
+
+.fn,
+.fe,
+.fc,
+.fg {
+  transition: opacity 0.3s var(--ease-out);
+}
+
+.flow.has-focus .is-dim {
+  opacity: 0.22;
+}
+
+/* less motion: the finished diagram (the component sets is-in at once; base.css cuts every transition short) */
