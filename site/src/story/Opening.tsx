@@ -9,9 +9,10 @@ import type { HouseScene, HouseState } from '../opening/house'
 import type { ParkScene, ParkState } from '../opening/park'
 import {
   DRAWINGS,
-  OPENING_START,
+  OPENING_LOAD,
   OPENING_STILL,
   backInView,
+  boxShown,
   nextOpening,
   nextStill,
   openingAt,
@@ -20,6 +21,7 @@ import {
   TIMING,
   timingOf,
   toBrief,
+  typedShare,
   type DrawingId,
   type Opening as OpeningState,
 } from './script'
@@ -39,7 +41,8 @@ import './story.css'
  *  The brief's box is a real one, as Snaptrude's is: the reader can click in and write a brief of their own, and the
  *  opening waits; sent (Enter or the button), the drawing on screen plays it as it plays its own brief, with its own
  *  figures. The box sits at the foot of the picture, in the middle, and never moves, so it can always be written in.
- *  Left alone, it types each drawing's brief. */
+ *  Left alone, it types each drawing's brief, but for the first: as the page loads, the clinic's stands written in the
+ *  box already, so no one waits on it (script.ts `OPENING_LOAD`). */
 
 interface Drawn {
   /** the brief the opening types for it */
@@ -107,7 +110,6 @@ const smooth = (t: number) => {
   const c = clamp01(t)
   return c * c * (3 - 2 * c)
 }
-const span = (k: number, [a, b]: readonly [number, number]) => clamp01((k - a) / (b - a))
 
 export default function Opening() {
   const head = useRef<HTMLElement>(null)
@@ -220,9 +222,10 @@ export default function Opening() {
       if (!alive || !head.current || !host.current || !overlay.current) return
       mount = mountCanvas(host.current, 'opening__canvas')
       // a canvas that can be cleared see-through: the loft's section shows under its figures; built a step at a time,
-      // so the page draws between the steps
+      // so the page draws between the steps; its cast balanced across the first shot (cast.ts `openingCast`)
       const built = await Stage.create(mount.canvas, overlay.current, clinic, { field: fieldTex, path: pathTex, view: viewTex }, renderTex, {
         alpha: true,
+        opening: true,
       })
       if (!alive || !head.current || !host.current) {
         built.dispose()
@@ -241,11 +244,13 @@ export default function Opening() {
       const el = head.current
       const button = prompt.current?.querySelector<HTMLElement>('.prompt__go')
       const show = prompt.current?.querySelector<HTMLElement>('.prompt__show')
-      // with reduced motion, each drawing's last frame only
-      let o: OpeningState = reduced ? OPENING_STILL : OPENING_START
+      // with reduced motion, each drawing's last frame only; else the clinic, its brief already written in the box
+      let o: OpeningState = reduced ? OPENING_STILL : OPENING_LOAD
       let settled = false
       let last = -1
       let named = -1
+      // s since the opening's first frame was drawn: the box fades in with it
+      let age = 0
       stop = loopWhileVisible(el, (dt, now) => {
         // drawn only while some of it is on the screen (the loop wakes 200 px early); it plays on from where it was
         // when it comes back, and replays soon if it was holding
@@ -277,7 +282,7 @@ export default function Opening() {
         if (holding || (o.drawing > 0 && o.phase === 'play' && o.intro > T.open.type[0] + 0.02)) ensure(next)
         if (!ready[o.drawing]) {
           ensure(o.drawing)
-          if (skip[o.drawing]) o = { ...o, drawing: next, intro: TIMING[DRAWINGS[next]].open.type[0], phase: 'play', held: 0, since: 0 }
+          if (skip[o.drawing]) o = { ...o, drawing: next, intro: TIMING[DRAWINGS[next]].open.type[0], phase: 'play', held: 0, since: 0, typed: false }
           if (veil.current) veil.current.style.opacity = '1'
           return
         }
@@ -325,15 +330,17 @@ export default function Opening() {
         // it can always be written in
         if (prompt.current && typed.current) {
           const whole = b.writing || b.unsent || b.sending
-          const n = whole ? b.brief.length : Math.round(b.brief.length * span(intro, Tn.open.type))
+          // (written already on the first play after the page loads: script.ts `OPENING_LOAD`)
+          const n = whole ? b.brief.length : Math.round(b.brief.length * typedShare(o))
           const txt = b.brief.slice(0, n)
           if (typed.current.textContent !== txt) {
             typed.current.textContent = txt
             // a brief longer than the box's two lines keeps its last line in view as it is typed
             if (show) show.scrollTop = show.scrollHeight
           }
-          // it fades in once, as the opening first plays; it never moves
-          const on = smooth(intro / 0.04)
+          // it fades in once, with the drawing as the opening first shows; it never moves
+          age += real
+          const on = boxShown(age, reduced)
           const s = prompt.current.style
           s.opacity = on.toFixed(3)
           s.visibility = on < 0.01 ? 'hidden' : 'visible'

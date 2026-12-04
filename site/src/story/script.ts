@@ -3,8 +3,9 @@
  *
  *  The opening fills the head of the page on its own stage (Opening.tsx, `openingAt`), looped like a video and
  *  scrolled away like one: the clinic as a flat drawing, straight down on its middle; a brief is typed at the foot of
- *  the screen and the plan fills with figures popping up in a wave out from its middle while the camera pulls up to
- *  the whole floor. Then two more drawings in turn, each with its own brief (`DRAWINGS`, `TIMING`): a loft's section
+ *  the screen (already written the first time, as the page loads: `OPENING_LOAD`) and the plan fills with figures
+ *  popping up in a wave out from its middle while the camera pulls up to the whole floor. Then two more drawings in
+ *  turn, each with its own brief (`DRAWINGS`, `TIMING`): a loft's section
  *  and a riverfront's master plan (opening/). The title follows it, on a band of its own.
  *
  *  0 Open      the story comes up after the title: Central Waiting as a drawing, close and straight down, its figures
@@ -192,12 +193,13 @@ export interface Timing {
 
 export const TIMING: Record<DrawingId, Timing> = {
   clinic: { intro: INTRO_S, open: OPEN, hold: LOOP.hold, rewind: LOOP.rewind },
-  // the riverfront: the camera pulls up from the seating steps to the whole of it as the figures arrive, holds on it in
-  // the middle of its 15 s, then comes down along the road bridge (opening/park.ts `parkAt`; decided 2026-12-03 with
-  // the Bend, the wave done before the camera leaves the whole)
+  // the riverfront: a drone's flight, low and tilted up the road bridge, its people popping up as the camera comes to
+  // them, then climbing and turning straight down, and up to the whole riverfront as a plan as the rest arrive, out
+  // from where it flew (opening/park.ts `DRONE`, `arrivalOf`; decided 2026-12-04: until then the camera pulled up from
+  // the seating steps to the whole of it, held, and came down along the road bridge at the end)
   park: {
     intro: INTRO_S,
-    open: { type: [0.04, 0.3], press: [0.308, 0.352], away: [0.352, 0.405], wave: [0.361, 0.66], pull: [0.326, 1] },
+    open: { type: [0.04, 0.3], press: [0.308, 0.352], away: [0.352, 0.405], wave: [0.352, 0.985], pull: [0.326, 1] },
     hold: LOOP.hold,
     rewind: 2,
   },
@@ -234,9 +236,38 @@ export interface Opening {
   leave: boolean
   /** s since this drawing came on */
   since: number
+  /** its brief stands written in the box from the start, not typed: the first play after the page loads */
+  typed?: boolean
 }
 
+/** The opening at the start of a drawing's typing, the box empty (as every drawing comes on). */
 export const OPENING_START: Opening = { drawing: 0, intro: 0, phase: 'play', held: 0, leave: false, since: FADE_S }
+
+/** s from the page's first frame of the opening, its brief already written, to the button pressed: a beat to see it
+ *  is a brief, as the drawing fades in (the canvas's 0.5 s, story.css) */
+export const LOAD_BEAT = 0.6
+
+/** The opening as the page loads: the clinic's brief already written in the box, so no one waits on its typing, a
+ *  beat before it is sent (`LOAD_BEAT`); everything after plays as it always does. Only this first play skips the
+ *  typing: the next drawings, and the clinic when the loop comes round, type theirs (decided 2026-12-04; until then
+ *  the page opened on the empty box and typed the clinic's brief, 3.75 s before the button). */
+export const OPENING_LOAD: Opening = { ...OPENING_START, intro: OPEN.press[0] - LOAD_BEAT / INTRO_S, typed: true }
+
+/** The share of the drawing's brief shown in the box: all of it when it stands written (`typed`), else as far as its
+ *  typing has come. Pure. */
+export function typedShare(o: Pick<Opening, 'drawing' | 'intro' | 'typed'>): number {
+  return o.typed ? 1 : span(o.intro, timingOf(o).open.type)
+}
+
+/** s the brief's box fades in over as the opening first shows, with the drawing's canvas (story.css) */
+export const BOX_IN_S = 0.5
+
+/** The brief's box's opacity `age` s after the opening's first frame: it fades in once, with the drawing, and never
+ *  moves; at once with less motion, as the canvas does (base.css). Until 2026-12-04 it faded in over the start of the
+ *  clinic's typing, which the first play now skips. Pure. */
+export function boxShown(age: number, still = false): number {
+  return still ? 1 : smooth(age / BOX_IN_S)
+}
 
 /** Reduced motion: the first drawing, populated and still. */
 export const OPENING_STILL: Opening = { drawing: 0, intro: 1, phase: 'hold', held: 0, leave: false, since: FADE_S }
@@ -262,11 +293,11 @@ export function nextOpening(o: Opening, dt: number): Opening {
     const drawing = (o.drawing + 1) % DRAWINGS.length
     return { drawing, intro: TIMING[DRAWINGS[drawing]].open.type[0], phase: 'play', held: 0, leave: false, since: 0 }
   }
-  // rewinding (the box taken back): back at the start of the typing, this drawing plays again
+  // rewinding (the box taken back): back at the start of the typing, this drawing plays again, typing its brief
   const start = T.open.type[0]
   const intro = o.intro - (dt / T.rewind) * (1 - start)
-  if (intro > start) return { ...o, intro, since }
-  return { ...o, intro: start, phase: 'play', held: 0, leave: false, since }
+  if (intro > start) return { ...o, intro, since, typed: false }
+  return { ...o, intro: start, phase: 'play', held: 0, leave: false, since, typed: false }
 }
 
 /** Reduced motion `dt` seconds on: each drawing populated and still for `STILL_S`, then the next. Pure. */
@@ -307,7 +338,7 @@ export function toBrief(o: Opening, dt: number): Opening {
   const at = T.open.type[1]
   // a rewind that was fading out to the next drawing stays on this one, fading back in from where it was
   const since = (o.leave ? FADE_S * openingShown(o) : o.since) + dt
-  const shown = { ...o, leave: false, since }
+  const shown = { ...o, leave: false, since, typed: false }
   const intro = o.intro - (dt / T.rewind) * (1 - T.open.type[0])
   return intro <= at ? { ...shown, intro: at, phase: 'play', held: 0 } : { ...shown, intro, phase: 'rewind', held: 0 }
 }
@@ -315,14 +346,15 @@ export function toBrief(o: Opening, dt: number): Opening {
 // camera shots in the clinic's plan metres (x -53..0.5, y -9..56; the main entrance on the east at (0.3, 31.7)),
 // held through the middle of each chapter and moved between them
 const S = {
-  // the opening: straight down on Central Waiting and the front desk below it, close enough to read the drawing, the
-  // people v1 placed there spread across the screen, as many left of its middle as right; then the whole floor, in the
+  // the opening: straight down on the central hall (Waiting / Activity Area, its walls at y 28.0..28.7 and 34.8..35.4)
+  // at the drawing's middle across, close enough to read it, both its walls in the shot; then the whole floor, in the
   // middle of the screen (the plan's bounds without the yard, data.ts OUTSIDE: x -52.3..0.4, y -0.4..56.5). The pull
-  // is a zoom about one point of the floor that holds still on the screen (`openShot`). Decided 2026-12-03, in turn:
-  // the close shot was on Central Waiting (x -10.5) and the floor slid across to the middle as the pull zoomed out;
-  // then on the hall at the floor's middle across (x -25.95, y 31.6), where v1's people crowded its right half (13 of
-  // 38 left of the middle on a 1880 x 963 screen, 24 of 48 now); now on Central Waiting again, the pull a pure zoom.
-  openNear: { x: -11, y: 31.5, dist: 34, az: 0, el: 90, shift: 0, lift: 0 },
+  // is a zoom about one point that holds still on the screen (`openShot`), in the hall, never sliding across. Decided
+  // 2026-12-04: the camera starts on the hall in the middle of the drawing (that morning on the floor's middle, y 28.07,
+  // the hall's south wall, so only that wall showed). Before, on 2026-12-03, in turn: the close shot was on Central
+  // Waiting (x -10.5) and the floor slid across to the middle as the pull zoomed out; then on the hall (x -25.95,
+  // y 31.6); then on Central Waiting again (x -11, y 31.5), which started the pull at the east wall.
+  openNear: { x: -25.95, y: 31.7, dist: 34, az: 0, el: 90, shift: 0, lift: 0 },
   openFar: { x: -25.95, y: 28.07, dist: 212, az: 0, el: 90, shift: 0, lift: 0 },
   // the story's first shot, after the title: Central Waiting again, straight down, now full of people
   flat: { x: -10.5, y: 31.6, dist: 40, az: 0, el: 90, shift: 0, lift: 0 },
@@ -353,11 +385,17 @@ const S = {
 export const POSE_A = { x: S.poseA.x, y: S.poseA.y }
 export const POSE_B = { x: S.poseB.x, y: S.poseB.y }
 
-/** Where the opening's figures' wave starts from (stage.ts): the front desk, where the nurse stands behind it (cast.ts
- *  `nurse.desk`), so they pop up as if arriving at it, the first ones in the close shot, a little below and left of
- *  its middle, and the rest out from there as the camera pulls up (decided 2026-12-03: for a while the same day it
- *  started from the middle of the floor, where the camera first looked then). */
-export const OPEN_FROM = { x: -13.1, y: 27.0 }
+/** The opening's first shot on a wide screen (1880 x 822 px above the brief's box; the stage's camera sees 20 degrees
+ *  top to bottom, stage.ts), plan m: the point it looks at, and how far it reaches to either side (w) and up and down
+ *  (h). The opening's cast is balanced across it (cast.ts `openingCast`). */
+const FIRST_HALF = Math.tan((10 * Math.PI) / 180) * S.openNear.dist
+export const OPEN_FIRST = { x: S.openNear.x, y: S.openNear.y, w: FIRST_HALF * (1880 / 822), h: FIRST_HALF }
+
+/** Where the opening's figures' wave starts from (stage.ts): the middle of the close shot, on the central hall at the
+ *  drawing's middle across, so they pop up there first and out from it as the camera pulls up (decided 2026-12-04;
+ *  on 2026-12-03 it was the front desk, 13 m east, where the nurse stands, and for a while that day the floor's
+ *  middle). */
+export const OPEN_FROM = { x: -25.95, y: 31.7 }
 
 /** the clinic's floor as drawn (data.ts OUTSIDE: x -52.3..0.4, y -0.4..56.5), m: its width and height */
 const FLOOR = { w: 52.7, h: 56.9 }
@@ -625,13 +663,14 @@ const T = {
   ]),
 }
 
-/** The opening's camera: straight down on Central Waiting, pulled up to the whole floor as the figures arrive. The
- *  distance is eased in its ratio, so the pull feels even from near to far, and the point looked at moves as the
- *  distance does (as the park's: opening/park.ts `mixShot`), so the pull is a zoom about one point of the floor that
- *  holds still on the screen, never sliding across: east of Central Waiting's middle (x -8.1, y 32.2), as the close
- *  shot is east of the floor's (decided 2026-12-03: until then the point looked at moved with the pull's progress while
- *  the distance moved in its ratio, so the point that held still slid across the floor as it went). On a phone every
- *  distance is stood back alike to fill its width (`wide`, `tall`: `fillFit`). */
+/** The opening's camera: straight down on the central hall in the middle of the drawing, pulled up to the whole floor
+ *  as the figures arrive. The distance is eased in its ratio, so the pull feels even from near to far, and the point
+ *  looked at moves as the distance does (as the park's: opening/park.ts `mixShot`), so the pull is a zoom about one
+ *  point of the floor that holds still on the screen, never sliding across: in the hall, on the drawing's middle
+ *  across, a little north of the close shot's middle (decided 2026-12-04; on 2026-12-03 it was east of Central Waiting,
+ *  x -8.1, and before that the point looked at moved with the pull's progress while the distance moved in its ratio,
+ *  so the point that held still slid across the floor). On a phone every distance is stood back alike to fill its
+ *  width (`wide`, `tall`: `fillFit`). */
 function openShot(intro: number): Shot {
   const k = smooth(span(intro, OPEN.pull))
   const near = S.openNear

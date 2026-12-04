@@ -15,11 +15,15 @@ import { PARK_SHARED, type ParkData } from './data'
  *  as the site draws a plan (a white model on the paper cut by the river, its lawns, sand and marsh in tints, the
  *  buildings as flat poché, the bridges standing over the water with their railings, benches and tables on it, trees
  *  as their canopies' rings; no text), and the figures v1's Populate placed on it: the riverfront's, and the road
- *  bridge's deck populated again on its own. Those the camera's start and end frames see, and everyone on the bridge,
- *  are posed by hand (scripts/park_cast.py), the rest by their area's rule; the anglers' rods, a camera and a bike are
- *  drawn from their hands. They pop up in a wave out from the seating steps as the camera pulls up from them to the
- *  whole riverfront, holds on it, then comes down along the road bridge. Drawn with the opening's own renderer, built
- *  only when the opening first needs it. */
+ *  bridge's deck populated again on its own. Those the camera comes close to (everyone on the bridge, and those on the
+ *  seating steps, the square and the meadows, which it came close to before) are posed by hand (scripts/park_cast.py),
+ *  the rest by their area's rule; the anglers' rods, a camera and a bike are drawn from their hands. The camera flies
+ *  it as a drone would (`DRONE`): low and tilted up the road bridge, its people popping up ahead of it as it comes to
+ *  them, then climbing and turning to straight down, where the drawing becomes the plan (its marks come in), and up to
+ *  the whole riverfront, its people popping up as the view widens over them (`arrivalOf`; decided 2026-12-04; until
+ *  then it opened straight down on the seating steps, the wave out from them, pulled up to the whole riverfront tilted
+ *  and came down low over the bridge at the end). Drawn with the opening's own renderer, built only when the opening
+ *  first needs it. */
 
 const D = Math.PI / 180
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
@@ -30,7 +34,8 @@ const smooth = (t: number) => {
 const span = (k: number, [a, b]: readonly [number, number]) => clamp01((k - a) / (b - a))
 
 /** A view of the park: the plan point looked at, the plan rectangle to fit (m, across and up the screen), the
- *  azimuth (degrees, 0 from the south) and the elevation (90 straight down) */
+ *  azimuth (degrees, 0 from the south) and the elevation (90 straight down), and how far it is the plan's view
+ *  rather than the drone's (`plan`, 0..1; `fitShot`) */
 export interface ParkShot {
   x: number
   y: number
@@ -38,65 +43,156 @@ export interface ParkShot {
   h: number
   az: number
   el: number
+  plan: number
 }
 
 export interface ParkState {
   cam: ParkShot
-  /** the figures' arrival, 0..1 */
-  wave: number
+  /** the park's progress: each figure arrives at its own (`arrivalOf`) */
+  at: number
   /** arriving, they pop up (1) */
   pop: number
-  /** the arrivals' marks on the ground */
+  /** the arrivals' marks on the ground, the plan's: shown once the camera is straight down */
   marks: number
 }
 
-/** plan m: the seating steps, where the wave starts and the camera with it */
-const START: Pt = [478, 384]
-const NEAR: ParkShot = { x: 478, y: 386, w: 64, h: 40, az: 0, el: 90 }
-const FULL: ParkShot = { x: 380, y: 240, w: 740, h: 470, az: 0, el: 60 }
-// low over the road bridge from the south: two anglers, a child pointing at a float, a couple, the river either side
-const CLOSE: ParkShot = { x: 123, y: 152, w: 30, h: 36, az: -8, el: 24 }
-/** the frames the camera starts and ends on: every figure they see is posed by hand (tests/drawings.test.ts) */
-export const PARK_FRAMES = { start: NEAR, end: CLOSE } as const
-/** shares of the park's intro: the camera reaches the whole riverfront, holds on it, then starts down to the bridge */
-const PULLED = 0.56
-const PUSH = 0.7
+/** A value through keys [t, v]: a monotone cubic between them (Fritsch and Butland's slopes), so it never overshoots a
+ *  key, is flat at the first and last (it eases in and out) and wherever it turns; held beyond the ends. Pure. */
+export function monotone(keys: readonly (readonly [number, number])[]): (t: number) => number {
+  const n = keys.length
+  const sec = keys.slice(1).map(([t, v], i) => (v - keys[i][1]) / (t - keys[i][0]))
+  const slope = keys.map((_, i) => {
+    if (i === 0 || i === n - 1 || sec[i - 1] * sec[i] <= 0) return 0
+    const h0 = keys[i][0] - keys[i - 1][0]
+    const h1 = keys[i + 1][0] - keys[i][0]
+    const a = 2 * h1 + h0
+    const b = h1 + 2 * h0
+    return (a + b) / (a / sec[i - 1] + b / sec[i])
+  })
+  return (t) => {
+    if (t <= keys[0][0]) return keys[0][1]
+    if (t >= keys[n - 1][0]) return keys[n - 1][1]
+    let i = 0
+    while (t > keys[i + 1][0]) i++
+    const h = keys[i + 1][0] - keys[i][0]
+    const s = (t - keys[i][0]) / h
+    const s2 = s * s
+    const s3 = s2 * s
+    return (2 * s3 - 3 * s2 + 1) * keys[i][1] + (s3 - 2 * s2 + s) * h * slope[i] + (3 * s2 - 2 * s3) * keys[i + 1][1] + (s3 - s2) * h * slope[i + 1]
+  }
+}
 
-/** a shot between two, `k` of the way: sizes eased in their ratio (the move feels even near and far), the point looked
- *  at moving as the size does, so what the smaller shot frames stays on screen all the way */
-function mixShot(a: ParkShot, b: ParkShot, k: number): ParkShot {
-  const m = (p: number, q: number) => p + (q - p) * k
-  const r = (p: number, q: number) => p * Math.pow(q / p, k)
-  const w = r(a.w, b.w)
-  const c = Math.abs(b.w - a.w) < 1e-6 ? k : (w - a.w) / (b.w - a.w)
-  return { x: a.x + (b.x - a.x) * c, y: a.y + (b.y - a.y) * c, w, h: r(a.h, b.h), az: m(a.az, b.az), el: m(a.el, b.el) }
+/** shares of the park's intro: the drone sets off as the button is pressed (`TIMING.park.open.pull`), and is straight
+ *  down from `DOWN` on, where the drawing is the plan */
+const GO = TIMING.park.open.pull[0]
+export const DOWN = 0.8
+/** the riverfront's rectangle, as its plan is fitted at the end: the whole sheet (park.json's extent, 760 x 480 m),
+ *  so that everyone on it is on screen, on any screen */
+const SHEET = { x: 380, y: 240, w: 760, h: 480 }
+/** The camera's move, as a drone flies it: keys at shares of the park's intro, each channel eased through them on its
+ *  own (`monotone`; the size in its ratio, so the climb feels even near and far). Held on the first while the brief
+ *  is typed. Plan m (the road bridge's deck runs from x 121, y 122 to x 129, y 222, a little east of north). Decided
+ *  2026-12-04, after the author asked for a drone's fly-through ending on the plan. */
+export const DRONE: readonly (readonly [number, ParkShot])[] = [
+  // low over the road bridge's south end from the south-west, tilted, looking up its empty deck to the far bank
+  [GO, { x: 121.7, y: 119, w: 62, h: 39, az: -14, el: 24, plan: 0 }],
+  // up the deck, low, past the couple, the child pointing at a float and the two anglers
+  [0.5, { x: 123.6, y: 149, w: 64, h: 41, az: -13, el: 25, plan: 0 }],
+  [0.61, { x: 126.5, y: 176, w: 72, h: 46, az: -10, el: 32, plan: 0 }],
+  // climbing over its north half (the photographers, the cyclist) and turning down
+  [0.71, { x: 129.5, y: 204, w: 130, h: 83, az: -4, el: 62, plan: 0 }],
+  // straight down, high over the bridge's north end; a phone has begun to turn to the plan's quarter (`fitShot`)
+  [DOWN, { x: 131, y: 214, w: 220, h: 140, az: 0, el: 90, plan: 0.2 }],
+  // the whole riverfront, a plan, held as the last arrive
+  [0.95, { ...SHEET, az: 0, el: 90, plan: 1 }],
+  [1, { ...SHEET, az: 0, el: 90, plan: 1 }],
+]
+const channel = (k: keyof ParkShot, f: (v: number) => number = (v) => v) => monotone(DRONE.map(([t, s]) => [t, f(s[k])]))
+const CAM = {
+  x: channel('x'),
+  y: channel('y'),
+  w: channel('w', Math.log),
+  h: channel('h', Math.log),
+  az: channel('az'),
+  el: channel('el'),
+  plan: channel('plan'),
+}
+
+/** The drone's shot at the park's progress `intro`. Pure. */
+export function droneAt(intro: number): ParkShot {
+  return {
+    x: CAM.x(intro),
+    y: CAM.y(intro),
+    w: Math.exp(CAM.w(intro)),
+    h: Math.exp(CAM.h(intro)),
+    az: CAM.az(intro),
+    el: Math.min(90, CAM.el(intro)),
+    plan: clamp01(CAM.plan(intro)),
+  }
+}
+
+/** m: how far from the middle of the view (the point looked at) a figure arrives, through the move: none before the
+ *  button is let go, then a little ahead of the drone on the deck, wider as it climbs, and, straight down, out with
+ *  the view as it widens, inside its edges until the whole riverfront is in view, so that nearly everyone pops up
+ *  where they are seen (about 2% off a desktop's screen, 5% off a phone's), out to its farthest corner */
+const REACH = monotone([
+  [TIMING.park.open.away[0], 0],
+  [TIMING.park.open.away[0] + 0.04, 12],
+  [0.5, 22],
+  [0.61, 32],
+  [0.71, 50],
+  [DOWN, 80],
+  [0.87, 150],
+  [0.94, 460],
+])
+/** share of the intro a figure takes to pop up, and how far its start is scattered (`ParkScene`) */
+export const POP = 0.045
+export const SCATTER = 0.012
+/** m: the view's width the arrivals' marks are drawn at their own size in (wider, they grow: `ParkScene.scaleMarks`) */
+const MARK_W = 64
+/** the progress steps the move is searched in for each figure's arrival */
+const ARRIVE_STEP = 0.001
+
+/** When a figure at plan (x, y) starts to arrive: the first moment the middle of the drone's view comes within its
+ *  reach (`REACH`), so the figures pop up as the camera comes to them; 1 if it never does. Pure. */
+export function arrivalOf(x: number, y: number): number {
+  for (let t = TIMING.park.open.away[0]; t <= 1 + 1e-9; t += ARRIVE_STEP) {
+    const r = REACH(t)
+    if (r > 0 && Math.hypot(CAM.x(t) - x, CAM.y(t) - y) <= r) return t
+  }
+  return 1
 }
 
 /** The park's state at its progress `intro` (0..1). Pure. */
 export function parkAt(intro: number): ParkState {
-  const open = TIMING.park.open
-  const pull = smooth(span(intro, [open.pull[0], PULLED]))
-  const push = smooth(span(intro, [PUSH, open.pull[1]]))
   return {
-    cam: mixShot(mixShot(NEAR, FULL, pull), CLOSE, push),
-    wave: span(intro, open.wave),
+    cam: droneAt(intro),
+    at: intro,
     pop: intro < 1 ? 1 : 0,
-    marks: 1 - push,
+    marks: smooth(span(intro, [DOWN, DOWN + 0.05])),
   }
 }
 
-/** Fit `cam` to the shot on a w x h canvas with `dock` px kept clear at its foot (for the brief's box). Pure but for
- *  the camera it moves. */
+/** a screen narrower than this (its width over its height above the brief's box) sees the drone's flight as one this
+ *  wide would, cropped at its sides: a phone stands back only so far, and the drone still flies low */
+export const FLY_ASPECT = 1.3
+
+/** Fit `cam` to the shot on a w x h canvas with `dock` px kept clear at its foot (for the brief's box). The plan
+ *  (`plan` 1) is fitted whole, and a screen taller than wide sees it turned a quarter, its long side up the screen;
+ *  the drone (`plan` 0) faces the way it flies, its width `w` across the screen (`FLY_ASPECT`). Between, the distance
+ *  is mixed in its ratio and the turn eased in. Pure but for the camera it moves. */
 export function fitShot(cam: THREE.PerspectiveCamera, c: ParkShot, w: number, h: number, dock = 0, target = new THREE.Vector3()): number {
-  // a screen taller than wide sees the park turned a quarter, its long side up the screen
   const tall = w / h < 0.85
-  const az = (c.az + (tall ? 90 : 0)) * D
+  const az = (c.az + (tall ? 90 * c.plan : 0)) * D
   const el = c.el * D
   const across = tall ? c.h : c.w
   const up = (tall ? c.w : c.h) * Math.sin(el) + (1 - Math.sin(el)) * 4
   const t = Math.tan((cam.fov / 2) * D)
   const usable = Math.max(1, h - dock)
-  const dist = Math.max(across / 2 / (t * (w / usable)), up / 2 / t) * (h / usable)
+  const aspect = w / usable
+  const whole = Math.max(across / 2 / (t * aspect), up / 2 / t)
+  const flying = c.w / 2 / (t * Math.max(aspect, FLY_ASPECT))
+  const dist = flying * Math.pow(whole / flying, c.plan) * (h / usable)
   target.set(c.x, 0, -c.y)
   cam.aspect = w / h
   cam.position.set(target.x + dist * Math.cos(el) * Math.sin(az), dist * Math.sin(el), target.z + dist * Math.cos(el) * Math.cos(az))
@@ -162,8 +258,8 @@ const inkLines = (opacity: number) =>
 
 interface Arrival {
   f: Figure
-  /** its place in the wave, 0..1 */
-  order: number
+  /** the park's progress at which it starts to pop up (`arrivalOf`) */
+  at: number
 }
 
 /** a prop a figure holds: its segments in the figure's frame, and where they sit in the props' buffer */
@@ -186,8 +282,8 @@ export class ParkScene {
   readonly scene = new THREE.Scene()
   readonly camera = new THREE.PerspectiveCamera(20, 1, 1, 2500)
   private readonly renderer: THREE.WebGLRenderer
-  /** the figures the camera's start and end frames see (posed by hand), built as a crowd seen from afar; the rest,
-   *  only ever far from it, coarser and casting no shadow */
+  /** the figures posed by hand, those the camera comes close to, built as a crowd seen from afar; the rest, only ever
+   *  far from it, coarser and casting no shadow */
   private readonly crowds: Crowd[]
   private readonly arrivals: Arrival[] = []
   private readonly marks: ReturnType<typeof arrivalMarks<Arrival>>
@@ -229,7 +325,7 @@ export class ParkScene {
     this.crowds = [new Crowd(near, { detail: CROWD_DETAIL }), new Crowd(figs.length - near, { detail: FAR_DETAIL })]
     for (const c of this.crowds) sc.add(c.group)
     this.crowds[1].group.traverse((o) => (o.castShadow = false))
-    const far = Math.max(1, ...figs.map((p) => Math.hypot(p.x - START[0], p.y - START[1])))
+    // a figure's arrival a moment either side of when the drone comes to it, so those side by side do not pop as one
     const scatter = rng(29)
     const props: number[] = []
     // a crowd draws a wheelchair and a cane for each place it has (crowd.ts), shown or not: here only the first places
@@ -261,7 +357,7 @@ export class ParkScene {
       }
       f.appear = 0
       f.dirty = true
-      this.arrivals.push({ f, order: Math.min(1, (Math.hypot(p.x - START[0], p.y - START[1]) / far) * 0.94 + scatter() * 0.06) })
+      this.arrivals.push({ f, at: Math.min(1 - POP, arrivalOf(p.x, p.y) + scatter() * SCATTER) })
       const local = data.props[p.pose]?.[p.body]
       if (local) {
         this.held.push({ f, local, at: props.length, shown: -1 })
@@ -429,7 +525,7 @@ export class ParkScene {
     fitShot(this.camera, s.cam, this.width, this.height, this.dock, this.target)
     this.followSun(s.cam)
     for (const a of this.arrivals) {
-      const k = clamp01((s.wave - a.order * 0.86) / 0.14)
+      const k = clamp01((s.at - a.at) / POP)
       const shown = k + (backOut(k) - k) * s.pop
       if (Math.abs(a.f.appear - shown) > 1e-4) {
         a.f.appear = shown
@@ -437,7 +533,7 @@ export class ParkScene {
       }
     }
     this.holdProps()
-    this.markScale.value = Math.pow(Math.max(1, s.cam.w / NEAR.w), 0.55)
+    this.markScale.value = Math.pow(Math.max(1, s.cam.w / MARK_W), 0.55)
     this.markArrivals(s.marks)
     for (const c of this.crowds) c.sync()
     this.renderer.render(this.scene, this.camera)

@@ -7,12 +7,12 @@ import { COLOR } from '../three/materials'
 import { bodiesReady, Crowd, CROWD_DETAIL, Figure } from '../three/crowd'
 import type { BodyType } from '../three/body'
 import { blankPose, evalPose, mixPose, POSES, type PoseName, type PoseQ } from '../three/poses'
-import { buildCast, isCorridor, spaceAt, WalkerSim, type Cast } from './cast'
+import { buildCast, isCorridor, openingCast, spaceAt, WalkerSim, type Cast } from './cast'
 import { kindFloor, kindInk } from './kinds'
 import { buildField, buildPlan, CUT, pocheUniforms, ribbon, shapeOf, type PlanModel } from './plan3d'
 import { DROP, dropAt, dropStyle, fallSpec, flailSpecs, letGo, onFeet, rainOrder, stepDrop, type DropStyle } from './rain'
 import { buildFlows, buildGraph, type FlowUniforms, type GraphUniforms } from './syntax3d'
-import { fillFit, hourOf, OPEN_FROM, POSE_A, POSE_B, type StoryState } from './script'
+import { fillFit, hourOf, OPEN_FIRST, OPEN_FROM, POSE_A, POSE_B, type StoryState } from './script'
 
 /** px: the page's fixed header (chrome.css .nav), which tags fade under */
 const HEADER = 66
@@ -37,8 +37,8 @@ export const backOut = (t: number) => {
   const u = clamp01(t) - 1
   return 1 + (c + 1) * u * u * u + c * u * u
 }
-/** plan m: where arrivals that come in a wave start from: the front desk, in the opening's close shot, so its figures
- *  pop up as if arriving there (script.ts `OPEN_FROM`; for a while on 2026-12-03 the middle of the floor) */
+/** plan m: where arrivals that come in a wave start from: the middle of the opening's first shot, on the central hall,
+ *  so its figures pop up there first and out from it (script.ts `OPEN_FROM`; on 2026-12-03 the front desk) */
 const WAVE_FROM: Pt = [OPEN_FROM.x, OPEN_FROM.y]
 
 const LIGHT = {
@@ -249,14 +249,14 @@ export class Stage {
     clinic: Clinic,
     fields: { field: THREE.Texture; path: THREE.Texture; view: THREE.Texture },
     renderTex: THREE.Texture[],
-    { alpha = false }: { alpha?: boolean } = {},
+    { alpha = false, opening = false }: { alpha?: boolean; opening?: boolean } = {},
   ): Promise<Stage> {
     return queued(async () => {
       const prebuilt = await prebuild(canvas, { alpha })
       // its figures' bodies, built in a worker while the renderer and its light were made
       await bodiesReady([CROWD_DETAIL])
       await breath()
-      const stage = new Stage(canvas, overlay, clinic, fields, renderTex, { alpha, prebuilt })
+      const stage = new Stage(canvas, overlay, clinic, fields, renderTex, { alpha, opening, prebuilt })
       await warm(stage.renderer, stage.scene, stage.camera, [fields.field, fields.path, fields.view, ...renderTex])
       return stage
     })
@@ -269,9 +269,10 @@ export class Stage {
     fields: { field: THREE.Texture; path: THREE.Texture; view: THREE.Texture },
     renderTex: THREE.Texture[],
     /** `alpha`: a canvas that can be cleared see-through, so other scenes drawn with this renderer can show what lies
-     *  under it (the opening's loft section). The clinic clears to its opaque background either way. `prebuilt`: its
-     *  renderer and light made ahead, a step each (`create`). */
-    { alpha = false, prebuilt }: { alpha?: boolean; prebuilt?: Prebuilt } = {},
+     *  under it (the opening's loft section). The clinic clears to its opaque background either way. `opening`: the
+     *  opening's stage, whose cast is balanced across its first shot (cast.ts `openingCast`; the story's keeps v1's
+     *  placements as they are). `prebuilt`: its renderer and light made ahead, a step each (`create`). */
+    { alpha = false, opening = false, prebuilt }: { alpha?: boolean; opening?: boolean; prebuilt?: Prebuilt } = {},
   ) {
     this.overlay = overlay
     const r = prebuilt?.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, alpha, powerPreference: 'high-performance' })
@@ -350,7 +351,7 @@ export class Stage {
     this.scene.add(this.routes.mesh)
 
     // people
-    this.cast = buildCast(clinic)
+    this.cast = opening ? openingCast(clinic, buildCast(clinic), OPEN_FIRST) : buildCast(clinic)
     const c = this.cast
     const cap = c.placed.length + c.walkers.length + c.patients.length + c.clinicians.length + c.sitters.length + 3
     this.crowd = new Crowd(cap, { detail: CROWD_DETAIL })
@@ -437,8 +438,8 @@ export class Stage {
       example: norm(raw.example),
     }
 
-    // generic cut-outs: one body, one pose, one grey, flat
-    this.cutCrowd = new Crowd(c.cutouts.length, { detail: CROWD_DETAIL })
+    // generic cut-outs: one body, one pose, one grey, flat, and matte (not the figures' glaze)
+    this.cutCrowd = new Crowd(c.cutouts.length, { detail: CROWD_DETAIL, finish: 'porcelain' })
     this.scene.add(this.cutCrowd.group)
     for (const p of c.cutouts) {
       const f = this.cutCrowd.add('adult')

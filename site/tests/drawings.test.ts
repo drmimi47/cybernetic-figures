@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { PARK_SHARED, type HouseData, type LoftData, type ParkData } from '../src/opening/data'
 import { ARRIVAL, CUT_FILL, FILL, LOOKS, POCHE_FILL, closeRegion, fitRegion, houseAt, mixRegion, type Region } from '../src/opening/house'
-import { PARK_FRAMES, fitShot, parkAt } from '../src/opening/park'
+import { DOWN, DRONE, POP, SCATTER, arrivalOf, fitShot, monotone, parkAt, type ParkShot } from '../src/opening/park'
 import { TIMING } from '../src/story/script'
 import { BODIES, type BodyType } from '../src/three/body'
 import { applyPose, evalPose, POSES, type PoseSpec } from '../src/three/poses'
@@ -26,6 +26,18 @@ const front = readFileSync(resolve(DATA, 'house-front.svg'), 'utf8')
 const LOFT = resolve(__dirname, '../public/renders/loft')
 const loft = JSON.parse(readFileSync(resolve(LOFT, 'loft.json'), 'utf8')) as LoftData
 const FORBIDDEN = ['tracked', 'detected', 'estimated', 'exact match', 'centred', "in the project's style"]
+/** the riverfront seen on: w, h and the px kept clear at the foot for the brief's box (desktop, laptop, ultrawide,
+ *  square-ish, phone) */
+const PARK_SCREENS: [number, number, number][] = [
+  [1880, 963, 141],
+  [1600, 900, 180],
+  [2560, 1080, 150],
+  [1280, 1024, 160],
+  [390, 844, 171],
+]
+/** px: the tallest a figure posed by its area's rule is drawn; those drawn taller, the drone comes close to, are posed by
+ *  hand (the rule's tallest are about 27 px, on an ultrawide screen; the hand's about 80) */
+const BY_RULE_PX = 40
 
 /** An 8-bit grey PNG (as PIL writes an 'L' image) as its width, height and pixels, row by row. */
 function readGrey(path: string): { w: number; h: number; px: Uint8Array } {
@@ -170,29 +182,25 @@ describe('the riverfront: v1 placed them; those the camera comes close to posed 
     for (const f of anglers) expect(f.space).toBe(ROAD_BRIDGE)
   })
 
-  it('poses by hand everyone on the road bridge and everyone the camera starts and ends on, on any screen', () => {
+  it('poses by hand everyone on the road bridge and everyone the drone comes close to, on any screen', () => {
     for (const f of park.figures.filter((p) => p.run === 'bridge')) expect(f.by, `bridge ${f.i}`).toBe('hand')
     const cam = new THREE.PerspectiveCamera(20, 1, 1, 2500)
-    const v = new THREE.Vector3()
-    const screens: [number, number, number][] = [
-      [1600, 900, 0],
-      [1600, 900, 180],
-      [2560, 1080, 180],
-      [1280, 1024, 160],
-      [390, 844, 150],
-    ]
+    const foot = new THREE.Vector3()
+    const head = new THREE.Vector3()
+    const arrive = park.figures.map((f) => arrivalOf(f.x, f.y))
     const byRule = new Set<string>()
-    for (const [w, h, dock] of screens) {
-      for (const [frame, shot] of Object.entries(PARK_FRAMES)) {
-        fitShot(cam, shot, w, h, dock)
+    for (const [w, h, dock] of PARK_SCREENS) {
+      for (let k = DRONE[0][0]; k <= 1; k += 0.005) {
+        fitShot(cam, parkAt(k).cam, w, h, dock)
         cam.updateMatrixWorld()
-        for (const f of park.figures) {
-          for (const up of [0, 1.7]) {
-            v.set(f.x, up, -f.y).project(cam)
-            const seen = Math.abs(v.x) <= 1.02 && Math.abs(v.y) <= 1.02 && v.z < 1
-            if (seen && f.by !== 'hand') byRule.add(`${frame}: ${f.run} ${f.i} (${f.x}, ${f.y}) at ${w}x${h}`)
-          }
-        }
+        park.figures.forEach((f, j) => {
+          if (f.by === 'hand' || k < arrive[j]) return
+          foot.set(f.x, 0, -f.y).project(cam)
+          head.set(f.x, 1.7, -f.y).project(cam)
+          const seen = Math.abs(foot.x) <= 1 && Math.abs(foot.y) <= 1 && foot.z < 1
+          const px = Math.hypot((head.x - foot.x) * w, (head.y - foot.y) * h) / 2
+          if (seen && px > BY_RULE_PX) byRule.add(`${k.toFixed(3)}: ${f.run} ${f.i} (${f.x}, ${f.y}) ${px.toFixed(0)} px at ${w}x${h}`)
+        })
       }
     }
     expect([...byRule]).toEqual([])
@@ -227,37 +235,157 @@ describe('the riverfront: v1 placed them; those the camera comes close to posed 
     }
   })
 
-  it('pulls up from the seating steps to the whole riverfront as they arrive, then comes down low over the bridge', () => {
+  it("eases the drone's channels through their keys, never past one, flat at the ends and where they turn", () => {
+    const f = monotone([
+      [0, 0],
+      [0.4, 10],
+      [0.5, 10],
+      [1, 30],
+    ])
+    expect(f(-1)).toBe(0)
+    expect(f(2)).toBe(30)
+    let prev = -Infinity
+    for (let t = 0; t <= 1; t += 0.001) {
+      const v = f(t)
+      expect(v, `${t}`).toBeGreaterThanOrEqual(prev - 1e-12)
+      if (t >= 0.4 && t <= 0.5) expect(v, `${t}`).toBeCloseTo(10, 9)
+      prev = v
+    }
+    expect((f(0.001) - f(0)) / 0.001).toBeLessThan(1)
+    expect((f(1) - f(0.999)) / 0.001).toBeLessThan(1)
+  })
+
+  it('flies low and tilted up the road bridge, climbs, turns straight down and rises to the whole riverfront as a plan', () => {
     const open = TIMING.park.open
-    const start = parkAt(open.type[0])
-    expect(start.cam).toEqual(PARK_FRAMES.start)
-    expect(start.cam.el).toBe(90)
-    expect(start.wave).toBe(0)
-    // the middle of the slot holds on the whole sheet, everyone arrived
+    const [go, first] = DRONE[0]
+    expect(go).toBe(open.pull[0])
+    // held low over the deck's south end, tilted, while the brief is typed; off as it is sent
+    const same = (a: ParkShot, b: ParkShot, at: string) => {
+      for (const key of Object.keys(b) as (keyof ParkShot)[]) expect(a[key], `${at} ${key}`).toBeCloseTo(b[key], 9)
+    }
+    for (const k of [0, open.type[0], open.type[1], go]) same(parkAt(k).cam, first, `${k}`)
+    expect(first.el).toBeLessThan(30)
+    expect(first.w).toBeLessThan(80)
+    expect(parkAt(open.away[0]).cam.y).toBeGreaterThan(first.y)
+    // tilting only up; straight down from DOWN on, and only from then the plan's marks come in
+    let el = 0
+    for (let k = 0; k <= 1; k += 0.002) {
+      const s = parkAt(k)
+      expect(s.cam.el, `${k}`).toBeGreaterThanOrEqual(el - 1e-9)
+      el = s.cam.el
+      if (k < DOWN) {
+        expect(s.cam.el, `${k}`).toBeLessThan(90)
+        expect(s.marks, `${k}`).toBe(0)
+      } else expect(s.cam.el, `${k}`).toBeCloseTo(90, 9)
+      expect(s.marks).toBeGreaterThanOrEqual(0)
+    }
+    expect(parkAt(0.7).cam.el).toBeGreaterThan(45)
+    expect(parkAt(DOWN + 0.05).marks).toBe(1)
+    // the end: the whole riverfront, a plan, all of the sheet (and so everyone on it) on screen
+    const end = parkAt(1)
+    same(end.cam, DRONE[DRONE.length - 1][1], 'end')
+    expect(end.cam).toMatchObject({ el: 90, az: 0, plan: 1 })
     const cam = new THREE.PerspectiveCamera(20, 1, 1, 2500)
     const v = new THREE.Vector3()
     const [x0, y0, x1, y1] = park.extent
-    for (const k of [0.6, 0.66]) {
-      const whole = parkAt(k)
-      expect(whole.wave, `${k}`).toBeGreaterThan(0.75)
-      fitShot(cam, whole.cam, 1600, 900, 180)
+    for (const [w, h, dock] of PARK_SCREENS) {
+      fitShot(cam, end.cam, w, h, dock)
       cam.updateMatrixWorld()
       for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) {
         v.set(x, 0, -y).project(cam)
-        expect(Math.max(Math.abs(v.x), Math.abs(v.y)), `${k} corner ${x}, ${y}`).toBeLessThanOrEqual(1)
+        expect(Math.max(Math.abs(v.x), Math.abs(v.y)), `${w}x${h} corner ${x}, ${y}`).toBeLessThanOrEqual(1 + 1e-9)
       }
     }
-    const whole = parkAt(0.66)
-    const end = parkAt(1)
-    expect(end.cam).toEqual(PARK_FRAMES.end)
-    expect(end.wave).toBe(1)
-    expect(end.marks).toBe(0)
-    expect(end.cam.w).toBeLessThan(whole.cam.w)
-    expect(end.cam.el).toBeLessThan(whole.cam.el)
-    for (let k = 0; k <= 1; k += 0.01) {
-      const s = parkAt(k)
-      for (const v of [s.wave, s.marks]) expect(v).toBeGreaterThanOrEqual(0)
-      expect(s.cam.w).toBeGreaterThan(0)
+    // eased and continuous: from one frame to the next, no channel jumps; it sets off and lands without a jolt
+    const F = 1 / (60 * TIMING.park.intro)
+    let prev = parkAt(0).cam
+    for (let k = F; k <= 1 + 1e-9; k += F) {
+      const c = parkAt(k).cam
+      const at = `${k.toFixed(4)}`
+      expect(Math.hypot(c.x - prev.x, c.y - prev.y) / prev.w, at).toBeLessThan(0.012)
+      expect(Math.abs(Math.log(c.w / prev.w)), at).toBeLessThan(0.02)
+      expect(Math.abs(c.el - prev.el), at).toBeLessThan(0.7)
+      expect(Math.abs(c.az - prev.az), at).toBeLessThan(0.2)
+      expect(Math.abs(c.plan - prev.plan), at).toBeLessThan(0.012)
+      prev = c
+    }
+    const still = (a: number, b: number) => Math.hypot(parkAt(b).cam.x - parkAt(a).cam.x, parkAt(b).cam.y - parkAt(a).cam.y)
+    expect(still(go, go + F)).toBeLessThan(0.01)
+    expect(still(1 - F, 1)).toBeLessThan(0.01)
+  })
+
+  it('while tilted, never shows past the modelled riverfront, nor flies into what it shows', () => {
+    const cam = new THREE.PerspectiveCamera(20, 1, 1, 2500)
+    const ray = new THREE.Raycaster()
+    const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+    const hit = new THREE.Vector3()
+    const ahead = new THREE.Vector3()
+    const [x0, y0, x1, y1] = park.extent
+    for (const [w, h, dock] of PARK_SCREENS) {
+      for (let k = 0; k < DOWN; k += 0.0025) {
+        const s = parkAt(k)
+        fitShot(cam, s.cam, w, h, dock)
+        cam.updateMatrixWorld()
+        cam.getWorldDirection(ahead)
+        // well above the bridge's lamps and the figures
+        expect(cam.position.y, `${k} at ${w}x${h}`).toBeGreaterThan(30)
+        for (let i = 0; i <= 16; i++) {
+          const u = -1 + i / 8
+          for (const [px, py] of [[u, 1], [u, -1], [1, u], [-1, u]]) {
+            ray.setFromCamera(new THREE.Vector2(px, py), cam)
+            const at = `${k.toFixed(4)} edge ${px}, ${py} at ${w}x${h}`
+            // every ray through the screen's edge meets the ground (no sky), inside the riverfront modelled
+            expect(ray.ray.intersectPlane(ground, hit), at).not.toBeNull()
+            expect(Math.min(hit.x - x0, x1 - hit.x, -hit.z - y0, y1 + hit.z), at).toBeGreaterThan(5)
+            // and the nearest of it (a head's height up) lies past the camera's near plane
+            if (py === -1) expect(hit.sub(cam.position).dot(ahead) * (1 - 1.8 / cam.position.y), at).toBeGreaterThan(cam.near)
+          }
+        }
+      }
+    }
+  })
+
+  it('brings its people in as the drone comes to them: the bridge ahead of it, in the order it flies, the rest as it rises', () => {
+    const open = TIMING.park.open
+    const arrive = park.figures.map((f) => arrivalOf(f.x, f.y))
+    // none before the brief is sent, everyone up within the park's wave, before the end
+    for (const t of arrive) {
+      expect(t).toBeGreaterThanOrEqual(open.away[0])
+      expect(t).toBeGreaterThanOrEqual(open.wave[0])
+      expect(t + SCATTER + POP).toBeLessThanOrEqual(open.wave[1])
+    }
+    expect(open.wave[1]).toBeLessThanOrEqual(1)
+    const cam = new THREE.PerspectiveCamera(20, 1, 1, 2500)
+    const v = new THREE.Vector3()
+    const seenAt = (x: number, y: number, t: number, [w, h, dock]: [number, number, number]) => {
+      fitShot(cam, parkAt(Math.min(1, t + POP / 2)).cam, w, h, dock)
+      cam.updateMatrixWorld()
+      return v.set(x, 0.9, -y).project(cam)
+    }
+    const [desk, phone] = [PARK_SCREENS[0], PARK_SCREENS[4]]
+    // the bridge's people while the drone flies low, up the deck in the order it comes to them, each popping up on
+    // screen ahead of the middle of the view
+    const bridge = park.figures.filter((f) => f.run === 'bridge').sort((a, b) => a.y - b.y)
+    let last = 0
+    for (const f of bridge) {
+      const t = arrivalOf(f.x, f.y)
+      expect(t, `${f.id}`).toBeLessThan(DOWN)
+      expect(t, `${f.id}`).toBeGreaterThanOrEqual(last - 0.01)
+      last = t
+      for (const screen of [desk, phone]) {
+        const p = seenAt(f.x, f.y, t, screen)
+        expect(Math.abs(p.x), `${f.id} at ${screen[0]}`).toBeLessThan(0.95)
+        expect(p.y, `${f.id} at ${screen[0]}`).toBeGreaterThan(0)
+        expect(p.y, `${f.id} at ${screen[0]}`).toBeLessThan(0.95)
+      }
+    }
+    // and nearly all the rest pop up where they are seen, as the view widens over them
+    for (const screen of [desk, phone]) {
+      const off = park.figures.filter((f, j) => {
+        const p = seenAt(f.x, f.y, arrive[j], screen)
+        return Math.max(Math.abs(p.x), Math.abs(p.y)) > 1
+      })
+      expect(off.length, `at ${screen[0]}`).toBeLessThan(park.figures.length * 0.06)
     }
   })
 })

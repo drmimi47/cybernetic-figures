@@ -1,4 +1,4 @@
-import { distToPolygon, pointInPolygon, rng, type Clinic, type Space, type StagedWalk } from '../data'
+import { bbox, distToPolygon, pointInPolygon, rng, type Clinic, type Space, type StagedWalk } from '../data'
 import type { BodyType } from '../three/body'
 import type { PoseName } from '../three/poses'
 
@@ -124,19 +124,25 @@ function visitorType(r: number, children: boolean): BodyType {
 /** m from (x, y) to the nearest of the walkers' lanes, less that walker's radius (the export keeps its lanes clear
  *  of every body as an adult's; a wheelchair is wider) */
 function laneClear(walks: StagedWalk[], x: number, y: number): number {
+  return laneClearOf(lanesOf(walks), x, y)
+}
+
+/** every walker's two lanes, with its radius: made once, for many `laneClearOf`s */
+function lanesOf(walks: StagedWalk[]): { l: Lane; r: number }[] {
+  return walks.flatMap((w) => [laneOf(w, false), laneOf(w, true)].map((l) => ({ l, r: w.r })))
+}
+
+function laneClearOf(lanes: { l: Lane; r: number }[], x: number, y: number): number {
   let best = Infinity
-  for (const w of walks) {
-    const lanes = [laneOf(w, false), laneOf(w, true)]
-    for (const l of lanes) {
-      for (let k = 0; k < l.x.length - 1; k++) {
-        const ax = l.x[k]
-        const ay = l.y[k]
-        const dx = l.x[k + 1] - ax
-        const dy = l.y[k + 1] - ay
-        const L = dx * dx + dy * dy
-        const t = L > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)) : 0
-        best = Math.min(best, Math.hypot(x - ax - t * dx, y - ay - t * dy) - w.r)
-      }
+  for (const { l, r } of lanes) {
+    for (let k = 0; k < l.x.length - 1; k++) {
+      const ax = l.x[k]
+      const ay = l.y[k]
+      const dx = l.x[k + 1] - ax
+      const dy = l.y[k + 1] - ay
+      const L = dx * dx + dy * dy
+      const t = L > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)) : 0
+      best = Math.min(best, Math.hypot(x - ax - t * dx, y - ay - t * dy) - r)
     }
   }
   return best
@@ -303,6 +309,121 @@ export function buildCast(clinic: Clinic): Cast {
     patient: clinic.example.patient,
     visitor: clinic.example.visitor,
   }
+}
+
+/** the central hall the opening's first shot looks down on (script.ts `openNear`) */
+const HALL = 'WAITING / ACTIVITY AREA'
+/** where v1's Populate stood most of its people, east of the first shot's middle */
+const CROWDED = 'CENTRAL WAITING'
+/** poses a standing placement takes on open floor, which it keeps wherever it stands (not on a bench, an exam table,
+ *  at a counter or in a wheelchair, which needs more room) */
+const FREE_POSES: ReadonlySet<PoseName> = new Set<PoseName>(['stand', 'talk', 'phone', 'behind', 'cane', 'play'])
+/** m: the least gap from a figure moved into the hall to anyone else; and from its centre to the hall's walls and to
+ *  furniture */
+export const MOVE_GAP = 1.0
+const EDGE_GAP = 0.55
+/** the most of Populate's figures the opening moves */
+export const MOVE_MAX = 12
+
+/** m from (x, y) to the nearest edge of any of a polygon's rings */
+function edgeDist(x: number, y: number, poly: Space['poly']): number {
+  let best = Infinity
+  for (const r of poly)
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [ax, ay] = r[j]
+      const dx = r[i][0] - ax
+      const dy = r[i][1] - ay
+      const L = dx * dx + dy * dy
+      const t = L > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)) : 0
+      best = Math.min(best, Math.hypot(x - ax - t * dx, y - ay - t * dy))
+    }
+  return best
+}
+
+/** The opening's own cast (Opening.tsx's stage only; the story keeps every placement where v1 put it). v1's Populate
+ *  stood most of its people in Central Waiting, east of the first shot's middle (3 of its figures left of the middle,
+ *  18 right, on a wide screen), so some of its standing figures there, the farthest east first, are moved into the
+ *  central hall, each to the free spot in the hall within the shot that is farthest from anyone, until the shot holds
+ *  about as many people left of its middle as right. `shot`: the first shot, plan m: where it looks, and how far it
+ *  reaches to either side (w) and up and down (h). Decided 2026-12-04, the user's choice, knowing the opening then no
+ *  longer shows Populate's result exactly as v1 placed it. Pure: `cast` is left as it is. */
+export function openingCast(clinic: Clinic, cast: Cast, shot: { x: number; y: number; w: number; h: number }): Cast {
+  const { plan } = clinic
+  const hall = plan.spaces.filter((s) => s.name === HALL)
+  if (!hall.length) return cast
+  const inShot = (p: { x: number; y: number }) => Math.abs(p.x - shot.x) <= shot.w && Math.abs(p.y - shot.y) <= shot.h
+  const placed = cast.placed.map((p) => ({ ...p }))
+  const others = [
+    ...cast.sitters,
+    ...cast.clinicians,
+    ...cast.patients,
+    ...new WalkerSim(cast.walkers).at,
+    { x: cast.nurse.desk[0], y: cast.nurse.desk[1] },
+    { x: cast.patient[0], y: cast.patient[1] },
+    { x: cast.visitor[0], y: cast.visitor[1] },
+  ].map((p) => ({ x: p.x, y: p.y }))
+  // how many more of the shot's people stand right of its middle than left
+  const lean = () => {
+    let d = 0
+    for (const p of [...placed, ...others]) if (inShot(p)) d += p.x < shot.x ? -1 : 1
+    return d
+  }
+
+  // the hall's free floor in the shot, every 0.3 m: clear of its walls, its furniture and the walkers' lanes
+  const spots: [number, number][] = []
+  // the walkers' lanes, each with its bounds grown by its walker's radius and the gap kept from it
+  const laneGap = ADULT_R + 0.1
+  const lanes = lanesOf(clinic.cast.walkers).map(({ l, r }) => ({
+    lane: [{ l, r }],
+    b: [Math.min(...l.x) - r - laneGap, Math.min(...l.y) - r - laneGap, Math.max(...l.x) + r + laneGap, Math.max(...l.y) + r + laneGap],
+  }))
+  const onLane = (x: number, y: number) =>
+    lanes.some(({ lane, b }) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && laneClearOf(lane, x, y) < laneGap)
+  const xs = hall.flatMap((s) => s.poly[0].map((p) => p[0]))
+  const ys = hall.flatMap((s) => s.poly[0].map((p) => p[1]))
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  // the furniture near the hall, each with its bounds, so most are passed over without measuring
+  const near = plan.furniture
+    .map((f) => ({ poly: f.poly, b: bbox(f.poly) }))
+    .filter(({ b }) => b[2] >= x0 - 2 && b[0] <= x1 + 2 && b[3] >= y0 - 2 && b[1] <= y1 + 2)
+  const byFurniture = (x: number, y: number) =>
+    near.some(
+      ({ poly, b }) =>
+        x >= b[0] - EDGE_GAP && x <= b[2] + EDGE_GAP && y >= b[1] - EDGE_GAP && y <= b[3] + EDGE_GAP && distToPolygon(x, y, poly) < EDGE_GAP,
+    )
+  for (let x = x0; x <= x1; x += 0.3)
+    for (let y = y0; y <= y1; y += 0.3) {
+      if (!inShot({ x, y })) continue
+      const room = hall.find((s) => pointInPolygon(x, y, s.poly))
+      if (!room || edgeDist(x, y, room.poly) < EDGE_GAP) continue
+      if (byFurniture(x, y)) continue
+      if (onLane(x, y)) continue
+      spots.push([x, y])
+    }
+
+  // the movable: Populate's standing figures in Central Waiting, right of the shot's middle, the farthest east first
+  const movable = placed
+    .map((p, i) => ({ p, i }))
+    .filter(({ p }) => FREE_POSES.has(p.context) && p.type !== 'wheelchair' && p.space?.name === CROWDED && inShot(p) && p.x > shot.x)
+    .sort((a, b) => b.p.x - a.p.x)
+    .map(({ i }) => i)
+  let moved = 0
+  for (const i of movable) {
+    if (lean() <= 1 || moved >= MOVE_MAX) break
+    const rest = [...placed.filter((_, k) => k !== i), ...others]
+    let best = -1
+    let gap = MOVE_GAP
+    spots.forEach(([x, y], k) => {
+      let d = Infinity
+      for (const q of rest) d = Math.min(d, Math.hypot(q.x - x, q.y - y))
+      if (d > gap) [best, gap] = [k, d]
+    })
+    if (best < 0) break
+    const [x, y] = spots[best]
+    placed[i] = { ...placed[i], x, y, space: hall.find((s) => pointInPolygon(x, y, s.poly)) ?? null }
+    moved++
+  }
+  return { ...cast, placed }
 }
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -2,11 +2,12 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { pointInMulti, pointInPolygon, withoutOutside, type Clinic, type Polygon } from '../src/data'
-import { buildCast, WalkerSim } from '../src/story/cast'
+import { buildCast, MOVE_GAP, MOVE_MAX, openingCast, WalkerSim } from '../src/story/cast'
 import {
   CHAPTERS,
   FLOOR_FILL,
   OPEN,
+  OPEN_FIRST,
   OPEN_FROM,
   PLACE,
   fillFit,
@@ -34,13 +35,8 @@ function frame(c: StoryState['cam'], scr: { w: number; usable: number }): { x: n
   const y = HALF * c.dist * fit
   return { x: y * aspect, y }
 }
-/** where v1's people stand in the opening: placed, seated, in bed, at work, walking, and the nurse, patient, visitor */
-function people(c: Clinic): { x: number; y: number }[] {
-  const cast = buildCast(c)
-  const pt = (p: readonly number[]) => ({ x: p[0], y: p[1] })
-  const at = [...cast.placed, ...cast.sitters, ...cast.patients, ...cast.clinicians, ...new WalkerSim(cast.walkers).at]
-  return [...at.map((p) => ({ x: p.x, y: p.y })), pt(cast.nurse.desk), pt(cast.patient), pt(cast.visitor)]
-}
+/** a plan point from an [x, y, ...] */
+const pt = (p: readonly number[]) => ({ x: p[0], y: p[1] })
 
 /** The scroll from the first chapter to the last, in steps of 1/200 of a chapter; the opening, in 1/400ths. */
 const STEP = 0.005
@@ -183,64 +179,96 @@ describe('the story script', () => {
     for (const k of opening) expect(openingAt(k).cam.shift).toBe(0)
   })
 
-  it("pulls up about one point of the floor, never sliding across, to the whole floor centred", () => {
+  it('starts on the central hall in the middle of the drawing, both its walls in the shot, and pulls straight up', () => {
     // the plan as drawn (without the yard: data.ts OUTSIDE), and its middle
-    const plan = withoutOutside(clinic).plan
-    const [x0, y0, x1, y1] = plan.bounds
+    const c = withoutOutside(clinic)
+    const [x0, y0, x1, y1] = c.plan.bounds
     const mid = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }
+    const near = openingAt(0).cam
     const end = openingAt(1).cam
     expect(end.x).toBeCloseTo(mid.x, 1)
     expect(end.y).toBeCloseTo(mid.y, 1)
-    // a zoom about one point of the floor, which holds still on the screen: for every two frames of the pull, the
-    // point whose offset from the point looked at, over the distance, is the same in both, across and up the screen
-    const pull = opening.map((k) => openingAt(k).cam).filter((c, i, all) => i > 0 && c.dist > all[i - 1].dist + 1e-6)
-    const still = (q: 'x' | 'y') =>
-      pull.slice(1).map((b, i) => {
-        const a = pull[i]
-        return (a[q] * b.dist - b[q] * a.dist) / (b.dist - a.dist)
-      })
-    const at = { x: still('x'), y: still('y') }
-    expect(at.x.length).toBeGreaterThan(100)
-    for (const q of ['x', 'y'] as const) for (const v of at[q]) expect(v).toBeCloseTo(at[q][0], 3)
-    // and that point is on the screen all along: right of its middle, as the close shot is east of the floor's, by
-    // under 0.6 of the half-height, and a little above it (the stage's camera sees 20 degrees top to bottom, stage.ts;
-    // more on a narrow screen, which only brings it nearer)
-    for (const c of pull) {
-      expect(Math.abs(at.x[0] - c.x) / (c.dist * HALF)).toBeLessThan(0.6)
-      expect(Math.abs(at.y[0] - c.y) / (c.dist * HALF)).toBeLessThan(0.15)
-    }
-  })
-
-  it("starts the opening's wave at the front desk, its first arrivals in the close shot on any screen", () => {
-    const c = withoutOutside(clinic)
-    const cast = buildCast(c)
-    expect(Math.hypot(OPEN_FROM.x - cast.nurse.desk[0], OPEN_FROM.y - cast.nurse.desk[1])).toBeLessThan(1)
-    const desk = c.plan.spaces.filter((s) => s.name === 'RECEPTION')
-    expect(desk.some((s) => pointInPolygon(OPEN_FROM.x, OPEN_FROM.y, s.poly))).toBe(true)
-    // the desk and the first to arrive (the nearest it: the nurse at it, then one in Central Waiting) stand inside the
-    // close shot, a margin in from its edges; on a wide screen the first ten (the third is just off a phone's left edge)
-    const near = openingAt(0).cam
-    const from = (p: { x: number; y: number }) => Math.hypot(p.x - OPEN_FROM.x, p.y - OPEN_FROM.y)
-    const order = people(c).sort((a, b) => from(a) - from(b))
-    for (const [name, scr] of Object.entries(SCREENS)) {
-      const f = frame(near, scr)
-      for (const p of [OPEN_FROM, ...order.slice(0, name === 'phone' ? 2 : 10)]) {
-        expect(Math.abs(p.x - near.x)).toBeLessThan(f.x * 0.9)
-        expect(Math.abs(p.y - near.y)).toBeLessThan(f.y * 0.9)
-      }
-    }
-  })
-
-  it("balances the opening's close shot: as many of v1's people left of its middle as right, on any screen", () => {
-    // until 2026-12-03 13 of 38 stood left of the middle on the desktop and 25 right
-    const near = openingAt(0).cam
+    // the close shot looks down the hall at the drawing's middle across, half way between its walls, and both walls
+    // are in it on any screen, half a metre or more in from its edges (decided 2026-12-04: that morning it looked at
+    // the floor's middle, on the hall's south wall, and only that wall showed)
+    expect(near.x).toBeCloseTo(mid.x, 1)
+    const hall = c.plan.spaces.filter((s) => s.name === 'WAITING / ACTIVITY AREA')
+    const inHall = (y: number) => hall.some((s) => pointInPolygon(near.x, y, s.poly))
+    expect(inHall(near.y)).toBe(true)
+    let south = near.y
+    let north = near.y
+    while (inHall(south - 0.02)) south -= 0.02
+    while (inHall(north + 0.02)) north += 0.02
+    expect(Math.abs(near.y - (south + north) / 2)).toBeLessThan(0.3)
     for (const scr of Object.values(SCREENS)) {
       const f = frame(near, scr)
-      const seen = people(withoutOutside(clinic)).filter((p) => Math.abs(p.x - near.x) <= f.x && Math.abs(p.y - near.y) <= f.y)
-      const left = seen.filter((p) => p.x < near.x).length
-      expect(seen.length).toBeGreaterThan(12)
-      expect(Math.abs(seen.length - 2 * left)).toBeLessThanOrEqual(Math.max(2, seen.length * 0.15))
+      expect(north - near.y).toBeLessThan(f.y - 0.5)
+      expect(near.y - south).toBeLessThan(f.y - 0.5)
     }
+    // the pull never slides across: every frame on the drawing's middle across, and a zoom about one point up the
+    // screen, which holds still in the hall
+    for (const k of opening) expect(openingAt(k).cam.x).toBeCloseTo(mid.x, 6)
+    const pull = opening.map((k) => openingAt(k).cam).filter((c, i, all) => i > 0 && c.dist > all[i - 1].dist + 1e-6)
+    expect(pull.length).toBeGreaterThan(100)
+    const still = pull.slice(1).map((b, i) => (pull[i].y * b.dist - b.y * pull[i].dist) / (b.dist - pull[i].dist))
+    for (const v of still) expect(v).toBeCloseTo(still[0], 3)
+    expect(still[0]).toBeGreaterThan(south)
+    expect(still[0]).toBeLessThan(north)
+    expect(near.dist).toBeLessThan(40)
+    expect(end.dist / near.dist).toBeGreaterThan(5)
+  })
+
+  it("starts the opening's wave from the middle of its first shot, on the central hall", () => {
+    const c = withoutOutside(clinic)
+    const near = openingAt(0).cam
+    expect(OPEN_FROM.x).toBeCloseTo(near.x, 6)
+    expect(OPEN_FROM.y).toBeCloseTo(near.y, 6)
+    expect(OPEN_FIRST.x).toBeCloseTo(near.x, 6)
+    expect(OPEN_FIRST.y).toBeCloseTo(near.y, 6)
+    const hall = c.plan.spaces.filter((s) => s.name === 'WAITING / ACTIVITY AREA')
+    expect(hall.some((s) => pointInPolygon(OPEN_FROM.x, OPEN_FROM.y, s.poly))).toBe(true)
+    // OPEN_FIRST is the close shot as a wide screen frames it
+    const f = frame(near, SCREENS.desktop)
+    expect(OPEN_FIRST.h).toBeCloseTo(f.y, 1)
+    expect(OPEN_FIRST.w / f.x).toBeGreaterThan(0.95)
+    expect(OPEN_FIRST.w / f.x).toBeLessThan(1.05)
+  })
+
+  it("balances the opening's first shot, moving only Populate's standing figures from Central Waiting to the hall", () => {
+    const c = withoutOutside(clinic)
+    const cast = buildCast(c)
+    const open = openingCast(c, cast, OPEN_FIRST)
+    // the story's cast is left as v1 placed it
+    expect(cast).toEqual(buildCast(c))
+    expect(open.placed).toHaveLength(cast.placed.length)
+    for (const k of ['walkers', 'patients', 'clinicians', 'sitters'] as const) expect(open[k]).toBe(cast[k])
+    const moved = open.placed.map((p, i) => ({ p, was: cast.placed[i] })).filter(({ p, was }) => p.x !== was.x || p.y !== was.y)
+    expect(moved.length).toBeGreaterThan(0)
+    expect(moved.length).toBeLessThanOrEqual(MOVE_MAX)
+    const others = [...cast.sitters, ...cast.clinicians, ...cast.patients, ...new WalkerSim(cast.walkers).at]
+    for (const { p, was } of moved) {
+      // standing in Central Waiting, right of the shot's middle; now in the hall, in the shot, with room around it
+      expect(was.space?.name).toBe('CENTRAL WAITING')
+      expect(was.x).toBeGreaterThan(OPEN_FIRST.x)
+      expect(['stand', 'talk', 'phone', 'behind', 'cane', 'play']).toContain(was.context)
+      expect({ type: p.type, context: p.context, h: p.h }).toEqual({ type: was.type, context: was.context, h: was.h })
+      expect(p.space?.name).toBe('WAITING / ACTIVITY AREA')
+      expect(Math.abs(p.x - OPEN_FIRST.x)).toBeLessThanOrEqual(OPEN_FIRST.w)
+      expect(Math.abs(p.y - OPEN_FIRST.y)).toBeLessThanOrEqual(OPEN_FIRST.h)
+      for (const q of [...open.placed.filter((o) => o !== p), ...others]) expect(Math.hypot(q.x - p.x, q.y - p.y)).toBeGreaterThan(MOVE_GAP - 1e-9)
+      expect(c.plan.furniture.every((f) => !pointInPolygon(p.x, p.y, f.poly))).toBe(true)
+    }
+    // as many of the first shot's people left of its middle as right (until 2026-12-04: 13 left, 24 right)
+    const count = (placed: { x: number; y: number }[]) => {
+      const all = [...placed, ...others, pt(cast.nurse.desk), pt(cast.patient), pt(cast.visitor)]
+      const seen = all.filter((q) => Math.abs(q.x - OPEN_FIRST.x) <= OPEN_FIRST.w && Math.abs(q.y - OPEN_FIRST.y) <= OPEN_FIRST.h)
+      const left = seen.filter((q) => q.x < OPEN_FIRST.x).length
+      return { left, right: seen.length - left }
+    }
+    const before = count(cast.placed)
+    const after = count(open.placed)
+    expect(before.right - before.left).toBeGreaterThan(5)
+    expect(Math.abs(after.right - after.left)).toBeLessThanOrEqual(2)
   })
 
   it('fills a phone with the whole floor across its width, clear of the header, and fits a wide screen as before', () => {

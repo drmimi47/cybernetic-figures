@@ -1,20 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import {
+  BOX_IN_S,
   DRAWINGS,
   FADE_S,
   INTRO_S,
+  LOAD_BEAT,
   LOOP,
   OPEN,
+  OPENING_LOAD,
   OPENING_START,
   OPENING_STILL,
   STILL_S,
   TIMING,
   backInView,
+  boxShown,
   nextOpening,
   nextStill,
   openingShown,
   stayOn,
   toBrief,
+  typedShare,
   type Opening,
 } from '../src/story/script'
 
@@ -217,5 +222,76 @@ describe("the reader's own brief", () => {
     // anything but a fade out is left as it is
     const holding = run(OPENING_START, INTRO_S + 1)
     expect(stayOn(holding)).toBe(holding)
+  })
+})
+
+describe('as the page loads', () => {
+  it("opens on the clinic's brief written in the box, a beat before it is sent, the camera not yet moved", () => {
+    expect(OPENING_LOAD).toMatchObject({ drawing: 0, phase: 'play', typed: true, leave: false })
+    expect(typedShare(OPENING_LOAD)).toBe(1)
+    expect(openingShown(OPENING_LOAD)).toBe(1)
+    // the beat: long enough to see it is a brief, short enough that no one waits
+    expect((OPEN.press[0] - OPENING_LOAD.intro) * INTRO_S).toBeCloseTo(LOAD_BEAT, 9)
+    expect(LOAD_BEAT).toBeGreaterThanOrEqual(0.3)
+    expect(LOAD_BEAT).toBeLessThanOrEqual(1)
+    expect(OPENING_LOAD.intro).toBeLessThan(Math.min(OPEN.press[0], OPEN.pull[0], OPEN.wave[0]))
+    // the box is in before the button is pressed, and at once with less motion
+    expect(BOX_IN_S).toBeLessThanOrEqual(LOAD_BEAT)
+    expect(boxShown(0)).toBe(0)
+    expect(boxShown(BOX_IN_S)).toBe(1)
+    expect(boxShown(LOAD_BEAT)).toBe(1)
+    expect(boxShown(0, true)).toBe(1)
+    let was = 0
+    for (let s = 0; s <= 1; s += FRAME) {
+      expect(boxShown(s)).toBeGreaterThanOrEqual(was)
+      was = boxShown(s)
+    }
+  })
+
+  it('then plays as always, the brief written all along: pressed, populated, held, sooner than a typed round', () => {
+    const play = (1 - OPENING_LOAD.intro) * INTRO_S
+    for (let s = 0; s < play; s += 0.25) {
+      const o = run(OPENING_LOAD, s)
+      expect(o.drawing).toBe(0)
+      expect(typedShare(o), `${s}`).toBe(1)
+    }
+    expect(run(OPENING_LOAD, LOAD_BEAT + 0.05).intro).toBeGreaterThanOrEqual(OPEN.press[0])
+    expect(run(OPENING_LOAD, play + 0.05)).toMatchObject({ drawing: 0, intro: 1, phase: 'hold' })
+    expect(play + LOOP.hold + FADE_S).toBeLessThan(cycleOf('clinic'))
+  })
+
+  it('types the next drawings, and the clinic when the loop comes round to it, from the empty box', () => {
+    /** a frame at a time to the next drawing come on */
+    const next = (o: Opening) => {
+      const from = o.drawing
+      for (let s = 0; o.drawing === from && s < 20; s += FRAME) o = nextOpening(o, FRAME)
+      return o
+    }
+    let o = next(OPENING_LOAD)
+    const seen: number[] = []
+    for (let i = 0; i < 3; i++) {
+      const d = DRAWINGS[o.drawing]
+      const { type } = TIMING[d].open
+      seen.push(o.drawing)
+      expect(o.typed, d).toBeFalsy()
+      expect(typedShare(o), d).toBe(0)
+      const mid = run(o, ((type[1] - type[0]) / 2) * TIMING[d].intro)
+      expect(typedShare(mid), d).toBeGreaterThan(0.3)
+      expect(typedShare(mid), d).toBeLessThan(0.7)
+      expect(typedShare(run(o, (type[1] - type[0]) * TIMING[d].intro + 0.05)), d).toBe(1)
+      o = next(o)
+    }
+    expect(seen).toEqual([1, 2, 0])
+  })
+
+  it('types it again when taken back to it: rewound, or the reader sends one of their own', () => {
+    const playing = run(OPENING_LOAD, 3)
+    let rewound: Opening = { ...playing, phase: 'rewind' }
+    while (rewound.phase === 'rewind') rewound = nextOpening(rewound, FRAME)
+    expect(rewound).toMatchObject({ drawing: 0, phase: 'play', typed: false })
+    expect(typedShare(rewound)).toBeLessThan(0.05)
+    expect(toBrief(playing, FRAME).typed).toBe(false)
+    // with less motion it stands populated and still, the brief written
+    expect(typedShare(OPENING_STILL)).toBe(1)
   })
 })
