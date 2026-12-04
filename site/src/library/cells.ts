@@ -480,9 +480,10 @@ for (let ty = -1; ty <= 1; ty++) for (let tx = -1; tx <= 1; tx++) if (tx || ty) 
 export const MASS = { hw: tileOffset(1, 0)[0] + POSTER_W / 2, hh: tileOffset(0, 1)[1] + POSTER_H / 2 }
 
 /** The figures the library holds: as many as a large firm keeps in its own library (Amelyn Ng, "7D Vision", e-flux
- *  Architecture, 2020: Arup's in-house inventory of "over 25,000" BIM objects), so the count ends on that number.
- *  Decided 2026-12-03: until then the library was the nine posters whole, 93,483 figures, and its line said ninety
- *  thousand. */
+ *  Architecture, 2020: Arup's in-house inventory of "over 25,000" BIM objects), so the line's number is the library's
+ *  own. Decided 2026-12-03: until then the library was the nine posters whole, 93,483 figures, and its line said
+ *  ninety thousand. (Until 2026-12-04 a count under the line rolled up to it, with this source; both are off the page
+ *  now, the source kept here, in copy.ts and in the README.) */
 export const LIBRARY_FIGURES = 25000
 
 /** The library: of the nine posters' figures (`xy`, their middles, x y x y ...), the `n` nearest the view's middle
@@ -523,7 +524,7 @@ export const ALONE = 0.12
 /** share of the view's pull (in its log) by which every figure is in: the rest of the pull is the whole crowd */
 export const FULL_AT = 0.92
 /** the share of the library shown rises as the pull's share since FIRST_AFTER to this power. 1: evenly, so a few are
- *  in soon after the view opens; the count still rises faster and faster, as the view takes in more of the library
+ *  in soon after the view opens; those on the stage still rise faster and faster, as the view takes in more of the library
  *  (1.3 left the opening view empty for its first tenth) */
 export const CURVE = 1
 
@@ -543,7 +544,7 @@ export function luck(i: number): number {
 export interface Moments {
   /** when it comes in, wherever it is */
   appear: Float32Array
-  /** when it is both in and in the view (the later of the two): what the count counts */
+  /** when it is both in and in the view (the later of the two): on the stage (the last of them, every figure in) */
   seen: Float32Array
 }
 
@@ -608,4 +609,197 @@ export function appearAt(
     seen[i] = Math.max(a, Math.log(Math.max(1, enter)))
   }
   return { appear, seen }
+}
+
+/** log-span a figure takes to come in (scene.ts): it grows from POP_FROM of its size to the whole and fades in */
+export const POP = 0.06
+export const POP_FROM = 0.55
+
+// ---- the near cells -----------------------------------------------------------------------------------------------
+
+/** The near texture: the cells of the figures the view opens close on, painted again as large as the screen shows each
+ *  at its largest (paint.ts NearPainter), and drawn from it while they are large (scene.ts). Decided 2026-12-04: until
+ *  then every figure was drawn from its 80 x 120 px cell in the atlas, which the opening's close view draws up to three
+ *  times its size on a desktop screen (four at twice the pixels, about two on a phone), soft and blurred. Past the close
+ *  stretch the atlas holds every figure as it is drawn, and the far ones are drawn from it as before. */
+export const NEAR = {
+  /** device px a figure is drawn at, per px of its atlas cell, at its largest: above this it is drawn from the near
+   *  texture (the atlas drawn up a quarter larger still holds sharply) */
+  from: 1.25,
+  /** px: the near texture's width, and its height at most. Two bytes a texel (its grey and its alpha: the page is black
+   *  and white) and a third more for its mipmaps: at most 11 MB; its cells cut to the boxes their figures fill, 2.5 on
+   *  a 1440 x 900 screen, 5.2 at twice the pixels, 0.6 on a phone (measured 2026-12-04) */
+  size: 2048,
+  /** px: the room round each cell, and the grid each is laid on: its mipmaps, to the eighth size, never take in a
+   *  neighbour */
+  gutter: 8,
+  /** a cell's scale is a whole number of these */
+  step: 0.125,
+} as const
+
+/** the figures drawn from the near texture, and how large */
+export interface NearPlan {
+  /** the figures, by index, rising */
+  figures: number[]
+  /** their cells, each once, and the scale it is painted at (device px a cell px): the most any of its figures needs */
+  cells: { cell: number; scale: number }[]
+  /** log-span (as appearAt's): past it none of them is drawn larger than its atlas cell, the close stretch's end */
+  end: number
+}
+
+/** The figures a `w` x `h` CSS px stage, drawn at `pr` device px a CSS px, shows larger than their atlas cell holds
+ *  sharply: those drawn over NEAR.from device px a cell px at their largest, once both in (`appear`, appearAt) and on
+ *  the stage, as the view pulls out from `start` to `widest` (LU) looking at (`cx`, `cy`). `fig` holds each figure's
+ *  middle (LU, x y x y ...), half-size on the sheet (LU, x y x y ..., turned figures' the larger both ways), height
+ *  (LU) and cell. Each cell is painted at the most any of its figures needs, so each is at least one texel a device px
+ *  at its largest. Pure. */
+export function nearPlan(
+  fig: { xy: Float32Array; half: Float32Array; height: Float32Array; cell: ArrayLike<number>; appear: Float32Array },
+  w: number,
+  h: number,
+  pr: number,
+  cx: number,
+  cy: number,
+  start: number,
+  widest: number,
+): NearPlan {
+  const short = Math.min(w, h)
+  const ax = w / short / 2
+  const ay = h / short / 2
+  const t0 = Math.log(start)
+  const t1 = Math.log(Math.max(start, widest))
+  // device px a cell px, for a figure 1 LU tall, at a span of 1 LU
+  const k = (short * pr) / ATLAS.cellH
+  const smooth = (a: number, b: number, x: number) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+  }
+  const figures: number[] = []
+  const scale = new Map<number, number>()
+  let end = -Infinity
+  for (let i = 0; i < fig.appear.length; i++) {
+    const a = fig.appear[i]
+    const ex = Math.max(0, Math.abs(fig.xy[2 * i] - cx) - fig.half[2 * i])
+    const ey = Math.max(0, Math.abs(fig.xy[2 * i + 1] - cy) - fig.half[2 * i + 1])
+    // on the stage once any of it is in the view
+    const vis = Math.max(a, t0, Math.log(Math.max(ex / ax, ey / ay, 1e-9)))
+    if (vis > t1) continue
+    const size = fig.height[i] * k
+    // the most it can be: its whole size at the moment it is on the stage
+    if (size * Math.exp(-vis) <= NEAR.from) continue
+    // the most it is: as it grows in (POP) the view pulls out
+    let need = 0
+    const last = Math.max(vis, a + POP)
+    for (let s = 0; s <= 24; s++) {
+      const t = vis + ((last - vis) * s) / 24
+      need = Math.max(need, size * Math.exp(-t) * (POP_FROM + (1 - POP_FROM) * smooth(a, a + POP, t)))
+    }
+    if (need <= NEAR.from) continue
+    figures.push(i)
+    const c = fig.cell[i]
+    scale.set(c, Math.max(scale.get(c) ?? 0, Math.ceil(need / NEAR.step) * NEAR.step))
+    // drawn one device px a cell px at log-span log(size)
+    end = Math.max(end, Math.log(size))
+  }
+  const cells = [...scale].map(([cell, s]) => ({ cell, scale: s })).sort((p, q) => p.cell - q.cell)
+  return { figures, cells, end }
+}
+
+/** A near cell as painted: its scale (device px a cell px), the box its figure fills in it (device px at its scale, x
+ *  y from its top-left, w h: what it painted, with a little room), and where that box is in the near texture (px from
+ *  its top-left). */
+export interface NearCell {
+  cell: number
+  scale: number
+  box: [number, number, number, number]
+  x: number
+  y: number
+}
+
+/** The near texture: its size (px), its cells, and its texels (two a texel, its grey and its alpha, premultiplied, its
+ *  bottom row first, as the GPU takes a canvas); and the scales it was asked for (nearPlan's cells: its own are those, or
+ *  all cut alike, nearFit) */
+export interface NearTexture {
+  w: number
+  h: number
+  cells: NearCell[]
+  data: Uint8Array
+  asked: { cell: number; scale: number }[]
+}
+
+/** Boxes (px) packed in rows, tallest first, each on the gutter's grid with a gutter between, in rows no wider than
+ *  NEAR.size: the texture's size and where each box goes (its top-left, px from the texture's, in the boxes' order).
+ *  Pure. */
+export function nearPack(boxes: { w: number; h: number }[]): { w: number; h: number; at: [number, number][] } {
+  const g = NEAR.gutter
+  const up = (v: number) => Math.ceil(v / g) * g
+  const order = boxes.map((_, i) => i).sort((a, b) => boxes[b].h - boxes[a].h || a - b)
+  const at: [number, number][] = boxes.map(() => [0, 0])
+  let x = 0
+  let y = 0
+  let row = 0
+  let w = 0
+  for (const i of order) {
+    const bw = up(boxes[i].w)
+    const bh = up(boxes[i].h)
+    if (x > 0 && x + bw > NEAR.size) {
+      y += row + g
+      x = 0
+      row = 0
+    }
+    at[i] = [x, y]
+    w = Math.max(w, x + bw)
+    row = Math.max(row, bh)
+    x += bw + g
+  }
+  return { w: Math.max(g, w), h: Math.max(g, y + row), at }
+}
+
+/** The scales near cells, painted at theirs and cut to the boxes `w` x `h` px their figures fill (about two fifths of
+ *  a cell), are to be painted at for the texture to be at most NEAR.size square: theirs, if they pack into it (nearPack);
+ *  else every one cut alike, to a whole number of NEAR.step and to one at least, until they would (each box shrinks with
+ *  its scale). Pure. */
+export function nearFit(cells: { cell: number; scale: number; w: number; h: number }[]): { cell: number; scale: number }[] {
+  const at = (f: number) =>
+    cells.map((c) => {
+      const scale = f >= 1 ? c.scale : Math.max(1, Math.floor((c.scale * f) / NEAR.step) * NEAR.step)
+      const k = scale / c.scale
+      return { cell: c.cell, scale, w: Math.ceil(c.w * k) + 2, h: Math.ceil(c.h * k) + 2 }
+    })
+  let f = 1
+  let out = at(f)
+  while (nearPack(out).h > NEAR.size && f > 0.05) {
+    f *= 0.95
+    out = at(f)
+  }
+  return out.map(({ cell, scale }) => ({ cell, scale }))
+}
+
+/** bytes a near texture `w` x `h` px takes on the GPU: two a texel, a third more for its mipmaps */
+export const nearBytes = (t: { w: number; h: number }) => Math.ceil((t.w * t.h * 2 * 4) / 3)
+
+/** Whether near cells painted at `have`'s scales hold every one of `want` at least as large. Pure. */
+export function nearCovers(have: { cell: number; scale: number }[] | null, want: { cell: number; scale: number }[]): boolean {
+  if (!have) return false
+  const at = new Map(have.map((c) => [c.cell, c.scale]))
+  return want.every((c) => (at.get(c.cell) ?? 0) >= c.scale)
+}
+
+/** A near cell's figure on its figure's quad: the box it fills in the quad's uv (0..1 across, 0..1 up, the quad's
+ *  corners on the middles of its cell's corner texels, as scene.ts samples the atlas), and that box in the near
+ *  texture's uv (`tw` x `th` px, its rows bottom up), so the two draw the figure in the same place. The box is kept
+ *  inside the part of the cell the quad shows. Pure. */
+export function nearUV(c: NearCell, tw: number, th: number): { box: [number, number, number, number]; rect: [number, number, number, number] } {
+  const { cellW: W, cellH: H } = ATLAS
+  const [bx, by, bw, bh] = c.box
+  const s = c.scale
+  return {
+    box: [(bx / s - 0.5) / (W - 1), (H - 0.5 - (by + bh) / s) / (H - 1), ((bx + bw) / s - 0.5) / (W - 1), (H - 0.5 - by / s) / (H - 1)],
+    rect: [c.x / tw, 1 - (c.y + bh) / th, (c.x + bw) / tw, 1 - c.y / th],
+  }
+}
+
+/** device px: the part of a cell at `scale` the quad shows (its corner texels' middles in), whole px: x0, y0, x1, y1 */
+export function nearShown(scale: number): [number, number, number, number] {
+  return [Math.ceil(0.5 * scale), Math.ceil(0.5 * scale), Math.floor((ATLAS.cellW - 0.5) * scale), Math.floor((ATLAS.cellH - 0.5) * scale)]
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { PAGE_THEME } from '../components/usePageAt'
-import { AtlasPainter } from '../library/paint'
+import { AtlasPainter, NearPainter } from '../library/paint'
 import { loadLibrary, pathOf, shiftOf, type LibraryData } from '../library/data'
 import { LIBRARY_COPY, hushBoxes, layoutAt } from '../library/copy'
 import { LibraryStage, sheetAt, type Layout, type Rect } from '../library/scene'
@@ -17,8 +17,6 @@ export default function Library() {
   const sheetEl = useRef<HTMLDivElement>(null)
   const back = useRef<SVGSVGElement>(null)
   const front = useRef<SVGSVGElement>(null)
-  const foot = useRef<HTMLDivElement>(null)
-  const count = useRef<HTMLSpanElement>(null)
   const lineA = useRef<HTMLSpanElement>(null)
   const lineB = useRef<HTMLSpanElement>(null)
   const answer = useRef<HTMLParagraphElement>(null)
@@ -27,6 +25,9 @@ export default function Library() {
     let alive = true
     let raf = 0
     let idle = 0
+    // the near cells being painted, and their idle callback
+    let near: NearPainter | null = null
+    let nearIdle = 0
     let stage: LibraryStage | null = null
     let mount: ReturnType<typeof mountCanvas> | null = null
     let ro: ResizeObserver | null = null
@@ -60,21 +61,20 @@ export default function Library() {
         await stage.build(data)
       })
       if (!alive || !stage) return
-      start(data)
+      start(data, painter)
     }
 
-    const start = (data: LibraryData) => {
+    const start = (data: LibraryData, atlas: AtlasPainter) => {
       const st = stage!
       const box = stageEl.current!
       let shown = -1
       let prev = performance.now()
       let last = ''
-      // px the night was last moved up by; whether the words' lines are to be measured again (laid out anew, or the
-      // count grown a digit), and each line's box as last measured, on the stage with the night down
+      // px the night was last moved up by; whether the words' lines are to be measured again (laid out anew), and each
+      // line's box as last measured, on the stage with the night down
       let lifted = -1
       let refit = true
-      let counted = -1
-      let boxes: { a: Rect[]; b: Rect[]; answer: Rect[]; foot: Rect[] } = { a: [], b: [], answer: [], foot: [] }
+      let boxes: { a: Rect[]; b: Rect[]; answer: Rect[] } = { a: [], b: [], answer: [] }
       let L = layoutAt(box.clientWidth, box.clientHeight)
       const fit = () => {
         L = layoutAt(box.clientWidth, box.clientHeight)
@@ -85,6 +85,28 @@ export default function Library() {
       ro = new ResizeObserver(fit)
       ro.observe(box)
       fit()
+
+      /** The figures the view opens close on, painted again as large as the screen shows them (paint.ts NearPainter),
+       *  in the page's idle moments as the atlas was, once the stage wants them (scene.ts nearNeeds: at its shape and
+       *  pixels, again if it changes, and again as the library comes back on the stage); not asking for less motion,
+       *  whose still never opens close. */
+      const nearPaint = () => {
+        const want = reduced.matches ? null : st.nearNeeds()
+        if (!want || near?.want === want) return
+        cancelIdle(nearIdle)
+        near?.release()
+        const np = new NearPainter(want, atlas.images)
+        near = np
+        const go = (dl?: IdleDeadline) => {
+          if (!alive || near !== np) return
+          const budget = dl ? Math.max(4, Math.min(12, dl.timeRemaining() - 1)) : 8
+          if (np.step(budget)) {
+            near = null
+            st.nearSet(np.result!)
+          } else nearIdle = schedule(go)
+        }
+        nearIdle = schedule(go)
+      }
 
       // the drawing's layers: each drawing's lines beyond and its cut, one group a drawing
       const paths = drawPaths(data, back.current!, front.current!)
@@ -98,8 +120,9 @@ export default function Library() {
         const P = Math.max(0, Math.min(1, -rect.top / Math.max(1, rect.height - vh)))
         shown = shown < 0 || reduced.matches ? P : shown + (P - shown) * (1 - Math.exp(-real * 7.5))
         const s = reduced.matches ? libraryStill() : libraryAt(shown)
+        nearPaint()
         const key = `${shown.toFixed(5)}|${L.w}x${L.h}|${reduced.matches}`
-        if (key === last) return
+        if (key === last && !st.nearBusy) return
         last = key
         if (sectionEl.classList.contains('is-still') !== reduced.matches) {
           sectionEl.classList.toggle('is-still', reduced.matches)
@@ -118,21 +141,14 @@ export default function Library() {
           a: lineRects(lineA.current!, at, down),
           b: lineRects(lineB.current!, at, down),
           answer: lineRects(answer.current!, at, -(1 - s.answer) * 12),
-          foot: lineRects(foot.current!, at, down),
         }
-        counted = count.current!.textContent?.length ?? 0
         refit = false
       }
       /** the library quietened under the words, as far as each is shown (no plate behind them): the problem's two
-       *  clauses and the count with its source, on the night, and the answer (over the library only in the still) */
+       *  clauses, on the night, and the answer (over the library only in the still) */
       const quiet = (s: LibState, lift: number) =>
         st.hush([
           ...hushBoxes([...boxes.a.map((rect) => ({ rect, k: s.problem[0] })), ...boxes.b.map((rect) => ({ rect, k: s.problem[1] }))], lift),
-          ...hushBoxes(
-            boxes.foot.map((rect) => ({ rect, k: s.countOn })),
-            lift,
-            true,
-          ),
           ...hushBoxes(boxes.answer.map((rect) => ({ rect, k: s.answer }))),
         ])
 
@@ -140,7 +156,6 @@ export default function Library() {
         const sheet = sheetAt(L, data.frame, s.sheet, data.close)
         const box = stageEl.current!
         // the words, as far as each is shown
-        foot.current!.style.opacity = s.countOn.toFixed(3)
         lineA.current!.style.opacity = s.problem[0].toFixed(3)
         lineB.current!.style.opacity = s.problem[1].toFixed(3)
         answer.current!.style.opacity = s.answer.toFixed(3)
@@ -149,10 +164,9 @@ export default function Library() {
         const lift = liftAt(s.clear, L.h)
         if (lift !== lifted) {
           lifted = lift
-          // all that is on the night goes up with it: its lines, the count and its source (the answer stays, on the
-          // paper)
+          // all that is on the night goes up with it: its lines (the answer stays, on the paper)
           const up = `translate3d(0, ${-lift}px, 0)`
-          for (const el of [nightEl.current!, lineA.current!.parentElement!, foot.current!]) el.style.transform = up
+          for (const el of [nightEl.current!, lineA.current!.parentElement!]) el.style.transform = up
           // the nav and the pill take the night or the paper under each now, though the scroll may have stopped
           window.dispatchEvent(new Event(PAGE_THEME))
         }
@@ -163,17 +177,6 @@ export default function Library() {
         if (refit) measure(s)
         quiet(s, lift)
         st.frame(s, L, sheet)
-        // the count: the people come in so far, as the stage has just counted them; a digit more, and its line is
-        // measured again and the frame drawn with it
-        const text = st.count.toLocaleString('en-GB')
-        if (count.current!.textContent !== text) {
-          count.current!.textContent = text
-          if (text.length !== counted) {
-            measure(s)
-            quiet(s, lift)
-            st.frame(s, L, sheet)
-          }
-        }
 
         // the sheet and the drawing's two layers over it, in its region of the section; over the whole stage, the
         // layers only on the paper, below the night's foot (on their own sheet, the still's, they are on paper anyway)
@@ -233,6 +236,8 @@ export default function Library() {
       alive = false
       cancelAnimationFrame(raf)
       cancelIdle(idle)
+      cancelIdle(nearIdle)
+      near?.release()
       io?.disconnect()
       ro?.disconnect()
       if (stage && mount) {
@@ -256,14 +261,6 @@ export default function Library() {
           </h2>
           <p className="library__answer h2" ref={answer}>
             {LIBRARY_COPY.answer}
-          </p>
-        </div>
-        <div className="library__foot" ref={foot}>
-          <p className="library__count label" aria-hidden="true">
-            <span ref={count}>0</span> figures
-          </p>
-          <p className="library__source label">
-            {LIBRARY_COPY.source}
           </p>
         </div>
       </div>

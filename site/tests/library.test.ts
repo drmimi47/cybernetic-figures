@@ -11,6 +11,9 @@ import {
   LIBRARY_FIGURES,
   LIBRARY_SEEDS,
   MASS,
+  NEAR,
+  POP,
+  POP_FROM,
   POSTER,
   POSTER_H,
   POSTER_W,
@@ -23,6 +26,13 @@ import {
   luck,
   maxSpan,
   middleFigure,
+  nearBytes,
+  nearCovers,
+  nearFit,
+  nearPack,
+  nearPlan,
+  nearShown,
+  nearUV,
   nearest,
   panelBoxes,
   poster,
@@ -30,11 +40,12 @@ import {
   spanAt,
   tileOffset,
 } from '../src/library/cells'
-import { HUSH_PAD, LIBRARY_COPY, hushBoxes, layoutAt } from '../src/library/copy'
+import { HUSH_FADE, HUSH_PAD, LIBRARY_COPY, hushBoxes, hushReach, layoutAt } from '../src/library/copy'
 import type { LibraryData } from '../src/library/data'
 import { pathOf, shiftOf } from '../src/library/data'
-import { HUSH_BOXES, HUSH_TO, fitFrame, sheetAt } from '../src/library/scene'
-import { LIBRARY_VH, NIGHT_OFF, SCENES, STAIR_ON, START_SPAN, TURN, TURNS, liftAt, libraryAt, libraryStill } from '../src/library/timeline'
+import { dressOrder, flatten, hem, jointReach, parts, reachesOut, shinEnd, type Flat, type Part } from '../src/library/paint'
+import { HUSH_BOXES, HUSH_TO, NEAR_FADE, NEAR_KEEP, fitFrame, sheetAt } from '../src/library/scene'
+import { LIBRARY_VH, NIGHT_OFF, SCENES, START_SPAN, TURN, TURNS, liftAt, libraryAt, libraryStill } from '../src/library/timeline'
 import { outOfLimits } from '../src/three/poses'
 
 /** The library section (sections/Library.tsx): its atlas and poster (library/cells.ts), its scroll (timeline.ts), its
@@ -42,7 +53,8 @@ import { outOfLimits } from '../src/three/poses'
 
 const PUBLIC = resolve(__dirname, '../public')
 const data = JSON.parse(readFileSync(resolve(PUBLIC, 'data/library.json'), 'utf8')) as LibraryData
-const FORBIDDEN = ['tracked', 'detected', 'estimated', 'exact match', 'centred']
+const FORBIDDEN = ['tracked', 'detected', 'estimated', 'exact match', 'centred', "in the project's style"]
+const src = (path: string) => readFileSync(resolve(__dirname, '../src', path), 'utf8')
 const steps = (n: number) => Array.from({ length: n + 1 }, (_, i) => i / n)
 const overlap = (a: number[], b: number[]) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
 
@@ -274,7 +286,7 @@ describe('the view pulling out', () => {
 
   it('opens on no one, a handful a little way out, then faster and faster, and every one in before the widest view', () => {
     const t0 = Math.log(START_SPAN)
-    // the count: those come in and in the view
+    // those on the stage: come in and in the view (cells.ts appearAt `seen`)
     const sorted = m.seen.slice().sort()
     const upTo = (v: number) => {
       const k = sorted.findIndex((x) => x > v)
@@ -331,6 +343,287 @@ describe("the atlas's levels", () => {
   })
 })
 
+describe('the near cells: the figures the view opens close on, painted as large as the screen shows them', () => {
+  // the library as the stage lays it out (scene.ts build): each figure's middle, half-size (a turned one's the larger
+  // both ways), height and cell
+  const quads = libraryPosters().flatMap((p, t) => {
+    const [dx, dy] = tileOffset(...TILES[t])
+    return p.quads.map((q) => ({ q, x: q.x + dx, y: q.y + dy }))
+  })
+  const allXY = new Float32Array(quads.flatMap((o) => [o.x, o.y]))
+  const mid0 = middleFigure(allXY)
+  const [cx, cy] = [quads[mid0].x, quads[mid0].y]
+  const { keep, half } = nearest(allXY, cx, cy)
+  const n = keep.length
+  const xy = new Float32Array(n * 2)
+  const halves = new Float32Array(n * 2)
+  const height = new Float32Array(n)
+  const cell = new Int32Array(n)
+  const lucks = new Float32Array(n)
+  keep.forEach((i, k) => {
+    const { q, x, y } = quads[i]
+    xy[2 * k] = x
+    xy[2 * k + 1] = y
+    const hw = Math.abs(q.w) / 2
+    const hh = q.h / 2
+    const turned = q.angle ? Math.max(hw, hh) : 0
+    halves[2 * k] = turned || hw
+    halves[2 * k + 1] = turned || hh
+    height[k] = q.h
+    cell[k] = q.cell
+    lucks[k] = luck(k)
+  })
+  const mid = middleFigure(xy)
+  const smooth = (a: number, b: number, x: number) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+  }
+  /** a stage: its plan, and each figure's device px a cell px through the pull, sampled as the shader draws it (on
+   *  the stage once any of it is in the view and it has begun to come in, growing as it comes) */
+  const stage = (w: number, h: number, pr: number) => {
+    const widest = maxSpan(w, h, half)
+    const m = appearAt(xy, lucks, w, h, cx, cy, START_SPAN, widest)
+    const plan = nearPlan({ xy, half: halves, height, cell, appear: m.appear }, w, h, pr, cx, cy, START_SPAN, widest)
+    const short = Math.min(w, h)
+    const [ax, ay] = [w / short / 2, h / short / 2]
+    const t0 = Math.log(START_SPAN)
+    const t1 = Math.log(widest)
+    const ts = steps(600).map((k) => t0 + (t1 - t0) * k)
+    const px = (i: number, t: number) => {
+      const s = Math.exp(t)
+      const on = t > m.appear[i] && Math.abs(xy[2 * i] - cx) - halves[2 * i] <= s * ax && Math.abs(xy[2 * i + 1] - cy) - halves[2 * i + 1] <= s * ay
+      if (!on) return 0
+      return ((height[i] * short * pr) / ATLAS.cellH / s) * (POP_FROM + (1 - POP_FROM) * smooth(m.appear[i], m.appear[i] + POP, t))
+    }
+    const most = new Float32Array(n)
+    for (let i = 0; i < n; i++) for (const t of ts) most[i] = Math.max(most[i], px(i, t))
+    return { plan, widest, ts, px, most, t0, t1 }
+  }
+  const screens = [
+    { name: 'desktop', w: 1440, h: 900, pr: 1 },
+    // twice the pixels: the stage draws at 1.5 at most (scene.ts)
+    { name: 'desktop at twice the pixels', w: 1440, h: 900, pr: 1.5 },
+    { name: 'phone', w: 390, h: 844, pr: 1.5 },
+  ].map((sc) => ({ ...sc, ...stage(sc.w, sc.h, sc.pr) }))
+
+  it('takes every figure the opening shows larger than its atlas cell holds sharply, the middle one first, and no other', () => {
+    for (const sc of screens) {
+      const inPlan = new Set(sc.plan.figures)
+      expect(inPlan.has(mid), sc.name).toBe(true)
+      for (let i = 0; i < n; i++) {
+        if (sc.most[i] > NEAR.from + 0.02) expect(inPlan.has(i), `${sc.name}: figure ${i}`).toBe(true)
+        if (inPlan.has(i)) expect(sc.most[i], `${sc.name}: figure ${i}`).toBeGreaterThan(NEAR.from - 0.05)
+      }
+      // a handful to a few hundred: the opening's, not the library's
+      expect(sc.plan.figures.length).toBeGreaterThan(5)
+      expect(sc.plan.figures.length).toBeLessThan(400)
+    }
+    // a phone at its own pixels draws none larger than the atlas holds
+    expect(stage(390, 844, 1).plan.figures).toEqual([])
+  })
+
+  it('paints each cell at least a texel a device px for every figure of it, at its largest', () => {
+    for (const sc of screens) {
+      const scale = new Map(sc.plan.cells.map((c) => [c.cell, c.scale]))
+      expect(scale.size).toBe(sc.plan.cells.length)
+      for (const i of sc.plan.figures) {
+        const s = scale.get(cell[i])!
+        expect(s, `${sc.name}: figure ${i}`).toBeGreaterThanOrEqual(sc.most[i] - 1e-6)
+        expect((s / NEAR.step) % 1).toBe(0)
+      }
+    }
+  })
+
+  it('covers the close stretch: past its end every figure taken is drawn a texel a px or smaller, long before the widest', () => {
+    for (const sc of screens) {
+      for (const t of sc.ts.filter((t) => t > sc.plan.end)) for (const i of sc.plan.figures) expect(sc.px(i, t), sc.name).toBeLessThanOrEqual(1 + 1e-6)
+      const z = (sc.plan.end - sc.t0) / (sc.t1 - sc.t0)
+      expect(z, sc.name).toBeGreaterThan(0.2)
+      expect(z, sc.name).toBeLessThan(0.85)
+    }
+    // kept on the GPU a little past it, come in over the atlas quickly
+    expect(NEAR_KEEP).toBeGreaterThan(0)
+    expect(NEAR_KEEP).toBeLessThan(0.5)
+    expect(NEAR_FADE).toBeGreaterThanOrEqual(150)
+    expect(NEAR_FADE).toBeLessThanOrEqual(600)
+  })
+
+  it('packs the painted boxes on the gutter grid, apart, in one texture no wider than its size', () => {
+    const r = (k: number) => ((Math.imul(k + 7, 2654435761) >>> 0) % 1000) / 1000
+    const boxes = Array.from({ length: 140 }, (_, k) => ({ w: 20 + Math.floor(r(k) * 300), h: 40 + Math.floor(r(k + 999) * 500) }))
+    const { w, h, at } = nearPack(boxes)
+    const g = NEAR.gutter
+    expect(w).toBeLessThanOrEqual(NEAR.size)
+    expect(w % g).toBe(0)
+    expect(h % g).toBe(0)
+    const rects = boxes.map((b, k) => [at[k][0], at[k][1], b.w, b.h])
+    for (const [x, y, bw, bh] of rects) {
+      expect(x % g).toBe(0)
+      expect(y % g).toBe(0)
+      expect(x + bw).toBeLessThanOrEqual(w)
+      expect(y + bh).toBeLessThanOrEqual(h)
+    }
+    // a gutter between any two (so their mipmaps, to the eighth size, never take in a neighbour)
+    for (let a = 0; a < rects.length; a++)
+      for (let b = a + 1; b < rects.length; b++) {
+        const [x, y, bw, bh] = rects[a]
+        expect(overlap([x - g + 1, y - g + 1, bw + 2 * g - 2, bh + 2 * g - 2], rects[b])).toBe(false)
+      }
+  })
+
+  it('keeps its memory modest: a few MB on a desktop, 11 at most, cutting every scale alike where they would not fit', () => {
+    expect(nearBytes({ w: NEAR.size, h: NEAR.size })).toBeLessThanOrEqual(11.2e6)
+    // cut to the boxes their figures fill (about two fifths of a cell, as painted)
+    const boxed = (cs: { cell: number; scale: number }[], share: number) =>
+      cs.map((c) => ({ ...c, w: Math.ceil(ATLAS.cellW * c.scale * Math.sqrt(share)), h: Math.ceil(ATLAS.cellH * c.scale * Math.sqrt(share)) }))
+    // a desktop's fit as asked
+    const desk = screens[0].plan.cells
+    expect(nearFit(boxed(desk, 0.4))).toEqual(desk)
+    // a large screen at twice the pixels: whole cells would not fit; cut alike, each to a whole step, one at least
+    const big = stage(2560, 1440, 1.5).plan.cells
+    const fit = nearFit(boxed(big, 1))
+    expect(nearPack(boxed(fit, 1)).h).toBeLessThanOrEqual(NEAR.size)
+    // every one cut by one share f, down to a whole step: f within [scale, scale + step) / asked for each
+    let lo = 0
+    let hi = Infinity
+    for (const [k, c] of fit.entries()) {
+      expect(c.cell).toBe(big[k].cell)
+      expect(c.scale).toBeGreaterThanOrEqual(1)
+      expect(c.scale).toBeLessThanOrEqual(big[k].scale)
+      expect((c.scale / NEAR.step) % 1).toBe(0)
+      if (c.scale > 1) {
+        lo = Math.max(lo, c.scale / big[k].scale)
+        hi = Math.min(hi, (c.scale + NEAR.step) / big[k].scale)
+      }
+    }
+    expect(lo).toBeLessThan(hi)
+    expect(lo).toBeLessThan(1)
+    expect(nearCovers(fit, big)).toBe(false)
+    expect(nearCovers(big, fit)).toBe(true)
+    expect(nearCovers(null, big)).toBe(false)
+  })
+
+  it('lays a near cell on its quad in the same place as the atlas cell, so nothing moves as it swaps in', () => {
+    const { cellW: W, cellH: H } = ATLAS
+    for (const s of [1.25, 2, 3.375, 4.375]) {
+      const [sx0, sy0, sx1, sy1] = nearShown(s)
+      // the part of the cell the quad shows: its corner texels' middles in
+      expect(sx0 / s).toBeGreaterThanOrEqual(0.5)
+      expect(sy0 / s).toBeGreaterThanOrEqual(0.5)
+      expect(sx1 / s).toBeLessThanOrEqual(W - 0.5)
+      expect(sy1 / s).toBeLessThanOrEqual(H - 0.5)
+      const c = { cell: 0, scale: s, box: [sx0 + 7, sy0 + 11, 61, 133] as [number, number, number, number], x: 248, y: 96 }
+      const [tw, th] = [1024, 512]
+      const { box, rect } = nearUV(c, tw, th)
+      for (const v of [...box, ...rect]) {
+        expect(v).toBeGreaterThanOrEqual(0)
+        expect(v).toBeLessThanOrEqual(1)
+      }
+      for (const [x, y] of [
+        [c.box[0], c.box[1]],
+        [c.box[0] + 30.5, c.box[1] + 90.25],
+        [c.box[0] + c.box[2], c.box[1] + c.box[3]],
+      ]) {
+        // the quad's uv of device px (x, y) of the cell, as scene.ts maps the atlas cell onto the quad
+        const u = (x / s - 0.5) / (W - 1)
+        const v = (H - 0.5 - y / s) / (H - 1)
+        // and the near texture's uv the quad samples there
+        const nu = rect[0] + ((u - box[0]) / (box[2] - box[0])) * (rect[2] - rect[0])
+        const nv = rect[1] + ((v - box[1]) / (box[3] - box[1])) * (rect[3] - rect[1])
+        expect(nu * tw).toBeCloseTo(c.x + x - c.box[0], 6)
+        expect((1 - nv) * th).toBeCloseTo(c.y + y - c.box[1], 6)
+      }
+    }
+  })
+})
+
+describe('the painters: a body from its keypoints, dressed', () => {
+  const standing = CELLS.filter((c) => STYLE[c.style].view === 'elevation' && !c.render)
+  const named = (ps: Part[], name: string) => ps.find((q) => q.name === name)!
+
+  it('wears its clothes: thighs and neck under the coat, each hand straight after its forearm, a skirt over the legs', () => {
+    let checked = 0
+    for (const c of standing) {
+      const f = flatten(c, false)
+      const ps = parts(f)
+      for (const skirt of [false, true]) {
+        const { order, skirtAt } = dressOrder(f, ps, skirt)
+        const at = (name: string) => order.indexOf(named(ps, name))
+        expect(at('neck')).toBeLessThan(at('torso'))
+        let forward = false
+        for (const side of ['L', 'R'] as const) {
+          expect(at(`hand${side}`), `${c.style}${c.variant}`).toBe(at(`forearm${side}`) + 1)
+          const dz = f.z[`knee${side}`] - f.z[`hip${side}`]
+          const [hx, hy] = f.p[`hip${side}`]
+          const [kx, ky] = f.p[`knee${side}`]
+          const fw = dz > 0.5 * Math.hypot(kx - hx, ky - hy, dz)
+          forward ||= fw
+          // a thigh drawn over the hem only where its knee comes toward the viewer
+          if (!fw) expect(at(`thigh${side}`), `${c.style}${c.variant} thigh${side}`).toBeLessThan(at('torso'))
+          if (skirt) {
+            expect(at(`thigh${side}`)).toBeLessThan(skirtAt)
+            expect(at(`shin${side}`)).toBeLessThan(skirtAt)
+          }
+        }
+        if (skirt && !forward) expect(at('torso')).toBeGreaterThanOrEqual(skirtAt)
+      }
+      checked++
+    }
+    expect(checked).toBeGreaterThan(200)
+  })
+
+  it('cuts the coat straight across its hem, below the hips, with no lumps past them', () => {
+    const q: Part = {
+      kind: 'torso',
+      name: 'torso',
+      cloth: 'top',
+      pts: [
+        [-0.2, 1.4],
+        [0.2, 1.4],
+        [0.15, 0.9],
+        [-0.15, 0.9],
+        [0, 1.45],
+        [0, 0.9],
+      ],
+      w: 0.24,
+      depth: 0,
+    }
+    const [l, r] = hem(q)
+    expect(l[1]).toBeCloseTo(r[1], 9)
+    expect(l[0]).toBeCloseTo(-0.15, 9)
+    expect(r[0]).toBeCloseTo(0.15, 9)
+    expect(l[1]).toBeLessThan(0.9)
+    expect(0.9 - l[1]).toBeLessThan(0.24 / 2)
+  })
+
+  it('stands every leg on its shoe, with no ground between them', () => {
+    const heel: [number, number] = [0, 0]
+    const toe: [number, number] = [0.2, 0]
+    // an ankle close over its shoe stays
+    expect(shinEnd([0.05, 0.03], heel, toe, 0.1, 0.08)).toEqual([0.05, 0.03])
+    // one clear of it (face on, the shoe seen end on) comes down until the two overlap
+    const e = shinEnd([0.05, 0.3], heel, toe, 0.1, 0.08)
+    expect(e[0]).toBeCloseTo(0.05, 9)
+    expect(e[1]).toBeCloseTo((0.1 + 0.08) / 4, 9)
+    // a flat-ended block comes onto the shoe's line
+    expect(shinEnd([0.05, 0.3], heel, toe, 0.1, 0.08, true)[1]).toBeCloseTo(0, 9)
+  })
+
+  it('closes the wedge a flat-ended limb leaves outside a bent joint, as far as the bend asks', () => {
+    expect(jointReach([0, -1], [0, -1], 0.1)).toBeCloseTo(0, 9)
+    expect(jointReach([0, -1], [1, 0], 0.1)).toBeCloseTo(0.1, 9)
+    // a joint folded back on itself, as one bent 100 degrees
+    expect(jointReach([0, -1], [0, 1], 0.1)).toBeCloseTo(0.1 * Math.tan((50 * Math.PI) / 180), 9)
+  })
+
+  it('leaves off a plan figure arm that only hangs, seen from above, and draws one that reaches out', () => {
+    const f = { p: { shoulderL: [0.2, 0], shoulderR: [-0.2, 0] }, s: 1 } as unknown as Flat
+    expect(reachesOut(f, [0.24, 0.02], [0.26, 0.05])).toBe(false)
+    expect(reachesOut(f, [0.3, 0.2], [0.35, 0.5])).toBe(true)
+    expect(reachesOut(f, [0.62, 0], [0.9, 0])).toBe(true)
+  })
+})
+
 describe('the scroll', () => {
   const at = steps(400).map((p) => libraryAt(p))
   /** p at vh of the section's scroll */
@@ -338,8 +631,7 @@ describe('the scroll', () => {
 
   it('keeps every share within 0..1', () => {
     for (const s of at) {
-      for (const v of [s.library, s.clear, s.dark, s.countOn, s.figure, s.settle, s.answer, ...s.problem, s.cam.zoom, s.cam.free, s.rest])
-        expect(v >= 0 && v <= 1).toBe(true)
+      for (const v of [s.library, s.clear, s.dark, s.answer, s.pose.k, ...s.problem, s.cam.zoom, s.cam.free, s.rest]) expect(v >= 0 && v <= 1).toBe(true)
       for (const id of SCENES) {
         expect(s.draw[id] >= 0 && s.draw[id] <= 1).toBe(true)
         expect(s.cut[id] >= 0 && s.cut[id] <= 1).toBe(true)
@@ -368,22 +660,23 @@ describe('the scroll', () => {
     const before = at.filter((s) => s.clear === 0)
     const last = before[before.length - 1]
     expect(last.cam.zoom).toBeGreaterThan(0.99)
-    expect(last.rest).toBeGreaterThan(0.99)
+    // every figure in (cells.ts FULL_AT) while the line is still all there, by the pull alone: the rest of the library
+    // past the stage's edges is the still's only (nothing counts it now)
+    expect(libraryAt(vh(200)).cam.zoom).toBeGreaterThanOrEqual(FULL_AT)
+    expect(libraryAt(vh(200)).problem).toEqual([1, 1])
+    for (const s of at) expect(s.rest).toBe(0)
     // the view's pull still moving when its lines come in: the library goes on growing under them
     expect(libraryAt(vh(190)).cam.zoom).toBeLessThan(0.93)
   })
 
   it("takes the night off in one piece, the library on it, at the scroll's pace, between the lines and the answer", () => {
     const [a, b] = NIGHT_OFF.map(vh)
-    // none of it gone before its lines and the count are all but gone, all of it before the answer comes
+    // none of it gone before its lines are all but gone, all of it before the answer comes
     expect(libraryAt(a).clear).toBe(0)
     expect(libraryAt(b).clear).toBe(1)
     for (const s of at) {
       expect(s.dark).toBeCloseTo(1 - s.clear, 12)
-      if (s.clear > 0) {
-        expect(Math.max(...s.problem)).toBeLessThan(0.15)
-        expect(s.countOn).toBeLessThan(0.05)
-      }
+      if (s.clear > 0) expect(Math.max(...s.problem)).toBeLessThan(0.15)
       if (s.answer > 0) expect(s.clear).toBe(1)
       // the library goes up with the night, whole: never faded
       expect(s.library).toBe(s.clear < 1 ? 1 : 0)
@@ -411,36 +704,75 @@ describe('the scroll', () => {
     const css = readFileSync(resolve(__dirname, '../src/sections/library.css'), 'utf8')
     expect(tsx).not.toMatch(/library__plate|plateOf/)
     expect(css).not.toMatch(/\.library__plate|\.library__copy[^{]*\{[^}]*background/)
-    // a box a line, a little past it, only for the lines shown, as far as they are shown, gone up with the night
+    // a box a line, a little past it (whole, then fading), only for the lines shown, as far as they are shown, gone up
+    // with the night
     const lines = [
       { rect: { x: 64, y: 120, w: 700, h: 52 }, k: 1 },
       { rect: { x: 64, y: 172, w: 300, h: 52 }, k: 0 },
       { rect: { x: 64, y: 172, w: 260, h: 52 }, k: 0.5 },
     ]
-    const p = HUSH_PAD
+    const p = HUSH_PAD + HUSH_FADE
     expect(hushBoxes(lines)).toEqual([
-      { box: [64 - p, 120 - p, 764 + p, 172 + p], k: 1, small: false },
-      { box: [64 - p, 172 - p, 324 + p, 224 + p], k: 0.5, small: false },
+      { box: [64 - p, 120 - p, 764 + p, 172 + p], k: 1 },
+      { box: [64 - p, 172 - p, 324 + p, 224 + p], k: 0.5 },
     ])
     expect(hushBoxes(lines, 100)[0].box).toEqual([64 - p, 20 - p, 764 + p, 72 + p])
-    expect(hushBoxes(lines, 0, true)[0].small).toBe(true)
     expect(hushBoxes(lines.map((l) => ({ ...l, k: 0 })))).toEqual([])
-    // quiet, not gone: the crowd stays a crowd under them, quieter under the small type
-    expect(HUSH_TO.line).toBeGreaterThan(0.05)
-    expect(HUSH_TO.line).toBeLessThan(0.35)
-    expect(HUSH_TO.small).toBeGreaterThan(0)
-    expect(HUSH_TO.small).toBeLessThan(HUSH_TO.line)
-    // room for every line on a phone: the problem's, the answer's, the count's and its source's
+    // quiet, not gone: the crowd stays a crowd under them
+    expect(HUSH_TO).toBeGreaterThan(0.05)
+    expect(HUSH_TO).toBeLessThan(0.35)
+    // room for every line on a phone: the problem's and the answer's (a 320 px phone lays them out in 7)
     expect(HUSH_BOXES).toBeGreaterThanOrEqual(12)
   })
 
-  it('starts drawing the stair as the night starts to go up, with no blank pause between', () => {
-    const a = vh(NIGHT_OFF[0])
-    expect(STAIR_ON[0]).toBe(NIGHT_OFF[0])
-    expect(libraryAt(a).draw.stair).toBe(0)
-    expect(libraryAt(a + vh(6)).draw.stair).toBeGreaterThan(0.05)
-    // drawn by the time the answer's line has come in
-    expect(libraryAt(vh(326)).draw.stair).toBe(1)
+  it('quietens a figure as far as it reaches into the words, so none blinks as the pull carries it across an edge', () => {
+    // the box of a line 64..764 x 120..172, as hushBoxes makes it
+    const box = hushBoxes([{ rect: { x: 64, y: 120, w: 700, h: 52 }, k: 1 }])[0].box
+    const fig = (x: number, y: number, w = 14, h = 30): [number, number, number, number] => [x - w / 2, y - h / 2, x + w / 2, y + h / 2]
+    // touching the line's own box padded by HUSH_PAD (as every figure that was quietened before): whole
+    expect(hushReach(fig(400, 172 + HUSH_PAD + 15 - 0.5), box)).toBe(1)
+    expect(hushReach(fig(64 - HUSH_PAD - 7 + 0.5, 146), box)).toBe(1)
+    // inside: whole, however small
+    expect(hushReach(fig(400, 146, 2, 2), box)).toBe(1)
+    // clear of the faded band: untouched
+    expect(hushReach(fig(400, 172 + HUSH_PAD + HUSH_FADE + 15 + 0.5), box)).toBe(0)
+    expect(hushReach(fig(764 + HUSH_PAD + HUSH_FADE + 7 + 0.5, 146), box)).toBe(0)
+    // and between, in part: walked down across the box's foot a fifth of a px at a time, it never jumps
+    const walk = (at: (t: number) => [number, number, number, number]) => {
+      let prev = hushReach(at(0), box)
+      let most = 0
+      for (let t = 0.2; t <= 80; t += 0.2) {
+        const r = hushReach(at(t), box)
+        most = Math.max(most, Math.abs(r - prev))
+        prev = r
+      }
+      return most
+    }
+    expect(walk((t) => fig(400, 150 + t))).toBeLessThanOrEqual(0.2 / HUSH_FADE + 1e-9)
+    expect(walk((t) => fig(740 + t, 146))).toBeLessThanOrEqual(0.2 / HUSH_FADE + 1e-9)
+    // a fade wide enough to take a few frames as the crowd creeps, not a soft plate
+    expect(HUSH_FADE).toBeGreaterThanOrEqual(6)
+    expect(HUSH_FADE).toBeLessThanOrEqual(16)
+    // the shader does the same sum: no on/off test left in it
+    const scene = src('library/scene.ts')
+    expect(scene).toMatch(/clamp\(min\(inX, inY\) \/ uHushFade, 0\.0, 1\.0\)/)
+    expect(scene).not.toMatch(/sp\.x \+ hb\.x > b\.x && sp\.x - hb\.x < b\.z/)
+  })
+
+  it('has the stair whole under the night, the figure seated on it, so the night uncovers them together', () => {
+    // from the section's first moment to the first turn: the stair drawn, its poché in, the figure in the stair's pose
+    for (const s of at.filter((_, i) => i / 400 < TURNS[0].at)) {
+      expect(s.draw.stair).toBe(1)
+      expect(s.cut.stair).toBe(1)
+      expect(s.pose).toEqual({ from: 'stair', to: 'stair', k: 0 })
+    }
+    // the figure never comes in or sits down: no state for it to arrive by
+    const s = libraryAt(vh(NIGHT_OFF[0] + 1))
+    expect(s.clear).toBeGreaterThan(0)
+    expect(Object.keys(s)).not.toContain('figure')
+    expect(Object.keys(s)).not.toContain('settle')
+    // and on the stage it is drawn only below the night's foot, as the drawing's layers are
+    expect(src('library/scene.ts')).toMatch(/Math\.min\(pr\(H - sr\.y\), lift\)/)
   })
 
   it('shows the problem, then the answer, never both', () => {
@@ -476,17 +808,21 @@ describe('the scroll', () => {
     }
   })
 
-  it('has the answer in before the figure comes', () => {
-    for (const s of at) if (s.figure > 0) expect(s.answer).toBe(1)
-    // and the stair drawn, the library gone, by then
-    const first = at.find((s) => s.figure > 0)!
-    expect(first.draw.stair).toBe(1)
-    for (const s of at) if (s.figure > 0) expect(s.library).toBe(0)
+  it('brings the answer in over the figure already seated, once the night is off', () => {
+    for (const s of at)
+      if (s.answer > 0) {
+        expect(s.clear).toBe(1)
+        expect(s.library).toBe(0)
+      }
+    // in whole before the drawing first changes round the figure
+    const first = at.find((s) => s.answer > 0)!
+    expect(first.pose).toEqual({ from: 'stair', to: 'stair', k: 0 })
+    expect(libraryAt(TURNS[0].at).answer).toBe(1)
   })
 
   it('holds one composed still for less motion', () => {
     const s = libraryStill()
-    expect(s.figure).toBe(1)
+    expect(s.pose).toEqual({ from: 'stair', to: 'stair', k: 0 })
     expect(s.draw.stair).toBe(1)
     expect(s.library).toBe(1)
     expect(s.rest).toBe(1)
@@ -568,14 +904,24 @@ describe('the words', () => {
     expect(LIBRARY_COPY.answer.startsWith('Or one')).toBe(true)
   })
 
-  it('count the library it shows, and say where its number comes from', () => {
+  it('show the library its number names, the line alone on the page, its source kept on record', () => {
     const posters = libraryPosters()
     expect(posters.length).toBe(LIBRARY_SEEDS.length)
     // each poster its own
     expect(new Set(posters.map((p) => JSON.stringify(p.panels.map((x) => [x.x, x.y])))).size).toBe(posters.length)
-    // the line's number is the count's last
+    // the line's number is the library's
     expect(LIBRARY_COPY.problem[0]).toContain(`over ${LIBRARY_FIGURES.toLocaleString('en-GB')}`)
-    expect(LIBRARY_COPY.source).toBe('Amelyn Ng, ‘7D Vision’, e-flux Architecture, 2020.')
+    // nothing else on the stage: no count, no source under it, nor their styles
+    expect(Object.keys(LIBRARY_COPY)).toEqual(['problem', 'answer'])
+    const tsx = src('sections/Library.tsx')
+    const css = src('sections/library.css')
+    expect(tsx).not.toMatch(/library__foot|library__count|library__source|figures<|Amelyn|e-flux/)
+    expect(css).not.toMatch(/\.library__foot|\.library__count|\.library__source/)
+    // the 25,000's source, on record where the number is set and in the README
+    const cite = /Amelyn Ng, ["‘']7D Vision["’'], e-flux Architecture, 2020/
+    expect(src('library/copy.ts')).toMatch(cite)
+    expect(src('library/cells.ts')).toMatch(/Amelyn Ng, "7D Vision", e-flux\s+\*\s+Architecture, 2020/)
+    expect(readFileSync(resolve(__dirname, '../README.md'), 'utf8')).toMatch(cite)
   })
 })
 

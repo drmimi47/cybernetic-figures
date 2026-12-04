@@ -3,17 +3,19 @@
  *
  *  1. the library: close on the middle of the library, empty; the figure at the middle comes in first, alone a moment
  *     (cells.ts middleFigure, ALONE); then people come into it one by one, then more and more of
- *     them, faster and faster, as the view pulls out over every way people are drawn into drawings, the count rolling
- *     up to the 25,000 the library holds (cells.ts LIBRARY_FIGURES), until it is a texture of people that runs off
- *     every side of the stage (its edge is never seen: cells.ts, `maxSpan`); the problem's lines over it, the figures
- *     under them quietened (scene.ts `hush`);
+ *     them, faster and faster, as the view pulls out over every way people are drawn into drawings, all 25,000 the
+ *     library holds (cells.ts LIBRARY_FIGURES), until it is a texture of people that runs off every side of the stage
+ *     (its edge is never seen: cells.ts, `maxSpan`); the problem's line over it, the figures under it quietened
+ *     (scene.ts `hush`);
  *  2. it clears: the night goes up off the stage in one piece, the library on it, cut by its straight foot, as the
- *     night came up over the story's paper when the section scrolled in; under it is the paper, a drawing, a stair,
- *     drawn on over the whole picture from the moment the night starts to go (until 2026-12-03 the library faded out
- *     from the middle in a soft ring and the night faded through grey to paper);
- *  3. the answer: its line comes in, then one figure, the site's own mannequin, sits on the stair; and as the drawing
- *     changes round it, a bench, a desk, a rail, a doorway, it stays where it is and poses itself to each, after the
- *     drawing has changed (the poses solved for each drawing, scripts/export_library.mjs).
+ *     night came up over the story's paper when the section scrolled in; under it is the paper with a drawing on it, a
+ *     stair, and one figure, the site's own mannequin, already seated on it: the night's foot uncovers both together,
+ *     as a card slid up off a finished drawing (decided 2026-12-04: until then the stair was drawn on as the night
+ *     went, and the figure popped in and sat down after the answer; until 2026-12-03 the library faded out from the
+ *     middle in a soft ring and the night faded through grey to paper);
+ *  3. the answer: its line comes in over the seated figure; and as the drawing changes round it, a bench, a desk, a
+ *     rail, a doorway, it stays where it is and poses itself to each, after the drawing has changed (the poses solved
+ *     for each drawing, scripts/export_library.mjs).
  *
  *  (Until 2026-12-03 a hunt came between 1 and 2: the stair docked beside the library and four figures pulled out and
  *  tried on it. Taken out at the author's ask.)
@@ -67,18 +69,13 @@ const zoom = track([
   [v(250), 1],
 ])
 
-/** People coming in: 0 only those the view has taken in, 1 the whole library (the rest of it, past the stage's edges,
- *  counted as it comes) */
-const rest = track([
-  [v(196), 0],
-  [v(250), 1],
-])
-
 export interface LibState {
   /** the library's camera: the view's pull 0..1 (START_SPAN to the widest), and 0..1 centred on the stage's part
    *  beside the docked drawing (the still) rather than the whole stage */
   cam: { zoom: number; free: number }
-  /** 0..1: beyond the view's own pull, how far the rest of the library has come in */
+  /** 0..1: beyond the view's own pull, how far the rest of the library has come in. Only the still's, whose view stops
+   *  short of the widest: in the scroll every figure is in once the pull passes cells.ts FULL_AT, well before the
+   *  widest (until 2026-12-04 it rose at the pull's end too, so the count under the line could reach 25,000) */
   rest: number
   /** 0..1: the library shown */
   library: number
@@ -87,25 +84,22 @@ export interface LibState {
   clear: number
   /** 1 the stage all night .. 0 all paper: the share of it the night still covers (1 - clear) */
   dark: number
-  /** the count's label shown */
-  countOn: number
   /** the drawing's sheet: 1 docked beside the library (the still), 2 the whole stage */
   sheet: number
   /** each drawing's lines, drawn on 0..1, and its poché, shown 0..1 (the new one's comes before the old one's goes, so
-   *  the floor they share never dips) */
+   *  the floor they share never dips); the stair's whole from the start, under the night */
   draw: Record<SceneId, number>
   cut: Record<SceneId, number>
-  /** the figure: shown 0..1, settling into its first pose 0..1, and posed between two drawings */
-  figure: number
-  settle: number
+  /** the figure, always there, seated on the stair from the start (under the night, seen only where the paper is):
+   *  posed between two drawings */
   pose: { from: SceneId; to: SceneId; k: number }
   /** the two lines: the problem's two clauses and the answer */
   problem: [number, number]
   answer: number
 }
 
-/** vh: the night going up off the stage, from the moment its lines and the count are all but gone (the lines at the
- *  stage's top, the last it uncovers) to just before the answer's line comes in */
+/** vh: the night going up off the stage, from the moment its lines are all but gone (at the stage's top, the last it
+ *  uncovers) to just before the answer's line comes in; its foot uncovers the stair and the figure seated on it */
 export const NIGHT_OFF: [number, number] = [264, 298]
 /** even, as the scroll is: no easing in or out of a page going up */
 const clear = (p: number) => span(p, v(NIGHT_OFF[0]), v(NIGHT_OFF[1]))
@@ -114,15 +108,6 @@ const clear = (p: number) => span(p, v(NIGHT_OFF[0]), v(NIGHT_OFF[1]))
  *  library cut at it meet on the same line */
 export const liftAt = (clear: number, h: number) => Math.round(clamp01(clear) * h)
 
-/** vh: the stair drawn on, its lines from the moment the night starts to go up (on the paper under its foot), its poché
- *  a little after; done as the answer comes (decided 2026-12-03: until then from 284 to 318, after a blank pause) */
-export const STAIR_ON: [number, number] = [NIGHT_OFF[0], 306]
-const countOn = track([
-  [v(8), 0],
-  [v(20), 1],
-  [v(250), 1],
-  [v(266), 0],
-])
 const problemA = track([
   [v(4), 0],
   [v(20), 1],
@@ -135,21 +120,13 @@ const problemB = track([
   [v(250), 1],
   [v(268), 0],
 ])
-/** the answer's line: all in before the figure comes */
+/** the answer's line, once the night is off: over the figure already seated on the stair */
 const answer = track([
   [v(300), 0],
   [v(326), 1],
 ])
-const figure = track([
-  [v(331), 0],
-  [v(350), 1],
-])
-const settle = track([
-  [v(333), 0],
-  [v(364), 1],
-])
 
-/** p: each turn to the next drawing (the stair's is drawn on as the paper comes) */
+/** p: each turn to the next drawing (the stair's is there under the night from the start) */
 export const TURNS: { at: number; to: SceneId }[] = [
   { at: v(377), to: 'bench' },
   { at: v(422), to: 'desk' },
@@ -167,8 +144,9 @@ const inTurn = (p: number, at: number, [a, b]: readonly [number, number]) => smo
 export function libraryAt(p: number): LibState {
   const draw = {} as Record<SceneId, number>
   const cut = {} as Record<SceneId, number>
-  draw.stair = smooth(span(p, v(STAIR_ON[0]), v(STAIR_ON[1]))) * (1 - inTurn(p, TURNS[0].at, PHASE.linesOff))
-  cut.stair = smooth(span(p, v(STAIR_ON[0] + 6), v(STAIR_ON[1]))) * (1 - inTurn(p, TURNS[0].at, PHASE.cutOff))
+  // the stair, whole under the night from the start, the figure seated on it: the night's foot uncovers them
+  draw.stair = 1 - inTurn(p, TURNS[0].at, PHASE.linesOff)
+  cut.stair = 1 - inTurn(p, TURNS[0].at, PHASE.cutOff)
   let from: SceneId = 'stair'
   let to: SceneId = 'stair'
   let k = 0
@@ -185,17 +163,14 @@ export function libraryAt(p: number): LibState {
   const off = clear(p)
   return {
     cam: { zoom: zoom(p), free: 0 },
-    rest: rest(p),
+    rest: 0,
     // the library goes with the night, drawn until the night is off the stage
     library: off < 1 ? 1 : 0,
     clear: off,
     dark: 1 - off,
-    countOn: countOn(p),
     sheet: 2,
     draw,
     cut,
-    figure: figure(p),
-    settle: settle(p),
     pose: { from, to, k },
     problem: [problemA(p), problemB(p)],
     answer: answer(p),
@@ -211,12 +186,9 @@ export function libraryStill(): LibState {
     library: 1,
     clear: 0,
     dark: 1,
-    countOn: 0,
     sheet: 1,
     draw: { stair: 1, bench: 0, desk: 0, rail: 0, door: 0 },
     cut: { stair: 1, bench: 0, desk: 0, rail: 0, door: 0 },
-    figure: 1,
-    settle: 1,
     pose: { from: 'stair', to: 'stair', k: 0 },
     problem: [1, 1],
     answer: 1,

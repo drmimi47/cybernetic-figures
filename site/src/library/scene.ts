@@ -1,31 +1,57 @@
 import * as THREE from 'three'
 import { bodiesReady, Crowd, type Figure } from '../three/crowd'
-import { blankPose, evalPose, mixPose, POSES, type PoseQ } from '../three/poses'
+import { blankPose, evalPose, mixPose, type PoseQ } from '../three/poses'
 import { breath, prepareEnvironment } from '../three/build'
 import { studioLight } from '../three/studio'
-import { ATLAS, LIBRARY_SEEDS, TILES, appearAt, luck, maxSpan, middleFigure, nearest, poster, spanAt, tileOffset, type Poster, type Quad } from './cells'
+import {
+  ATLAS,
+  LIBRARY_SEEDS,
+  NEAR,
+  POP,
+  POP_FROM,
+  TILES,
+  appearAt,
+  luck,
+  maxSpan,
+  middleFigure,
+  nearCovers,
+  nearPlan,
+  nearUV,
+  nearest,
+  poster,
+  spanAt,
+  tileOffset,
+  type NearPlan,
+  type NearTexture,
+  type Poster,
+  type Quad,
+} from './cells'
+import { HUSH_FADE, type HushBox } from './copy'
 import { shiftOf, type LibraryData } from './data'
 import { liftAt, SCENES, START_SPAN, smooth, type LibState, type SceneId } from './timeline'
 
 /** The library section's picture, on one WebGL canvas: the library, thousands of quads drawn from the atlas in one
  *  instanced draw (cells.ts, paint.ts), each coming in as the view pulls out (`appearAt`); and the one figure, the
  *  site's own mannequin (three/crowd.ts), in an orthographic camera looking straight into the section at the drawing's
- *  scale. The drawing itself is two SVG layers in the page (sections/Library.tsx), the lines beyond under this canvas
- *  and the poché over it, as the opening's loft is drawn. The words over the library quieten the figures they touch
- *  (`hush`), with no plate behind them. A frame is drawn only when what it shows has changed. */
+ *  scale, seated on the stair under the night and drawn only on the paper below the night's foot. The drawing itself
+ *  is two SVG layers in the page (sections/Library.tsx), the lines beyond under this canvas and the poché over it, as
+ *  the opening's loft is drawn. The words over the library quieten the figures they touch (`hush`), with no plate
+ *  behind them. A frame is drawn only when what it shows has changed. */
 
 /** CSS px: the least height a library figure is drawn at, however far the view pulls out */
 const MIN_PX = 8
-/** log-span a figure takes to come in: it grows from a little under its size and fades in */
-const POP = 0.06
-/** the boxes the words over the library may quieten it in (`hush`): each line of the problem, the answer, the count
- *  and its source */
-export const HUSH_BOXES = 16
+/** log-span: the near texture (cells.ts NEAR) is kept on the GPU until the view has pulled this far past the close
+ *  stretch's end, and sent again as the view comes back this near it */
+export const NEAR_KEEP = 0.2
+/** ms the near texture takes to come in over the atlas, once sent */
+export const NEAR_FADE = 300
+/** the boxes the words over the library may quieten it in (`hush`): each line of the problem and of the answer, as
+ *  many as a narrow phone lays them out in, with room (16 until 2026-12-04, with the count and its source) */
+export const HUSH_BOXES = 12
 /** a figure's opacity under the words, while they are all there: the crowd goes quiet where they are, figure by
- *  whole figure, so the words read on the night with no plate behind them; quieter under the small type of the count
- *  and its source, as small grey letters need more (decided 2026-12-03: until then they sat on a square-cut plate of
- *  the night, which read as a black box) */
-export const HUSH_TO = { line: 0.15, small: 0.07 }
+ *  whole figure, so the words read on the night with no plate behind them (decided 2026-12-03: until then they sat on
+ *  a square-cut plate of the night, which read as a black box) */
+export const HUSH_TO = 0.15
 
 /** px: a stage's box */
 export interface Rect {
@@ -47,6 +73,8 @@ attribute float iAngle;
 attribute float iAlpha;
 attribute vec3 iInk;
 attribute float iAppear;
+attribute vec4 iNearBox;
+attribute vec4 iNear;
 uniform float uK;
 uniform float uMinPx;
 uniform float uMaxGrow;
@@ -55,13 +83,22 @@ uniform float uPop;
 uniform vec2 uView;
 uniform vec4 uHush[${HUSH_BOXES}];
 uniform float uHushK[${HUSH_BOXES}];
-uniform float uHushTo[${HUSH_BOXES}];
+uniform float uHushTo;
+uniform float uHushFade;
 varying vec2 vUv;
 varying vec3 vTint;
 varying float vAlpha;
 varying float vPx;
 varying vec2 vInk;
+varying vec2 vNear;
+varying vec2 vNearIn;
+varying float vHasNear;
 void main() {
+  // its cell painted large (cells.ts nearPlan), if it has one: the box its figure fills, on the quad (iNearBox) and in
+  // the near texture (iNear)
+  vHasNear = step(1e-6, iNearBox.z - iNearBox.x);
+  vNearIn = (uv - iNearBox.xy) / max(iNearBox.zw - iNearBox.xy, vec2(1e-6));
+  vNear = mix(iNear.xy, iNear.zw, vNearIn);
   // a figure drawn too small to read grows to a least height on screen, and as many of its crowd are left out as keep
   // the ink the same (by each one's rank, iInk.z - 1): a crowd far off stays people, not static
   bool fig = iInk.z > 0.5;
@@ -71,7 +108,7 @@ void main() {
   // come in once the view's pull has passed its moment (cells.ts appearAt): from a little under its size, faded in
   float come = smoothstep(iAppear, iAppear + uPop, uGrow);
   float shown = (fig ? 1.0 - smoothstep(keep, keep + 0.08, iInk.z - 1.0) : 1.0) * come;
-  vec2 c = position.xy * iSize * grow * mix(0.55, 1.0, come) * step(0.001, shown);
+  vec2 c = position.xy * iSize * grow * mix(${POP_FROM.toFixed(3)}, 1.0, come) * step(0.001, shown);
   float ca = cos(iAngle);
   float sa = sin(iAngle);
   c = vec2(ca * c.x - sa * c.y, sa * c.x + ca * c.y);
@@ -80,8 +117,10 @@ void main() {
   vTint = iTint;
   vPx = iInk.z > 0.5 ? px * grow : 1e4;
   vInk = iInk.xy;
-  // under the words (uHush: px boxes, y down), each figure that touches one is quietened whole, as far as its words
-  // are shown: no plate, no soft edge, only the crowd going quiet where they are
+  // under the words (uHush: px boxes, y down), each figure is quietened whole, as far as its words are shown and as
+  // far as it reaches into their box: wholly once it reaches the line's own box (padded), in part over the uHushFade
+  // px before that, so a figure the pull carries across a box's edge goes quiet over a few px rather than at once
+  // (the same sum as copy.ts hushReach). No plate, only the crowd going quiet where they are.
   vec4 mc = projectionMatrix * modelViewMatrix * vec4(iOffset.x, -iOffset.y, 0.0, 1.0);
   vec2 sp = vec2(mc.x * 0.5 + 0.5, 0.5 - mc.y * 0.5) * uView;
   vec2 hb = abs(iSize) * uK * grow * 0.5;
@@ -89,7 +128,10 @@ void main() {
   float quiet = 1.0;
   for (int j = 0; j < ${HUSH_BOXES}; j++) {
     vec4 b = uHush[j];
-    if (sp.x + hb.x > b.x && sp.x - hb.x < b.z && sp.y + hb.y > b.y && sp.y - hb.y < b.w) quiet = min(quiet, mix(1.0, uHushTo[j], uHushK[j]));
+    float inX = min(sp.x + hb.x - b.x, b.z - (sp.x - hb.x));
+    float inY = min(sp.y + hb.y - b.y, b.w - (sp.y - hb.y));
+    float reach = clamp(min(inX, inY) / uHushFade, 0.0, 1.0);
+    quiet = min(quiet, mix(1.0, uHushTo, uHushK[j] * reach));
   }
   vAlpha = iAlpha * shown * quiet;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(at.x, -at.y, 0.0, 1.0);
@@ -101,17 +143,34 @@ uniform float uOpacity;
 uniform vec2 uTexSize;
 uniform float uMaxLod;
 uniform vec2 uSil;
+uniform sampler2D uNear;
+uniform vec2 uNearSize;
+uniform float uNearOn;
 varying vec2 vUv;
 varying vec3 vTint;
 varying float vAlpha;
 varying float vPx;
 varying vec2 vInk;
+varying vec2 vNear;
+varying vec2 vNearIn;
+varying float vHasNear;
 void main() {
   // the atlas's level for this size on screen, held to one whose cells are still apart (a coarser one blends a cell
   // with its neighbours: static, not people)
   vec2 d = max(abs(dFdx(vUv)), abs(dFdy(vUv))) * uTexSize;
-  float lod = clamp(log2(max(max(d.x, d.y), 1e-6)), 0.0, uMaxLod);
+  float rho = max(d.x, d.y);
+  float lod = clamp(log2(max(rho, 1e-6)), 0.0, uMaxLod);
   vec4 t = textureLod(uAtlas, vUv, lod);
+  // drawn larger than its atlas cell holds sharply (under ${(1 / NEAR.from).toFixed(2)} of its texels a px): its cell painted
+  // large, from the near texture (its grey and alpha), going over to the atlas by the time that is a texel a px
+  vec2 dn = max(abs(dFdx(vNear)), abs(dFdy(vNear))) * uNearSize;
+  float near = uNearOn * vHasNear * (1.0 - smoothstep(${(1 / NEAR.from).toFixed(3)}, 1.0, rho));
+  if (near > 0.0) {
+    float ln = clamp(log2(max(max(dn.x, dn.y), 1e-6)), 0.0, ${Math.log2(NEAR.gutter).toFixed(1)});
+    vec2 inside = step(vec2(0.0), vNearIn) * step(vNearIn, vec2(1.0));
+    vec2 g = textureLod(uNear, vNear, ln).rg * (inside.x * inside.y);
+    t = mix(t, vec4(vec3(g.r), g.g), near);
+  }
   // drawn the other way round (premultiplied): a style drawn for the paper, in light ink on the night
   t.rgb = mix(t.rgb, t.a - t.rgb, vInk.x);
   // too small to read its drawing: its silhouette, solid, in the panel's ink
@@ -141,6 +200,10 @@ class Quads {
   readonly ink: THREE.InstancedBufferAttribute
   /** the log-span at which each comes in (cells.ts appearAt) */
   readonly appear: THREE.InstancedBufferAttribute
+  /** a figure drawn from the near texture (cells.ts nearUV): the box its figure fills on the quad, and that box in the
+   *  near texture (0..1 each, as 16 bits); none, all 0 */
+  readonly nearBox: THREE.InstancedBufferAttribute
+  readonly nearRect: THREE.InstancedBufferAttribute
 
   /** px: the texture's size */
   private readonly texW: number
@@ -162,7 +225,11 @@ class Quads {
     this.alpha = new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1), 1)
     this.ink = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)
     this.appear = new THREE.InstancedBufferAttribute(new Float32Array(n), 1)
+    this.nearBox = new THREE.InstancedBufferAttribute(new Uint16Array(n * 4), 4, true)
+    this.nearRect = new THREE.InstancedBufferAttribute(new Uint16Array(n * 4), 4, true)
     g.setAttribute('iAppear', this.appear)
+    g.setAttribute('iNearBox', this.nearBox)
+    g.setAttribute('iNear', this.nearRect)
     g.setAttribute('iOffset', this.offset)
     g.setAttribute('iSize', this.size)
     g.setAttribute('iUV', this.uv)
@@ -189,7 +256,11 @@ class Quads {
         uView: { value: new THREE.Vector2(1, 1) },
         uHush: { value: Array.from({ length: HUSH_BOXES }, () => new THREE.Vector4(0, 0, 0, 0)) },
         uHushK: { value: Array.from({ length: HUSH_BOXES }, () => 0) },
-        uHushTo: { value: Array.from({ length: HUSH_BOXES }, () => HUSH_TO.line) },
+        uHushTo: { value: HUSH_TO },
+        uHushFade: { value: HUSH_FADE },
+        uNear: { value: null },
+        uNearSize: { value: new THREE.Vector2(1, 1) },
+        uNearOn: { value: 0 },
       },
       transparent: true,
       premultipliedAlpha: true,
@@ -273,18 +344,6 @@ export function sheetAt(L: Layout, frame: Region, sheet: number, close: Region =
   return { rect, region: fitFrame(fr, rect, pad) }
 }
 
-/** how many of the sorted `a` are at most `v` */
-function upTo(a: Float32Array, v: number): number {
-  let lo = 0
-  let hi = a.length
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1
-    if (a[mid] <= v) lo = mid + 1
-    else hi = mid
-  }
-  return lo
-}
-
 export class LibraryStage {
   readonly renderer: THREE.WebGLRenderer
   /** the middle poster: made in `build`, with the rest of the library */
@@ -302,8 +361,6 @@ export class LibraryStage {
   /** each drawing's solved pose, its feet's place and its heading (rad): its feet at x 0 in every drawing, each
    *  drawing moved across to meet them (shiftOf) */
   private poses!: Record<SceneId, { q: PoseQ; pos: THREE.Vector3; heading: number }>
-  private sitQ!: PoseQ
-  private readonly settleQ = blankPose()
   private width = 1
   private height = 1
   private drawn = ''
@@ -314,8 +371,7 @@ export class LibraryStage {
   /** each figure's middle (LU, x y x y ...) and its luck (cells.ts luck: when it comes in, wherever it is) */
   private xy = new Float32Array(0)
   private lucks = new Float32Array(0)
-  /** each figure's moment in the view at the stage's shape, sorted (for the count), and the last of them */
-  private moments = new Float32Array(0)
+  /** the last figure's moment in the view at the stage's shape (cells.ts appearAt `seen`): by then every one is in */
   private lastMoment = 0
   /** LU: the widest view the stage's shape allows (cells.ts maxSpan), and the half-size of the library's square round
    *  its middle (cells.ts nearest) */
@@ -325,8 +381,27 @@ export class LibraryStage {
   private hushKey = ''
   /** figures in the whole library: LIBRARY_FIGURES */
   total = 0
-  /** figures come into it so far, at the last frame drawn */
-  count = 0
+  /** each figure's cell, height (LU) and half-size on the sheet (LU, x y x y ..., a turned figure's the larger both
+   *  ways), and the log-span it comes in at (cells.ts appearAt): what nearPlan reads */
+  private cellOf = new Int32Array(0)
+  private heights = new Float32Array(0)
+  private halves = new Float32Array(0)
+  private appears: Float32Array = new Float32Array(0)
+  /** the near texture (cells.ts NEAR): the figures the view opens close on, painted large (paint.ts NearPainter). Its
+   *  plan at the stage's shape and pixels, and the scales it wants painted; the cells as painted, kept in memory while
+   *  the library is on the stage; the texture made of them, on the GPU only through the close stretch (to NEAR_KEEP
+   *  past its end); and an empty one in its place otherwise */
+  private nearPlanned: NearPlan | null = null
+  private nearWant: { cell: number; scale: number }[] = []
+  private nearNeed: { cell: number; scale: number }[] | null = null
+  private nearData: NearTexture | null = null
+  private nearTex: THREE.DataTexture | null = null
+  private readonly nearNone: THREE.DataTexture
+  /** ms (performance.now) the near texture was first sent: it comes in over the atlas over NEAR_FADE ms; -1 not yet */
+  private nearSince = -1
+  /** the near cells painted, not yet drawn; the library off the stage (its near cells let go until it is back) */
+  private nearFresh = false
+  private away = false
 
   /** `levels` the library's atlas and its smaller levels, each drawn at its own size (paint.ts), its mipmaps. Then
    *  `build` it before drawing. */
@@ -350,6 +425,11 @@ export class LibraryStage {
     t.magFilter = THREE.LinearFilter
     t.anisotropy = 4
     this.atlas = t
+    const none = new THREE.DataTexture(new Uint8Array(2), 1, 1, THREE.RGFormat, THREE.UnsignedByteType)
+    none.internalFormat = 'RG8'
+    none.unpackAlignment = 1
+    none.needsUpdate = true
+    this.nearNone = none
   }
 
   /** The library, poster by poster; the figure and its light; then every shader compiled and the atlas sent to the
@@ -386,12 +466,24 @@ export class LibraryStage {
     this.lib = new Quads(this.total, this.atlas)
     this.xy = new Float32Array(this.total * 2)
     this.lucks = new Float32Array(this.total)
+    this.cellOf = new Int32Array(this.total)
+    this.heights = new Float32Array(this.total)
+    this.halves = new Float32Array(this.total * 2)
+    this.lib.material.uniforms.uNear.value = this.nearNone
     await breath()
     keep.forEach((i, n) => {
-      this.lib.set(n, quads[i], xy[2 * i] - quads[i].x, xy[2 * i + 1] - quads[i].y)
+      const q = quads[i]
+      this.lib.set(n, q, xy[2 * i] - q.x, xy[2 * i + 1] - q.y)
       this.xy[2 * n] = xy[2 * i]
       this.xy[2 * n + 1] = xy[2 * i + 1]
       this.lucks[n] = luck(n)
+      this.cellOf[n] = q.cell
+      this.heights[n] = q.h
+      const hw = Math.abs(q.w) / 2
+      const hh = q.h / 2
+      const turned = q.angle ? Math.max(hw, hh) : 0
+      this.halves[2 * n] = turned || hw
+      this.halves[2 * n + 1] = turned || hh
     })
     this.lib.touch()
     this.timeIn()
@@ -421,51 +513,159 @@ export class LibraryStage {
         heading: f.heading * D,
       }
     }
-    this.sitQ = evalPose({ ...POSES.sit, seat: data.stair.tread[2].y + 0.04 }, this.figure.rig, blankPose())
-    // its shaders, compiled with it shown
+    // seated on the stair from the start (shown whole: it never comes in, the night's foot uncovers it); its shaders
+    // compiled so
     this.figure.appear = 1
     this.crowd.sync(true)
     await breath()
     await r.compileAsync(this.figScene, this.figCam)
-    this.figure.appear = 0
     this.figure.dirty = true
     await breath()
     await r.compileAsync(this.libScene, this.libCam)
     // the atlas sent to the GPU now, not on the first frame it is seen
     await breath()
     r.initTexture(this.atlas)
+    r.initTexture(this.nearNone)
   }
 
   /** The widest view at the stage's shape, and each figure's moments (cells.ts appearAt): when it comes in, for the
-   *  GPU, and when it is in the view, sorted for the count. */
+   *  GPU, and the last moment one is in the view (the still brings the whole library in by then). */
   private timeIn(): void {
     if (!this.lib) return
     this.widest = maxSpan(this.width, this.height, this.half)
     const m = appearAt(this.xy, this.lucks, this.width, this.height, this.cx, this.cy, START_SPAN, this.widest)
     ;(this.lib.appear.array as Float32Array).set(m.appear)
     this.lib.appear.needsUpdate = true
-    this.moments = m.seen.slice().sort()
-    this.lastMoment = this.moments.length ? this.moments[this.moments.length - 1] : 0
+    this.appears = m.appear
+    this.lastMoment = m.seen.reduce((a, t) => Math.max(a, t), 0)
+    this.planNear()
   }
 
-  /** The words over the library: each line's box on the stage (px: x0, y0, x1, y1, y down) and how far it quietens the
-   *  figures it touches, 0..1 (its words' opacity: the crowd goes quiet as they come and comes back as they go); at most
-   *  HUSH_BOXES of them. */
-  hush(boxes: { box: [number, number, number, number]; k: number; small?: boolean }[]): void {
+  /** The figures the stage, at its shape and pixels, shows larger than their atlas cell holds sharply as the view opens
+   *  close (cells.ts nearPlan), and the scales their cells are to be painted at. */
+  private planNear(): void {
+    if (!this.lib || this.appears.length !== this.total) return
+    const fig = { xy: this.xy, half: this.halves, height: this.heights, cell: this.cellOf, appear: this.appears }
+    const plan = nearPlan(fig, this.width, this.height, this.renderer.getPixelRatio(), this.cx, this.cy, START_SPAN, this.widest)
+    this.nearPlanned = plan
+    this.nearWant = plan.cells
+    this.nearNeed = null
+    this.fitNear()
+  }
+
+  /** The near cells to paint (paint.ts NearPainter), or null: none wanted, those painted hold them, or the library is
+   *  off the stage. The same array until the stage's shape or pixels change. */
+  nearNeeds(): { cell: number; scale: number }[] | null {
+    if (this.away || !this.nearWant.length || nearCovers(this.nearData?.asked ?? null, this.nearWant)) return null
+    if (!this.nearNeed) this.nearNeed = this.nearWant
+    return this.nearNeed
+  }
+
+  /** whether a frame is wanted though the scroll has not moved: the near texture painted and not yet drawn, or coming in */
+  get nearBusy(): boolean {
+    return this.nearFresh || (this.nearTex !== null && performance.now() - this.nearSince < NEAR_FADE)
+  }
+
+  /** The near cells, painted (paint.ts NearPainter): drawn from on the next frame, the figures planned whose cells it
+   *  holds. */
+  nearSet(t: NearTexture): void {
     if (!this.lib) return
-    const key = boxes.map((b) => `${b.box.map((v) => Math.round(v)).join(',')}:${b.k.toFixed(3)}${b.small ? 's' : ''}`).join('|')
+    // sent again, at the next frame; coming in over the atlas only if none was shown before (a stage resized while
+    // shown takes the new one at once)
+    const shown = this.nearTex !== null
+    this.dropNear()
+    if (!shown) this.nearSince = -1
+    this.nearData = t
+    this.nearFresh = true
+    this.fitNear()
+  }
+
+  /** each planned figure whose cell the near texture holds: where its figure is in it (cells.ts nearUV); every other
+   *  figure, none */
+  private fitNear(): void {
+    if (!this.lib) return
+    const box = this.lib.nearBox.array as Uint16Array
+    const rect = this.lib.nearRect.array as Uint16Array
+    box.fill(0)
+    rect.fill(0)
+    const t = this.nearData
+    const plan = this.nearPlanned
+    if (t && plan) {
+      const at = new Map(t.cells.map((c) => [c.cell, nearUV(c, t.w, t.h)]))
+      const q = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 65535)
+      for (const i of plan.figures) {
+        const u = at.get(this.cellOf[i])
+        if (!u) continue
+        for (let j = 0; j < 4; j++) {
+          box[4 * i + j] = q(u.box[j])
+          rect[4 * i + j] = q(u.rect[j])
+        }
+      }
+    }
+    this.lib.nearBox.needsUpdate = true
+    this.lib.nearRect.needsUpdate = true
+    this.drawn = ''
+  }
+
+  /** the near texture off the GPU (its cells kept, to send again) */
+  private dropNear(): void {
+    this.nearTex?.dispose()
+    this.nearTex = null
+  }
+
+  /** The near texture at the view's log-span `at`, the library shown `library` (0..1): sent to the GPU through the close
+   *  stretch, off it once the view has pulled NEAR_KEEP past its end (sent again as it comes back half that near, where
+   *  every figure it holds is drawn from the atlas anyway); its cells let go with the library (painted again as it comes
+   *  back). How far it is in (uNearOn), for the frame's key. */
+  private nearAt(at: number, library: number): number {
+    const u = this.lib.material.uniforms
+    this.nearFresh = false
+    if (library <= 0.001) {
+      if (!this.away) {
+        this.away = true
+        this.dropNear()
+        this.nearData = null
+        this.fitNear()
+      }
+    } else this.away = false
+    const t = this.nearData
+    const end = this.nearPlanned?.end ?? -Infinity
+    const keep = t !== null && at < end + (this.nearTex ? NEAR_KEEP : NEAR_KEEP / 2)
+    if (keep && t && !this.nearTex) {
+      const tex = new THREE.DataTexture(t.data, t.w, t.h, THREE.RGFormat, THREE.UnsignedByteType)
+      tex.internalFormat = 'RG8'
+      tex.colorSpace = THREE.NoColorSpace
+      tex.generateMipmaps = true
+      tex.minFilter = THREE.LinearMipmapLinearFilter
+      tex.magFilter = THREE.LinearFilter
+      tex.needsUpdate = true
+      this.renderer.initTexture(tex)
+      this.nearTex = tex
+      if (this.nearSince < 0) this.nearSince = performance.now()
+    } else if (!keep && this.nearTex) this.dropNear()
+    u.uNear.value = this.nearTex ?? this.nearNone
+    ;(u.uNearSize.value as THREE.Vector2).set(t?.w ?? 1, t?.h ?? 1)
+    const on = this.nearTex ? smooth((performance.now() - this.nearSince) / NEAR_FADE) : 0
+    u.uNearOn.value = on
+    return on
+  }
+
+  /** The words over the library: each line's box on the stage (copy.ts hushBoxes) and how far it quietens the figures
+   *  that reach into it, 0..1 (its words' opacity: the crowd goes quiet as they come and comes back as they go); at
+   *  most HUSH_BOXES of them. */
+  hush(boxes: HushBox[]): void {
+    if (!this.lib) return
+    const key = boxes.map((b) => `${b.box.map((v) => v.toFixed(2)).join(',')}:${b.k.toFixed(3)}`).join('|')
     if (key === this.hushKey) return
     this.hushKey = key
     const u = this.lib.material.uniforms
     const vs = u.uHush.value as THREE.Vector4[]
     const ks = u.uHushK.value as number[]
-    const to = u.uHushTo.value as number[]
     for (let j = 0; j < HUSH_BOXES; j++) {
       const b = boxes[j]
       if (b) vs[j].set(b.box[0], b.box[1], b.box[2], b.box[3])
       else vs[j].set(0, 0, 0, 0)
       ks[j] = b ? b.k : 0
-      to[j] = b?.small ? HUSH_TO.small : HUSH_TO.line
     }
     this.drawn = ''
   }
@@ -473,10 +673,12 @@ export class LibraryStage {
   resize(w: number, h: number): void {
     if (!w || !h) return
     const shape = w / h !== this.width / this.height
+    const size = w !== this.width || h !== this.height
     this.width = w
     this.height = h
     this.renderer.setSize(w, h, false)
     if (shape) this.timeIn()
+    else if (size) this.planNear()
     this.drawn = ''
   }
 
@@ -492,7 +694,8 @@ export class LibraryStage {
 
   /** Draw the state. `sheet` is the drawing's box and region (sheetAt). */
   frame(s: LibState, L: Layout, sheet: { rect: Rect; region: Region }): void {
-    const key = JSON.stringify([s, sheet.rect, this.width, this.height])
+    const on = this.lib ? this.nearAt(Math.log(this.libView(s, L).span), s.library) : 0
+    const key = JSON.stringify([s, sheet.rect, this.width, this.height, on])
     if (key === this.drawn) return
     this.drawn = key
     const r = this.renderer
@@ -506,10 +709,9 @@ export class LibraryStage {
     const v = this.libView(s, L)
     const lift = liftAt(s.clear, H)
     v.sy -= lift
-    // the people come in as the view pulls out, an even random share of the library at a time (all of it by the
-    // widest view); the count, those in the view, then the rest of the library
+    // the people come in as the view pulls out, an even random share of the library at a time (all of it well before
+    // the widest view); the still, the whole library
     const grow = lerp(Math.log(v.span), Math.max(Math.log(v.span), this.lastMoment), s.rest)
-    this.count = upTo(this.moments, grow)
     if (s.library > 0.001 && lift < H) {
       const cam = this.libCam
       cam.left = this.cx - v.sx / v.k
@@ -537,48 +739,47 @@ export class LibraryStage {
     }
 
     // the sheet: docked beside the library (the still), cleared see-through so the drawing's layers show; over the
-    // whole stage, the library has gone up off it with the night
+    // whole stage, the paper under the night, only below its foot (the scissor counts up from the canvas's foot: the
+    // `lift` px the night has gone up by), cut at the same line as the library above it
     const sr = sheet.rect
     const pr = (n: number) => Math.round(n)
-    const inSheet = sr.x < W && sr.y < H && sr.w > 1 && sr.h > 1
-    if (inSheet) {
+    const docked = s.sheet < 1.999
+    const foot = pr(H - sr.y - sr.h)
+    const head = docked ? pr(H - sr.y) : Math.min(pr(H - sr.y), lift)
+    if (sr.x < W && sr.y < H && sr.w > 1 && sr.h > 1 && head > foot) {
       r.setScissorTest(true)
-      r.setScissor(pr(sr.x), pr(H - sr.y - sr.h), pr(sr.w), pr(sr.h))
-      if (s.sheet < 1.999) r.clear(true, true, false)
+      r.setScissor(pr(sr.x), foot, pr(sr.w), head - foot)
+      if (docked) r.clear(true, true, false)
 
-      // the figure, at the drawing's scale: the camera spans the whole canvas in section m
-      if (s.figure > 0.001) {
-        this.pose(s)
-        const [x0, x1, , y1] = sheet.region
-        const k = sr.w / (x1 - x0)
-        const cam = this.figCam
-        cam.left = x0 - sr.x / k
-        cam.right = x0 + (W - sr.x) / k
-        cam.top = y1 + sr.y / k
-        cam.bottom = y1 - (H - sr.y) / k
-        cam.position.set(0, 0, 10)
-        cam.lookAt(0, 0, 0)
-        cam.updateProjectionMatrix()
-        cam.updateMatrixWorld()
-        r.render(this.figScene, cam)
-      }
+      // the figure, at the drawing's scale, seated on the stair from the start: the camera spans the whole canvas in
+      // section m
+      this.pose(s)
+      const [x0, x1, , y1] = sheet.region
+      const k = sr.w / (x1 - x0)
+      const cam = this.figCam
+      cam.left = x0 - sr.x / k
+      cam.right = x0 + (W - sr.x) / k
+      cam.top = y1 + sr.y / k
+      cam.bottom = y1 - (H - sr.y) / k
+      cam.position.set(0, 0, 10)
+      cam.lookAt(0, 0, 0)
+      cam.updateProjectionMatrix()
+      cam.updateMatrixWorld()
+      r.render(this.figScene, cam)
       r.setScissorTest(false)
     }
   }
 
-  /** the figure: settling into the stair's pose as it comes, then from drawing to drawing */
+  /** the figure: seated on the stair from the start, then from drawing to drawing (decided 2026-12-04: until then it
+   *  popped in after the answer and sat down from a plain seated pose into the stair's) */
   private pose(s: LibState): void {
     const f = this.figure
     const a = this.poses[s.pose.from]
     const b = this.poses[s.pose.to]
     const k = smooth(s.pose.k)
-    if (s.settle < 1) mixPose(this.sitQ, a.q, smooth(s.settle), this.settleQ)
-    mixPose(s.settle < 1 ? this.settleQ : a.q, b.q, k, f.pose)
+    mixPose(a.q, b.q, k, f.pose)
     f.pos.lerpVectors(a.pos, b.pos, k)
     f.heading = lerp(a.heading, b.heading, k)
-    // it pops up where it is, a little over its size and back, as the opening's figures do
-    const t = Math.min(1, s.figure)
-    f.appear = t >= 1 ? 1 : t * (1 + 0.12 * Math.sin(Math.PI * t))
     f.dirty = true
     this.crowd.sync()
   }
@@ -586,6 +787,9 @@ export class LibraryStage {
   dispose(): void {
     this.lib?.dispose()
     this.atlas.dispose()
+    this.dropNear()
+    this.nearNone.dispose()
+    this.nearData = null
     this.crowd?.dispose()
     this.light?.dispose()
     this.figScene.environment?.dispose()

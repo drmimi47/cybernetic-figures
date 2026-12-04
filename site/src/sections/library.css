@@ -127,37 +127,8 @@
   margin-top: 0.5em;
 }
 
-/* the count, and under it where the line's number comes from, quiet: both go up with the night */
-.library__foot {
-  position: absolute;
-  left: var(--gutter);
-  right: var(--gutter);
-  bottom: clamp(56px, 9vh, 88px);
-  opacity: 0;
-  pointer-events: none;
-  will-change: transform;
-}
-
-.library__count {
-  margin: 0;
-  color: inherit;
-}
-
-.library__count span {
-  font-variant-numeric: tabular-nums;
-}
-
-.library__stage.is-night .library__count {
-  color: var(--night-ink);
-}
-
-.library__source {
-  margin: 0.7em 0 0;
-}
-
-.library__stage.is-night .library__source {
-  color: var(--night-ink-2);
-}
+/* Nothing else on the stage: the problem's line alone over the library (until 2026-12-04 a rolling count of its
+   figures and the number's source sat small at the stage's foot; the source is kept in library/copy.ts and the README) */
 
 @media (max-width: 819px) {
   /* the lines run the stage's width */
@@ -170,9 +141,5 @@
   .library__lines,
   .library__answer {
     font-size: clamp(1.5rem, 1rem + 2.6vw, 2.2rem);
-  }
-
-  .library__foot {
-    bottom: 92px;
   }
 }
