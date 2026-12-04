@@ -1,0 +1,78 @@
+/* ---- the Render tab's window (RenderWindow.tsx): the flat straight down, the household rendered, then restyled -- */
+
+/* over the story's stage in the same window, shown once its picture is drawn; it plays by itself and takes no input
+   (a press falls through to the panel, which only notes that the reader touched the row) */
+.render-win {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  background: var(--paper);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.45s var(--ease-out),
+    visibility 0s linear 0.45s;
+}
+
+.render-win.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.45s var(--ease-out);
+}
+
+.render-win__host {
+  position: absolute;
+  inset: 0;
+}
+
+.render-win__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* the style pass's line: placed every frame by its left edge; drawn in ink with a paper halo, so it reads over the
+   walls too */
+.render-win__line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  width: 0;
+  will-change: transform;
+}
+
+.render-win__line::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 2px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--card) 80%, transparent);
+}
+
+/* the paper over the picture at the loop's wrap (render/wipe.ts `veil`), so the jump back to the first figure is
+   never seen */
+.render-win__veil {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: var(--paper);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .render-win,
+  .render-win.is-on {
+    transition: none;
+  }
+}

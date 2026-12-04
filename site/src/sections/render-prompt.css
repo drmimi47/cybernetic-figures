@@ -1,5 +1,6 @@
 /* ---- What Render is told (RenderPrompt.tsx) ------------------------------------------------------------------
-   One picture to drag across, sent mannequin to returned person, and the few phrases written for the figure. The
+   One picture to drag across, the posed mannequin to the returned person, both on the paper, a slider beside it for
+   the style the person is shown in (render, sketch, outline, poché), and the few phrases written for the figure. The
    dots use the keypoint palette (--kp-*); the phrases are tinted by their source, four of the six inks, checked for
    colour-blind separation (all pairs, simulated protan, deutan and tritan); what is lit takes the section's violet
    (--hue, styles/tokens.css). */
@@ -9,7 +10,6 @@
   --rp-pose: var(--marigold);
   --rp-style: var(--jade-deep);
   --rp-note: var(--rose);
-  --rp-green: #00ff00;
 }
 
 .rp__panel {
@@ -19,14 +19,15 @@
   border: 1px solid var(--line);
 }
 
+/* the picture's column holds the style slider too, so it takes a little more than half */
 .rp-stagegrid {
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   gap: clamp(22px, 3.4vw, 56px);
   align-items: start;
 }
 
-/* ---- the picture: sent on the left of the cut, returned on the right ---- */
+/* ---- the picture: the posed mannequin on the left of the cut, the person returned on the right ---- */
 
 .rp-stagecol {
   display: grid;
@@ -41,7 +42,8 @@
   max-width: 100%;
   border-radius: var(--radius-sm);
   overflow: hidden;
-  background: var(--rp-green);
+  /* the mannequin is drawn with no ground (public/renders/lay/): it lies on the paper the person does */
+  background: var(--paper-2);
   cursor: ew-resize;
   touch-action: pan-y;
   user-select: none;
@@ -67,34 +69,6 @@
   position: absolute;
   inset: 0;
   background: var(--paper-2);
-}
-
-.rp-wipe__tag {
-  position: absolute;
-  top: 12px;
-  z-index: 3;
-  padding: 4px 8px 3px;
-  border-radius: 5px;
-  font-family: var(--mono);
-  font-size: 0.62rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  pointer-events: none;
-  transition: opacity 0.25s;
-}
-
-.rp-wipe__tag--sent {
-  left: 12px;
-  background: rgba(20, 20, 22, 0.78);
-  color: #fff;
-}
-
-.rp-wipe__tag--back {
-  right: 12px;
-  background: var(--paper);
-  color: var(--ink);
-  border: 1px solid var(--line);
 }
 
 .rp-wipe__bar {
@@ -146,36 +120,112 @@
   outline-offset: 2px;
 }
 
-/* the side picture, as an inset in the corner it leaves empty */
-.rp-wipe__side {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  z-index: 5;
-  width: 24%;
-  aspect-ratio: 1;
-  border-radius: 8px;
-  overflow: hidden;
-  background: var(--rp-green);
-  border: 2px solid var(--paper);
-  box-shadow: 0 6px 18px rgba(20, 20, 22, 0.2);
-  pointer-events: none;
-  animation: rp-fade 0.45s var(--ease-out);
+/* the returned person in each style, stacked: the one chosen shows, a short crossfade between */
+.rp-wipe__look {
+  opacity: 0;
+  transition: opacity 0.3s var(--ease-out);
 }
 
-.rp-wipe__side span {
+.rp-wipe__look.is-on {
+  opacity: 1;
+}
+
+/* ---- the style slider beside the picture: one stop per style, top to bottom ---- */
+
+.rp-stagerow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: clamp(14px, 1.8vw, 24px);
+  align-items: center;
+  min-width: 0;
+}
+
+.rp-look {
+  --stop: 52px;
+  --pad: 6px;
+  --tick-x: 13px;
+  position: relative;
+  display: grid;
+  grid-template-rows: repeat(var(--n), var(--stop));
+  padding: var(--pad) 14px var(--pad) 0;
+  border-radius: 14px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.rp-look:focus-visible {
+  outline: 3px solid var(--action);
+  outline-offset: 4px;
+}
+
+.rp-look__track {
   position: absolute;
-  left: 4px;
-  bottom: 4px;
-  padding: 2px 5px 1px;
-  border-radius: 3px;
-  background: rgba(20, 20, 22, 0.78);
-  color: #fff;
-  font-family: var(--mono);
-  font-size: 0.52rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  top: calc(var(--pad) + var(--stop) / 2);
+  bottom: calc(var(--pad) + var(--stop) / 2);
+  left: var(--tick-x);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--line-2);
+  pointer-events: none;
+}
+
+.rp-look__thumb {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--pad) + (var(--at) + 0.5) * var(--stop));
+  left: var(--tick-x);
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow:
+    0 0 0 3px var(--card),
+    0 4px 12px rgba(20, 20, 22, 0.22);
+  pointer-events: none;
+  transition:
+    top 0.3s var(--ease-out),
+    left 0.3s var(--ease-out),
+    box-shadow 0.2s;
+}
+
+.rp-look:focus-visible .rp-look__thumb {
+  box-shadow:
+    0 0 0 3px var(--card),
+    0 0 0 6px var(--action);
+}
+
+.rp-look__stop {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-left: calc(var(--tick-x) - 6px);
+  font-size: 0.9rem;
+  font-weight: 450;
+  letter-spacing: -0.01em;
   white-space: nowrap;
+  color: var(--ink-2);
+  transition: color 0.2s;
+}
+
+.rp-look__stop:hover,
+.rp-look__stop.is-on {
+  color: var(--ink);
+}
+
+.rp-look__stop.is-on {
+  font-weight: 550;
+}
+
+.rp-look__tick {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--ink-3);
+  background: var(--card);
 }
 
 .rp-meta {
@@ -190,7 +240,7 @@
   color: var(--ink-2);
 }
 
-/* ---- dots: the parts placed, at the positions the prompt states ---- */
+/* ---- dots: the parts the prompt places, where they are on the posed mannequin ---- */
 
 .rp-dots {
   position: absolute;
@@ -681,201 +731,6 @@
   }
 }
 
-/* ---- on the plan ---- */
-
-.rp__brief-k {
-  margin-right: 6px;
-  font-family: var(--mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
-
-.rp-plan__brief {
-  margin: 18px 0 0;
-  font-size: 0.86rem;
-  line-height: 1.45;
-  color: var(--ink-2);
-  text-wrap: pretty;
-}
-
-.rp-people {
-  margin: 22px 0 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--line);
-}
-
-.rp-people li {
-  border-bottom: 1px solid var(--line);
-}
-
-.rp-person {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  width: 100%;
-  padding: 10px 2px;
-  border: 0;
-  background: none;
-  font-size: 0.88rem;
-  text-align: left;
-  cursor: pointer;
-}
-
-.rp-person--quiet {
-  color: var(--ink-2);
-  cursor: default;
-}
-
-.rp-person__go {
-  flex: none;
-  font-family: var(--mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
-
-.rp-person:hover .rp-person__go {
-  color: var(--ink);
-}
-
-.rp-person[aria-pressed='true'] {
-  font-weight: 500;
-}
-
-.rp-person[aria-pressed='true'] .rp-person__go {
-  color: var(--ink);
-}
-
-.rp-plan__credit {
-  margin: 18px 0 0;
-  font-size: 0.6rem;
-}
-
-.rp-plan__box {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  gap: clamp(12px, 2vw, 24px);
-  align-items: center;
-  padding: clamp(12px, 2vw, 24px);
-  border-radius: calc(var(--radius) + 6px);
-  background: var(--card);
-  border: 1px solid var(--line);
-}
-
-.rp-plan__svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: hidden;
-}
-
-/* the figure shown above, close up on the plan */
-.rp-plan__close {
-  position: relative;
-  container-type: inline-size;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line-2);
-  background: var(--paper);
-  overflow: hidden;
-}
-
-/* the scale: 1 m of the close-up's 4.2 m side (RenderPrompt.tsx CLOSE), from the close-up's own width */
-.rp-plan__scale {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  padding: 5px 7px 3px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--paper) 90%, transparent);
-  font-family: var(--mono);
-  font-size: 0.6rem;
-  line-height: 1.2;
-  color: var(--ink-2);
-  pointer-events: none;
-}
-
-.rp-plan__scale i {
-  display: block;
-  width: calc(100cqw / 4.2);
-  height: 4px;
-  margin-bottom: 3px;
-  border: 1px solid var(--ink-2);
-  border-top: 0;
-}
-
-.rp-plan__frame {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 1.5px;
-  stroke-dasharray: 3 3;
-  vector-effect: non-scaling-stroke;
-}
-
-.rp-person__type {
-  margin-right: 4px;
-  font-family: var(--mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
-
-.rp-plan__wall {
-  fill: var(--ink);
-}
-
-.rp-plan__window {
-  fill: #a9bccb;
-}
-
-.rp-plan__swing {
-  fill: none;
-  stroke: rgba(20, 20, 22, 0.35);
-  stroke-width: 1px;
-  vector-effect: non-scaling-stroke;
-}
-
-.rp-plan__room {
-  fill: var(--ink-2);
-  font-family: var(--mono);
-  text-anchor: middle;
-  dominant-baseline: middle;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.rp-plan__fig.is-linked {
-  cursor: pointer;
-}
-
-.rp-plan__ring {
-  fill: none;
-  stroke: var(--hue, var(--ink));
-  stroke-width: 1.5px;
-  vector-effect: non-scaling-stroke;
-}
-
-/* ---- the Render door in Plugins links here ---- */
-
-.plugin__more {
-  justify-self: start;
-  margin-top: 6px;
-  font-size: 0.84rem;
-  font-weight: 500;
-  text-decoration: none;
-  border-bottom: 1px solid var(--line-2);
-  transition: border-color 0.2s;
-}
-
-.plugin__more:hover {
-  border-color: var(--ink);
-}
-
 /* ---- narrow screens ---- */
 
 @media (max-width: 900px) {
@@ -893,9 +748,40 @@
   }
 }
 
-@media (max-width: 720px) {
-  .rp-plan__box {
+/* a phone: the style slider is a row of its stops under the picture */
+@media (max-width: 640px) {
+  .rp-stagerow {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rp-look {
+    --tick-y: 16px;
+    grid-template-rows: none;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    padding: 0;
+    touch-action: pan-y;
+  }
+
+  .rp-look__track {
+    top: var(--tick-y);
+    bottom: auto;
+    left: calc(50% / var(--n));
+    right: calc(50% / var(--n));
+    width: auto;
+    height: 2px;
+    margin: -1px 0 0;
+  }
+
+  .rp-look__thumb {
+    top: var(--tick-y);
+    left: calc((var(--at) + 0.5) * 100% / var(--n));
+  }
+
+  .rp-look__stop {
+    flex-direction: column;
+    gap: 8px;
+    padding: calc(var(--tick-y) - 6px) 0 6px;
+    font-size: 0.82rem;
   }
 }
 
@@ -917,16 +803,11 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }
-
-  .rp-wipe__side {
-    width: 28%;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .rp *,
-  .rp *::before,
-  .plugin__more {
+  .rp *::before {
     transition: none !important;
     animation: none !important;
   }
