@@ -14,14 +14,12 @@
 }
 
 /* lists reveal item by item */
-.reveal.plugins,
 .reveal.values__list,
 .reveal.quad {
   opacity: 1;
   transform: none;
 }
 
-.reveal.plugins > li,
 .reveal.values__list > li,
 .reveal.quad > .quad__cell {
   opacity: 0;
@@ -32,7 +30,6 @@
   transition-delay: calc(var(--i, 0) * 90ms);
 }
 
-.reveal.is-in.plugins > li,
 .reveal.is-in.values__list > li,
 .reveal.is-in.quad > .quad__cell {
   opacity: 1;
@@ -78,10 +75,15 @@
   position: relative;
 }
 
+/* the host holds the height, so the page does not move when the canvas is built (as it comes near, Lineup.tsx) */
+.lineup__host {
+  height: clamp(300px, 46vh, 480px);
+}
+
 .lineup__canvas {
   display: block;
   width: 100%;
-  height: clamp(300px, 46vh, 480px);
+  height: 100%;
 }
 
 .lineup__captions {
@@ -242,117 +244,231 @@
   font-size: 0.62rem;
 }
 
-/* ---- plugins ---------------------------------------------------------------------------------------------- */
+/* ---- plugins: a row of tabs over one window onto the product (Cascadeur's solutions, on the paper) ----------- */
 
-.plugins {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 14px;
+.plugins__head {
+  max-width: none;
+  margin-inline: auto;
+  margin-bottom: clamp(26px, 4vh, 44px);
+  text-align: center;
 }
 
-.plugin {
-  display: grid;
-  grid-template-rows: auto 1fr;
-  border-radius: var(--radius);
-  background: var(--card);
-  border: 1px solid var(--line);
-  overflow: hidden;
-  transition:
-    transform 0.4s var(--ease-out),
-    box-shadow 0.4s var(--ease-out),
-    border-color 0.4s;
+.plugins__head .h1 {
+  font-size: clamp(2.6rem, 1.2rem + 4.6vw, 5.8rem);
 }
 
-.plugin:hover {
-  transform: translateY(-4px);
-  border-color: var(--hue, var(--line-2));
-  box-shadow: 0 18px 40px -12px color-mix(in srgb, var(--hue, var(--ink)) 45%, transparent);
+/* the row: centred while it fits; on a narrow screen it runs off both edges and scrolls sideways, each end fading
+   where more tabs lie beyond it */
+.plugins__tabs {
+  --fade: 48px;
+  display: flex;
+  gap: clamp(22px, 3.2vw, 52px);
+  padding: 4px var(--gutter) 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
 }
 
-/* each plugin's drawing on a block of its own ink (styles/tokens.css): Populate marigold, Pose rose, Perceive
-   signal, Animate jade, Render violet */
-.plugin__art {
-  aspect-ratio: 16 / 11;
-  padding: 14px;
-  background: var(--hue-soft, var(--paper));
-  border-bottom: 1px solid var(--line);
+.plugins__tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.plugins__tabs.is-at-start {
+  mask-image: linear-gradient(90deg, #000 calc(100% - var(--fade)), transparent);
+}
+
+.plugins__tabs.is-at-end {
+  mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade));
+}
+
+.plugins__tabs.is-at-start.is-at-end {
+  mask-image: none;
+}
+
+/* centred when the row fits, from its start when it does not (so no tab is cut off before the scroll's start) */
+.plugins__tab:first-child {
+  margin-left: auto;
+}
+
+.plugins__tab:last-child {
+  margin-right: auto;
+}
+
+.plugins__tab {
+  position: relative;
+  flex: none;
+  padding: 6px 0 14px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: clamp(1.4rem, 1rem + 1.4vw, 2.3rem);
+  font-weight: 450;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: color 0.25s;
+}
+
+.plugins__tab:hover {
   color: var(--ink);
 }
 
-/* Perceive sees in the dark, as its chapter of the story does: the sight cone glows on the night */
-.plugin:nth-child(3) .plugin__art {
-  --paper: var(--night-2);
-  background: var(--night);
-  color: var(--night-ink);
+/* the chosen one in the ink its stage owns (styles/tokens.css, by data-at), in the shade text takes */
+.plugins__tab.is-active {
+  color: var(--hue-deep, var(--ink));
 }
 
-.plugin__art svg {
+/* the line under the chosen tab: filling while the row moves on by itself, full while it waits after a touch */
+.plugins__progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.plugins__tab.is-active .plugins__progress {
+  background: color-mix(in srgb, var(--hue, var(--ink)) 22%, transparent);
+}
+
+.plugins__tabs:not(.is-auto) .plugins__tab.is-active .plugins__progress {
+  background: var(--hue, var(--ink));
+}
+
+.plugins__bar {
+  display: block;
+  height: 100%;
+  background: var(--hue, var(--ink));
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+/* the window: the story's stage again, playing the chosen plugin's loop */
+.plugins__frame {
+  position: relative;
+  margin-top: clamp(16px, 2.4vh, 28px);
+}
+
+.plugins__frame:focus-visible {
+  outline-offset: 6px;
+  border-radius: calc(var(--radius) + 10px);
+}
+
+.plugins__window {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-height: 74vh;
+  width: 100%;
+  border-radius: calc(var(--radius) + 6px);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.plugins__host,
+.plugins__overlay,
+.plugins__curtain {
+  position: absolute;
+  inset: 0;
+}
+
+.plugins__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1.2s var(--ease-out);
+}
+
+.plugins__canvas.is-ready {
+  opacity: 1;
+}
+
+.plugins__overlay {
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* the picture's own ground, drawn over the cut between two loops and over a loop's jump back to its start */
+.plugins__curtain {
+  z-index: 3;
+  pointer-events: none;
+  background: var(--paper);
+  opacity: 0;
+}
+
+.plugins__curtain[data-ink='night'] {
+  background: var(--night);
+}
+
+/* Animate's hour: an analog clock in the window's lower right, its hands sweeping with the day (Plugins.tsx) */
+.plugins__clock {
+  position: absolute;
+  right: clamp(12px, 1.8vw, 22px);
+  bottom: clamp(12px, 1.8vw, 22px);
+  z-index: 4;
+  width: clamp(58px, 5.4vw, 88px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--card) 90%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 6px 20px rgba(20, 18, 14, 0.12);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.plugins__clock svg {
+  display: block;
   width: 100%;
   height: 100%;
 }
 
-.plugin__body {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  padding: 18px 18px 20px;
+.plugins__tick {
+  stroke: var(--ink-3);
+  stroke-width: 1.6;
+  stroke-linecap: round;
 }
 
-.plugin__name {
-  margin: 0;
-  font-size: 1.35rem;
-  font-weight: 500;
-  letter-spacing: -0.03em;
+.plugins__tick.is-quarter {
+  stroke: var(--ink-2);
+  stroke-width: 2.6;
 }
 
-.plugin__line {
-  margin: 0;
-  font-size: 0.92rem;
-  line-height: 1.45;
-  color: var(--ink-2);
+.plugins__hand {
+  stroke-linecap: round;
 }
 
-/* the drawings move a little on hover */
-.art-pop > g {
-  transition:
-    transform 0.6s var(--ease-out),
-    opacity 0.6s;
-  transition-delay: calc(var(--d) * 70ms);
+.plugins__hand--hour {
+  stroke: var(--ink);
+  stroke-width: 6;
 }
 
-.plugin:hover .art-pop > g {
-  transform: translateY(-2px);
+/* the minute hand in the tab's own ink */
+.plugins__hand--minute {
+  stroke: var(--hue-deep, var(--ink));
+  stroke-width: 3.2;
 }
 
-.art-cone {
-  transform-origin: 40px 70px;
-  transition: transform 0.8s var(--ease-out);
+.plugins__pin {
+  fill: var(--card);
+  stroke: var(--hue-deep, var(--ink));
+  stroke-width: 2.4;
 }
 
-.plugin:hover .art-cone {
-  transform: scale(1.04);
-}
-
-.art-pose {
-  transform-origin: 66px 62px;
-  transition: transform 0.8s var(--ease-out);
-}
-
-.plugin:hover .art-pose {
-  transform: rotate(-4deg);
-}
-
-.art-render {
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform 0.6s var(--ease-out);
-}
-
-.plugin:hover .art-render {
-  transform: scale(1.07);
+@media (prefers-reduced-motion: reduce) {
+  .plugins__tab,
+  .plugins__canvas {
+    transition: none;
+  }
 }
 
 /* ---- positioning ------------------------------------------------------------------------------------------ */
@@ -534,7 +650,7 @@
   text-wrap: balance;
 }
 
-/* "and what can they see?", through the inks, as the hero's clause is (story.css) */
+/* "and what can they see?", through the inks, as the title's clause is (story.css) */
 @supports (background-clip: text) or (-webkit-background-clip: text) {
   .closing__q .soft {
     background: var(--ink-sweep);
@@ -627,22 +743,6 @@
 /* ---- narrow screens --------------------------------------------------------------------------------------- */
 
 @media (max-width: 1080px) {
-  .plugins {
-    grid-template-columns: repeat(5, minmax(240px, 1fr));
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    padding-bottom: 12px;
-    margin-inline: calc(-1 * var(--gutter));
-    padding-inline: var(--gutter);
-    /* snapping lines cards up with the gutter, not the screen's edge */
-    scroll-padding-inline: var(--gutter);
-    scrollbar-width: none;
-  }
-
-  .plugin {
-    scroll-snap-align: start;
-  }
-
   .compare,
   .split {
     grid-template-columns: 1fr;
@@ -658,8 +758,19 @@
     grid-template-columns: 1fr;
   }
 
+  /* a phone: a squarer window */
+  .plugins__window {
+    aspect-ratio: 1 / 1;
+  }
+
+  .plugins__clock {
+    right: 10px;
+    bottom: 10px;
+    width: 52px;
+  }
+
   /* the camera fits the lineup's width: a phone gets a canvas shaped to it, not a tall empty one */
-  .lineup__canvas {
+  .lineup__host {
     height: auto;
     aspect-ratio: 16 / 9;
   }

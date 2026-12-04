@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
@@ -9,4 +10,6 @@ export default defineConfig({
   preview: { port: 5191 },
   // the one large chunk is three.js with the mannequins (about 160 kB gzipped), shared by every page that draws
   build: { chunkSizeWarningLimit: 700 },
+  // site/attic/ keeps retired code as it was, untested (its README says why)
+  test: { exclude: ['**/node_modules/**', 'attic/**'] },
 })

@@ -1,32 +1,26 @@
 import { useEffect, useState } from 'react'
 import { NAME } from '../brand'
 import { go } from '../App'
-import { useStory } from '../story/progress'
 import Mark from './Mark'
 import { usePageAt } from './usePageAt'
 import './chrome.css'
 
-/** "How it works" starts where the story is scrolled: the drawing tilting up to show the bodies. */
-const LINKS = [
-  { href: '/#pose', label: 'How it works' },
-  { href: '/#every-body', label: 'Every body' },
-  { href: '/#plugins', label: 'Plugins' },
-  { href: '/manifesto', label: 'Manifesto' },
-]
+/** (A "How it works" link to the story's Pose chapter was here until 2026-12-02.) */
+const LINKS = [{ href: '/manifesto', label: 'Manifesto' }]
 
 export default function Nav({ solid = false }: { solid?: boolean }) {
-  const { dark, inStory } = useStory()
+  // frosted once the reader starts down the page (chrome.css: the floating pill)
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 24)
+    const on = () => setScrolled(window.scrollY > 8)
     on()
     window.addEventListener('scroll', on, { passive: true })
     return () => window.removeEventListener('scroll', on)
   }, [])
+  // dark only over a dark section (Values)
   const under = usePageAt(30)
-  const isDark = (!solid && dark && inStory) || under.dark
   return (
-    <header className={`nav${scrolled || solid ? ' is-scrolled' : ''}${isDark ? ' is-dark' : ''}`}>
+    <header className={`nav${scrolled || solid ? ' is-scrolled' : ''}${under.dark ? ' is-dark' : ''}`}>
       <div className="nav__inner">
         <a className="nav__brand" href="/" onClick={link('/')} aria-label={`${NAME}, home`}>
           <Mark size={26} />

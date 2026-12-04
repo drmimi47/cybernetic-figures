@@ -1,40 +1,75 @@
 /* ---- nav -------------------------------------------------------------------------------------------------- */
 
+/* A floating pill a little in from the top (decided 2026-12-03, after Snaptrude's; until then a full-width bar). At
+   the top of the page it is only its brand and links on the page; once the reader scrolls down it frosts, as the pill
+   at the foot does. Its foot stays within the 66 px the story's tags fade under (stage.ts HEADER). The band round it
+   lets clicks through to the page. */
 .nav {
   position: fixed;
   inset: 0 0 auto;
   z-index: 50;
+  padding: 10px var(--gutter) 0;
   color: var(--ink);
-  transition:
-    background-color 0.4s var(--ease-out),
-    color 0.5s var(--ease-out),
-    border-color 0.4s var(--ease-out);
-  border-bottom: 1px solid transparent;
-}
-
-.nav.is-scrolled {
-  background: color-mix(in srgb, var(--paper) 78%, transparent);
-  backdrop-filter: blur(14px) saturate(1.2);
-  border-bottom-color: var(--line);
+  pointer-events: none;
+  transition: color 0.5s var(--ease-out);
 }
 
 .nav.is-dark {
   color: var(--night-ink);
 }
 
-.nav.is-dark.is-scrolled {
-  background: color-mix(in srgb, var(--night) 70%, transparent);
-  border-bottom-color: rgba(242, 240, 234, 0.08);
-}
-
 .nav__inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 64px;
-  max-width: calc(var(--max) + 2 * var(--gutter));
+  height: 52px;
+  max-width: 1120px;
   margin-inline: auto;
-  padding-inline: var(--gutter);
+  padding: 0 6px 0 18px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--paper) 0%, transparent);
+  box-shadow:
+    0 10px 30px rgba(20, 20, 22, 0),
+    0 1px 0 rgba(255, 255, 255, 0) inset;
+  backdrop-filter: blur(0px) saturate(1);
+  -webkit-backdrop-filter: blur(0px) saturate(1);
+  pointer-events: auto;
+  transition:
+    background-color 0.45s var(--ease-out),
+    border-color 0.45s var(--ease-out),
+    box-shadow 0.45s var(--ease-out),
+    backdrop-filter 0.45s var(--ease-out),
+    -webkit-backdrop-filter 0.45s var(--ease-out);
+}
+
+.nav.is-scrolled .nav__inner {
+  background: color-mix(in srgb, var(--paper) 76%, transparent);
+  border-color: var(--line);
+  box-shadow:
+    0 10px 30px rgba(20, 20, 22, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.6) inset;
+  backdrop-filter: blur(16px) saturate(1.3);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+}
+
+.nav.is-dark.is-scrolled .nav__inner {
+  background: color-mix(in srgb, var(--night-2) 72%, transparent);
+  border-color: rgba(242, 240, 234, 0.12);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.35),
+    0 1px 0 rgba(255, 255, 255, 0.04) inset;
+}
+
+@media (max-width: 640px) {
+  .nav {
+    padding-top: 8px;
+  }
+
+  .nav__inner {
+    height: 48px;
+    padding-left: 14px;
+  }
 }
 
 .nav__brand {
@@ -45,10 +80,6 @@
   font-weight: 560;
   font-size: 1.06rem;
   letter-spacing: -0.02em;
-}
-
-.nav.is-dark .nav__brand svg {
-  --paper: var(--night);
 }
 
 .nav__links {
@@ -69,23 +100,8 @@
     color 0.2s;
 }
 
-/* each link lights in the ink of where it goes: How it works (the drawing read), Every body, Plugins, Manifesto */
-.nav__links a:nth-child(1) {
-  --link: var(--cobalt);
-  --link-deep: var(--cobalt-deep);
-}
-
-.nav__links a:nth-child(2) {
-  --link: var(--rose);
-  --link-deep: var(--rose-deep);
-}
-
-.nav__links a:nth-child(3) {
-  --link: var(--marigold);
-  --link-deep: var(--marigold-deep);
-}
-
-.nav__links a:nth-child(4) {
+/* the one link, to the manifesto, lights in its ink */
+.nav__links a {
   --link: var(--violet);
   --link-deep: var(--violet-deep);
 }
@@ -99,12 +115,6 @@
 .nav.is-dark .nav__links a:hover {
   background: color-mix(in srgb, var(--link, currentColor) 32%, transparent);
   color: inherit;
-}
-
-@media (max-width: 720px) {
-  .nav__links a:not(:last-child) {
-    display: none;
-  }
 }
 
 /* ---- pill ------------------------------------------------------------------------------------------------- */
@@ -130,7 +140,17 @@
   transition:
     background-color 0.5s var(--ease-out),
     color 0.5s var(--ease-out),
-    border-color 0.5s var(--ease-out);
+    border-color 0.5s var(--ease-out),
+    opacity 0.35s var(--ease-out),
+    transform 0.35s var(--ease-out),
+    visibility 0.35s;
+}
+
+/* while the opening fills the screen (Pill.tsx) */
+.pill.is-away {
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 12px);
 }
 
 .pill.is-dark {

@@ -124,7 +124,6 @@
 
 #perceive,
 [data-at='perceive'],
-.plugin:nth-child(3),
 .mf__section:nth-of-type(2),
 .values__list > li:nth-child(2),
 .mf__values li:nth-child(2) {
@@ -137,8 +136,9 @@
 }
 
 #populate,
+#place,
 [data-at='populate'],
-.plugin:nth-child(1),
+[data-at='place'],
 .mf__section:nth-of-type(1),
 .values__list > li:nth-child(1),
 .mf__values li:nth-child(1) {
@@ -152,7 +152,6 @@
 
 #animate,
 [data-at='animate'],
-.plugin:nth-child(4),
 .mf__section:nth-of-type(5),
 .values__list > li:nth-child(4),
 .mf__values li:nth-child(4) {
@@ -170,8 +169,7 @@
 .mf,
 [data-at='render'],
 [data-at='render-prompt'],
-[data-at='values'],
-.plugin:nth-child(5) {
+[data-at='values'] {
   --hue: var(--violet);
   --hue-deep: var(--violet-deep);
   --hue-soft: var(--violet-soft);
@@ -184,7 +182,6 @@
 #every-body,
 [data-at='pose'],
 [data-at='every-body'],
-.plugin:nth-child(2),
 .mf__section:nth-of-type(4),
 .values__list > li:nth-child(3),
 .mf__values li:nth-child(3) {

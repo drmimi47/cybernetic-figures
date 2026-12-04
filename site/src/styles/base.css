@@ -23,6 +23,20 @@ body {
   overflow-x: clip;
 }
 
+/* The site is black and white (decided 2026-12-02): one grey layer over every page, the 3D and the renders too,
+   above the nav, the pill and the manifesto (z 50-70) and under the debug ruler (z 90), which keeps its green.
+   A backdrop filter on a layer, not `filter` on the page, so nothing's layout or fixed positioning changes. The
+   tokens keep the palette's colours under it. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  -webkit-backdrop-filter: grayscale(1);
+  backdrop-filter: grayscale(1);
+}
+
 img,
 canvas,
 svg,
@@ -52,8 +66,7 @@ button {
 }
 
 /* on the night, the focus ring takes the light cobalt (3:1 against it) */
-[data-theme='dark'] :focus-visible,
-.story.is-dark :focus-visible {
+[data-theme='dark'] :focus-visible {
   outline-color: var(--cobalt-light);
 }
 
@@ -166,6 +179,15 @@ button {
   border-color: var(--action);
   background: var(--cobalt-tint);
   color: var(--action-deep);
+}
+
+/* A ghost button in a reveal (the closing's, the manifesto's) goes without the blur. When a backdrop filter comes
+   on screen while an ancestor's fade and lift are both running, Chrome holds the page's next frame for a second
+   (1006 ms, measured at the closing, where the reveal starts just before its button scrolls in). Behind these
+   buttons is the plain page, which the blur leaves as it is. */
+.reveal .btn--ghost {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .visually-hidden {

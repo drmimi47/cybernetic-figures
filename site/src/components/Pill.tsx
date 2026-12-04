@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NAME } from '../brand'
 import { CHAPTERS } from '../story/script'
 import { story, useStory } from '../story/progress'
@@ -7,11 +7,11 @@ import { usePageAt } from './usePageAt'
 import './chrome.css'
 
 /** The sections after the story, in order, for the pill's step button. */
-const AFTER = ['every-body', 'plugins', 'render-prompt', 'compare', 'values', 'closing']
+const AFTER = ['library', 'every-body', 'plugins', 'render-prompt', 'compare', 'values', 'closing']
 
 /** The small bar at the foot of the screen: where the reader is, a way to step on, and the one action. */
 export default function Pill() {
-  const { chapter, dark, inStory } = useStory()
+  const { chapter, inStory } = useStory()
   const under = usePageAt(-40)
   const bar = useRef<HTMLSpanElement>(null)
   useEffect(() => {
@@ -22,6 +22,21 @@ export default function Pill() {
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
+  }, [])
+  // out of the way while the opening (#top) fills the screen: the band showing at its foot points on
+  const [onOpening, setOnOpening] = useState(true)
+  useEffect(() => {
+    const check = () => {
+      const el = document.getElementById('top')
+      setOnOpening(!!el && el.getBoundingClientRect().bottom > window.innerHeight * 0.6)
+    }
+    check()
+    window.addEventListener('scroll', check, { passive: true })
+    window.addEventListener('resize', check)
+    return () => {
+      window.removeEventListener('scroll', check)
+      window.removeEventListener('resize', check)
+    }
   }, [])
   const c = CHAPTERS[chapter]
   const next = CHAPTERS[chapter + 1]
@@ -41,7 +56,7 @@ export default function Pill() {
   const at = inStory ? c.id : (under.id ?? undefined)
   return (
     <div
-      className={`pill${(dark && inStory) || under.dark ? ' is-dark' : ''}`}
+      className={`pill${under.dark ? ' is-dark' : ''}${onOpening ? ' is-away' : ''}`}
       data-at={at}
       role="navigation"
       aria-label="Page progress"

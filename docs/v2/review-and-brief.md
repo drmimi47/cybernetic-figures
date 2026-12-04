@@ -202,9 +202,12 @@ What the best of them share, as rules for this site:
     the twist, in big type ("What if your entourage could help you make better decisions?") → the nurse example
     (Perceive, Revise) → a day (Animate) → Render → the problem → how it reads the drawing and places the figures →
     where it stands among the alternatives → who made it. Before, the problem came first.
-  - The opening plays by itself on arrival (Snaptrude's way): a brief is typed over the plain drawing and the plan
-    fills with figures as the camera pulls up to the whole floor, then the title, "Let us populate your drawings."
-    The scroll takes over from the tilt that shows the figures are bodies.
+  - The opening plays by itself on arrival, across the whole head of the page, like Cascadeur's and Snaptrude's hero
+    videos: a brief is typed over the plain drawing and the plan fills with figures as the camera pulls up to the
+    whole floor; it holds, rewinds and plays again, and scrolls away like any block. It stops a little short of the
+    screen so a white band shows at its foot, with an arrow down; the band carries the title, "Let us populate your
+    drawings." (2026-12-02). The story then tilts that drawing to show the figures are bodies. The nav carries only
+    "How it works" and "Manifesto".
   - A small pill with the name and one action (e.g. "Watch the demo") stays at the foot of the screen.
 - **Show first.**
   - The product or its output fills the first screen: Rayon's app in a frame, Arcol's model with live data panels
@@ -220,7 +223,9 @@ What the best of them share, as rules for this site:
   - Large headlines (56–88 px) with tight tracking (about −2% to −4%) and a light-to-regular weight.
   - Optional: Linear and Stripe's two-tone headline, the first clause in ink and the rest in grey.
   - One serif at most, for the manifesto (as World Labs and Runway do).
-- **Colour (changed 2026-12-02: many colours, not one accent).**
+- **Colour (changed 2026-12-02: many colours, not one accent; then, the same day, black and white).**
+  - The site shows in black and white: one grey layer over every page (`site/src/styles/base.css`). The palette
+    below stays in the tokens, under it.
   - A warm paper background and near-black ink.
   - No single colour stands for the product. Six inks, used together the way Unstructured uses its colours but
     not its colours: cobalt, signal (red-orange), marigold, jade, violet and rose. Each has a strong colour, a deep
@@ -591,7 +596,8 @@ Real users have **PDFs, images and DWG**, not IFC or Swiss JSON. v2 needs to:
 This needs a spike before anything else; it decides whether Populate and Perceive work on real drawings.
 
 ### 4.3 Brand
-- **Name: shortlist with meaning.** Trademark and domain checks are still needed.
+- **Name: shortlist with meaning.** Trademark and domain checks are still needed. Figurant is chosen for now
+  (2026-12-02), after a round of twenty one-word names sorted the way AEC startups name products.
   - **Figurant**: French for a film extra, so entourage literally. It keeps the *-ant* lineage of
     "Perceptant", and the figures become "figurants". A web search (2026-12-01) found no software product by
     this name.

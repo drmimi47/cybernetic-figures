@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { loadAccess, multi, type Access, type Polygon } from '../data'
+import { loadAccess, mainAngle, multi, type Access, type Polygon } from '../data'
 import { PALETTE } from '../palette'
 
 type Who = 'adult' | 'wheelchair'
@@ -167,23 +167,6 @@ export default function AccessPlan() {
       </div>
     </div>
   )
-}
-
-/** The walls' main direction (rad), from their edges weighted by length, folded to a quarter turn. */
-function mainAngle(walls: Polygon[]): number {
-  let sx = 0
-  let sy = 0
-  for (const wall of walls)
-    for (const ring of wall)
-      for (let i = 1; i < ring.length; i++) {
-        const dx = ring[i][0] - ring[i - 1][0]
-        const dy = ring[i][1] - ring[i - 1][1]
-        const len = Math.hypot(dx, dy)
-        const a = Math.atan2(dy, dx) * 4
-        sx += Math.cos(a) * len
-        sy += Math.sin(a) * len
-      }
-  return Math.atan2(sy, sx) / 4
 }
 
 /** The floor each body covers, from v1's centre masks (grey 255 = the wheelchair's centre fits, alpha = the adult's

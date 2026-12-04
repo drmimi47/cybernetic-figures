@@ -5,63 +5,450 @@ entourage, then the sections that make the case, and a manifesto. The plan is `d
 
 Static Vite + React + TypeScript + three.js. No API: every plan, field, population, view and route it draws was
 computed by v1 and exported once into `public/data/` (`scripts/export_clinic.py` for the story's clinic,
-`scripts/export_v1_data.py` for the rest); the renders in `public/renders/` come from v1's Render stage.
+`scripts/export_perceptants.py` for the Plugins section's Perceive window, `scripts/export_household.py` for its Render
+window, `scripts/export_v1_data.py` for the rest); the renders in `public/renders/` come from v1's Render stage.
 
 ## Run
 
 ```
 npm install
 npm run dev        # http://127.0.0.1:5190 (SITE_PORT to change it)
-npm test           # Vitest: the story script and cast, keypoints, gait (tests/)
+npm test           # Vitest: the story script and cast, keypoints, gait, the Perceive and Render windows (tests/)
 npm run build      # type-check, then build into dist/
 ```
 
 Ports 5180 and 5181 are the workbenches, 5173 and 5174 another project.
 
+## Presenting
+
+```
+npm run present    # type-check, build, then serve the build on http://localhost:5192 and open it
+```
+
+Present from the build, not the dev server: the dev server serves every module unbundled, runs React's development
+checks and reloads the page when a file changes. Vite allows one `vite preview` per project at a time, so stop any
+other first. Measured 2026-12-03 on the production build, a scripted run at presenting speed (the opening for 46 s,
+the story and the library scrolled at 520 px/s, each Plugins tab for 5 s), before and after this pass, on a laptop
+with an Intel Arc integrated GPU shared with other tabs. Read the before/after pairs, not the absolute frame rates:
+
+| | before | after |
+|---|---|---|
+| longest stall | 4.5 s (4.5 to 5.2 s in four runs) | 0.7 s (0.7 to 0.8 s in three) |
+| long tasks in the whole run | 17, 9.2 s | 15, 4.4 s (the library added) |
+| Every body as Plugins comes near | 3.8 fps | 15.8 fps |
+| the opening's clinic / loft, once the story is built | 22 / 28 fps | 29 / 35 fps |
+
+The stall was the Render window filling the Swiss flat's wall cavities on the page (`wallInfill`, a second or more,
+as its walls are not all square): it now runs in a worker (`render/infillWorker.ts`). The story's stage drew every
+frame behind the opening (its wake zone reached 1.5 screens down, and it starts 1.49 below the top); it now draws only
+while on screen, once when built to compile its shaders (17.8 to 21.2 fps on the opening, measured by blocking its
+draws). The Render window's looks are packed by compositing instead of reading the images back (the same texture to
+the bit), and the library is built a step a frame. The page's grey layer (`body::after`, a backdrop filter) costs
+nothing measurable (22.0 vs 22.3 fps on the opening, 22.5 vs 21.1 on Animate, with it on and off in turn), so it
+stays. The debug ruler is not in the build. The numbers before are with the classic body; after, with the human body
+(`?body=classic` gives the same within noise: the longest stall 0.72 s).
+
+A second pass the same day (same laptop and run, the human body) split the scene builds left as the long tasks: each
+section made its WebGL context, its studio light (the room, prefiltered: PMREM) and its shaders in one go as it came
+near, 0.2 to 0.7 s. Each is now built a step after a frame (`three/build.ts`): the builds wait for each other
+(`queued`), the room's six shaders compile off the main thread before it is prefiltered (`prepareEnvironment`: 0.1 to
+0.2 s down to about 10 ms), the scene's shaders compile a few parts a step, and its shapes are drawn once each into one
+pixel, a few a step, so its shadows' shaders are made and its shapes sent before its first frame (`warm`). While
+scrolling, frames over 150 ms went from 12 to 3, the longest from 691 to 182 ms (long tasks over 150 ms: 12, the
+longest 698 ms, before; 2, of 204 and 163 ms, after). What is left is a WebGL context made in one step (0.1 to 0.15 s
+each here) and the story's and Plugins' stage constructors (about 0.13 s); the story's is built as the scroll begins
+when the opening has not yet played to its title.
+
 ## Pages
 
-- `/`: the story (`src/story/`), then Every body, Plugins, Where it stands, Values and the closing question
-  (`src/sections/`). The story opens by itself: a brief is typed over the clinic as a plain drawing, the figures pop
-  up in a wave from the front desk (a marigold mark under each, so they read from far above) while the camera pulls
-  up to the whole floor, and the title arrives. Scrolled, the drawing tilts to show the bodies, porcelain and then
-  their skeletons (Pose); a question is set in big type; then Perceive, Revise, Animate, Render, the problem, Read and
-  Populate. (The order before 2026-12-02, opening on the problem, is in commit `9c46d07`.)
+- `/`: the opening, the title and the story (`src/story/`), then the library (`src/library/`), Every body, Plugins,
+  Where it stands, Values and the closing question (`src/sections/`). The opening fills the head of the page edge to edge (`Opening.tsx`, its
+  own stage) and plays like a looping video, scrolled away like any block, as Cascadeur's and Snaptrude's heads are.
+  Three drawings take turns (`DRAWINGS` and `TIMING` in `script.ts`), 15 s each and 45 s round: the clinic's plan, a
+  loft's section and a riverfront's master plan (the loft second since 2026-12-03; until then the riverfront was).
+  Each plays 12.5 s from the empty drawing
+  (`INTRO_S`; its brief typed at the same pace in all three), holds 2.5 s populated (`LOOP.hold`) and fades to the
+  paper as it stands, in 0.5 s, as the next comes on; it is never rewound (`'out'` in `nextOpening`). Decided
+  2026-12-02: until then each rewound to its typing first, and the clinic played 10.5 s and held 7 s on the whole
+  floor, the park 11 s and the loft 13 s. The clinic opens straight down on Central Waiting, the front desk below its
+  middle, v1's people there as many left of the middle as right (24 and 24 on a 1880 x 963 screen, 9 and 8 on a
+  phone); its figures pop up in a wave out from the front desk, the nurse behind it first, as if arriving (a marigold
+  mark under each, so they read from far above), while the camera pulls up to the whole floor, reaching it just
+  before the hold. The pull is a zoom about one point of the floor that holds still on the screen, a little right of
+  its middle, never sliding across: the point looked at moves as the distance does, as the riverfront's does
+  (`openShot`, `OPEN_FROM` in `script.ts`), to the whole floor in the middle of the area above the brief's box
+  (`Stage.dock`). On a phone (a screen taller than it is wide) every shot of it stands back alike only as far as fits
+  the whole floor across 90% of the width, clear of the header (`fillFit`, `FLOOR_FILL`); a wide screen fits as the
+  story does. Decided 2026-12-03, in turn: it opened on Central Waiting by the east wall and the floor slid across to
+  the middle as the pull grew; then on the hall of Waiting & Activity at the floor's middle across, the wave from
+  there, where v1's people crowded the close shot's right half (13 left of its middle, 25 right); and a phone showed
+  the whole floor across 56% of its width.
+  The riverfront's 535 figures pop up in a wave out from its seating steps as the camera pulls up from
+  them to the whole sheet (4-7 s), holds on it as the last arrive (7-8.75 s), then comes down low over the road bridge
+  to its anglers (`parkAt` in `opening/park.ts`). The loft opens close on where its figures will be (the close frame in
+  `house_drawing.py`, cut through the blank wall above the mezzanine's adult; centred on the drawing where the screen
+  shows its whole width, `closeRegion`); its brief is typed in 5.1 s, and its figures fade in one after another as
+  porcelain mannequins, each settling into its pose (6.4-7.6 s). Still close, they turn into flat cutouts in the
+  skeletal view (7.8-8.6 s): a fill a little lighter than the paper with a thin grey edge, unlit, and over it the
+  skeleton each is posed by, drawn as the Pose window draws it (`pose/joints.ts`: the rig's bones with the trunk's
+  inner ones, down the spine, the V from the waist to each hip and across the shoulders, heavier than the limbs'; a
+  dot on every joint, the figure's left filled, its right a ring, its middle a ring round a dot, each in a halo of the
+  cutout's white; sized to the drawing's scale). Then, still close, each figure fills up, from its soles or the
+  teenager's seat, with a real person's silhouette in poché, one after another in the order they came (9.2-10.4 s,
+  each 0.75 s): the cutout and its skeleton are cut off under the fill's rising line. Only once all three are filled
+  does the picture pull out to the whole section (10.75-12.5 s), and it holds there. The silhouettes are people v1's
+  Render model made of these mannequins seen side-on (below), solid in the second ink, a dark grey apart from the
+  drawing's black cut walls and slabs; `LOOKS` and `FILL` in `opening/house.ts`. Decided 2026-12-03: the pull came
+  before the fill until then (the fill seen only from afar), the skeleton was the story's x-ray one
+  (`three/skeleton.ts`) and the poché the mannequins' own outline darkening, and before that they stayed porcelain
+  (until 2026-12-02 it opened whole and pushed in). Asking for less motion, the
+  loft's still is its last frame, the whole section with its three silhouettes. Each is
+  built only when the
+  opening first comes to it (`src/opening/`), drawn with the opening's one renderer. None of the three carries a
+  credit line (the park's and the loft's were taken out 2026-12-03; the presenter says where each comes from).
+  The brief's box is a real one, as
+  Snaptrude's is: click in and the opening waits; a brief sent (Enter or Populate) is played by the drawing on screen,
+  from its plain drawing (`toBrief`, the one rewind left) and with its own figures, whatever is written; once it has
+  played and the next drawing has come on, the box is the opening's again, as it is when a brief is left unsent for 6 s. The box sits at the foot of the
+  picture, in the middle, and never moves (decided 2026-12-02; before, it was typed in the middle of the screen and
+  went down once sent), so it can always be written in. It docks where the arrow down was: the arrow was taken off on
+  2026-12-03, and the drawings keep clear of the box by measuring it (`dockPx`). Asking for less motion, each drawing is shown
+  populated and still for 8 s, then fades to the next (`nextStill`). It stops a little short of the
+  screen, so the white band after it shows at its foot and says there is more; the progress pill keeps out of the way
+  meanwhile. The band carries the title, "Let us populate your drawings." Then the story: Central Waiting close and
+  flat, full of people, which tilts to show the bodies, porcelain and then their skeletons (Pose); a question is set
+  in big type; then Perceive, Revise, Animate, Render, the problem, Read, Populate and Place, where Populate's figures
+  fall onto the spots it placed them on, arms up, and land in their own poses. The story's stage is built
+  once the opening has played through or the reader scrolls, so the opening plays without a stall. (The order before
+  2026-12-02, opening on the problem, is in commit `9c46d07`.)
 - `/manifesto`: the essay and its plates (`src/pages/Manifesto.tsx`).
-- `/lab`: every body and pose side by side, for tuning the mannequins; not linked.
+- `/lab`: every body and pose side by side, for tuning the mannequins; not linked. `/lab?pair` sets the classic
+  body beside the lay figure (below, The mannequins).
 - `/looks/` (dev only, not in the build): the mannequin studies, five ways to draw the figures on the same rig and
   poses (`src/looks/`). As one self-contained page: `npx vite build -c vite.looks.config.ts`, then
   `node looks/inline.mjs <out.html>`.
 
 ## How it is built
 
-- **The story.** `script.ts` maps the scroll position P (chapter index + progress through it) and the opening's
-  progress (0..1, played by time and hurried on by the scroll, `OPEN`) to one state, purely: camera shot and every
-  value the stage shows, as keyed tracks. `stage.ts` draws that state; `Story.tsx` reads the scroll, plays the
-  opening, eases toward the scroll and fades the chapter copy. To change what happens when, edit the tracks in
-  `script.ts`.
-- **The plan as read, and its circulation.** `syntax3d.ts` draws the plan as read (Read, seen straight down: each
+- **The story.** `script.ts` maps the scroll position P (chapter index + progress through it) to one state, purely
+  (`stateAt`): camera shot and every value the stage shows, as keyed tracks; and the opening's progress (0..1, played
+  by time, `OPEN`) to the opening's (`openingAt`). `stage.ts` draws a state; `Story.tsx` reads the scroll, eases
+  toward it and fades the chapter copy; `Opening.tsx` plays the loop on a stage of its own. To change what happens
+  when, edit the tracks in `script.ts`.
+- **The drawing's own conventions, over v1's geometry.** The walls are drawn as poché: v1 reads a double or furred
+  wall as its leaves with the cavity between them left out, and `poche.ts` fills each closed void between wall pieces
+  no wider than 0.5 m that no room claims (100 in the clinic, 38.7 m² in all). The clinic's mechanical yard, outside
+  the building, is left off the drawing with its walls, gates, links, the trips into it and the 10 people Populate
+  placed there (`OUTSIDE` in `data.ts`; the cast leaves out anyone standing outside the rooms drawn, in `cast.ts`).
+  Every chapter counts what is drawn: 100 figures placed. The opening's far view is centred on the building as drawn,
+  and its close view is on the same middle across.
+- **The plan as read, and its circulation.** `syntax3d.ts` draws the plan as read (Read, seen as Populate is: each
   space of the access graph a dot in its kind's ink, sized by its area, arriving a door at a time out from the main
   entrance) and Path Activity's trips (Populate), each over its layer's own heatmap; v1's Parse results are named on
-  the plan as its workbench lists them.
+  the plan as its workbench lists them. Each kind's floor is its ink lightened to a step of grey of its own
+  (`story/kinds.ts`: corridors 0.58, offices 0.66, baths 0.74, storage 0.81, the public rooms 0.89, the rest 0.955, as
+  Rec. 709 luma), so the kinds stay apart under the page's grey layer (`body::after`, `grayscale(1)`) and every dot is
+  darker than its floor; until 2026-12-03 each floor was its ink's pale tint, all of them one grey under the layer.
+  Outside Read the kinds show faintly (`ROOMS_FAINT` 0.12 in `script.ts`, as faint as the old tints were at 0.45).
+  `tests/kinds.test.ts` checks the steps, the hues and the dots.
+- **The drop (Place, the story's last chapter, added 2026-12-03).** On Populate's shot, the camera still, the 100
+  figures v1's Populate placed fall onto their spots (`story/rain.ts`, which keeps its first name, drawn in
+  `stage.ts`). Nothing in it places anyone: the spots are Populate's, and all the drop reads from the field is its
+  order, each spot's value, the likeliest floor first, a few figures and then more and more (N r^1.8 of them let go by
+  the chapter's progress r, over P 10.0 to 10.45, so the last has landed before the story's stage scrolls away at about
+  10.62; to 10.5 until 2026-12-03, when the last were still landing as it went). Its words: "Then they fall into place." (never "rain" on the page: the author's ask, 2026-12-03). The field
+  stays full under the first figures and fades to a trace (0.45) as the last come down. The scroll decides who is let
+  go, purely (`stateAt(p).rain`, `letGo`); each drop then plays on its own clock in real time (`stepDrop`, `dropAt`),
+  so no one hangs in mid-air when the reader stops, and scrolling back plays the drops backwards, 2.6 times faster, up
+  out of sight. A figure is let go 22 m above its spot, popping into sight at 3.2 times its size (as one falling from
+  near the eye would be) and coming down to its own size by the floor in 0.9 s, so it can be seen for what it is: a
+  little mannequin, arms up (`armsUp` in `three/poses.ts`), flailing between two poses as it falls (`flailSpecs`: one
+  on its feet sways, kicks a knee up and flings an arm out, to one side and then the other; one seated or lying keeps
+  its seat or its back and waves its arms), turning a little, drawn taller and thinner as it speeds up with a jiggle,
+  its volume kept, its mark on the spot growing under it. It lands short and wide, eased in over 0.09 s, springs back
+  up past its height (with a hop, on its feet) and settles, the arms coming down into its own pose with a little
+  overshoot, a ripple under it. A figure casts no shadow in the air, where its shadow would lie on the floor away from
+  its spot, and its shadow comes in over the 0.22 s it lands in (`shadowAt`; `Figure.shadow` in `three/crowd.ts`,
+  which the crowd's shadow pass reads, a figure's fragments kept in the share it says, made only once a figure asks
+  for less than its own; going back up, it loses its shadow again). No two fall alike (`dropStyle`: size, pace and
+  phase of the flailing, how far, how springy, which way it turns), and nothing steps from one frame to the next.
+  Until the same day each figure fell small
+  with an ink streak over it, which read as rain. The counter under the copy counts the landings. Asking for less
+  motion, every figure stands placed from the chapter's first moment, a still. The furniture's occupants and the nurse
+  example, who came back at the end until then, no longer do. `tests/place.test.ts` checks the drops land on the staged
+  placements, the field order and the law, the chapter's tracks, that no value jumps, the squash and spring, the
+  shadow (none in the air, eased in on landing), the styles, the still and the poses (in the rig's limits, hands over
+  the head); `/lab` shows `armsUp` with the other poses.
 - **What a figure sees.** The nurse's views are drawn as v1 draws a field of view (`web/src/components/PeopleLayer.tsx`):
   a flat fill, the part both eyes see over it, a thin edge and a dashed line of sight, with the walls over it; the
   patient's routes are v1's dotted routes, solid where the view takes them in.
+- **The library.** Between the story and Every body, pinned for 5.6 screens of scroll (`sections/Library.tsx`, its
+  scroll one pure function, `libraryAt` in `library/timeline.ts`). The problem in one line, "Large firms keep over
+  25,000 assets in house. Not one in the pose you need.", over an entourage library on the night, with its source
+  small under the count ("Amelyn Ng, '7D Vision', e-flux Architecture, 2020.", which tells of Arup's in-house
+  inventory of over 25,000 BIM objects). No panel behind the words: the figures a word's line touches go quiet, each
+  whole, to 15% of their ink behind the lines and 7% behind the count and source, as far as the line is in, the rest
+  of the library bright round them (`hush` in `library/scene.ts`, the lines' boxes measured from the text itself,
+  `hushBoxes` in `library/copy.ts`). Decided 2026-12-03: until then the line sat on a flat plate of the night, and
+  the problem read "Ninety thousand people in the library. Not one sits on your stair."; before that a radial shade
+  lay behind the lines. The view
+  opens close (`START_SPAN`
+  300 LU across the stage's shorter side, 420 until 2026-12-03) on the figure nearest the library's middle, empty; that
+  figure comes in first, in the middle of the stage, and has it to itself a moment (`middleFigure`, `ALONE`); then
+  people come in one by one, then by the dozen, the hundred, the thousand, faster and
+  faster as it pulls out, the count rolling up to the 25,000 the library holds: the 25,000 figures of the nine sheets
+  nearest the middle one, a square of them (`nearest`, `LIBRARY_FIGURES` in `library/cells.ts`; the nine sheets held
+  93,483 until 2026-12-03). They come in anywhere on the stage at
+  once, not by where they are: each has its own luck (a fixed, well-mixed scramble of its index), and is in once the
+  share of the library shown, rising evenly with the pull, passes it, so the stage is always an even random share of
+  the people it takes in, all of them by 92% of the pull (`appearAt`, `luck`, `FULL_AT` in `library/cells.ts`; decided
+  2026-12-03: until then each came in a little after the view took it in, which read as a ring growing out from the
+  middle). It pulls out only as far as keeps the library's edge off the
+  stage (`maxSpan`, 86% of the square's half-size from the middle, at the stage's own shape: about 13 times the close
+  view on a 1440 x 900 screen and 10 on a phone, 30 and 14 before the cut), so it runs off every side. The
+  library is nine sheets crammed as a block library's are, run into one another a few units apart, panels of every size
+  cut and cut again (wide strips of small figures beside big sheets of a few, rows at three scales), with no ground or
+  rule of their own: only the figures show them, a style drawn for the paper turned round to light ink. No panel is
+  named. Far off, a figure is drawn at least 8 px tall, as a solid silhouette, and as many of a crowd are left out as
+  keep its ink the same (`scene.ts`): people, not static. Then, its lines faded, the night goes up off the stage in
+  one piece, all that is on it with it (the library, the lines, the count and source), its foot one straight edge,
+  at an even pace with the scroll (`NIGHT_OFF`,
+  264 to 298 vh of the section's 560: about three times the scroll's speed; `liftAt` in whole px, so the night's foot
+  and the canvas's cut of the library are one line): the night came up over the story's paper the same way as the
+  section scrolled in. The nav and the pill each take the night or the paper under them. (Until 2026-12-03 the library
+  faded out from the middle in a soft ring, the night through grey to paper, and a radial shade behind the lines was
+  left as a dark smudge on the grey.) Under it, on the paper, a stair's section is drawn on over the whole stage from
+  the moment the night starts to go (`STAIR_ON`, 264 to 306; its layers only below the night's foot; until 2026-12-03
+  from 284, a blank paper between), its slabs running off the sides, and the answer,
+  "Or one figure, posed by your drawing.", is in before the site's porcelain mannequin sits on the stair. (Until
+  2026-12-03 a hunt came between: the stair docked beside the library and four figures pulled out and tried on it.) Then the drawing changes round it, a bench, a desk and chair at a laptop, a mezzanine's
+  rail and a doorway, the figure staying where it is (each drawing moved across to meet it): first the drawing, the
+  old lines going as the new poché and lines come, then the figure answers it with its pose.
+  Every figure in the library is made here: twenty ways people are drawn into drawings (stick, sketch, hatched, line,
+  stipple, low poly, poché, clip art, glossy, pixel, ghost, hidden, glass, wire, cartoon, marker, plan blocks filled
+  or not) painted from the site's own mannequin in its own poses (the rig's keypoints thickened by fixed widths,
+  `library/paint.ts`), and two from v1's renders and their drawn looks (`public/renders/`); nothing downloaded, no
+  image model. 390 cells are painted once into a 2048 px atlas in the page's idle moments as the section comes near,
+  and painted again into each of its three smaller levels, its mipmaps (`ATLAS.levels`): each figure drawn afresh at the
+  level's size with its lines and outlines held to at least a pixel of it (`HOLD_PX`), as a pen plotting it that small
+  would, so the crowd keeps its line weights as the view pulls out (until 2026-12-03 the levels were the GPU's average
+  of the atlas, every line thinned to a faint grey and a far crowd a smudge); the patterns a style fills its figures
+  with go to their tone, and the pixel style's levels are the level before halved (its grid of pixels has no lines to
+  hold). About 0.43 s of painting in all, a few ms at a time;
+  and the library is one instanced draw of 25,000 quads from it (`library/cells.ts` lays out the sheets, `scene.ts`
+  draws them, each figure's moment to come in an attribute of its quad). The five drawings are drawn for this
+  page, and the figure's pose for each is solved offline by `scripts/pose_solve.mjs` against the drawing's surfaces
+  (`node site/scripts/export_library.mjs` writes `public/data/library.json`); like the loft, each drawing is two SVG
+  layers either side of a see-through canvas. Asking for less motion, it is one still: the library beside the stair,
+  the figure seated on it, the problem's line and the answer's under it. The tests check the atlas and the sheets, the scroll, the night
+  going off (whole, even, between the lines and the answer), that no gradient, soft clearing or plate is left in the
+  section, the hush behind the words, the 25,000 and the wall's edge kept off the stage, the stair drawn as the night
+  goes, the words and their source, the layout at a phone's width and the poses' contacts and limits
+  (`tests/library.test.ts`).
+- **Plugins: the row.** The row of tabs (`sections/Plugins.tsx`) moves on by itself while it is in view, each tab
+  shown for one pass of its loop (Populate 9 s, Pose 18 s, Perceive 15.8 s, Animate 18 s, Render 15 s). A click, tap
+  or key in the section makes it wait; once it has been left alone for 8 s it moves on again (`sections/rowTimer.ts`,
+  decided 2026-12-02; until then the first touch stopped it for good). Asking for less motion, it never moves on by
+  itself.
+- **Plugins: Pose.** The Pose tab's window (`sections/PoseWindow.tsx`, `src/pose/`) shows one porcelain mannequin
+  with two plain plaster plinth blocks, after the user's reference of glazed mannequins posed on blocks: a seat block
+  behind where it stands and a low step in front, to its left (`pose/scene.ts`). Its glaze is this window's own,
+  glossier than the shared porcelain (a clear coat, a studio of softboxes for it to reflect, so its highlights are
+  crisp streaks); every other figure on the site keeps the shared one. Under it, concentric rings and spokes on the
+  floor, fading into the paper. Through it, its skeleton (`pose/joints.ts`): the rig's own bones, the trunk's heavier
+  than the limbs', and a dot on every joint, as v1 draws each joint that can be posed as a black ball on the white
+  mannequin (`web/src/mannequin/figure.ts`, ADR 0081). The page is black and white, so a side is told by fill: the
+  figure's left joints are filled ink dots, its right ones hollow ink rings, the waist, neck and head a ring round a
+  dot; each sits in a thin paper halo, and the joint being posed has the stronger dot, larger with a ring round it. It
+  is posed by v1's spherical gumball (ADR 0079, 0081), drawn again as v1 draws it (`pose/gumball.ts`, after
+  `web/src/mannequin/poser.ts` and `web/src/rings.ts`): a faint grey sphere and outline, the joint's own red, green
+  and blue axis rings, the sphere hiding their far halves, the amber spin ring outside, a set size on screen, drawn
+  over the figure; the ring held twice as thick and the others faint, a knee's rings besides its bend faint too; the
+  part it is on, and the parts it carries, in a light touch of v1's blue tint. The gumball goes from joint to joint,
+  and on each the ring lights and the joint turns along it (`pose/moves.ts`): the right shoulder and then the left
+  put the arms out into a T-pose; the right knee bends to sit on the block; the spine leans forward, elbows on the
+  thighs and hands together; the right hip raises the leg, the foot forward; the left knee stands the figure up; the
+  left hip lifts the foot onto the step, the left elbow on that knee, the right hand at the chin; then the gumball goes,
+  the pose holds, and the figure steps down to standing, one pass in 18 s (seven moves where the old loop had five),
+  the camera drifting slowly round it. The legs are solved to where the feet stand, so a foot stays planted on the
+  floor or the step unless it steps or is raised; seated, the pelvis rests on the seat's top; no part passes through
+  a block; every angle stays within the rig's joint limits (`three/poses.ts` `LIMITS`, v1's for the trunk, neck,
+  head, elbows and knees). It plays by itself and takes no input, and the stage under it rests; asking for less
+  motion, it holds the figure seated, the gumball on the right hip, the leg on its way up. The tests check the
+  timeline, the limits, the feet, the seat, the blocks and the reference's poses against the rig, and the dots' sides
+  (`tests/pose.test.ts`).
+  Until 2026-12-02 the Pose tab played the close, tilted view over Central Waiting that Animate now shows.
+- **Plugins: Perceive.** The Perceive tab's window (`sections/PerceiveWindow.tsx`, `src/perceive/`) draws Central
+  Waiting by the front desk as an axonometric, with five perceptants, a "!" over each head, each placed for what its
+  view says that the plan alone does not (decided 2026-12-03; until then seven of the story's cast, most of them
+  facing the same way): the nurse behind the front desk faces its wall 1.1 m away; an older person with a cane 2.5 m
+  from her, on the room side of that wall, sees 86% of the waiting room's floor; a child crouched at the mouth of the
+  corridor has walls within 2 m over 62% of its view and sees 2% of the room it is in; a wheelchair user by the
+  benches faces the entrance, the room's one view out, and it is 6% of the view; a teenager at the room's east end
+  faces west, a view 33.1 m long. Only the nurse is the story's (its nurse example); the other four are not its cast.
+  The camera is the one the window always had. The agent log beside the drawing is one line per perceptant: a small
+  mark of its field of view (the floor it sees and its line of sight, turned as the drawing is, on one log scale for
+  all five, `perceive/sight.ts`), who and where it is, its eye height, and the remark it was placed for, in v1's own
+  phrase. Choosing one, by its "!" or its line, draws its field of view as the story does, the others fading back,
+  and opens its line to its other remarks, each with a small meter of its number (display only; the phrase states
+  it). On a phone each line keeps only the remark it was placed for, so more of the log fits. Pointing at a remark
+  draws what its number counts: the line of sight, the bearings that reach outside, the
+  walls within 2.0 m, the room's floor and the part of it seen; pressing it keeps that drawn. Left alone it moves on
+  to the next every 3.2 s (`perceive/cycle.ts`), a line under the open one and a ring round its "!" filling as it
+  goes, and waits while the pointer is over it; the first click, tap or key stops it, and the row of plugins waits
+  with it; shown again by the row moving on by itself, it plays from the first, and the row moves on once all five
+  have been shown. `scripts/export_perceptants.py` runs v1's Sense step in-process (what the workbench's `/api/view`
+  and `/api/reports` run) from each one's posed head, the nurse from the story's example eyes, into
+  `public/data/perceptants.json`, with each reading's `detail` and the remark each one leads with; the tests check
+  each body's clearance of the walls and the furniture, its eyes against the rig, that they face four ways, and the
+  log's marks (`tests/perceive.test.ts`). The scene is its own (`perceive/scene.ts`), built with the story's plan,
+  crowd and field-of-view builders.
+- **Plugins: Animate.** The Animate tab (`story/loops.ts`) shows the close, tilted view over Central Waiting, the
+  walls up and the bodies in porcelain, the camera swaying slowly round them, with the clinic's afternoon played out
+  in it: people arrive and leave by the hour as the story's Animate chapter has them, and the walkers keep to v1's
+  routes at their own pace. The clock in the corner shows 13:30 to 16:30, the busiest three hours in this view (27 to
+  37 people in the shot, every walker out), at 10 clock minutes a second over an 18 s pass; a paper-coloured curtain
+  hides the jump from 16:30 back to 13:30. Asking for less motion, it holds 15:00. Decided 2026-12-02: this view was
+  the Pose tab's until then (with the bodies x-rayed to their skeletons, dropped here), and the top-down day loop
+  Animate played before it (06:40 to midnight in 14 s, wrapping under a night curtain) is retired. The tests check the
+  hours, the rate, the hold and that it repeats (`tests/loops.test.ts`).
+- **Plugins: Render.** The Render tab's window (`sections/RenderWindow.tsx`, `src/render/`) is v1's live demo again:
+  its Swiss flat seen straight down (an orthographic camera), drawn as the site draws a plan, and the household its
+  brief names, standing where the demo places them (`HOUSEHOLD_AT`) as porcelain mannequins, each in the pose v1's
+  brief reader gives it, posed to lie on its render (`poseAs`, `standOf`): v1's joint directions carried over to the
+  site's rig for the chest, head and legs, each hand reaching for v1's wrist (a centimetre toward the middle, as the
+  renders draw it), the hips over v1's, and a small correction per person measured on its render (`adjust` in
+  household.json, written by `export_household.py` with why; a raised hand may also be bent at the wrist, as the
+  renders hold it). Hands and feet land within 7.5 cm of v1's; seen from above, each mannequin covers its render's
+  outline by 0.77 to 0.90 (overlap over union; 0.53 to 0.71 before, decided 2026-12-03). Each turns into the render v1's Render stage made of it, laid as v1 lays it: a square 2 x half
+  on a side, on the figure's spot, its top the figure's front. It plays by itself and takes no input, nothing casts a
+  shadow and nothing in it is named (all decided 2026-12-02). One 15 s pass, the tab's hold (`render/wipe.ts`, decided
+  2026-12-03; it replaced a loop that closed in on the household and swept one line between mannequins and renders,
+  which in black and white read as grey people either side): the paper lifts off a close-up of the first mannequin;
+  each figure is rendered in turn as an image model makes an image, grain spreading over the mannequin (which draws in
+  a little and goes) and then resolving in 12 steps, coarse to fine, into v1's render, a thin ring round it counting
+  the steps, the camera close on each (`closeOf`: the figure's square a little under half the picture) and hopping
+  between them with van Wijk and Nuij's smooth zoom and pan (`hop`), each render quicker than the last (2.2 s to
+  1.4 s); the camera opens out over the four it ends among (`groupOf`; the first, standing apart, is restyled off the
+  picture) and a line sweeps them from the renders to the sketch, the outline and the poché (the Render section's
+  looks, below), one way, back and one way again, 0.45 s each with short holds; out to the whole flat, all five in
+  poché, held; the paper closes over it at the wrap. Nothing in it is made by an image model: the grain is a fixed hash
+  and the steps are the render's own mipmaps, blurred less each step (`render/scene.ts`); the drawn looks are the
+  three PNGs per figure, packed into one texture's channels (`render/looks.ts`), the sketch and the outline on the
+  floor's white inside the poché's silhouette and their ink held at a least weight when drawn small. Asking for less
+  motion, it holds still over the four, every figure rendered, the renders left of the line and the poché right of it.
+  `scripts/export_household.py` runs v1 in-process for the plan and v1's own TypeScript under Node for the rest
+  (`scripts/v1_household.mjs`: the demo script, the brief reader, each mannequin posed), finds each render by v1's own
+  cache key, and writes `public/data/household.json`. The tests work the keys out again and check the placements,
+  notes and poses against v1's source, and the timeline, the close frames and the hops (`tests/render.test.ts`). The
+  story's Render chapter is unchanged.
+- **The Render section.** `sections/RenderPrompt.tsx` (`#render-prompt`) shows what v1's Render stage told the image
+  model about three of the household's figures: the posed mannequin from straight above wiped across to the person
+  that came back, the parts the prompt places as dots, and the words written for the figure, the whole prompt behind
+  a button (`scripts/export_render_prompts.py`, `public/data/render_prompts.json`). The mannequin is the site's lay
+  figure, not the picture v1 sent (v1's own mannequin on green, `<key>.ref1.png`, shown until 2026-12-03): posed as
+  the Render window poses it on the same render and drawn in the render's own square on the section's paper
+  (`scripts/export_prompt_mannequins.mjs`, `public/renders/lay/`: a dev-only page, `scripts/prompt_mannequins.html`,
+  drawn in headless Chrome; `node site/scripts/export_prompt_mannequins.mjs` with the dev server on 5190). From
+  above it overlaps the render's person by 0.90, 0.82 and 0.81 (v1's mannequin as sent: 0.85, 0.71, 0.73). Each dot
+  sits where its part is on that mannequin (a head, hand or foot at the middle of what is seen of it from above, an
+  elbow at its joint) and so on the person; the chips keep the positions the prompt gave
+  (`tests/prompt_mannequins.test.ts`). A
+  slider beside the picture (a row under it on a phone) shows the person as v1 rendered it, or as a sketch, an outline
+  or a poché; the wipe and the dots stay put, and the style stays when another figure is picked. Those three are not
+  made by the image model: v1's prompt asks for one photorealistic person, and `scripts/export_render_styles.py` draws
+  them from each render by a fixed filter, the same images every run (the poché is the render's silhouette filled with
+  ink; the outline is its edge, with thinner lines where its few colour regions meet; the sketch is the pencil filter,
+  with hatching over the darker tones and edge strokes jittered from a fixed seed), each the render's own size, into
+  `public/renders/styles/`, for these figures and for the household of the Plugins row's Render window:
+  `python -m uv run python site/scripts/export_render_styles.py` from the repo root. The tests check every figure has
+  all three (`tests/render_styles.test.ts`).
+- **The opening's riverfront and loft.** Both are drawn for this page (`scripts/park.py`, `scripts/house_drawing.py`).
+  The riverfront, M-A, the Bend (picked 2026-12-03 from five district-scale options; it replaced M-B, a neighbourhood
+  park), is a dense city's waterfront on a river's outer bend: seating steps down to the water, a square, quays,
+  meadows, a beach, a lagoon, a pool, a footbridge and a road bridge, the city's blocks beyond. It is drawn as the site
+  draws a plan and carries no text: a white model cut by the river, its grounds in tints, the buildings flat poché (the
+  riverfront's in ink, the city's beyond in a grey), the bridges standing over the water with their railings. v1's own
+  Populate places its figures in two runs (Path Activity with Exterior Visibility at 75%, seed 11): 520 over the whole
+  riverfront, on a 0.4 m grid with Exterior Visibility's sampling lightened (0.5 m spacing, 360 rays) so the run takes
+  about four minutes, and 18 on the road bridge's deck alone, as a designer selects an area and populates it (0.15 m
+  grid), which replace the 3 the whole run put there: 535 in all. v1 lines no one up along the rails (the water either
+  side makes Exterior Visibility 1 across the deck, and Path Activity peaks mid-pavement), so the bridge's figures stand
+  where it put them. Who each figure is and how it is posed is set in `scripts/park_cast.py`, and `park.json` marks
+  which way (`by`): by hand, a line a figure, for everyone on the bridge (three anglers with rods over the rail, two
+  taking photos, a child pointing at a float, someone wheeling a bike, two teenagers over a phone, people crossing) and
+  everyone the camera's start and end frames see on any screen (66 in all; the tests check it); by their area's fixed
+  rule for the rest, which the camera only sees from far off (each space's poses in fixed shares, a figure's pick read
+  from its index in v1's run; two each other's nearest talk; a lying pick that does not fit sits up). No rule reads
+  the brief. Headings turned from v1's are marked `turned`. The poses the shared list lacks (sitting and kneeling on
+  the ground, lying on the back and on the front, fishing, taking a photo, pointing, wheeling a bike) are solved
+  offline by `scripts/pose_solve.mjs` for each body that takes them and shipped in `park.json`, not added to
+  `poses.ts`, with the rods, cameras and the bike drawn as lines from the solved hands. The figures only seen far off
+  are built coarser and cast no shadow (`opening/park.ts`); `scripts/export_park.py` writes it all. The loft, R-B, is a section in two SVG layers, the linework beyond
+  under a see-through canvas and the near things, the book and the poché over it, with the site's mannequins between
+  them in an orthographic camera at the drawing's scale. It carries no dimensions, room names, level marks or title
+  block (taken off 2026-12-02), and no credit line (taken out 2026-12-03). Its three figures are
+  posed by hand to the brief's reading by v1's brief reader (a teenager reading, two adults talking), solved offline
+  to rest on the sofa, the floor and the mezzanine rail (`scripts/export_house.py`, into `house.json`). In the
+  opening they pass from porcelain to cutouts with their skeletons to poché silhouettes (`opening/house.ts`): the
+  cutout is the same body drawn again flat (the classic parts on the porcelain's own instance matrices, the human skin
+  skinned by the same joints, `Crowd.skin`), with an edge of its back faces pushed out a little; the skeleton is the Pose window's own overlay (`JointsOverlay`, built `over` the cutout); the
+  fill's line is a clipping plane per figure, turned on for the loft's frames alone and put back after them, so the
+  opening's other drawings on the same renderer are untouched. Each silhouette is a real person made by v1's Render
+  model (Gemini, v1's own adapter and key store) from its mannequin as the section shows it, side-on, on chroma green
+  (`scripts/export_loft_figures.py`, decided 2026-12-03): v1's `/api/render` was not used, since its prompt and its
+  registration are for figures seen from directly above. The script's own fixed prompt (version `loft-1`) gives the
+  model the type as v1 names it, one plain style line and a few phrases on the pose and on what holds it up that is
+  not drawn (no rail, no sofa), never the brief's activity: no book, the drawing's own stays. v1's chroma key takes the
+  green out; the person is scaled evenly to the mannequin's stature (its length for the teenager lying down), its
+  lowest point put on the mannequin's (the soles on the floor, the seat on the sofa) and its feet on the mannequin's
+  (the teenager moved along the seat to where it covers the mannequin best); the alpha is cut at one half with an
+  anti-aliased edge. What each step loses is in the script's head. In `public/renders/loft/`: each figure's
+  reference as sent (`<id>.ref.png`, captured once from `HouseScene` by a temporary page, since deleted), its prompt,
+  the person keyed and registered (`<id>.png`), its silhouette (`<id>.silhouette.png`) and `loft.json` (the regions,
+  the generation used and why, the scale and shift, and how well each outline covers its mannequin's, 0.66 to 0.77 of
+  their joined area). Three calls in all, the first generation of each kept; the model's images are kept in the
+  gitignored `data/renders/loft/` and never made again (at most three a figure). The book in the front layer stays
+  over the teenager's hands in every look. The solver and the model never run on the site; the tests check the data,
+  the contacts, the brief's reading, the looks' timing, the silhouettes' registration against their images, the
+  prompts and the poché's grey against the drawing's (`tests/drawings.test.ts`).
 - **The cast.** `cast.ts` gives each body v1's Populate placed a type and the pose its surroundings suggest (bench,
   exam table, counter, corridor, room), walkers on v1's routes between the clinic's rooms (`WalkerSim`: each keeps
   right, waits behind anyone ahead, turns back if kept waiting), patients on the exam tables, people on the benches,
   and the generic cut-outs. The export stages every position clear of walls, furniture and one another; the tests
   check it (`tests/story.test.ts`).
-- **The mannequins.** `src/three/`: porcelain parts (`sculpt.ts`, built at detail 1 for close-ups and
-  `CROWD_DETAIL` for the story's crowd) on a rig (`rig.ts`), measured bodies (`body.ts`), poses in degrees
-  (`poses.ts`) and one instanced mesh per part for a whole crowd (`crowd.ts`). Walkers step by `gait.ts`: planted
-  feet (heel, flat, toe) reached by two-bone IK, the cycle advanced by distance walked; wheelchair users push their
-  rims (`pushPose`), a walking cane plants with the left foot.
+- **The mannequins.** `src/three/`: a rig (`rig.ts`), measured bodies (`body.ts`), poses in degrees (`poses.ts`) and
+  a whole crowd drawn instanced (`crowd.ts`), built at detail 1 for close-ups, `CROWD_DETAIL` for the story's crowd
+  and 0.14 for the park's far figures. Two bodies pose on that same rig, so every pose, contact, keypoint and
+  silhouette is the same with either; one switch picks the site's (`three/bodyStyle.ts`, `BODY`), and `?body=classic`
+  on any page's address overrides it for that page. **lay**, the site's body since 2026-12-03: an artist's jointed
+  lay figure in porcelain (`lay.ts`), with a faceless egg for a head, the trunk in three blocks (chest, waist, pelvis),
+  tapered limbs with flat ends and a ball at each joint, hands with the four fingers apart and a thumb (a crowd's are
+  mittens), shoe-like feet, 7.1 heads tall with short
+  arms; `docs/v2/mannequin-body.md` section 11 has its numbers and decisions. Each part is one instanced mesh, placed on
+  its joint by `kit.ts` (`placePart`: the waist turns half as far as the chest; a ball takes its joint's position
+  only). The rig carries the body's own measures (`sole`, `palm`, `tip`, `eye`, `crown`, `ball`), which the walk, the
+  keypoints, the Pose window and the offline solver read. **classic**, the site's body before: rigid porcelain parts
+  with a visor (`sculpt.ts`), on the same skeleton. The human body that came between them, one skinned porcelain skin,
+  is kept in `attic/human-body/` (not built, not tested). `/lab?pair` draws classic and lay side by side
+  (`?row=bodies|poses|play`, `?view=front|side|back|top|three`, `?d=` the detail, `?xray`; `?type=adult&pose=sit` one
+  figure, large). Walkers
+  step by `gait.ts`: planted feet (heel, flat, toe) reached by two-bone IK, the cycle advanced by distance walked;
+  wheelchair users push their rims (`pushPose`), a walking cane plants with the left foot.
 - **The skeleton.** `keypoints.ts` reads 18 keypoints off the rig (the head as one point at eye height, a neck midway
   between the shoulders, COCO's twelve body joints, a heel and a toe each side) and
   holds the keypoint palette (`--kp-*` in `tokens.css`); `skeleton.ts` draws them for a crowd. `Crowd.setXray`
   glazes the bodies over their skeletons: the story's Pose chapter (the `xray` track) and the lineup's looking
   figure use it. The skeleton is drawn from the joints the figure is posed by; nothing is estimated.
 - **Design tokens** live in `src/styles/tokens.css`; names and lines in `src/brand.ts`.
+- **The debug ruler** (`src/components/DebugRuler.tsx`, home page, dev server only or `?ruler`): down the right
+  edge, each section's start in green with its number, a tick at every tenth lettered a (.1) to i (.9), and the exact
+  position read at the middle of the screen. The story's chapters keep the script's numbers, so "3.27" is P 3.27 in
+  `script.ts`; the opening and the title band are -2 and -1, the sections after go on from 11 (since the Place
+  chapter: the library 11, Every body 12, Plugins 13, Render 14, Where it stands 15, Values 16, The question 17, the
+  footer 18) as the pill counts them. Click a number or letter to go there; the ` key hides and shows it.
+- **Black and white** (decided 2026-12-02): one grey backdrop-filter layer over every page (`styles/base.css`), under
+  the debug ruler. The tokens keep the palette's colours under it.
 
 ## Data and credit
 
@@ -69,13 +456,25 @@ The story's clinic is BSI (2020) "Medical-Dental Test Files," buildingSMART Inte
 `data/external/clinic/` (not committed). Its loose furniture (waiting benches, exam tables, the front desk) is added for
 this page by `scripts/clinic_plan.py`, which also draws the nurse example's revision (the wall between Reception and
 Central Waiting out, a counter in the opening); the export leaves wall-hung items off the drawing and draws the stair,
-its rails and the elevator at their plan heights. The apartment in Every body is from Swiss Dwellings v3.0.0
-(Archilyse AG, CC BY 4.0).
+its rails and the elevator at their plan heights. The apartments in Every body and in the Plugins section's Render
+window are from Swiss Dwellings v3.0.0 (Archilyse AG, CC BY 4.0). The opening's riverfront and loft are drawn for
+this page, no source: the riverfront's figures placed by v1's Populate and posed by hand close up, by rule further
+off, the loft's figures posed by hand, their silhouettes made by v1's Render model from those poses.
 
-To refresh the data, from the repo root (v1 runs in-process for the clinic; the rest needs a v1 API on port 8000):
+To refresh the data, from the repo root (v1 runs in-process for the clinic, the perceptants and the household;
+access.json needs a v1 API on port 8000):
 
 ```
 python -m uv run python site/scripts/clinic_plan.py         # the clinic's plans, from data/external/clinic/
 python -m uv run python site/scripts/export_clinic.py       # clinic.json and the layers' PNGs (a few minutes)
-python -m uv run python site/scripts/export_v1_data.py      # access.json and household.json
+python -m uv run python site/scripts/export_perceptants.py  # perceptants.json, the Perceive window's (half a minute)
+python -m uv run python site/scripts/export_household.py    # household.json, the Render window's (needs node)
+python -m uv run python site/scripts/export_park.py         # park.json, the opening's riverfront (v1's Populate, ~5 min; needs node)
+python -m uv run python site/scripts/export_house.py        # house.json and its two SVGs, the opening's loft (needs node)
+python -m uv run python site/scripts/export_loft_figures.py --offline  # renders/loft/, the loft's silhouettes, from the kept generations
+python -m uv run python site/scripts/export_v1_data.py      # access.json
+python -m uv run python site/scripts/export_render_prompts.py  # render_prompts.json, the Render section's prompts
+python -m uv run python site/scripts/export_render_styles.py   # renders/styles/, the sketch, outline and poche looks
+node site/scripts/export_prompt_mannequins.mjs                  # renders/lay/, the Render section's mannequins (dev server on 5190, Chrome)
+node site/scripts/export_library.mjs                            # library.json, the library's five drawings and poses
 ```

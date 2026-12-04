@@ -8,6 +8,9 @@ export interface PageAt {
   id: string | null
 }
 
+/** the event a section sends on window when it changes its `data-theme` with no scroll to tell of it */
+export const PAGE_THEME = 'pagetheme'
+
 /** What lies under a horizontal line of the screen (px from the top, or from the bottom when negative), updated
  *  on scroll and resize. The nav and the pill use it to match the section beneath them. */
 export function usePageAt(y: number): PageAt {
@@ -40,10 +43,13 @@ export function usePageAt(y: number): PageAt {
     check()
     window.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('resize', schedule)
+    // a section that changes its theme by itself (the library, going from night to paper as it eases after the scroll)
+    window.addEventListener(PAGE_THEME, schedule)
     return () => {
       cancelAnimationFrame(raf)
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)
+      window.removeEventListener(PAGE_THEME, schedule)
     }
   }, [y])
   return at

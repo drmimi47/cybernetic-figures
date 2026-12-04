@@ -1,13 +1,17 @@
-/** The mark: a figurant seen in plan, as the product draws them. Shoulders, a head, and the visor that marks
- *  where it is looking. */
+/** The mark: an eye that is also a figurant seen from above, the oval head its pupil and the arms its lids (04O Oval,
+ *  from the logo options' third round; chosen 2026-12-03, before it a figurant in plan on a tile with its visor). One
+ *  shape on a 24-unit grid in the text's colour, so it is ink on the paper and the night's ink on the dark. The favicon
+ *  (public/favicon.svg) is the same path. */
+const PATH =
+  'M16.75 11.56L16.71 10.98L16.63 10.42L16.51 9.86L16.34 9.33L16.13 8.82L15.88 8.33L15.6 7.88L15.28 7.46L14.92 7.09L14.54 6.76L14.14 6.47L13.71 6.24L13.15 6.03L12.7 5.91L12.23 5.86L11.77 5.86L11.3 5.91L10.85 6.03L10.4 6.19L9.97 6.41L9.56 6.68L9.17 7L8.81 7.37L8.4 7.88L8.12 8.33L7.87 8.82L7.66 9.33L7.49 9.86L7.37 10.42L7.29 10.98L7.25 11.56L7.26 12.13L7.32 12.7L7.42 13.26L7.57 13.81L7.76 14.33L7.99 14.83L8.26 15.3L8.56 15.73L8.9 16.13L9.26 16.48L9.66 16.79L10.08 17.05L10.51 17.25L10.85 17.37L11.3 17.49L11.77 17.54L12.23 17.54L12.7 17.49L13.15 17.37L13.6 17.21L14.03 16.99L14.44 16.72L14.83 16.4L15.19 16.03L15.52 15.63L15.82 15.18L16.07 14.71L16.29 14.2L16.47 13.67L16.58 13.26L16.68 12.7L16.74 12.13Z' +
+  'M5.85 6.51L4.7 6.98L4.07 7.29L3.48 7.63L3.11 7.88L2.6 8.26L2.14 8.66L1.73 9.08L1.49 9.37L1.17 9.81L0.92 10.27L0.78 10.58L0.62 11.05L0.53 11.52L0.5 12L0.51 12.32L0.59 12.8L0.67 13.11L0.84 13.58L1.08 14.04L1.38 14.49L1.73 14.92L1.99 15.2L2.44 15.61L2.93 16L3.29 16.25L3.87 16.6L4.49 16.92L5.61 17.4L6.88 17.82L6.39 17.34L5.89 16.77L5.45 16.15L5.08 15.48L4.77 14.79L4.53 14.07L4.36 13.32L4.29 12.76L4.25 11.81L4.33 10.86L4.48 10.12L4.77 9.21L5.17 8.35L5.66 7.54L6.26 6.8L6.88 6.18Z' +
+  'M17.12 6.18L17.74 6.8L18.22 7.38L18.74 8.18L19.09 8.86L19.36 9.57L19.56 10.3L19.71 11.24L19.75 12L19.71 12.76L19.56 13.7L19.36 14.43L19.09 15.14L18.65 15.98L18.22 16.62L17.74 17.2L17.12 17.82L18.39 17.4L19.08 17.12L19.72 16.82L20.33 16.48L20.89 16.12L21.24 15.87L21.72 15.48L22.14 15.06L22.51 14.63L22.83 14.19L23.08 13.73L23.28 13.27L23.41 12.8L23.49 12.32L23.5 12L23.49 11.68L23.41 11.2L23.28 10.73L23.08 10.27L22.83 9.81L22.51 9.37L22.14 8.94L21.72 8.52L21.24 8.13L20.89 7.88L20.33 7.52L19.72 7.18L19.08 6.88L18.39 6.6Z'
+
 export default function Mark({ size = 28, title }: { size?: number; title?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" role={title ? 'img' : undefined} aria-hidden={title ? undefined : true}>
+    <svg width={size} height={size} viewBox="0 0 24 24" role={title ? 'img' : undefined} aria-hidden={title ? undefined : true}>
       {title ? <title>{title}</title> : null}
-      <rect x="1" y="1" width="30" height="30" rx="9" fill="currentColor" />
-      <ellipse cx="16" cy="17.5" rx="10" ry="5.2" fill="var(--paper)" />
-      <circle cx="16" cy="16.2" r="4.6" fill="var(--paper)" stroke="currentColor" strokeWidth="1.4" />
-      <path d="M12.2 13.4 A4.9 4.9 0 0 1 19.8 13.4" fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeLinecap="round" />
+      <path d={PATH} fill="currentColor" />
     </svg>
   )
 }

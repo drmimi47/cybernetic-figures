@@ -1,0 +1,117 @@
+/* ---- the debug ruler (DebugRuler.tsx): beside the scrollbar, on the dev server only ----------------------------- */
+
+.ruler {
+  --ruler-green: #12a150;
+  --ruler-w: 50px;
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 90;
+  width: var(--ruler-w);
+  pointer-events: none;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1;
+  /* green marks only, straight on the page: no rail behind them (2026-12-03), green reading on paper and night */
+  color: var(--ruler-green);
+}
+
+/* where positions are read: the middle of the screen */
+.ruler__line {
+  position: absolute;
+  top: 50%;
+  left: -10px;
+  width: 10px;
+  height: 0;
+  border-top: 2px solid var(--ruler-green);
+  pointer-events: auto;
+}
+
+.ruler__mark {
+  position: absolute;
+  right: 0;
+  width: 100%;
+  height: 10px;
+  margin: -5px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* a tenth: a short line at the right edge, its letter beside it */
+.ruler__mark::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 6px;
+  border-top: 1px solid currentColor;
+}
+
+.ruler__label {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  transform: translateY(-50%);
+}
+
+/* a section's start: a green line across the rail, its number under it */
+.ruler__mark.is-section {
+  z-index: 1;
+  color: var(--ruler-green);
+}
+
+.ruler__mark.is-section::after {
+  width: 100%;
+  border-top-width: 2px;
+}
+
+.ruler__mark.is-section .ruler__label {
+  top: calc(50% + 2px);
+  right: 3px;
+  transform: none;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+/* a tenth's tick and letter, lighter than a section's */
+.ruler__mark:not(.is-section) {
+  opacity: 0.75;
+}
+
+.ruler__mark:hover {
+  opacity: 1;
+  color: #0b7a3b;
+}
+
+/* where the page is: like the scrollbar's thumb, with the exact position beside it */
+.ruler__marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  height: 0;
+  border-top: 2px solid var(--ruler-green);
+  pointer-events: none;
+}
+
+.ruler__readout {
+  position: absolute;
+  right: calc(100% + 6px);
+  top: 0;
+  transform: translateY(-50%);
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: var(--ruler-green);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: pre;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}

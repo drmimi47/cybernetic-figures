@@ -1,0 +1,210 @@
+import { useEffect, useRef, useState } from 'react'
+import { CHAPTERS } from '../story/script'
+import './debug-ruler.css'
+
+/** A ruler down the right edge, beside the scrollbar, for pinning down where a transition happens: each section's
+ *  start in green with its number, a tick at every tenth of it lettered a (.1) to i (.9), and a marker with the
+ *  exact position, read where the story reads it, at the middle of the screen.
+ *
+ *  The story's chapters keep the script's numbers, so "3.27" is P 3.27 in script.ts. The opening and the title band
+ *  before it are -2 and -1; the sections after it go on from the story's chapter count (11 since the Place chapter,
+ *  2026-12-03), as the pill counts them: the library 11, Every body 12, Plugins 13 ... the footer 18.
+ *
+ *  Shown on the dev server (or with ?ruler in the address); the ` key hides and shows it, remembered. Clicking a
+ *  number or a letter scrolls there. */
+
+const AFTER: [string, string][] = [
+  ['library', 'Library'],
+  ['every-body', 'Every body'],
+  ['plugins', 'Plugins'],
+  ['render-prompt', 'Render'],
+  ['compare', 'Where it stands'],
+  ['values', 'Values'],
+  ['closing', 'The question'],
+  ['footer', 'Footer'],
+]
+const LETTERS = 'abcdefghi'
+const STORE = 'figurant.ruler'
+/** px kept clear at the rail's ends */
+const PAD = 10
+/** px a letter needs from the next to be read */
+const ROOM = 15
+
+interface Segment {
+  n: number
+  name: string
+  /** document px */
+  top: number
+  height: number
+}
+
+interface Mark {
+  key: string
+  /** px down the rail */
+  y: number
+  section: boolean
+  label: string
+  title: string
+  /** document px the reading line goes to when clicked */
+  at: number
+}
+
+function measure(): Segment[] {
+  const sy = window.scrollY
+  const segs: Segment[] = []
+  const add = (id: string, n: number, name: string) => {
+    const el = document.getElementById(id)
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    segs.push({ n, name, top: r.top + sy, height: r.height })
+  }
+  add('top', -2, 'Opening')
+  add('promise', -1, 'Title')
+  const story = document.querySelector<HTMLElement>('.story')
+  if (story) {
+    const r = story.getBoundingClientRect()
+    const h = r.height / CHAPTERS.length
+    CHAPTERS.forEach((c, i) => segs.push({ n: i, name: c.label, top: r.top + sy + i * h, height: h }))
+  }
+  AFTER.forEach(([id, name], i) => add(id, CHAPTERS.length + i, name))
+  return segs.sort((a, b) => a.top - b.top)
+}
+
+/** The section and the share through it at a document px. */
+function where(segs: Segment[], y: number): { seg: Segment; k: number } | null {
+  let seg: Segment | null = null
+  for (const s of segs) if (y >= s.top) seg = s
+  if (!seg) seg = segs[0] ?? null
+  if (!seg) return null
+  return { seg, k: Math.max(0, Math.min(0.999, (y - seg.top) / seg.height)) }
+}
+
+/** "3.27": the section's number and the hundredths through it, to the nearest (never up to the next section) */
+const fmt = (n: number, k: number) => `${n}.${String(Math.min(99, Math.round(k * 100))).padStart(2, '0')}`
+
+function shown(): boolean {
+  const asked = import.meta.env.DEV || new URLSearchParams(window.location.search).has('ruler')
+  if (!asked) return false
+  try {
+    return window.localStorage.getItem(STORE) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+export default function DebugRuler() {
+  const [on, setOn] = useState(shown)
+  const [marks, setMarks] = useState<Mark[]>([])
+  const marker = useRef<HTMLDivElement>(null)
+  const readout = useRef<HTMLSpanElement>(null)
+
+  // the ` key hides and shows it
+  useEffect(() => {
+    if (!import.meta.env.DEV && !new URLSearchParams(window.location.search).has('ruler')) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '`' || e.metaKey || e.ctrlKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+      setOn((v) => {
+        try {
+          window.localStorage.setItem(STORE, v ? 'off' : 'on')
+        } catch {
+          // a private window: just for now
+        }
+        return !v
+      })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  useEffect(() => {
+    if (!on) return
+    let segs: Segment[] = []
+    let raf = 0
+    const layout = () => {
+      segs = measure()
+      const vh = window.innerHeight
+      const range = Math.max(1, document.documentElement.scrollHeight - vh)
+      const track = vh - 2 * PAD
+      // a document px as the reading line (the screen's middle) reaches it, down the rail; null where it never does
+      const railY = (docY: number) => {
+        const s = docY - vh / 2
+        return s < -1 || s > range + 1 ? null : PAD + (Math.max(0, Math.min(range, s)) / range) * track
+      }
+      const next: Mark[] = []
+      for (const seg of segs) {
+        // a section begun above the first reading (the opening) or below the last (the footer) is marked at that end
+        const y0 = railY(Math.max(vh / 2, Math.min(range + vh / 2, seg.top)))
+        if (y0 !== null) {
+          next.push({ key: `s${seg.n}`, y: y0, section: true, label: String(seg.n), title: `${seg.n} ${seg.name}`, at: seg.top })
+        }
+        const step = (seg.height / 10 / range) * track
+        // every letter where there is room for it, every other where there is not, none where even that is too tight
+        const every = step >= ROOM ? 1 : step * 2 >= ROOM ? 2 : 0
+        for (let i = 1; i <= 9; i++) {
+          const at = seg.top + (i / 10) * seg.height
+          const y = railY(at)
+          if (y === null) continue
+          const lettered = every > 0 && i % every === 0
+          next.push({
+            key: `s${seg.n}-${i}`,
+            y,
+            section: false,
+            label: lettered ? LETTERS[i - 1] : '',
+            title: `${fmt(seg.n, i / 10)} (${seg.n}${LETTERS[i - 1]}) ${seg.name}`,
+            at,
+          })
+        }
+      }
+      setMarks(next)
+    }
+    const tick = () => {
+      raf = requestAnimationFrame(tick)
+      if (!marker.current || !readout.current || !segs.length) return
+      const vh = window.innerHeight
+      const range = Math.max(1, document.documentElement.scrollHeight - vh)
+      const y = PAD + (Math.max(0, Math.min(range, window.scrollY)) / range) * (vh - 2 * PAD)
+      marker.current.style.transform = `translateY(${y.toFixed(1)}px)`
+      const w = where(segs, window.scrollY + vh / 2)
+      if (!w) return
+      const letter = w.k >= 0.1 ? LETTERS[Math.min(8, Math.floor(w.k * 10) - 1)] : ''
+      const txt = `${fmt(w.seg.n, w.k)}  ${w.seg.n}${letter}  ${w.seg.name}`
+      if (readout.current.textContent !== txt) readout.current.textContent = txt
+    }
+    layout()
+    const ro = new ResizeObserver(layout)
+    ro.observe(document.body)
+    window.addEventListener('resize', layout)
+    raf = requestAnimationFrame(tick)
+    return () => {
+      cancelAnimationFrame(raf)
+      ro.disconnect()
+      window.removeEventListener('resize', layout)
+    }
+  }, [on])
+
+  if (!on) return null
+  const go = (at: number) => window.scrollTo({ top: at - window.innerHeight / 2, behavior: 'instant' })
+  return (
+    <div className="ruler" aria-hidden="true">
+      <span className="ruler__line" title="Positions are read here, at the middle of the screen" />
+      {marks.map((m) => (
+        <button
+          key={m.key}
+          type="button"
+          tabIndex={-1}
+          className={`ruler__mark${m.section ? ' is-section' : ''}`}
+          style={{ top: `${m.y.toFixed(1)}px` }}
+          title={m.title}
+          onClick={() => go(m.at)}
+        >
+          <span className="ruler__label">{m.label}</span>
+        </button>
+      ))}
+      <div className="ruler__marker" ref={marker}>
+        <span className="ruler__readout" ref={readout} />
+      </div>
+    </div>
+  )
+}
