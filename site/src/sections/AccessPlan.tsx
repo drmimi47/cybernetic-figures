@@ -1,22 +1,36 @@
 import { useEffect, useRef, useState } from 'react'
-import { loadAccess, mainAngle, multi, type Access, type Polygon } from '../data'
+import { useReducedMotion } from '../components/useReducedMotion'
+import { loadAccess, mainAngle, multi, type Access } from '../data'
 import { PALETTE } from '../palette'
+import { loopWhileVisible } from '../three/studio'
+import { floorMasks, shape, tinted } from './accessFloor'
+import './everybody.css'
 
 type Who = 'adult' | 'wheelchair'
+const WHO: Who[] = ['adult', 'wheelchair']
 
 const FLOOR = '#e6e0d4'
 const INK = PALETTE.ink
 
 /** One apartment from the Swiss Dwellings set, its floor coloured by who can reach it: a walking adult reaches all
- *  of it; a wheelchair user (the aid's 30" clear width) only part. Measured by v1's fit test (ADR 0035, 0043). */
+ *  of it; a wheelchair user (the aid's 30" clear width) only part. Measured by v1's fit test (ADR 0035, 0043).
+ *
+ *  The two buttons are a radio group the arrow keys move along; the share counts from one body's to the other's as
+ *  the floor out of reach fades in or out, so the number and the plan change together; the caption keeps its two
+ *  lines, so nothing under it moves. It shows the difference by itself the first time it comes into view, unless the
+ *  reader has picked first. Asking for less motion, the plan and the number change at once. (Until 2026-12-04:
+ *  `AccessPlanPrevious.tsx`.) */
 export default function AccessPlan() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const wrap = useRef<HTMLDivElement>(null)
+  const num = useRef<HTMLSpanElement>(null)
+  const radios = useRef<(HTMLButtonElement | null)[]>([])
   const [who, setWho] = useState<Who>('adult')
   const [data, setData] = useState<Access | null>(null)
+  const reduced = useReducedMotion()
   const touched = useRef(false)
-  const whoRef = useRef<Who>(who)
-  whoRef.current = who
+  const live = useRef({ who, reduced })
+  live.current = { who, reduced }
 
   useEffect(() => {
     loadAccess().then(setData)
@@ -48,16 +62,19 @@ export default function AccessPlan() {
     const cv = canvas.current
     const ctx = cv.getContext('2d')!
     const img = new Image()
-    let raf = 0
-    let k = whoRef.current === 'wheelchair' ? 1 : 0
+    const share = (k: number) => Math.round((data.reached.adult + (data.reached.wheelchair - data.reached.adult) * k) * 100)
+    let k = live.current.who === 'wheelchair' ? 1 : 0
     let drawnK = -1
     let drawnW = 0
+    let shownPct = -1
     let floor: { all: HTMLCanvasElement; only: HTMLCanvasElement } | null = null
-    img.onload = () => {
-      floor = floorMasks(img, data.radius.adult / data.grid.res, data.radius.wheelchair / data.grid.res)
-      raf = requestAnimationFrame(draw)
+    // the number is written here alone, frame by frame, so React never puts the end value up ahead of the floor
+    const write = () => {
+      const pct = share(k)
+      if (pct !== shownPct && num.current) num.current.textContent = String(pct)
+      shownPct = pct
     }
-    img.src = '/data/access.png'
+    write()
     // the floor only a walking adult reaches, in the ink of the section it sits in (Every body: rose, tokens.css)
     const accent = getComputedStyle(cv).getPropertyValue('--hue').trim() || PALETTE.rose
     // turn the plan square to the page: the walls' main direction, folded to a quarter turn
@@ -68,21 +85,22 @@ export default function AccessPlan() {
     const rx = pts.map(([x, y]) => x * cos - y * sin)
     const ry = pts.map(([x, y]) => x * sin + y * cos)
     const [minX, maxX, minY, maxY] = [Math.min(...rx), Math.max(...rx), Math.min(...ry), Math.max(...ry)]
-    let last = performance.now()
+    let last = -1
     const draw = (now: number) => {
-      raf = requestAnimationFrame(draw)
-      const real = Math.min(0.5, (now - last) / 1000)
+      const real = last < 0 ? 0 : Math.min(0.5, now - last)
       last = now
-      const target = whoRef.current === 'wheelchair' ? 1 : 0
-      k += (target - k) * (1 - Math.exp(-real * 6))
+      const target = live.current.who === 'wheelchair' ? 1 : 0
+      k = live.current.reduced ? target : k + (target - k) * (1 - Math.exp(-real * 6))
       if (Math.abs(k - target) < 0.002) k = target
+      write()
       const dpr = Math.min(2, window.devicePixelRatio || 1)
       const w = cv.clientWidth
       const h = cv.clientHeight
-      if (!w || !h) return
+      if (!w || !h || !floor) return
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
         cv.width = Math.round(w * dpr)
         cv.height = Math.round(h * dpr)
+        drawnW = 0
       }
       if (k === drawnK && w === drawnW) return // nothing moved
       drawnK = k
@@ -98,31 +116,29 @@ export default function AccessPlan() {
       ctx.translate(-(minX + maxX) / 2, -(minY + maxY) / 2)
       ctx.rotate(-theta)
       const g = data.grid
-      if (floor) {
-        const place = (m: HTMLCanvasElement, color: string, alpha: number) => {
-          if (alpha <= 0.002) return
-          ctx.save()
-          ctx.translate(g.x0, g.y0 + g.ny * g.res)
-          ctx.scale(g.res, -g.res)
-          ctx.globalAlpha = alpha
-          ctx.imageSmoothingEnabled = true
-          ctx.drawImage(tinted(m, color), 0, 0)
-          ctx.restore()
+      const place = (m: HTMLCanvasElement, color: string, alpha: number) => {
+        if (alpha <= 0.002) return
+        ctx.save()
+        ctx.translate(g.x0, g.y0 + g.ny * g.res)
+        ctx.scale(g.res, -g.res)
+        ctx.globalAlpha = alpha
+        ctx.imageSmoothingEnabled = true
+        ctx.drawImage(tinted(m, color), 0, 0)
+        ctx.restore()
+      }
+      // the floor stays inside the apartment: its walkable floor, then each doorway (clipped apart, so an overlap never
+      // cancels out)
+      for (const p of [...multi(data.plan.walkable), ...data.plan.doors.map((d) => d.poly)]) {
+        ctx.save()
+        ctx.beginPath()
+        for (const ring of p) {
+          ring.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+          ctx.closePath()
         }
-        // the floor stays inside the apartment: its walkable floor, then each doorway (clipped apart, so an
-        // overlap never cancels out)
-        for (const p of [...multi(data.plan.walkable), ...data.plan.doors.map((d) => d.poly)]) {
-          ctx.save()
-          ctx.beginPath()
-          for (const ring of p) {
-            ring.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
-            ctx.closePath()
-          }
-          ctx.clip('evenodd')
-          place(floor.all, FLOOR, 1)
-          place(floor.only, accent, k * 0.9)
-          ctx.restore()
-        }
+        ctx.clip('evenodd')
+        place(floor.all, FLOOR, 1)
+        place(floor.only, accent, k * 0.9)
+        ctx.restore()
       }
       // door swings, windows, walls
       ctx.lineWidth = 1 / s
@@ -133,32 +149,71 @@ export default function AccessPlan() {
       ctx.fillStyle = INK
       for (const wall of data.plan.walls) shape(ctx, wall, true)
     }
-    return () => cancelAnimationFrame(raf)
+    // drawn only while on screen (the old loop ran on every frame of the page)
+    let stop: (() => void) | null = null
+    let alive = true
+    img.onload = () => {
+      if (!alive) return
+      floor = floorMasks(img, data.radius.adult / data.grid.res, data.radius.wheelchair / data.grid.res)
+      stop = loopWhileVisible(cv, (_dt, now) => draw(now))
+    }
+    img.src = '/data/access.png'
+    return () => {
+      alive = false
+      stop?.()
+    }
   }, [data])
 
-  const pct = data ? Math.round((who === 'wheelchair' ? data.reached.wheelchair : 1) * 100) : 100
-  const pick = (w: Who) => {
+  const pick = (w: Who, focus = false) => {
     touched.current = true
     setWho(w)
+    if (focus) radios.current[WHO.indexOf(w)]?.focus()
   }
+  // a radio group's keys: the arrows move to the other body (round the ends), Home and End to the first and last
+  const onKey = (e: React.KeyboardEvent) => {
+    const at = WHO.indexOf(who)
+    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
+    const to = d ? (at + d + WHO.length) % WHO.length : e.key === 'Home' ? 0 : e.key === 'End' ? WHO.length - 1 : -1
+    if (to < 0) return
+    e.preventDefault()
+    pick(WHO[to], true)
+  }
+
+  const pct = data ? Math.round((who === 'wheelchair' ? data.reached.wheelchair : data.reached.adult) * 100) : 100
+  const cap = `of the floor a walking adult reaches${who === 'wheelchair' ? ' is within reach in a wheelchair.' : '.'}`
   return (
-    <div className="access" ref={wrap}>
+    <div className="access access--next" ref={wrap}>
       <div className="access__plan">
         <canvas ref={canvas} aria-label="An apartment plan with the floor each body can reach" role="img" />
       </div>
       <div className="access__side">
-        <div className="seg" role="radiogroup" aria-label="Who moves through the apartment">
-          {(['adult', 'wheelchair'] as Who[]).map((w) => (
-            <button key={w} type="button" role="radio" aria-checked={who === w} className={who === w ? 'is-on' : ''} onClick={() => pick(w)}>
+        <div className="seg" role="radiogroup" aria-label="Who moves through the apartment" onKeyDown={onKey}>
+          {WHO.map((w, i) => (
+            <button
+              key={w}
+              type="button"
+              role="radio"
+              aria-checked={who === w}
+              tabIndex={who === w ? 0 : -1}
+              className={who === w ? 'is-on' : ''}
+              ref={(b) => {
+                radios.current[i] = b
+              }}
+              onClick={() => pick(w)}
+            >
               {w === 'adult' ? 'Walking adult' : 'Wheelchair user'}
             </button>
           ))}
         </div>
-        <p className="access__num">
-          <span>{pct}</span>%
+        <p className="access__num" aria-hidden="true">
+          <span ref={num} />%
         </p>
-        <p className="access__cap">
-          of the floor a walking adult reaches{who === 'wheelchair' ? ' is within reach in a wheelchair.' : '.'}
+        <p className="access__cap" aria-hidden="true">
+          {cap}
+        </p>
+        {/* read out once it has changed: the end value, not the count */}
+        <p className="visually-hidden" aria-live="polite">
+          {pct}% {cap}
         </p>
         <p className={`access__key${who === 'wheelchair' ? ' is-on' : ''}`}>
           <i /> Out of reach in a wheelchair
@@ -167,117 +222,4 @@ export default function AccessPlan() {
       </div>
     </div>
   )
-}
-
-/** The floor each body covers, from v1's centre masks (grey 255 = the wheelchair's centre fits, alpha = the adult's
- *  centre fits): each centre region grown by its body's radius (px). `all` is the adult's floor, `only` the part of
- *  it a wheelchair never covers. */
-function floorMasks(img: HTMLImageElement, rAdult: number, rChair: number) {
-  const w = img.naturalWidth
-  const h = img.naturalHeight
-  const src = document.createElement('canvas')
-  src.width = w
-  src.height = h
-  const c = src.getContext('2d', { willReadFrequently: true })!
-  c.drawImage(img, 0, 0)
-  const d = c.getImageData(0, 0, w, h).data
-  const adult = new Uint8Array(w * h)
-  const chair = new Uint8Array(w * h)
-  for (let i = 0; i < w * h; i++) {
-    adult[i] = d[i * 4 + 3] > 127 ? 1 : 0
-    chair[i] = adult[i] && d[i * 4] > 191 ? 1 : 0
-  }
-  const adultFloor = grow(adult, w, h, rAdult)
-  const chairFloor = grow(chair, w, h, rChair)
-  const toCanvas = (on: (i: number) => boolean) => {
-    const out = document.createElement('canvas')
-    out.width = w
-    out.height = h
-    const o = out.getContext('2d')!
-    const id = o.createImageData(w, h)
-    for (let i = 0; i < w * h; i++) {
-      id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = 255
-      id.data[i * 4 + 3] = on(i) ? 255 : 0
-    }
-    o.putImageData(id, 0, 0)
-    return out
-  }
-  return { all: toCanvas((i) => adultFloor[i] === 1), only: toCanvas((i) => adultFloor[i] === 1 && chairFloor[i] === 0) }
-}
-
-/** Pixels within `r` px of an `on` pixel: an exact Euclidean distance transform (Felzenszwalb and Huttenlocher). */
-function grow(on: Uint8Array, w: number, h: number, r: number): Uint8Array {
-  const INF = 1e20
-  const n = Math.max(w, h)
-  const f = new Float64Array(n)
-  const out1 = new Float64Array(n)
-  const v = new Int32Array(n)
-  const z = new Float64Array(n + 1)
-  const g = new Float64Array(w * h)
-  for (let i = 0; i < w * h; i++) g[i] = on[i] ? 0 : INF
-  const pass = (len: number) => {
-    let k = 0
-    v[0] = 0
-    z[0] = -INF
-    z[1] = INF
-    for (let q = 1; q < len; q++) {
-      let s = (f[q] + q * q - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k])
-      while (s <= z[k]) {
-        k--
-        s = (f[q] + q * q - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k])
-      }
-      k++
-      v[k] = q
-      z[k] = s
-      z[k + 1] = INF
-    }
-    k = 0
-    for (let q = 0; q < len; q++) {
-      while (z[k + 1] < q) k++
-      out1[q] = (q - v[k]) * (q - v[k]) + f[v[k]]
-    }
-  }
-  for (let x = 0; x < w; x++) {
-    for (let y = 0; y < h; y++) f[y] = g[y * w + x]
-    pass(h)
-    for (let y = 0; y < h; y++) g[y * w + x] = out1[y]
-  }
-  const res = new Uint8Array(w * h)
-  const r2 = r * r
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) f[x] = g[y * w + x]
-    pass(w)
-    for (let x = 0; x < w; x++) res[y * w + x] = out1[x] <= r2 ? 1 : 0
-  }
-  return res
-}
-
-/** A white mask in a colour (cached per mask and colour). */
-function tinted(mask: HTMLCanvasElement, color: string): HTMLCanvasElement {
-  const key = `${color}`
-  let byColor = tintCache.get(mask)
-  if (!byColor) tintCache.set(mask, (byColor = new Map()))
-  const hit = byColor.get(key)
-  if (hit) return hit
-  const off = document.createElement('canvas')
-  off.width = mask.width
-  off.height = mask.height
-  const o = off.getContext('2d')!
-  o.drawImage(mask, 0, 0)
-  o.globalCompositeOperation = 'source-in'
-  o.fillStyle = color
-  o.fillRect(0, 0, off.width, off.height)
-  byColor.set(key, off)
-  return off
-}
-const tintCache = new WeakMap<HTMLCanvasElement, Map<string, HTMLCanvasElement>>()
-
-function shape(ctx: CanvasRenderingContext2D, poly: Polygon, fill: boolean) {
-  ctx.beginPath()
-  for (const ring of poly) {
-    ring.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
-    ctx.closePath()
-  }
-  if (fill) ctx.fill('nonzero')
-  else ctx.stroke()
 }

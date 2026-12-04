@@ -1,0 +1,193 @@
+/* ---- Every body (chapter 12), the version since 2026-12-04: Lineup.tsx and AccessPlan.tsx -------------------------
+   The version before keeps its own styles in sections.css (.lineup*, .access*, .seg), untouched; everything here is
+   either a class of its own (.bodies*) or under .access--next, so both versions can be on the page's styles at once. */
+
+/* the lineup: one row of five columns, each the figure and its caption under it, all one control */
+.bodies {
+  position: relative;
+  cursor: pointer;
+  /* a finger dragged along the row picks as it goes; up and down still scroll the page */
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* the stage holds its height, so the page does not move when the canvas is built (as it comes near, Lineup.tsx) */
+.bodies__stage {
+  position: relative;
+  height: clamp(300px, 46vh, 480px);
+}
+
+.bodies__host {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.bodies__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* behind the figures (the canvas is clear): the column looked at, lit from its caption up and fading out above the
+   heads, so the figure and its numbers read as one */
+.bodies__bands {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  pointer-events: none;
+}
+
+.bodies__band {
+  background: linear-gradient(180deg, transparent 22%, color-mix(in srgb, var(--card) 62%, transparent));
+  opacity: 0;
+  transition: opacity 0.35s var(--ease-out);
+}
+
+.bodies.is-ready .bodies__band.is-on {
+  opacity: 1;
+}
+
+/* the captions: a radio group, five buttons; their two lines, the name and the eye level, line up across the row
+   (subgrid), however a name or the eye level wraps */
+.bodies__row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  grid-template-rows: auto auto;
+  border-top: 1px solid var(--line);
+}
+
+.bodies__pick {
+  position: relative;
+  grid-row: span 2;
+  display: grid;
+  grid-template-rows: subgrid;
+  row-gap: 2px;
+  justify-items: center;
+  align-items: start;
+  margin: 0;
+  padding: 16px 8px 18px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: center;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
+}
+
+.bodies__pick + .bodies__pick {
+  border-left: 1px solid var(--line);
+}
+
+/* the one looked at (the one shown, or the one under the pointer): lit, as the band above it is */
+.bodies__pick.is-look {
+  background: color-mix(in srgb, var(--card) 62%, transparent);
+  color: var(--ink);
+}
+
+.bodies__pick:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: -4px;
+  border-radius: 10px;
+}
+
+/* the line over the caption shown, on the row's rule: filling through its turn while the lineup moves on by itself,
+   full once the reader has picked it (the Plugins row's line, the Perceive log's) */
+.bodies__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 2px;
+  background: var(--ink);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+.bodies__pick.is-on .bodies__bar {
+  transform: scaleX(var(--p, 1));
+}
+
+.bodies.is-auto .bodies__pick.is-on .bodies__bar {
+  transform: scaleX(var(--p, 0));
+}
+
+.bodies__name {
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.bodies__data {
+  font-family: var(--mono);
+  font-size: var(--label);
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the eye height, under the words that name the dashed line drawn across the figures at it: one line where the column
+   has room, else the words over the number, alike in all five (the same words, the same width of number) */
+.bodies__eye-k,
+.bodies__eye-v {
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .bodies__pick:hover .bodies__name {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+}
+
+/* the access plan: its radio's focus ring follows the pill; the caption keeps two lines for both bodies, so the key
+   and the credit under it never move */
+.access--next .seg button:focus-visible {
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+
+.access--next .access__cap {
+  min-height: calc(2 * 1.5em);
+}
+
+/* a phone: the camera fits the lineup's width, so the canvas is shaped to it, not tall and empty; the captions are
+   smaller, and the eye level takes two lines ("Eye level" over "1.17 m") */
+@media (max-width: 720px) {
+  .bodies__stage {
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+
+  .bodies__pick {
+    padding: 12px 2px 14px;
+  }
+
+  .bodies__name {
+    font-size: 0.8rem;
+  }
+
+  .bodies__data {
+    font-size: 0.62rem;
+    letter-spacing: 0;
+  }
+
+  .bodies__eye-k {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bodies__band,
+  .bodies__pick {
+    transition: none;
+  }
+}
