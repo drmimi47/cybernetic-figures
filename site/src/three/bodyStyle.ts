@@ -1,7 +1,7 @@
 /** Which mannequin the site draws: the one switch (docs/v2/mannequin-body.md).
  *
  *  - `lay`: the lay figure, an artist's jointed mannequin in porcelain: an egg for a head, the trunk in three blocks,
- *    flat-ended limbs with a ball at each joint, mitten hands, shoe feet (lay.ts). The site's since 2026-12-03.
+ *    flat-ended limbs with a ball at each joint, half-heart hands, shoe feet (lay.ts). The site's since 2026-12-03.
  *  - `classic`: the porcelain parts the site was built with until then, one rigid surface per bone (sculpt.ts), fitted
  *    to the lay figure's skeleton.
  *

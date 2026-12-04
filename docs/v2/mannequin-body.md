@@ -504,8 +504,12 @@ written from those numbers.
   waist turns half as far as the chest above it, in the drawing only (`placePart`); the rig is unchanged.
 - **Limbs:** tapered blocks with flat, round-edged ends. A ball sits at each joint between them: shoulders, elbows,
   hips, knees and ankles.
-- **Hands:** mittens with a separate thumb and grooves between the fingers. A crowd's detail drops the grooves, and
-  the far detail drops the thumb too. Redrawn in pass 5 (below): four fingers apart and a longer thumb.
+- **Hands:** as a wooden lay figure has them since pass 7 (below): one smooth solid with no fingers and no thumb, like
+  half of a puffy heart cut down its middle, the cut the palm: a flat palm, a domed back, the finger end in the palm's
+  plane, on a ball at the wrist; the right hand the left's shape turned half round its length, so both palms face the
+  body; the same outline at every detail level. Before: mittens with a separate thumb and grooves between the fingers
+  (pass 4), four fingers apart and a longer thumb (pass 5), then an almond the same on both faces (pass 6, kept in
+  `lay.ts` behind `HAND_SHAPE`).
 - **Feet:** shoe-like, with flat soles.
 - **One glaze.** No facing cue: the egg's tilt and the feet show the way a figure faces.
 
@@ -663,3 +667,127 @@ at an adult's size.
 palm and the ball of its thumb on the palm's side are left out, and so is its fingers' slight curl.
 
 **Checks:** `tsc -b`, oxlint, the site's 248 tests, the build and `pytest` (331) pass.
+
+### Hands (pass 6, 2026-12-04)
+
+Asked: hands as abstract as the feet, the way wooden artist's mannequins have them. Six photographs of such mannequins,
+their hands circled, showed the same thing each time: one smooth solid with no fingers and no thumb, an almond or leaf
+flattened front to back, widest a little past the wrist and tapering to a round point, hanging from a small ball or
+neck under the forearm. Only the hand changed (`lay.ts` `hand`, `HAND`); every other part, the joint balls, `kit.ts`,
+the rig and the poses are as they were. The hand is still 0.12 of stature long, and `rig.palm` and `rig.tip` did not
+move.
+
+**What it is now** (shares of stature): the almond lofted down the hand as the foot is lofted from heel to toe, its
+sections a little fuller than an ellipse (exponent 2.2), and the ball at the wrist. The sections are rows of half
+thickness and half width every few millimetres (`HAND`), drawn from the numbers below.
+
+- **Wrist:** the ball as before, 0.0122 round about the joint, meshed as the other joints' balls. The almond's root is
+  round inside it; it leaves the ball about 0.008 below the joint, about 0.019 across each way. The ball turns in place
+  with the hand, so no gap opens (looked at with the hand turned 35° each way, the wrist's range).
+- **Width:** 0.047 at its widest, 0.05 below the joint (two fifths of the way to the point). Pass 5's palm was 0.058
+  wide, its thumb standing out beyond that.
+- **Thickness:** 0.0256 at its thickest, 0.032 below the joint, a little over half its width (0.54), thinning to the
+  point.
+- **Point:** at 0.12, round: 0.006 seen from the palm, 0.0045 edge-on.
+- **Lower detail:** the same outline in fewer rings and fewer points round each: 40 by 32 at detail 1, 17 by 13 at
+  0.42, 8 by 6 at 0.14.
+
+**Triangles a figure** (detail 1, 0.42, 0.14):
+
+| | Detail 1 | 0.42 | 0.14 |
+|---|---|---|---|
+| Pass 5 (a figure) | 64,352 | 10,456 | 2,616 |
+| Now (a figure) | 50,536 | 8,936 | 2,624 |
+| Pass 5 (one hand) | 10,228 | 1,312 | 140 |
+| Now (one hand) | 3,320 | 552 | 144 |
+
+The far hand has 4 triangles more than pass 5's: its wrist ball is now meshed as the other joints' balls. Every level
+stays under the human body's 64,900, 12,308 and 4,656 (decision 24).
+
+**The Render section's three mannequins**, exported again: their overlap with the renders from above went from 0.897,
+0.819 and 0.799 to 0.896, 0.818 and 0.792 (floors 0.88, 0.81, 0.79). A first, thinner almond (0.0216 thick) drew the
+third at 0.788: seen from above, its raised hand shows only its edge. The thickness was raised to 0.0256, which also
+reads better edge-on (a hanging hand seen from the front was a spike) and is nearer the photographs' hands; the width
+hardly moves the overlap (0.047 to 0.05: +0.001).
+
+**Scenes checked** (pass 5 and now, in the site's own renderer):
+
+- **The hand alone** in seven views (back, palm, both edges, the tip end, two three-quarters) at each detail level.
+- **On the figure:** standing, the phone, the cane, reading seated, talking, reaching and at the desk, whole and close
+  on each hand.
+- **The Pose window:** every key and the still.
+- **The lab:** the lineup, including the elderly figure's cane, the context poses and the play row.
+- **The opening:** the loft in porcelain, before its cutouts (B1's hand on the rail, the figure on the stair, the
+  teenager's book), and the riverfront's anglers holding their rods.
+
+Props hang from the unchanged `rig.palm` and `rig.tip`; `rig.tip` (0.1164) now lies inside the round point. What reads
+worse: the cane's crook crosses the almond's back about a third of the way down, so with no fingers the cane seems to
+rest against the hand more than to be held (pass 5's open fingers did not close round it either). Seen from the front
+a hanging or outstretched hand shows its edge, a spindle; seen from above a raised hand does too.
+
+**Not reproduced:** one shape serves both hands, so it cannot cup toward the palm or curl; the photographs' hands are
+straight. The sections are the same on both faces.
+
+**Checks:** `tsc -b`, oxlint, the site's 248 tests, the build and `pytest` (331) pass.
+
+### Hands (pass 7, 2026-12-04)
+
+Asked: keep pass 6's abstract hand but make it asymmetric, as the photographs' hands are, in the author's words like a
+puffy heart split down its middle, the cut faces being the palms. Two more photographs joined the six (four mannequins
+with their hands hanging, bent and on their knees; one leaning on a stand, a hand on its hip). Each photographed hand
+was framed as ours (the wrist joint at one point, wrist to finger end one length) and set beside it in the same view.
+What they show: the asymmetry is between the palm and the back. The palm is one flat face with a crisp edge, seen on
+the palm an egg, narrower at the wrist; the back is a dome, highest about a third of the way down, falling in one
+long curve to the finger end, which lies in the palm's plane, so that seen edge-on the hand is half a heart, broad
+right under the wrist. Seen on the palm they are alike on the thumb's and the little finger's sides. They are also
+chunkier than pass 6's: 0.42 to 0.5 of their length wide and 0.3 to 0.4 thick, where pass 6's was 0.39 and 0.21.
+
+**What it is now** (`lay.ts` `splitHand`, `SPLIT`, `PALM_EDGE`, `SPLIT_E`; shares of stature): lofted down the hand as
+before, the palm the loft's front. Each section is two superellipses, a thin one on the palm's side, reaching 0.0022
+out of the palm's plane (exponent 2.6: the round of the palm's edge), and the domed back (exponent 2.4), moved so the
+palm lies in one plane. The rows give, every few millimetres, half the width, how far the palm lies from the bone and
+how far the back.
+
+- **Length:** 0.112 to the finger end (pass 6: 0.12), the photographs' proportions without a larger hand; `rig.palm`
+  and `rig.tip` did not move, and `rig.tip` (0.1164) is now 0.0044 beyond the end, along the bone.
+- **Width:** 0.050 at its widest, 0.06 below the joint (a little past halfway); 0.0196 where it leaves the ball; the
+  finger end round, seen on the palm.
+- **Thickness:** 0.037 at its thickest, 0.032 below the joint; 0.026 where it leaves the ball, deeper than wide there,
+  so it is broad edge-on and narrow face-on, as photographed; then the back's long curve to the finger end.
+- **Palm:** flat, 0.0128 from the bone, about the wrist ball's radius, so the palm's line runs straight on from the
+  ball; the finger end lies in it. The back reaches 0.024 from the bone.
+- **Wrist:** the ball as before, 0.0122 round about the joint; the root round inside it. No gap opens with the hand
+  turned 35° each way about either axis.
+- **Left and right:** built as the left hand, its palm toward -x. The right hand is the same shape turned half round its
+  length (`kit.ts` `placePart`, the lay figure's third exception), which for a hand alike on its two edges is its
+  mirror, with no faces turned inside out. On the posed figure both palms face the thighs at rest, and the phone's hand
+  faces its palm to the face.
+- **Volume:** 103 against pass 6's 77 (10⁻⁶ of stature cubed, the wrist ball included): heavier, as the photographs'
+  hands are; on the whole figure it reads in proportion with the forearm and the thigh.
+- **Lower detail:** the same counts as pass 6 (40 by 32, 17 by 13, 8 by 6); at 0.14 still a flat palm and a D-shaped
+  section.
+
+**Triangles** are pass 6's: 50,536, 8,936 and 2,624 a figure (one hand 3,320, 552 and 144), under 64,900, 12,308 and
+4,656.
+
+**The Render section's three mannequins**, exported again: their overlap with the renders from above went from 0.896,
+0.818 and 0.792 to 0.893, 0.821 and 0.795 (floors 0.88, 0.81, 0.79); seen from above, a raised hand's palm and dome
+show more than pass 6's edge did.
+
+**Pass 6 kept:** `HAND_SHAPE` in `lay.ts` picks `'split'` (now) or `'almond'` (pass 6, its rows kept as `ALMOND`). The
+half turn of the right hand changes nothing for the almond, which is alike on both faces.
+
+**Scenes checked** (pass 6 and now): the hand beside the photographs in each view (edge-on hanging, dropped over a
+stand, face-on, palm, three-quarters, curled); the hand alone in seven views at each detail level, and turned 35° each
+way; on the figure standing, with the phone, the cane, talking, reading seated and reaching, whole, waist-up and
+straight on each hand; the Pose window's keys and still; the lab's lineup; the loft's figures (the hand on the rail,
+the figure on the stair, the reader); the riverfront's anglers with their rods.
+
+**What still differs from the photographs:** their wrist is a hinge or a disc as broad as the hand; ours keeps the
+smaller ball, so the hand's top closes round it. A thumb-side fullness some read into them is not there: the
+photographs seen on the palm are alike on both edges, and a hand fuller on one edge would need its own mirrored part
+for the right hand. The palm does not curl: the photographs' palms are flat (growing the palm's column toward the
+finger end would cup it). The cane still crosses the hand's back, and an outstretched hand seen from the front
+(the Pose window's T) shows its edge, now a half-heart blade.
+
+**Checks:** `tsc -b`, oxlint, the site's 260 tests, the build and `pytest` (331) pass.

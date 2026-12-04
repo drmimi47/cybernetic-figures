@@ -3,8 +3,8 @@
  "dots": "each part the prompt places: the head, a hand or a foot at the middle of what the camera above sees of its shape, an elbow or a knee at its joint; u, v: % of the picture from the left, from the top",
  "fit": "intersection over union, from above, with the render's alpha on its 768 px grid: lay, this picture; v1, v1's own mannequin as sent (ref1.png, keyed out of its green)",
  "figures": [
-  {"key":"248d60ed0d3a28af8c8cd1ef","image":"/renders/lay/248d60ed0d3a28af8c8cd1ef.png","size":1024,"half":0.3996,"row":3,"dots":{"head":{"u":50.3,"v":26},"l_hand":{"u":34.2,"v":9.9},"r_hand":{"u":65.8,"v":9.9},"l_elbow":{"u":33.7,"v":30.9},"r_elbow":{"u":66.3,"v":30.9}},"fit":{"lay":0.897,"v1":0.849}},
-  {"key":"0e5eeee01bb481a2996b3956","image":"/renders/lay/0e5eeee01bb481a2996b3956.png","size":1024,"half":0.6621,"row":0,"dots":{"head":{"u":50,"v":35.9},"l_hand":{"u":35.6,"v":14.2},"r_hand":{"u":58.6,"v":8.6},"l_elbow":{"u":34.7,"v":35.6},"r_elbow":{"u":62.4,"v":30.1}},"fit":{"lay":0.819,"v1":0.706}},
-  {"key":"9ed233111508a742e5fc4057","image":"/renders/lay/9ed233111508a742e5fc4057.png","size":1024,"half":0.4943,"row":1,"dots":{"head":{"u":49.4,"v":47.9},"l_hand":{"u":28.5,"v":45.2},"r_hand":{"u":65,"v":9.6},"r_elbow":{"u":70.2,"v":33.5},"l_foot":{"u":40.1,"v":38.4},"r_foot":{"u":60.6,"v":38.6}},"fit":{"lay":0.799,"v1":0.733}}
+  {"key":"248d60ed0d3a28af8c8cd1ef","image":"/renders/lay/248d60ed0d3a28af8c8cd1ef.png","size":1024,"half":0.3996,"row":3,"dots":{"head":{"u":50.3,"v":26},"l_hand":{"u":33.9,"v":10.8},"r_hand":{"u":66.1,"v":10.8},"l_elbow":{"u":33.7,"v":30.9},"r_elbow":{"u":66.3,"v":30.9}},"fit":{"lay":0.893,"v1":0.849}},
+  {"key":"0e5eeee01bb481a2996b3956","image":"/renders/lay/0e5eeee01bb481a2996b3956.png","size":1024,"half":0.6621,"row":0,"dots":{"head":{"u":50,"v":35.9},"l_hand":{"u":35.3,"v":14.7},"r_hand":{"u":58.7,"v":9.1},"l_elbow":{"u":34.7,"v":35.6},"r_elbow":{"u":62.4,"v":30.1}},"fit":{"lay":0.821,"v1":0.706}},
+  {"key":"9ed233111508a742e5fc4057","image":"/renders/lay/9ed233111508a742e5fc4057.png","size":1024,"half":0.4943,"row":1,"dots":{"head":{"u":49.4,"v":47.9},"l_hand":{"u":27.7,"v":46.9},"r_hand":{"u":65.1,"v":9.5},"r_elbow":{"u":70.2,"v":33.5},"l_foot":{"u":40.1,"v":38.4},"r_foot":{"u":60.6,"v":38.6}},"fit":{"lay":0.795,"v1":0.733}}
  ]
 }

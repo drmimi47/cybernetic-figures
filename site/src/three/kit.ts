@@ -7,8 +7,9 @@ import { CANON, FIG } from './shapes'
 
 /** A body style's parts, where each hangs and how it is sized: what crowd.ts instances, the Pose window poses
  *  (pose/scene.ts) and the offline solver measures (scripts/pose_solve.mjs). A part's matrix is its joint's, scaled by
- *  the rig (`placePart`), with two exceptions in the lay figure: its waist turns half as far as the chest above it, and
- *  each joint ball takes its own radius. */
+ *  the rig (`placePart`), with three exceptions in the lay figure: its waist turns half as far as the chest above it,
+ *  each joint ball takes its own radius, and its right hand is the left's shape turned half round its length, so that
+ *  both palms face the body (lay.ts `hand`). */
 
 export interface Attach {
   part: string
@@ -101,6 +102,8 @@ export function kitAt(detail: number, style: BodyStyle = bodyStyle()): Kit {
 }
 
 const ONE = new THREE.Vector3(1, 1, 1)
+/** half round the hand's length: the left hand's shape (its palm toward -x) as the right's (its palm toward +x) */
+const HALF_TURN = new THREE.Matrix4().makeRotationY(Math.PI)
 const tq = new THREE.Quaternion()
 const tm = new THREE.Matrix4()
 const ts = new THREE.Matrix4()
@@ -126,6 +129,7 @@ export function placePart(style: BodyStyle, rig: Rig, at: Attach, out: THREE.Mat
     tm.compose(sp.position, tq, ONE)
     return out.multiplyMatrices(rig.j.pelvis.matrixWorld, tm).multiply(ts)
   }
+  if (style === 'lay' && at.part === 'hand' && at.joint === 'wristR') return out.multiplyMatrices(rig.j.wristR.matrixWorld, HALF_TURN).multiply(ts)
   return out.multiplyMatrices(rig.j[at.joint].matrixWorld, ts)
 }
 

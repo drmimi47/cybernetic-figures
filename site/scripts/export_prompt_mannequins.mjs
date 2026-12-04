@@ -20,7 +20,7 @@
  *     Writes <out>/<key>.png.
  *  2. The parts (the section's dots): the same figure posed here, in Node, with the same code (src/three, unchanged and
  *     read-only), and drawn from above into a depth buffer of the picture's size that keeps which part is on top. The
- *     head, a hand or a foot: a dot at the middle of what the camera above sees of its own shape (the egg, the mitten,
+ *     head, a hand or a foot: a dot at the middle of what the camera above sees of its own shape (the egg, the hand,
  *     the shoe; v1 took the middle of the whole shape, web/src/render/refs.ts marksOf, but a foot under the body shows
  *     only its toe). An elbow or a knee: at the joint, if the camera sees it as v1 tests it (a ray straight down at the
  *     joint, or 4 cm round it, meets the figure no more than 10 cm above it). Only the parts the prompt places get a
