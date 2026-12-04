@@ -1,0 +1,178 @@
+/* The library (sections/Library.tsx): pinned for its whole scroll, the library on the night, then the drawing on the
+   paper the night goes up off. Library.tsx sets where the night is, the sheet's box and every layer's opacity from its
+   timeline. Every edge here is hard: no gradient anywhere (tests/library.test.ts). */
+
+.library {
+  position: relative;
+}
+
+.library__stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  transition: color 0.5s var(--ease-out);
+}
+
+/* the night: the whole stage, going up off it in one piece with the scroll, its foot one straight edge (Library.tsx
+   moves it; the canvas cuts the library at the same line). It carries the dark theme, so the nav and the pill take
+   the night or the paper by what lies under each. */
+.library__night {
+  position: absolute;
+  inset: 0;
+  background: var(--night);
+  will-change: transform;
+}
+
+.library__stage.is-night {
+  color: var(--night-ink);
+}
+
+.library__host {
+  position: absolute;
+  inset: 0;
+}
+
+.library__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.6s var(--ease-out);
+}
+
+.library__canvas.is-ready {
+  opacity: 1;
+}
+
+/* the drawing's sheet: paper, under the drawing's lines */
+.library__sheet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  background: var(--paper);
+  opacity: 0;
+}
+
+.library__svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.library__line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.15px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+}
+
+.library__cut {
+  fill: var(--ink);
+}
+
+/* a hairline round the poché, so its edge meets the lines beyond (vector-effect is not inherited: on the paths) */
+.library__cut path {
+  stroke: var(--ink);
+  stroke-width: 0.8px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.library__copy {
+  position: absolute;
+  left: var(--gutter);
+  top: clamp(72px, 12vh, 120px);
+  max-width: min(44rem, 46vw);
+  pointer-events: none;
+}
+
+/* the night's lines sit over the library with nothing behind them: the figures they touch go quiet, whole, as far as
+   the lines are shown (scene.ts `hush`). Until 2026-12-03 they sat on a square-cut plate of the night, and before that
+   on a soft radial shade. */
+.library__lines span {
+  display: inline;
+  opacity: 0;
+}
+
+.library__stage.is-night .library__lines .soft {
+  color: var(--night-ink-2);
+}
+
+.library__answer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  opacity: 0;
+}
+
+/* the still (less motion): the problem and the answer together, one under the other */
+.library.is-still .library__answer {
+  position: static;
+  margin-top: 0.5em;
+}
+
+/* the count, and under it where the line's number comes from, quiet: both go up with the night */
+.library__foot {
+  position: absolute;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: clamp(56px, 9vh, 88px);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.library__count {
+  margin: 0;
+  color: inherit;
+}
+
+.library__count span {
+  font-variant-numeric: tabular-nums;
+}
+
+.library__stage.is-night .library__count {
+  color: var(--night-ink);
+}
+
+.library__source {
+  margin: 0.7em 0 0;
+}
+
+.library__stage.is-night .library__source {
+  color: var(--night-ink-2);
+}
+
+@media (max-width: 819px) {
+  /* the lines run the stage's width */
+  .library__copy {
+    top: 76px;
+    right: var(--gutter);
+    max-width: none;
+  }
+
+  .library__lines,
+  .library__answer {
+    font-size: clamp(1.5rem, 1rem + 2.6vw, 2.2rem);
+  }
+
+  .library__foot {
+    bottom: 92px;
+  }
+}
