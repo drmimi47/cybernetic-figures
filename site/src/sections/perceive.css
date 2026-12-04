@@ -1,0 +1,527 @@
+/* ---- the Perceive tab's window (PerceiveWindow.tsx): the drawing with a "!" over each head, the agent log beside it - */
+
+/* over the story's stage in the same window, shown once its picture is drawn */
+.perceive {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(264px, 31%, 360px);
+  background: var(--paper);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.45s var(--ease-out),
+    visibility 0s linear 0.45s;
+}
+
+.perceive.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.45s var(--ease-out);
+}
+
+.perceive__view {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.perceive__host {
+  position: absolute;
+  inset: 0;
+}
+
+.perceive__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* the "!"s: each a button over its perceptant's head, placed every frame (its foot on the spot over the head) */
+.perceive__pins {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.perceive__pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: end center;
+  width: 34px;
+  height: 40px;
+  padding: 0 0 2px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* the mark: a round "!" with a point down to the head */
+.perceive__badge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  background: var(--card);
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 3px 10px rgba(20, 18, 14, 0.16);
+  transform-origin: 50% 130%;
+  transition:
+    transform 0.25s var(--ease-out),
+    background 0.2s,
+    color 0.2s;
+}
+
+.perceive__badge::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  border-right: 1.5px solid var(--ink);
+  border-bottom: 1.5px solid var(--ink);
+  background: inherit;
+  transform: rotate(45deg);
+  border-bottom-right-radius: 2px;
+}
+
+.perceive__pin:hover .perceive__badge,
+.perceive__pin.is-hover .perceive__badge {
+  transform: scale(1.1);
+}
+
+/* the one chosen: the mark filled in ink and larger; while the window moves on by itself, a ring round it fills in
+   sight's colour until the next is chosen */
+.perceive__pin.is-on .perceive__badge {
+  background: var(--ink);
+  color: var(--card);
+  /* a paper ring keeps it apart from the walls' black caps behind it */
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 3px 10px rgba(20, 18, 14, 0.2);
+  transform: scale(1.22);
+}
+
+.perceive.is-auto .perceive__pin.is-on .perceive__badge::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--p, 0) * 1turn), color-mix(in srgb, var(--ink) 14%, transparent) 0);
+  -webkit-mask: radial-gradient(circle, transparent calc(50% - 2.5px), #000 calc(50% - 2px));
+  mask: radial-gradient(circle, transparent calc(50% - 2.5px), #000 calc(50% - 2px));
+}
+
+.perceive__pin:focus-visible {
+  outline: none;
+}
+
+.perceive__pin:focus-visible .perceive__badge {
+  outline: 2px solid var(--action);
+  outline-offset: 3px;
+}
+
+/* the agent log */
+.perceive__side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--card);
+}
+
+.perceive__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 16px 11px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: var(--label);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.perceive__title span {
+  color: var(--ink-3);
+  font-size: 0.64rem;
+}
+
+.perceive__log {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* one line per perceptant: its sight mark, who and where it is, its eye height, the remark it leads with; the one
+   shown opens to its other remarks, each with a meter. Columns: the mark, the words, the numbers' marks. */
+.plog {
+  --mark: 44px;
+  --num: 44px;
+  --gap: 12px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--mark) minmax(0, 1fr) var(--num);
+  grid-template-rows: auto auto;
+  column-gap: var(--gap);
+  row-gap: 2px;
+  padding: 11px 14px 12px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+  transition:
+    background 0.25s,
+    color 0.25s;
+}
+
+.plog.is-hover {
+  color: var(--ink);
+}
+
+/* the one shown: on the paper, a rule of ink down its side */
+.plog.is-on {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: inset 2px 0 0 var(--ink);
+}
+
+/* while the window moves on by itself, a line along its foot fills as its "!"'s ring does */
+.perceive.is-auto .plog.is-on::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: calc(var(--p, 0) * 100%);
+  height: 2px;
+  background: var(--ink);
+  pointer-events: none;
+}
+
+/* the whole line is its button; what shows is drawn under it */
+.plog__pick {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.plog__pick:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: -3px;
+  border-radius: 4px;
+}
+
+.plog.is-on .plog__pick {
+  cursor: default;
+}
+
+/* its sight mark (perceive/sight.ts) */
+.plog__sight {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: start;
+  width: var(--mark);
+  height: var(--mark);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.plog__rim {
+  fill: var(--card);
+  stroke: var(--line-2);
+  stroke-width: 0.8;
+}
+
+.plog__ring {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 0.7;
+  stroke-dasharray: 1.2 1.6;
+}
+
+.plog__field,
+.plog__both {
+  fill: var(--ink-3);
+  fill-rule: evenodd;
+  fill-opacity: 0.4;
+  transition: fill 0.25s;
+}
+
+.plog__both {
+  fill-opacity: 0.38;
+}
+
+.plog.is-on .plog__field,
+.plog.is-on .plog__both {
+  fill: var(--accent);
+}
+
+.plog__line {
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+.plog__end {
+  fill: currentColor;
+}
+
+.plog__eye {
+  fill: var(--card);
+  stroke: currentColor;
+  stroke-width: 1.3;
+}
+
+/* who and where, on one line (the one shown, in full) */
+.plog__who {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+
+.plog__who b {
+  margin-right: 0.28em;
+  font-weight: 600;
+  color: currentColor;
+}
+
+.plog.is-on .plog__who b,
+.plog.is-hover .plog__who b {
+  color: var(--ink);
+}
+
+.plog.is-on .plog__who {
+  white-space: normal;
+}
+
+/* its eye height, the number under a label */
+.plog__eyes {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: end;
+  justify-self: end;
+  display: grid;
+  justify-items: end;
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+
+.plog__eyes-k {
+  font-size: 0.5rem;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.plog.is-on .plog__eyes {
+  color: var(--ink);
+}
+
+/* the remarks: v1's phrases, each with its meter in the numbers' column */
+.plog__remarks {
+  grid-column: 2 / 4;
+  grid-row: 2;
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plog__remark {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--num);
+  column-gap: var(--gap);
+  align-items: center;
+  width: calc(100% + 12px);
+  margin: 0 -6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+}
+
+p.plog__remark {
+  pointer-events: none;
+}
+
+.plog__text {
+  font-size: 0.84rem;
+  line-height: 1.32;
+}
+
+/* the lead: what this one was placed for, the line's sentence */
+.plog__remark.is-lead .plog__text {
+  font-size: 0.92rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+/* in the one shown, each remark a button over the line's own */
+button.plog__remark {
+  z-index: 1;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+button.plog__remark:not(.is-lead) {
+  color: var(--ink-2);
+}
+
+button.plog__remark:hover,
+button.plog__remark.is-on {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+button.plog__remark[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--ink-3);
+}
+
+button.plog__remark:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 0;
+}
+
+/* a meter of the number (display only: the phrase states it) */
+.plog__meter {
+  position: relative;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.plog__meter::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--v, 0) * 100%);
+  background: currentColor;
+}
+
+.plog:not(.is-on) .plog__meter {
+  visibility: hidden;
+}
+
+/* a phone: the window is square, the drawing above and the log under it */
+@media (max-width: 720px) {
+  .perceive {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+
+  .perceive__pin {
+    width: 28px;
+    height: 34px;
+  }
+
+  .perceive__badge {
+    width: 19px;
+    height: 19px;
+    font-size: 0.7rem;
+  }
+
+  .perceive__badge::after {
+    bottom: -4px;
+    width: 6px;
+    height: 6px;
+    margin-left: -3px;
+  }
+
+  .perceive__side {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .perceive__title {
+    padding: 8px 12px 7px;
+  }
+
+  .plog {
+    --mark: 30px;
+    --num: 36px;
+    --gap: 9px;
+    padding: 8px 10px 9px 9px;
+  }
+
+  .plog__who {
+    font-size: 0.72rem;
+  }
+
+  .plog__text {
+    font-size: 0.78rem;
+  }
+
+  .plog__remark.is-lead .plog__text {
+    font-size: 0.82rem;
+  }
+
+  /* each line keeps only the remark it was placed for, so more of the log fits; the other readings stay on a wider
+     screen */
+  .plog__more {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .perceive,
+  .perceive.is-on,
+  .perceive__badge,
+  .plog,
+  .plog__field,
+  .plog__both,
+  button.plog__remark {
+    transition: none;
+  }
+}
