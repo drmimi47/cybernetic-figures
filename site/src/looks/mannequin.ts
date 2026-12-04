@@ -3,7 +3,8 @@ import { BODIES, type BodyType } from '../three/body'
 import { Figure } from '../three/crowd'
 import { COLOR } from '../three/materials'
 import { applyPose } from '../three/poses'
-import { ATTACH, type Joint } from '../three/rig'
+import { CLASSIC_ATTACH } from '../three/kit'
+import type { Joint } from '../three/rig'
 import type { PartName } from '../three/shapes'
 import { outlineMaterial, type Kit, type MatSet } from './looks'
 
@@ -66,8 +67,10 @@ export class Mannequin {
       }
       return mesh
     }
-    for (const at of ATTACH) {
-      const sc = rig.scale[at.part]
+    // the studies are of the earlier body's parts, sized as it was (rig.ts `classic`)
+    for (const at of CLASSIC_ATTACH) {
+      const part = at.part as PartName
+      const sc = rig.classic[part]
       if (at.part === 'glow') {
         const glow = new THREE.Mesh(kit.geom.glow, this.mats.glow)
         glow.matrixAutoUpdate = false
@@ -78,13 +81,13 @@ export class Mannequin {
         this.glows.push(glow)
         continue
       }
-      const mat = this.mats.part[at.part as PartName]
+      const mat = this.mats.part[part]
       if (!mat) continue
       if (opts.ghost && at.part === 'visor') continue
-      add(kit.geom[at.part], mat, at.joint, sc, { shadow: at.part !== 'visor', line: at.part !== 'visor' })
+      add(kit.geom[part], mat, at.joint, sc, { shadow: at.part !== 'visor', line: at.part !== 'visor' })
     }
     for (const x of this.mats.extras) {
-      const sc = typeof x.scale === 'number' ? new THREE.Vector3().setScalar(x.scale * body.girth * rig.s) : rig.scale[x.scale]
+      const sc = typeof x.scale === 'number' ? new THREE.Vector3().setScalar(x.scale * body.girth * rig.s) : rig.classic[x.scale]
       add(x.geom, x.mat, x.joint, sc, { line: x.outline ?? false })
     }
     if (type === 'wheelchair') {

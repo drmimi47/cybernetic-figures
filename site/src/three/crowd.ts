@@ -1,49 +1,47 @@
 import * as THREE from 'three'
 import { BODIES, type Body, type BodyType } from './body'
+import { bodyStyle, type BodyStyle } from './bodyStyle'
+import { breath } from './build'
 import { caneGeometry, wheelchairGeometry } from './chair'
 import { COLOR, materials } from './materials'
 import { DUTY, Gait } from './gait'
+import { kitAt, placePart, type Kit } from './kit'
 import { applyPose, blankPose, evalPose, mixPose, POSES, pushPose, walkPose, type PoseName, type PoseQ, type PoseSpec } from './poses'
-import { ATTACH, Rig } from './rig'
-import { sculptedBody } from './sculpt'
-import type { PartName } from './shapes'
+import { Rig } from './rig'
 import { Skeleton } from './skeleton'
 
-/** Many mannequins at the cost of a few draw calls: each part (pelvis, chest, ... foot) is one InstancedMesh and
- *  every figure fills a slot in each; wheelchairs and canes are instanced the same way. A Figure is plain state
- *  (where, facing, pose, colour); `Crowd.sync` writes the matrices of the figures that changed.
+/** Many mannequins at the cost of a few draw calls: each part (pelvis, waist, chest, ... foot, the joint balls) is one
+ *  InstancedMesh and every figure fills its slots in each; wheelchairs and canes are instanced the same way. A Figure is
+ *  plain state (where, facing, pose, colour); `Crowd.sync` writes the matrices of the figures that changed.
  *
- *  The bodies are porcelain (sculpt.ts), built at `detail` 1 for close-ups and lower for a crowd seen from afar. A
- *  crowd can show the skeleton its figures are posed by (`setXray`): the bodies fade to a glaze and the keypoints
- *  and bones show through them (skeleton.ts). */
+ *  The bodies are porcelain, the site's switch's style (bodyStyle.ts, kit.ts) unless `body` says: the lay figure
+ *  (lay.ts) or the earlier jointed body (sculpt.ts). They are built at `detail` 1 for close-ups and lower for a crowd
+ *  seen from afar. A crowd can show the skeleton its figures are posed by (`setXray`): the bodies fade to a glaze and
+ *  the keypoints and bones show through them (skeleton.ts). */
 
-/** the detail a crowd of figures seen from afar is built at (about 15k triangles a figure) */
+/** the detail a crowd of figures seen from afar is built at (about 9k triangles a figure) */
 export const CROWD_DETAIL = 0.42
 
-// the part shapes, built once per detail and shared by every crowd on the page (a close-up set takes ~0.3 s)
-const SHAPES = new Map<number, ReturnType<typeof sculptedBody>>()
-function shapesAt(detail: number) {
-  let s = SHAPES.get(detail)
-  if (!s) {
-    s = sculptedBody(detail)
-    SHAPES.set(detail, s)
+/** Resolves once the bodies a crowd draws at these detail levels are built, each after a frame: a scene waits for it
+ *  before it makes its crowds, so building them does not hold one of the page's frames for long (kit.ts `kitAt`). */
+export async function bodiesReady(details: number[], body: BodyStyle = bodyStyle()): Promise<void> {
+  for (const d of details) {
+    await breath()
+    kitAt(d, body)
   }
-  return s
 }
 
-const PAIRED: Record<PartName, number> = {
-  pelvis: 1,
-  chest: 1,
-  neck: 1,
-  head: 1,
-  visor: 1,
-  glow: 1,
-  upperArm: 2,
-  forearm: 2,
-  hand: 2,
-  thigh: 2,
-  shin: 2,
-  foot: 2,
+/** The glow added in light as the shared one is, the canvas's alpha left as it was (Crowd's constructor says why). */
+function alphaKeepingGlow(glow: THREE.Material): THREE.Material {
+  const m = glow.clone()
+  m.blending = THREE.CustomBlending
+  m.blendEquation = THREE.AddEquation
+  m.blendSrc = THREE.SrcAlphaFactor
+  m.blendDst = THREE.OneFactor
+  m.blendEquationAlpha = THREE.AddEquation
+  m.blendSrcAlpha = THREE.ZeroFactor
+  m.blendDstAlpha = THREE.OneFactor
+  return m
 }
 
 export class Figure {
@@ -58,6 +56,11 @@ export class Figure {
   appear = 1
   /** 0 a body .. 1 a flat cut-out, facing its heading */
   flat = 0
+  /** its height drawn against its own, its volume kept (thinner when taller): 1 as it is; the story's Place chapter
+   *  stretches a figure as it falls and squashes it as it lands */
+  stretch = 1
+  /** 0 no shadow .. 1 its own: the story's Place chapter casts none from a figure in the air (Crowd's `shade`) */
+  shadow = 1
   readonly color = COLOR.porcelain.clone()
   readonly visorColor = COLOR.visor.clone()
   /** visor glow 0 .. 1 (the accent) */
@@ -174,16 +177,44 @@ function copyPose(src: PoseQ, out: PoseQ): PoseQ {
 
 const DOWN = new THREE.Vector3(0, -1, 0)
 
+/** texels a row of a crowd's shadow strengths */
+const SHADE_ROW = 256
+
+/** The shadow pass's material for one of a crowd's meshes, `slots` instances a figure: each figure's fragments kept in
+ *  the share its strength in `tex` says (a fixed scatter over the shadow map, which the shadow's softening blurs into a
+ *  lighter shadow), none at 0, all at 1. */
+function shadeDepth(tex: THREE.DataTexture, slots: number): THREE.MeshDepthMaterial {
+  const m = new THREE.MeshDepthMaterial()
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uShade = { value: tex }
+    sh.uniforms.uSlots = { value: slots }
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>\nuniform sampler2D uShade;\nuniform int uSlots;\nvarying float vShade;`)
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>\nint shadeI = gl_InstanceID / uSlots;\nvShade = texelFetch(uShade, ivec2(shadeI % ${SHADE_ROW}, shadeI / ${SHADE_ROW}), 0).r;`,
+      )
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying float vShade;`)
+      .replace(
+        'void main() {',
+        `void main() {\n  if (vShade < 0.999 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vShade) discard;`,
+      )
+  }
+  m.customProgramCacheKey = () => 'crowd-shade'
+  return m
+}
+
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 
 export class Crowd {
   readonly group = new THREE.Group()
   readonly figures: Figure[] = []
-  private readonly meshes = {} as Record<PartName, THREE.InstancedMesh>
+  private readonly meshes: Record<string, THREE.InstancedMesh> = {}
+  private readonly kit: Kit
   private readonly props: { chair: THREE.InstancedMesh[]; cane: THREE.InstancedMesh[] }
   private readonly capacity: number
   private readonly m4 = new THREE.Matrix4()
-  private readonly s4 = new THREE.Matrix4()
   private readonly zero = new THREE.Matrix4().makeScale(0, 0, 0)
   private readonly tmpColor = new THREE.Color()
   private readonly grip = new THREE.Vector3()
@@ -196,20 +227,34 @@ export class Crowd {
   /** this crowd's own body and visor materials, so fading them shows its skeletons and no other crowd's */
   private readonly bodyMat: THREE.MeshPhysicalMaterial
   private readonly visorMat: THREE.MeshPhysicalMaterial
+  /** the shared glow (materials.ts) over the earlier body's visor, this crowd's own on the lay figure's bare head */
+  private readonly glowMat: THREE.Material
   private skeleton: Skeleton | null = null
   private xray = 0
+  /** each figure's shadow strength (Figure.shadow, 0..255), read by its meshes' shadow pass: made the first time a
+   *  figure casts less than its own, so a crowd that never asks draws its shadows as it always has */
+  private shade: THREE.DataTexture | null = null
+  /** the body it draws */
+  readonly body: BodyStyle
 
-  /** `detail`: 1 for close-ups, CROWD_DETAIL for a crowd seen from afar */
-  constructor(capacity: number, { detail = 1 } = {}) {
+  /** `detail`: 1 for close-ups, CROWD_DETAIL for a crowd seen from afar; `body`: the site's switch unless given */
+  constructor(capacity: number, { detail = 1, body = bodyStyle() }: { detail?: number; body?: BodyStyle } = {}) {
     this.capacity = capacity
-    const shapes = shapesAt(detail)
+    this.body = body
+    const kit = kitAt(detail, body)
+    this.kit = kit
     const mat = materials()
     this.bodyMat = mat.porcelain.clone()
     this.visorMat = mat.visor.clone()
     this.visorMat.transparent = true
-    for (const part of Object.keys(PAIRED) as PartName[]) {
-      const material = part === 'visor' ? this.visorMat : part === 'glow' ? mat.glow : this.bodyMat
-      const mesh = new THREE.InstancedMesh(shapes[part], material, capacity * PAIRED[part])
+    // the lay figure has no dark visor under its glow, so while it glazes (the lineup's look) the glow lies on a
+    // see-through head: added as it is, it would make the canvas opaque there and show a dark band, so this one adds
+    // its light and leaves the canvas's alpha alone
+    const bare = !('visor' in kit.parts)
+    this.glowMat = bare ? alphaKeepingGlow(mat.glow) : mat.glow
+    for (const [part, geom] of Object.entries(kit.parts)) {
+      const material = part === 'visor' ? this.visorMat : part === 'glow' ? this.glowMat : this.bodyMat
+      const mesh = new THREE.InstancedMesh(geom, material, capacity * kit.slots[part])
       mesh.name = part
       mesh.castShadow = part !== 'glow' && part !== 'visor'
       mesh.receiveShadow = part !== 'glow'
@@ -240,6 +285,13 @@ export class Crowd {
       chair: [prop(chair.metal, mat.metal), prop(chair.tyre, mat.tyre), prop(chair.fabric, mat.fabric)],
       cane: [prop(cane.wood, mat.wood), prop(cane.tip, mat.tyre)],
     }
+  }
+
+  /** Make another material draw this crowd's bodies as they are posed, for a copy of a body mesh in another look (the
+   *  loft's flat cutout). Every part is posed by its instance matrices, so it needs nothing (a skinned body, drawn until
+   *  the lay figure, needed its joints). Returns the material. */
+  skin<M extends THREE.Material>(material: M): M {
+    return material
   }
 
   add(type: BodyType | Body): Figure {
@@ -275,15 +327,36 @@ export class Crowd {
     if (this.skeleton) this.skeleton.group.visible = k > 0.01
   }
 
+  /** The shadow strengths, and every shadow-casting mesh's shadow pass made to read them. */
+  private useShade(): THREE.DataTexture {
+    const rows = Math.ceil(this.capacity / SHADE_ROW)
+    const tex = new THREE.DataTexture(new Uint8Array(SHADE_ROW * rows).fill(255), SHADE_ROW, rows, THREE.RedFormat, THREE.UnsignedByteType)
+    tex.needsUpdate = true
+    for (const [part, mesh] of Object.entries(this.meshes)) if (mesh.castShadow) mesh.customDepthMaterial = shadeDepth(tex, this.kit.slots[part])
+    for (const mesh of [...this.props.chair, ...this.props.cane]) mesh.customDepthMaterial = shadeDepth(tex, 1)
+    this.shade = tex
+    return tex
+  }
+
   /** Write the changed figures' matrices and colours to the GPU. */
   sync(force = false): void {
     let any = false
+    let shaded = false
     for (const f of this.figures) {
       if (!f.dirty && !force) continue
       f.dirty = false
       any = true
       this.write(f)
+      const sh = Math.round(255 * Math.max(0, Math.min(1, f.shadow)))
+      if (sh < 255 || this.shade) {
+        const data = (this.shade ?? this.useShade()).image.data as Uint8Array
+        if (data[f.index] !== sh) {
+          data[f.index] = sh
+          shaded = true
+        }
+      }
     }
+    if (shaded) this.shade!.needsUpdate = true
     if (!any) return
     this.skeleton?.flush()
     for (const mesh of Object.values(this.meshes)) {
@@ -300,7 +373,10 @@ export class Crowd {
     root.position.copy(f.pos)
     root.rotation.set(0, f.heading, 0)
     const sa = hidden ? 1e-3 : a
-    root.scale.set(sa, sa, sa * Math.max(0.025, 1 - f.flat))
+    // stretched or squashed about its feet, its volume kept (1: as built)
+    const st = f.stretch
+    const wide = st === 1 ? 1 : 1 / Math.sqrt(st)
+    root.scale.set(sa * wide, sa * st, sa * wide * Math.max(0.025, 1 - f.flat))
     applyPose(f.rig, f.pose)
     if (f.look.yaw !== 0 || f.look.pitch !== 0) {
       // the chest follows a little, the neck more, the head the most
@@ -313,17 +389,14 @@ export class Crowd {
     }
     f.rig.update()
     this.skeleton?.write(f.index, f.rig, hidden)
-    for (const at of ATTACH) {
+    for (const at of this.kit.attach) {
       const mesh = this.meshes[at.part]
-      const slot = f.index * PAIRED[at.part] + at.slot
+      const slot = f.index * this.kit.slots[at.part] + at.slot
       if (hidden || (at.part === 'glow' && f.glow * (1 - this.xray) <= 0)) {
         mesh.setMatrixAt(slot, this.zero)
         continue
       }
-      const sc = f.rig.scale[at.part]
-      this.s4.makeScale(sc.x, sc.y, sc.z)
-      this.m4.multiplyMatrices(f.rig.j[at.joint].matrixWorld, this.s4)
-      mesh.setMatrixAt(slot, this.m4)
+      mesh.setMatrixAt(slot, placePart(this.body, f.rig, at, this.m4))
       if (at.part === 'visor') {
         mesh.setColorAt(slot, f.visorColor)
       } else if (at.part === 'glow') {
@@ -340,7 +413,7 @@ export class Crowd {
     if (chairOn) {
       this.e.set(0, f.heading, 0)
       this.q.setFromEuler(this.e)
-      this.sv.set(sa, sa, sa * Math.max(0.025, 1 - f.flat))
+      this.sv.set(sa * wide, sa * st, sa * wide * Math.max(0.025, 1 - f.flat))
       this.m4.compose(f.pos, this.q, this.sv)
     }
     for (const mesh of this.props.chair) mesh.setMatrixAt(f.index, chairOn ? this.m4 : this.zero)
@@ -374,12 +447,17 @@ export class Crowd {
   }
 
   dispose(): void {
-    // the part shapes are shared (shapesAt) and kept; the props' are this crowd's own
+    // the part shapes are shared (kit.ts kitAt) and kept; the props' are this crowd's own
     for (const mesh of Object.values(this.meshes)) mesh.dispose()
     for (const mesh of [...this.props.chair, ...this.props.cane]) {
       mesh.geometry.dispose()
       mesh.dispose()
     }
+    if (this.shade) {
+      for (const mesh of [...Object.values(this.meshes), ...this.props.chair, ...this.props.cane]) mesh.customDepthMaterial?.dispose()
+      this.shade.dispose()
+    }
+    if (this.glowMat !== materials().glow) this.glowMat.dispose()
     this.bodyMat.dispose()
     this.visorMat.dispose()
     this.skeleton?.dispose()

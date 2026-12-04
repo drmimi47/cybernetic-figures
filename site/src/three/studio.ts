@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { roomEnvironment, type Environment } from './build'
 import { COLOR } from './materials'
 
 /** A renderer, the studio light every scene shares, and a render loop that sleeps while its canvas is off screen. */
@@ -34,11 +34,10 @@ export function makeRenderer(canvas: HTMLCanvasElement, opts: { alpha?: boolean 
 }
 
 /** Soft studio light: an environment for the ceramic's sheen, a key light that casts soft shadows, and a cool
- *  fill from the sky. `extent` (m) is the half-size the key light's shadow must cover. */
-export function studioLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer, extent = 6) {
-  const pmrem = new THREE.PMREMGenerator(renderer)
-  const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-  scene.environment = env
+ *  fill from the sky. `extent` (m) is the half-size the key light's shadow must cover; `env` the room prefiltered for
+ *  this renderer, made here unless it was made ahead, in a step of its own (three/build.ts). */
+export function studioLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer, extent = 6, env: Environment = roomEnvironment(renderer)) {
+  scene.environment = env.texture
   scene.environmentIntensity = 0.42
   const hemi = new THREE.HemisphereLight(0xffffff, COLOR.paperDeep, 0.55)
   scene.add(hemi)
@@ -61,7 +60,7 @@ export function studioLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer, e
   const rim = new THREE.DirectionalLight(0xdfe6ff, 0.6)
   rim.position.set(8, 6, -9)
   scene.add(rim)
-  return { key, hemi, rim, dispose: () => pmrem.dispose() }
+  return { key, hemi, rim, dispose: () => env.dispose() }
 }
 
 /** A floor that shows only the shadows cast on it, over a page-coloured background. */

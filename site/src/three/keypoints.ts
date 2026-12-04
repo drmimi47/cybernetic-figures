@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import type { Joint, Rig } from './rig'
-import { CANON } from './shapes'
 
 /** A figure's keypoints, read off its rig: the head as one point and a neck midway between the shoulders (OpenPose's),
  *  the body's joints pose estimators draw (shoulders, elbows, wrists, hips, knees, ankles, in COCO's order), then a
@@ -105,29 +104,23 @@ export const BONES: [KeypointName, KeypointName, KpTone][] = [
   ['ankleR', 'toeR', 'right'],
 ]
 
-// the ankle's height above the sole, as a share of the canonical stature (shapes.ts)
-const ANKLE = 0.045
-
 /** Each keypoint's joint and its offset in that joint's frame (m, for this figure). */
 function locals(rig: Rig): { joint: Joint; at: THREE.Vector3 }[] {
-  const head = rig.scale.head
-  const foot = rig.scale.foot
-  const headH = rig.body.stature * rig.body.head
   const out = {} as Record<KeypointName, { joint: Joint; at: THREE.Vector3 }>
   const at = (joint: Joint, x = 0, y = 0, z = 0) => ({ joint, at: new THREE.Vector3(x, y, z) })
-  // the head: one point on its axis, at the eye height eyeWorld() gives (the height Perceive sees from, so the lineup's
-  // eye line runs through it), set back from the face to the head's middle
-  out.head = at('head', 0, headH * 0.6, 0.014 * head.z)
+  // the head: one point at the eye height eyeWorld() gives (the height Perceive sees from, so the lineup's eye line runs
+  // through it), set back from the face to the head's middle
+  out.head = at('head', 0, rig.eye.y, rig.eye.z * 0.45)
   // the neck: midway between the shoulder joints, in the spine's frame they both hang from (so it stays on the line
   // across the shoulders however the spine and arms are posed)
   const neck = rig.j.shoulderL.position.clone().add(rig.j.shoulderR.position).multiplyScalar(0.5)
   out.neck = at('spine', neck.x, neck.y, neck.z)
   for (const side of ['L', 'R'] as const) {
     for (const j of ['shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ankle'] as const) out[`${j}${side}`] = at(`${j}${side}`)
-    // the foot's points sit just above the sole, at its heel and its toe (the sculpted foot runs -0.058 .. 0.192 m)
-    const sole = (-ANKLE * CANON.stature + 0.016) * foot.y
-    out[`heel${side}`] = at(`ankle${side}`, 0, sole, -0.05 * foot.z)
-    out[`toe${side}`] = at(`ankle${side}`, 0, sole, 0.172 * foot.z)
+    // the foot's points sit just above the sole, at its heel and its toe (rig.ts `sole`)
+    const sole = rig.sole.y + 0.016 * rig.s
+    out[`heel${side}`] = at(`ankle${side}`, 0, sole, rig.sole.heel)
+    out[`toe${side}`] = at(`ankle${side}`, 0, sole, rig.sole.toe)
   }
   return KEYPOINTS.map((k) => out[k])
 }

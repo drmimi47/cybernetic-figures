@@ -61,11 +61,12 @@ export class Gait {
   constructor(rig: Rig, v = 1.25) {
     this.a = rig.thigh
     this.b = rig.shin
-    this.leg = rig.thigh + rig.shin
+    // leg length as gait studies take it: the hip's height above the floor (the foot under the ankle included)
+    this.leg = rig.hipY
     this.ankleH = rig.ankleY
-    // the sole's heel and toe in the ankle's frame (the sculpted foot, sculpt.ts, as keypoints.ts reads it)
-    this.heelZ = -0.055 * rig.scale.foot.z
-    this.toeZ = 0.172 * rig.scale.foot.z
+    // the sole's heel and toe in the ankle's frame (rig.ts `sole`, as keypoints.ts reads them)
+    this.heelZ = rig.sole.heel
+    this.toeZ = rig.sole.toe
     this.hipY = rig.hipY
     this.stride = strideFor(this.leg, v).stride
     this.setSpeed(v)

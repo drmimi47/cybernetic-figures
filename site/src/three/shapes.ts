@@ -55,6 +55,34 @@ export const CANON = {
   breadth: 0.4826, // 19": the adult's body width in v1 (ADR 0035)
 }
 
+/** The lay figure's proportions (rig.ts, lay.ts), as shares of the adult's stature: heights above the sole, x to the
+ *  figure's left, z forward of the line of its legs. */
+export const FIG = {
+  /** the ankle joint, in its tall collar */
+  ankle: 0.0653,
+  /** the knee, as a share of the way from the ankle up to the hip */
+  knee: 0.512,
+  /** the hip joints (body.ts `hip` for the adult) and their spread */
+  hip: 0.5255,
+  hipX: 0.0551,
+  /** the spine's pivot above the hips: the waist's middle, where the chest bends and turns (0.63 of stature) */
+  spine: 0.1045,
+  /** the shoulder joints (body.ts `shoulder` for the adult), their spread and how far behind the legs' line */
+  shoulder: 0.7995,
+  shoulderX: 0.1198,
+  shoulderZ: -0.007,
+  /** the arm's bones: shoulder to elbow, elbow to wrist, wrist to the finger tips */
+  upperArm: 0.135,
+  forearm: 0.1395,
+  hand: 0.12,
+  /** the head's height (body.ts `head` for the adult); the head joint (the neck's top) sits this many head heights
+   *  under the crown, the neck joint this far under it, both this far forward */
+  head: 0.1411,
+  crown: 0.914,
+  neck: 0.021,
+  neckZ: 0.004,
+} as const
+
 export type PartName =
   | 'pelvis'
   | 'chest'

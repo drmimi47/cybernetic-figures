@@ -20,6 +20,10 @@ export interface PoseSpec {
   seat?: number
   /** m: added to the pelvis height (a walk's bob) */
   bob?: number
+  /** a crouch: the pelvis lowered by this share of the leg (hip to ankle), so the feet stay on the floor whatever the
+   *  body (a child's legs are a smaller share of its stature than an adult's, so a drop in metres sank its feet; and
+   *  the ankle stands as high on every body, so a share of the hip's height left them short or deep by up to 2 cm) */
+  crouch?: number
   /** whole body: lying on its back on a surface this high (m) */
   lie?: number
   pelvis?: [number, number, number] // pitch forward, roll, yaw
@@ -81,7 +85,10 @@ export function evalPose(spec: PoseSpec, rig: Rig, out: PoseQ = blankPose()): Po
     setQ(q[`ankle${side}`], -(l.end ?? 0), 0, 0, 'YXZ')
   }
   const hipAboveSeat = 0.075 * rig.s
-  out.pelvisY = spec.seat !== undefined ? spec.seat + hipAboveSeat + (rig.waistY - rig.hipY) : rig.waistY + (spec.bob ?? 0)
+  out.pelvisY =
+    spec.seat !== undefined
+      ? spec.seat + hipAboveSeat + (rig.waistY - rig.hipY)
+      : rig.waistY + (spec.bob ?? 0) + (spec.crouch ?? 0) * (rig.thigh + rig.shin)
   out.lie = spec.lie ?? 0
   out.lieK = spec.lie !== undefined ? 1 : 0
   return out
@@ -94,6 +101,62 @@ export function mixPose(a: PoseQ, b: PoseQ, t: number, out: PoseQ): PoseQ {
   out.lieK = a.lieK + (b.lieK - a.lieK) * t
   // the surface's height holds while blending in or out of lying
   out.lie = a.lieK > 0 && b.lieK > 0 ? a.lie + (b.lie - a.lie) * t : Math.max(a.lie, b.lie)
+  return out
+}
+
+/** degrees: the least and most an angle may take */
+export type Range = [number, number]
+
+/** The rig's joint limits, in a PoseSpec's own angles (degrees). After v1's mannequin.js limits where its turns are the
+ *  rig's (web/src/vendor/mannequin/organs/: the torso turns ±50° and bends 60° forward, 25° back and 25° to a side; the
+ *  neck and the head each turn ±45° and tilt ±22.5°; an elbow and a knee bend 0..150°; an arm turns ±90° and a leg
+ *  ±60°), and a body's common range of motion for the rest (a shoulder, a hip, a wrist, an ankle). The pelvis is free,
+ *  as v1's is: it carries the whole body. */
+export const LIMITS = {
+  /** bend forward, side, twist */
+  spine: [
+    [-25, 60],
+    [-25, 25],
+    [-50, 50],
+  ] as Range[],
+  /** nod down, tilt, turn left */
+  neck: [
+    [-25, 60],
+    [-22.5, 22.5],
+    [-45, 45],
+  ] as Range[],
+  head: [
+    [-25, 30],
+    [-22.5, 22.5],
+    [-45, 45],
+  ] as Range[],
+  arm: { flex: [-60, 180], abd: [-10, 180], twist: [-90, 90], bend: [0, 150], end: [-35, 35] } as Record<keyof Limb, Range>,
+  leg: { flex: [-30, 125], abd: [-20, 45], twist: [-60, 60], bend: [0, 150], end: [-50, 35] } as Record<keyof Limb, Range>,
+}
+
+/** the limbs' angles as evalPose reads them when a spec leaves one out */
+const ARM_REST: Required<Limb> = { flex: 4, abd: 7, twist: 0, bend: 10, end: 4 }
+const LEG_REST: Required<Limb> = { flex: 0, abd: 2, twist: 4, bend: 2, end: 0 }
+
+/** The angles of `spec` past the rig's joint limits, by name (`armR.bend`, `head.2`), with the amount over (degrees);
+ *  empty when it is within them. */
+export function outOfLimits(spec: PoseSpec, slack = 1e-6): string[] {
+  const out: string[] = []
+  const check = (name: string, v: number, [lo, hi]: Range) => {
+    if (v < lo - slack || v > hi + slack) out.push(`${name} ${v.toFixed(2)} not in ${lo}..${hi}`)
+  }
+  for (const part of ['spine', 'neck', 'head'] as const) {
+    const a = spec[part] ?? [0, 0, 0]
+    LIMITS[part].forEach((r, i) => check(`${part}.${i}`, a[i], r))
+  }
+  for (const [name, limb, rest, lim] of [
+    ['armL', spec.armL, ARM_REST, LIMITS.arm],
+    ['armR', spec.armR, ARM_REST, LIMITS.arm],
+    ['legL', spec.legL, LEG_REST, LIMITS.leg],
+    ['legR', spec.legR, LEG_REST, LIMITS.leg],
+  ] as const) {
+    for (const k of Object.keys(rest) as (keyof Limb)[]) check(`${name}.${k}`, limb?.[k] ?? rest[k], lim[k])
+  }
   return out
 }
 
@@ -223,7 +286,9 @@ export const POSES = {
     head: [-2, 0, 0],
   },
   play: {
-    // a child crouched at play
+    // a child crouched at play. Its pelvis drops 0.40 m on the adult's 0.78 m leg, and as much of any body's leg
+    // (0.28 m on a child's): until 2026-12-02 it dropped 0.42 m on every body, which sank a child's soles 0.13 m
+    // into the floor
     armL: { flex: 52, abd: 14, bend: 34, end: -10 },
     armR: { flex: 66, abd: 10, bend: 22, end: -16 },
     legL: { flex: 112, abd: 16, bend: 128, end: 20 },
@@ -231,7 +296,7 @@ export const POSES = {
     pelvis: [26, 0, 0],
     spine: [18, 0, 0],
     head: [8, 0, 0],
-    bob: -0.42,
+    crouch: -0.517,
   },
   lie: {
     // on a ward bed (0.6 m, the plan's bed height)
@@ -249,6 +314,17 @@ export const POSES = {
     legR: { flex: -6, abd: 3, bend: 2, end: 10 },
     spine: [-3, -3, 0],
     head: [-16, 0, 0],
+  },
+  armsUp: {
+    // both arms thrown up overhead in a wide V, the elbows soft, as a figure dropped in from above (the story's Place
+    // chapter); the chest and the chin lifted a little, the legs as they stand, so it lands on its feet
+    armL: { flex: 164, abd: 26, bend: 14, end: 8 },
+    armR: { flex: 160, abd: 30, bend: 18, end: 8 },
+    legL: { flex: 3, abd: 5, bend: 4 },
+    legR: { flex: -2, abd: 4, bend: 3 },
+    spine: [-7, 0, 0],
+    neck: [-4, 0, 0],
+    head: [-12, 0, 0],
   },
 } satisfies Record<string, PoseSpec>
 
