@@ -62,7 +62,7 @@ when the opening has not yet played to its title.
 ## Pages
 
 - `/`: the opening, the title and the story (`src/story/`), then the library (`src/library/`), Every body, Plugins,
-  Where it stands, Values and the closing question (`src/sections/`). The opening fills the head of the page edge to edge (`Opening.tsx`, its
+  Render, The system, Where it stands, Values and the closing question (`src/sections/`). The opening fills the head of the page edge to edge (`Opening.tsx`, its
   own stage) and plays like a looping video, scrolled away like any block, as Cascadeur's and Snaptrude's heads are.
   Three drawings take turns (`DRAWINGS` and `TIMING` in `script.ts`), 15 s each and 45 s round: the clinic's plan, a
   loft's section and a riverfront's master plan (the loft second since 2026-12-03; until then the riverfront was).
@@ -167,13 +167,24 @@ when the opening has not yet played to its title.
 - **The drop (Place, the story's last chapter, added 2026-12-03).** On Populate's shot, the camera still, the 100
   figures v1's Populate placed fall onto their spots (`story/rain.ts`, which keeps its first name, drawn in
   `stage.ts`). Nothing in it places anyone: the spots are Populate's, and all the drop reads from the field is its
-  order, each spot's value, the likeliest floor first, a few figures and then more and more (N r^1.8 of them let go by
-  the chapter's progress r, over P 10.0 to 10.45, so the last has landed before the story's stage scrolls away at about
-  10.62; to 10.5 until 2026-12-03, when the last were still landing as it went). Its words: "Then they fall into place." (never "rain" on the page: the author's ask, 2026-12-03). The field
-  stays full under the first figures and fades to a trace (0.45) as the last come down. The scroll decides who is let
-  go, purely (`stateAt(p).rain`, `letGo`); each drop then plays on its own clock in real time (`stepDrop`, `dropAt`),
-  so no one hangs in mid-air when the reader stops, and scrolling back plays the drops backwards, 2.6 times faster, up
-  out of sight. A figure is let go 22 m above its spot, popping into sight at 3.2 times its size (as one falling from
+  order, each spot's value, the likeliest floor first. The scroll only starts it: once the reader reaches the chapter
+  (P 10.0, `stateAt(p).rain` above 0) one clock runs in real time (`stepCascade`) and lets the figures go in one
+  cascade over 1.8 s (`releaseTimes`, `CASCADE`): about 20 a second at first, rising to a steady 70 or so through the
+  middle and easing to about 40 at the end, each moment a golden-ratio jitter off an even spacing (never more than
+  half a spacing, so the order holds), no gap over 0.07 s; every figure has landed 2.7 s on and stands settled by 3.8 s,
+  however the reader scrolls (a wheel, a flick, a stop just inside the chapter), and the rest is always the same. Each
+  drop is drawn from that one clock (`dropClock`, `dropAt`), so no one hangs in mid-air. Scrolled back above the
+  chapter, the figures go where they are, standing or still falling, none let go after: each swells to 1.14 times its
+  size and shrinks to nothing about its feet in 0.38 s, its shadow and its mark with it, the last let go first, one
+  after another over 0.28 s (`LEAVE`, `leaveSize`), all gone 0.66 s on; scrolled back in, the drop starts again from
+  the top (decided 2026-12-04: until then the clock ran back 2.6 times faster, the drops playing backwards, the last
+  down the first up). Decided 2026-12-04: until then the scroll let each figure go at its own share of P 10.0 to 10.45 (N r^1.8 of them by
+  the chapter's progress r), so a flick dropped 95 in a quarter of a second, a wheel dropped them in a burst a notch,
+  and a reader stopping at 10.25 left 77 in the sky. The crowd's shadow pass that the drop needs (below) is made with
+  the stage, so `warm` compiles it and the drop's first frame does not (it held two frames, 79 and 54 ms), and the
+  stage writes each drop into one object, so a frame of it makes none. Its words: "Then they fall into place." (never
+  "rain" on the page: the author's ask, 2026-12-03). The field stays full under the first figures and fades to a trace
+  (0.45) as the reader goes on into the chapter. A figure is let go 22 m above its spot, popping into sight at 3.2 times its size (as one falling from
   near the eye would be) and coming down to its own size by the floor in 0.9 s, so it can be seen for what it is: a
   little mannequin, arms up (`armsUp` in `three/poses.ts`), flailing between two poses as it falls (`flailSpecs`: one
   on its feet sways, kicks a knee up and flings an arm out, to one side and then the other; one seated or lying keeps
@@ -182,14 +193,17 @@ when the opening has not yet played to its title.
   up past its height (with a hop, on its feet) and settles, the arms coming down into its own pose with a little
   overshoot, a ripple under it. A figure casts no shadow in the air, where its shadow would lie on the floor away from
   its spot, and its shadow comes in over the 0.22 s it lands in (`shadowAt`; `Figure.shadow` in `three/crowd.ts`,
-  which the crowd's shadow pass reads, a figure's fragments kept in the share it says, made only once a figure asks
-  for less than its own; going back up, it loses its shadow again). No two fall alike (`dropStyle`: size, pace and
+  which the crowd's shadow pass reads, a figure's fragments kept in the share it says, made with the story's stage
+  (`Crowd.prepareShade`) or once a figure first asks for less than its own). No two fall alike (`dropStyle`: size, pace and
   phase of the flailing, how far, how springy, which way it turns), and nothing steps from one frame to the next.
   Until the same day each figure fell small
   with an ink streak over it, which read as rain. The counter under the copy counts the landings. Asking for less
   motion, every figure stands placed from the chapter's first moment, a still. The furniture's occupants and the nurse
   example, who came back at the end until then, no longer do. `tests/place.test.ts` checks the drops land on the staged
-  placements, the field order and the law, the chapter's tracks, that no value jumps, the squash and spring, the
+  placements, the field order, the cascade's evenness (some let go in every 0.1 s, never more than 9, no long gap),
+  that every figure lands on the same rest for a steady, a jittery and a back-and-forth reader, the going (each to
+  nothing, its swell bounded, the last let go first, one even stream, one still falling going in the air, the drop
+  fresh on coming back, a jittery reader always ending the same), the chapter's tracks, that no value jumps, the squash and spring, the
   shadow (none in the air, eased in on landing), the styles, the still and the poses (in the rig's limits, hands over
   the head); `/lab` shows `armsUp` with the other poses.
 - **What a figure sees.** The nurse's views are drawn as v1 draws a field of view (`web/src/components/PeopleLayer.tsx`):
@@ -447,6 +461,91 @@ when the opening has not yet played to its title.
   `public/renders/styles/`, for these figures and for the household of the Plugins row's Render window:
   `python -m uv run python site/scripts/export_render_styles.py` from the repo root. The tests check every figure has
   all three (`tests/render_styles.test.ts`).
+- **The system** (added 2026-12-04). `sections/SystemFlow.tsx` (`#system`, "One system. Three loops.") draws the
+  author's own hand-made workflow diagram as a flow diagram that draws itself in, after Stripe's integration diagrams,
+  in the same frame as the Plugins window and the Render panel (since 2026-12-04: the `--frame-radius / -edge / -fill
+  / -pad` tokens in `styles/tokens.css`, which Render's panel and the frame here take whole and Plugins' window takes
+  the edge and corners of). It comes after the plugins and the Render section, once each part has been seen, and
+  before Where it stands, which places the whole among the alternatives; the pill, the debug ruler and the footer list
+  it. The graph is data
+  (`flow/graph.ts`): the 26 boxes in the author's words and categories, the two dashed groups (Data ingestion,
+  Kinematic adaptation), the three loops' chevrons (LIVE, STATIC, INTERACTIVE) and the 33 lines, each with the end
+  its arrowhead is at; five lines merge at a junction into the one to the heatmap, and Grasshopper's joins
+  TouchDesigner's into the solver. Every line's route is drawn point by point in two layouts: wide, the hand
+  diagram's three rows left to right with its gaps and boxes tightened (1506 units across) so the whole fits the
+  frame, and tall, the same graph re-laid down a phone (each
+  row's chain down the left, its ingestion fanned out to the right, the merged line down the right edge, the loops
+  closing up the outer rails). Changed from the hand diagram, and only these (`WORDING`): "Human pose estimation
+  (MediaPipe / OpenCV)" is "Human pose (OpenCV)", and the four logos are their names in the site's type
+  (Rhinoceros, Revit, TouchDesigner, Grasshopper). How Stripe's are made, from its home page's
+  `.developer-systems-animation` (inspected 2026-12-04): HTML chips over small inline SVGs, routes 1 px dotted
+  (`stroke-dasharray 2 2`) with rounded elbows, a solid stroke drawn along a dotted one by its dash offset, chips that
+  come in with a fade and a scale from 0.75 (0.5 s, `cubic-bezier(.4,0,.2,1)`) into dashed empty slots, a 2 px dot
+  grid masked to fade at its top and foot (ours had one too, dropped 2026-12-04 for the frame's plain fill), a
+  separate re-routed layout for narrow screens, and the component mounted only as it comes near; its lines carry no
+  arrowheads. Ours is one SVG per layout, drawn by CSS: as it scrolls into
+  view the groups and chevrons fade in, each box pops out of its dashed slot as the first line reaches it, the lines
+  draw along their routes (by their dash offset, `--len`), each arrowhead arriving at its line's end, the feedback
+  lines after the forward flow (about 5 s in all), once; then it holds still (the dots that travelled the lines one
+  loop at a time after it were taken out 2026-12-04, at the author's asking). It has three highlights, one a loop,
+  and no other (since 2026-12-04; a box used to light its own lines in and out): pointing at any piece of only one
+  loop, its chevron, a box or a line (each such line has a 14-unit unseen stroke along it to point at), or focusing
+  its chevron (the three chevrons are the tab stops, Enter or Space keeping it), puts that loop's boxes, lines and
+  arrowheads in ink, its chevron filled, and dims the rest; a click or tap keeps it, again or anywhere else lets it go.
+  The pieces of more than one loop do nothing (`soleLoop` in `flow/graph.ts`): the heatmap (LIVE and STATIC), the
+  Kinematic adaptation group and its seed and rig steps, Human entourage and User refinement (all three), the
+  junction the five ingestion lines merge at, and the six lines among them (into the heatmap, from it to the seeds,
+  seeds to rig to entourage, entourage to User refinement and back to the seeds); on the phone the right rail LIVE's
+  and STATIC's lines run down together is shared too (`hitSegments`). The arrowheads are
+  shapes of their own, a notched head whose tip is the line's last point on the box's edge, the line stopping behind
+  it. Asking for less motion, it is the finished diagram. The wide layout shows from 900 px, its viewBox scaled to the
+  frame's width, never scrolling: about 1114 px across at a 1280 px screen (the boxes' text 10.7 px, the chevrons' and
+  group titles' 10.3 px), 1134 px from about 1400 px up, where the page's column stops growing (10.9 and 10.5 px);
+  under 1280 px it gets smaller (8.5 px at 1024). The tall one below 900 px, 11 px on a 390 px phone. Colour: each box is
+  drawn by its category's tokens, `--flow-<category>-fill / -ink / -line` in `styles/tokens.css`, greys for now (the
+  tools white, ingestion the palest, then the sources, the environments, the kinematic steps; feedback outlined in
+  ink, the output ink); the author's colours are kept beside them to put back (sources #fff6b6 yellow, environments
+  #adf0c7 green, ingestion #f8d3af orange, the kinematic steps and the solver #dedaff lilac, feedback #c6dcff blue, the
+  output #ffc6c6 red; `CATEGORY_HAND` in `flow/graph.ts`), and the Kinematic adaptation group, the product itself,
+  carries a marigold mark (`--flow-product-mark`). The tests transcribe the hand diagram a second time and check the
+  graph against it (every box and its words, bold and italics, every line, its arrowhead's end, and the side of each
+  box it leaves and enters by in the wide layout), and in both layouts that every line starts and ends on a box's, a
+  group's or a junction's edge in right angles, crosses no box, has room for its head outside every box, that no two
+  boxes overlap, that each group holds its members, that each loop's pieces and the shared ones are as above and a
+  line can be pointed at only where no other loop's line runs along it, that inside the frame the phone's text is 11 px or more at 390 px
+  and the wide one's 10 px or more from a 1280 px screen up, and that none of the site's banned words appear (`tests/flow.test.ts`).
+- **Where it stands** (a cube since 2026-12-04; before it a plane chart on any two of nine criteria, and before that
+  four cards on two axes). `sections/Positioning.tsx` (`#compare`, "Everyone else does half.") places the product
+  among 30 tools in a wireframe cube divided by its three mid-planes into 2 x 2 x 2 cells, in the same frame as the
+  Plugins window, the Render panel and the System diagram. Skill needed runs across and Control up (fixed, the
+  author's pair); the Depth select picks the third axis from the other seven criteria, opening on What people see
+  (with the project's people, the one depth that leaves the product alone in its high corner; the one it is named
+  for; `DEFAULT_Z` in `positioning/data.ts`). The readings are data (`positioning/data.ts`: the author's reading, 0 to
+  10, of each tool for one job, putting people into architectural drawings, checked Dec 2026; the nine criteria with
+  their axis ends; the tools' kinds; the product's speed, ease and cost marked as aims). The projection is pure
+  (`positioning/cube.ts`: orthographic, yaw then pitch, pitch held within 60 degrees, the box scaled to stay in the
+  frame as it turns); head-on it lands every reading on the plane's own numbers, and at rest the dots are nudged
+  apart and named by the plane's code (`positioning/layout.ts`: `relax`; `placeLabels` with 28 spots round a dot,
+  tried in 60 orders by `bestLabels`, shared through `placeDots`), so the cube opens reading as the plane did: 30 of
+  31 named at a 1440 px screen, 24 of 31 at 390 px. It turns once, gently, out and back, when it first comes into
+  view (never when asking for less motion). Dragging turns it (a finger drags across only, so the page still
+  scrolls, `touch-action: pan-y`, and the cube tips 20 degrees to show its top as it turns); with the chart focused,
+  the arrow keys turn it and Home turns it back; Reset view eases it back to head-on, and a turn that ends within 4
+  degrees of head-on settles there. While it turns the names fade and only the marks (small flat squares, the far a
+  little fainter and smaller, none of that head-on) follow; when it stops the names are placed again. A new depth
+  turns a head-on cube to three-quarters so the depth shows. The axes' end words sit at the cube's outer edges,
+  upright, fading as their axis turns toward the reader; the corner names (`WRITTEN_QUADS`) show head-on only.
+  Hover, focus or a tap shows a tool's name, kind, one line and its depth reading; Escape or a tap elsewhere lets
+  go. A reading that is an aim (skill needed always is) draws the product as a hollow marigold square, and the
+  footnote adds "A hollow Figurant marks an aim, not yet a measured fact." A visually hidden table gives each tool's
+  three readings to a screen reader. Colour: each kind's marks through `--pos-k-<kind>`, the cube's lines, words,
+  names and halo through `--pos-cube-*`, `--pos-word*`, `--pos-name`, `--pos-halo` (`styles/tokens.css`), greys for
+  now, the product `--pos-k-us` (marigold). Drawn in SVG, not three.js: 31 points and 27 lines, crisp text, the
+  tokens apply, and no further WebGL context on the page. The tests check the readings against the prototype's, the
+  aims, the written corners, on all 72 pairs at both widths that no two names overlap, no name covers a dot and the
+  product is always named; the cube head-on against the plane, dot for dot and name for name, for every depth; the
+  turned cube inside the frame with its words apart, at 168 views; depth order; and the banned words
+  (`tests/positioning.test.ts`).
 - **The opening's riverfront and loft.** Both are drawn for this page (`scripts/park.py`, `scripts/house_drawing.py`).
   The riverfront, M-A, the Bend (picked 2026-12-03 from five district-scale options; it replaced M-B, a neighbourhood
   park), is a dense city's waterfront on a river's outer bend: seating steps down to the water, a square, quays,
@@ -543,8 +642,8 @@ when the opening has not yet played to its title.
   edge, each section's start in green with its number, a tick at every tenth lettered a (.1) to i (.9), and the exact
   position read at the middle of the screen. The story's chapters keep the script's numbers, so "3.27" is P 3.27 in
   `script.ts`; the opening and the title band are -2 and -1, the sections after go on from 11 (since the Place
-  chapter: the library 11, Every body 12, Plugins 13, Render 14, Where it stands 15, Values 16, The question 17, the
-  footer 18) as the pill counts them. Click a number or letter to go there; the ` key hides and shows it.
+  chapter: the library 11, Every body 12, Plugins 13, Render 14, The system 15 (since 2026-12-04), Where it stands
+  16, Values 17, The question 18, the footer 19) as the pill counts them. Click a number or letter to go there; the ` key hides and shows it.
 - **Black and white** (decided 2026-12-02): one grey backdrop-filter layer over every page (`styles/base.css`), under
   the debug ruler. The tokens keep the palette's colours under it.
 
