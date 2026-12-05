@@ -1,7 +1,6 @@
 import Opening from '../story/Opening'
 import Story from '../story/Story'
 import Nav from '../components/Nav'
-import Pill from '../components/Pill'
 import DebugRuler from '../components/DebugRuler'
 import Footer from '../components/Footer'
 import EveryBody from '../sections/EveryBody'
@@ -31,7 +30,6 @@ export default function Home() {
         <Closing />
       </main>
       <Footer />
-      <Pill />
       <DebugRuler />
     </>
   )
