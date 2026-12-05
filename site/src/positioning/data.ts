@@ -8,9 +8,9 @@ export type CritKey = 'plan' | 'people' | 'sight' | 'control' | 'speed' | 'ease'
 
 export interface Criterion {
   key: CritKey
-  /** the select's option, and the reading's name in a dot's label */
+  /** the reading's name in a dot's label and the hidden table */
   name: string
-  /** the option on a phone */
+  /** a one-word name */
   short: string
   /** the axis's ends: 0 and 10 */
   lo: string
@@ -21,9 +21,9 @@ export const CRITERIA: readonly Criterion[] = [
   { key: 'plan', name: 'Reads the drawing', short: 'Drawing', lo: 'Blind to the drawing', hi: 'Reads the drawing' },
   { key: 'people', name: 'The project’s people', short: 'People', lo: 'Stock people', hi: 'The project’s people' },
   { key: 'sight', name: 'What people see', short: 'Sight', lo: 'No view', hi: 'Each one’s view' },
-  { key: 'control', name: 'Control', short: 'Control', lo: 'Take it or leave it', hi: 'Every figure editable' },
+  { key: 'control', name: 'Control', short: 'Control', lo: 'Fixed result', hi: 'Fully editable' },
   { key: 'speed', name: 'Time per drawing', short: 'Speed', lo: 'Hours to days', hi: 'Seconds' },
-  { key: 'ease', name: 'Skill needed', short: 'Ease', lo: 'Specialist', hi: 'Anyone in the studio' },
+  { key: 'ease', name: 'Skill needed', short: 'Ease', lo: 'Needs an expert', hi: 'Anyone can use it' },
   { key: 'afford', name: 'Cost', short: 'Cost', lo: 'Enterprise licence', hi: 'Free' },
   { key: 'finish', name: 'Image finish', short: 'Finish', lo: 'Diagram', hi: 'Photoreal' },
   { key: 'flow', name: 'Movement and egress', short: 'Flow', lo: 'Static', hi: 'Crowd flow, egress' },
@@ -106,65 +106,13 @@ export const TOOLS: readonly Tool[] = [
   T('hypar', 'Hypar', 'Hypar', 'Hypar', 'gen', 'Programme-driven space planning, laid out from rules.', [9, 1, 0, 7, 7, 5, 7, 3, 1]),
 ]
 
-/** The pair the chapter opens on: skill needed across, control up (the author's choice, 2026-12-04). */
-export const DEFAULT_AXES: Axes = { x: 'ease', y: 'control' }
+/** The chart's pair, fixed: skill needed across, control up (the author's choice, 2026-12-04). The other seven
+ *  criteria stay in the data; the layout takes any pair, and the tests lay out all of them. */
+export const AXES: Axes = { x: 'ease', y: 'control' }
 
 export interface Axes {
   x: CritKey
   y: CritKey
-}
-
-/** The cube (sections/Positioning.tsx): skill needed across and control up, fixed; the reader picks the depth. */
-export interface Axes3 extends Axes {
-  z: CritKey
-}
-
-/** The depth the cube opens on: what people see. Of the seven, it and the project's people are the two that leave the
- *  product alone in its corner of the cube (high on all three); sight is the one the product is named for. */
-export const DEFAULT_Z: CritKey = 'sight'
-
-/** The depths on offer: every criterion but the two fixed axes, in CRITERIA's order. */
-export const DEPTHS: readonly Criterion[] = CRITERIA.filter((c) => c.key !== DEFAULT_AXES.x && c.key !== DEFAULT_AXES.y)
-
-/** A corner's name, one or two lines: top left, top right, bottom left, bottom right. */
-export interface Quads {
-  tl: readonly string[]
-  tr: readonly string[]
-  bl: readonly string[]
-  br: readonly string[]
-}
-
-/** The pairs whose corners have written names (wide, and on a phone); any other pair names its corners from its
- *  axes' ends. Keyed `across/up`. */
-export const WRITTEN_QUADS: Readonly<Record<string, { wide: Quads; phone: Quads }>> = {
-  'ease/control': {
-    wide: {
-      tl: ['Every figure editable,', 'by a specialist'],
-      tr: ['Every figure editable,', 'by anyone in the studio'],
-      bl: ['A specialist’s tool,', 'hard to change'],
-      br: ['Anyone can use it,', 'hard to change'],
-    },
-    phone: {
-      tl: ['Every figure editable,', 'by a specialist'],
-      tr: ['Every figure editable,', 'by anyone'],
-      bl: ['A specialist’s tool,', 'hard to change'],
-      br: ['Anyone can use it,', 'hard to change'],
-    },
-  },
-  'plan/people': {
-    wide: {
-      tl: ['Specific people,', 'blind to the plan'],
-      tr: ['The project’s people,', 'placed by its drawing'],
-      bl: ['Stock people,', 'placed by hand'],
-      br: ['Reads the plan,', 'nobody in it'],
-    },
-    phone: {
-      tl: ['Specific people,', 'blind to the plan'],
-      tr: ['Its people,', 'in its drawing'],
-      bl: ['Stock people,', 'placed by hand'],
-      br: ['Reads the plan,', 'nobody in it'],
-    },
-  },
 }
 
 export const CRIT: Readonly<Record<CritKey, Criterion & { i: number }>> = Object.fromEntries(
@@ -179,14 +127,8 @@ export const val = (t: Tool, k: CritKey) => t.s[CRIT[k].i]
 /** Whether a tool's reading on one criterion is a goal. */
 export const isAim = (t: Tool, k: CritKey) => !!t.aim && t.aim.includes(k)
 
-/** One reading in words: "Skill needed: 7 of 10, an aim." */
-export const readingOf = (t: Tool, k: CritKey) => `${CRIT[k].name}: ${val(t, k)} of 10${isAim(t, k) ? ', an aim' : ''}.`
-
-/** What a dot says to a screen reader on the axes shown (the depth too, on the cube). */
-export const reading = (t: Tool, ax: Axes & { z?: CritKey }) =>
-  `${t.name}, ${KINDS[t.kind].toLowerCase()}. ${readingOf(t, ax.x)} ${readingOf(t, ax.y)}${ax.z ? ' ' + readingOf(t, ax.z) : ''}`
-
-/** The chapter's notes under the chart. */
-export const FOOTNOTE =
-  'Positions are the author’s reading of each tool for one job, putting people into architectural drawings. Checked Dec 2026.'
-export const AIM_NOTE = `A hollow ${NAME} marks an aim, not yet a measured fact.`
+/** What a dot says to a screen reader on the pair shown. */
+export const reading = (t: Tool, ax: Axes) => {
+  const one = (k: CritKey) => `${CRIT[k].name}: ${val(t, k)} of 10${isAim(t, k) ? ', an aim' : ''}.`
+  return `${t.name}, ${KINDS[t.kind].toLowerCase()}. ${one(ax.x)} ${one(ax.y)}`
+}

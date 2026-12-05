@@ -1,4 +1,4 @@
-import { CRIT, TOOLS, US, WRITTEN_QUADS, isAim, val, type Axes, type Quads, type Tool } from './data'
+import { CRIT, TOOLS, US, isAim, val, type Axes, type Tool } from './data'
 
 /** Where it stands' chart, laid out: the plane, its axes and corner names, the dots nudged apart and the names placed
  *  beside them. Pure (text is measured by the caller's `measure`), so the tests can lay out every pair. Ported from
@@ -22,7 +22,7 @@ export interface Dot {
   r: number
 }
 
-export interface Node extends Dot {
+interface Node extends Dot {
   tx: number
   ty: number
   fixed: boolean
@@ -35,7 +35,7 @@ export interface Label extends Box {
   cross: boolean
 }
 
-export interface Item {
+interface Item {
   id: string
   text: string
   /** the product: its name, bold and larger beside the only marigold dot, may sit nearer another dot than its own */
@@ -68,14 +68,11 @@ export interface Layout {
   cy: number
   arrows: string[]
   axisEnds: TextBlock[]
-  quads: (TextBlock & { corner: keyof Quads })[]
   /** in tab order */
   dots: (Dot & { hollow: boolean })[]
   labels: Label[]
   /** the names' size (Figurant's is 1.5 px larger) */
   fl: number
-  /** some reading on the pair is an aim */
-  aim: boolean
 }
 
 /** The tab order: left to right, top to bottom, on the drawing and people pair, whichever pair is shown. */
@@ -175,7 +172,7 @@ export function relax(nodes: Node[], bounds: { x0: number; y0: number; x1: numbe
   }
 }
 
-export interface LabelOpts {
+interface LabelOpts {
   bounds: { x0: number; y0: number; x1: number; y1: number }
   dots: Dot[]
   /** printed text and the arrowheads: no name may touch them */
@@ -281,76 +278,14 @@ export function bestLabels(items: Item[], o: LabelOpts): Label[] {
   return best!.res
 }
 
-/** The corner names for a pair: written for the default pair and drawing x people, else from the axes' ends. */
-export function quadNames(ax: Axes, phone: boolean): Quads {
-  const written = WRITTEN_QUADS[`${ax.x}/${ax.y}`]
-  if (written) return phone ? written.phone : written.wide
-  const X = CRIT[ax.x]
-  const Y = CRIT[ax.y]
-  const lc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
-  return { tl: [Y.hi + ',', lc(X.lo)], tr: [Y.hi + ',', lc(X.hi)], bl: [Y.lo + ',', lc(X.lo)], br: [Y.lo + ',', lc(X.hi)] }
-}
-
-export type Geom = ReturnType<typeof geom>
-
-/** The dots at their targets (`at`, in ORDER), nudged apart only where they would touch, and their names placed:
- *  shared by the plane (layoutChart) and the cube at rest (cube.ts), so the cube head-on is the plane. */
-export function placeDots(
-  G: Geom,
-  at: (t: Tool) => readonly [number, number],
-  boxes: Box[],
-  axisBoxes: Box[],
-  measure: Measure,
-  hollow: (t: Tool) => boolean,
-): { dots: (Dot & { hollow: boolean })[]; labels: Label[]; fl: number } {
-  const { W, phone, cy, top, bot } = G
-  // dots, nudged apart only where they would touch
-  const rd = phone ? 4.5 : 5.5
-  const ru = phone ? 7.5 : 8
-  const nodes: Node[] = ORDER.map((t) => {
-    const us = t.id === US
-    const [tx, ty] = at(t)
-    return { id: t.id, tx, ty, x: tx, y: ty, r: (us ? ru : rd) + 1, fixed: us }
-  })
-  relax(nodes, { x0: 4, y0: top + 4, x1: W - 4, y1: bot - 4 }, boxes, phone ? 2 : 3)
-  const dots = nodes.map((n, i) => {
-    const t = ORDER[i]
-    return { id: n.id, x: n.x, y: n.y, r: n.r - 1, hollow: hollow(t) }
-  })
-
-  // names: Figurant first, then the most crowded dots, so the hard ones choose first; a crowded pair takes a slightly
-  // smaller size (down 1.5 px wide, 1 px on a phone) only if that names more
-  const base = phone ? 10.5 : 12
-  let best: { labels: Label[]; fl: number } | null = null
-  for (const fl of (phone ? [0, 0.5, 1] : [0, 0.5, 1, 1.5]).map((d) => base - d)) {
-    const h = Math.ceil(fl * 1.3)
-    const near = (p: Dot) => dots.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < fl * 6).length
-    const items: Item[] = dots
-      .map((p, i) => {
-        const t = ORDER[i]
-        const us = t.id === US
-        const text = phone ? t.short : t.label
-        const w = measure(text, us ? fl + 1.5 : fl, 'sans', us ? 600 : 400) + 2
-        return { id: t.id, text, us, x: p.x, y: p.y, r: p.r, onAxis: Math.abs(p.y - cy) < p.r, w, n: us ? 1e9 : near(p) }
-      })
-      .sort((p, q) => q.n - p.n || q.w - p.w)
-    const labels = bestLabels(items, { bounds: { x0: 2, y0: top + 2, x1: W - 2, y1: bot - 2 }, dots, boxes, axes: axisBoxes, h })
-    if (!best || labels.length > best.labels.length) best = { labels, fl }
-    if (labels.length === items.length) break
-  }
-
-  return { dots, labels: best!.labels, fl: best!.fl }
-}
-
 /** The whole chart at width W for a pair of axes. */
 export function layoutChart(W: number, ax: Axes, measure: Measure): Layout {
   const G = geom(W)
   const { H, phone, cx, cy, top, bot } = G
   const X = CRIT[ax.x]
   const Y = CRIT[ax.y]
-  // measured from the centre, as the cube's head-on projection measures them (cube.ts), to the same last digit
-  const sx = (v: number) => cx + (v / 10 - 0.5) * (G.x1 - G.x0)
-  const sy = (v: number) => cy - (v / 10 - 0.5) * (G.y1 - G.y0)
+  const sx = (v: number) => G.x0 + (v / 10) * (G.x1 - G.x0)
+  const sy = (v: number) => G.y1 - (v / 10) * (G.y1 - G.y0)
   const boxes: Box[] = []
 
   // two axes crossing in the middle, arrows at both ends
@@ -389,23 +324,41 @@ export function layoutChart(W: number, ax: Axes, measure: Measure): Layout {
   end([Y.hi], cx, top - 9, 'middle')
   end([Y.lo], cx, bot + fa + 7, 'middle')
 
-  // corner names
-  const fq = phone ? 9.5 : 10.5
-  const lhq = Math.round(fq * 1.35)
-  const Q = quadNames(ax, phone)
-  const quads: Layout['quads'] = []
-  for (const k of ['tl', 'tr', 'bl', 'br'] as const) {
-    const right = k[1] === 'r'
-    const bottom = k[0] === 'b'
-    const lines = [...Q[k]]
-    const x = right ? W - 10 : 10
-    const y0 = bottom ? bot - 10 - (lines.length - 1) * lhq : top + 10 + fq
-    const wmax = Math.max(...lines.map((ln) => caps(ln, fq, 0.07)))
-    quads.push({ corner: k, lines, x, y: y0, lh: lhq, size: fq, anchor: right ? 'end' : 'start' })
-    boxes.push({ x: (right ? x - wmax : x) - 3, y: y0 - fq - 2, w: wmax + 6, h: (lines.length - 1) * lhq + fq + 6 })
+  // dots, nudged apart only where they would touch
+  const rd = phone ? 4.5 : 5.5
+  const ru = phone ? 7.5 : 8
+  const nodes: Node[] = ORDER.map((t) => {
+    const us = t.id === US
+    const tx = sx(val(t, ax.x))
+    const ty = sy(val(t, ax.y))
+    return { id: t.id, tx, ty, x: tx, y: ty, r: (us ? ru : rd) + 1, fixed: us }
+  })
+  relax(nodes, { x0: 4, y0: top + 4, x1: W - 4, y1: bot - 4 }, boxes, phone ? 2 : 3)
+  const dots = nodes.map((n, i) => {
+    const t = ORDER[i]
+    return { id: n.id, x: n.x, y: n.y, r: n.r - 1, hollow: isAim(t, ax.x) || isAim(t, ax.y) }
+  })
+
+  // names: Figurant first, then the most crowded dots, so the hard ones choose first; a crowded pair takes a slightly
+  // smaller size (down 1.5 px wide, 1 px on a phone) only if that names more
+  const base = phone ? 10.5 : 12
+  let best: { labels: Label[]; fl: number } | null = null
+  for (const fl of (phone ? [0, 0.5, 1] : [0, 0.5, 1, 1.5]).map((d) => base - d)) {
+    const h = Math.ceil(fl * 1.3)
+    const near = (p: Dot) => dots.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < fl * 6).length
+    const items: Item[] = dots
+      .map((p, i) => {
+        const t = ORDER[i]
+        const us = t.id === US
+        const text = phone ? t.short : t.label
+        const w = measure(text, us ? fl + 1.5 : fl, 'sans', us ? 600 : 400) + 2
+        return { id: t.id, text, us, x: p.x, y: p.y, r: p.r, onAxis: Math.abs(p.y - cy) < p.r, w, n: us ? 1e9 : near(p) }
+      })
+      .sort((p, q) => q.n - p.n || q.w - p.w)
+    const labels = bestLabels(items, { bounds: { x0: 2, y0: top + 2, x1: W - 2, y1: bot - 2 }, dots, boxes, axes: axisBoxes, h })
+    if (!best || labels.length > best.labels.length) best = { labels, fl }
+    if (labels.length === items.length) break
   }
 
-  const P = placeDots(G, (t) => [sx(val(t, ax.x)), sy(val(t, ax.y))], boxes, axisBoxes, measure, (t) => isAim(t, ax.x) || isAim(t, ax.y))
-  const aim = TOOLS.some((t) => isAim(t, ax.x) || isAim(t, ax.y))
-  return { W, H, phone, top, bot, cx, cy, arrows, axisEnds, quads, dots: P.dots, labels: P.labels, fl: P.fl, aim }
+  return { W, H, phone, top, bot, cx, cy, arrows, axisEnds, dots, labels: best!.labels, fl: best!.fl }
 }
