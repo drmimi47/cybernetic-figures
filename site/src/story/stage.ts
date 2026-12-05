@@ -10,7 +10,27 @@ import { blankPose, evalPose, mixPose, POSES, type PoseName, type PoseQ } from '
 import { buildCast, isCorridor, openingCast, spaceAt, WalkerSim, type Cast } from './cast'
 import { kindFloor, kindInk } from './kinds'
 import { buildField, buildPlan, CUT, pocheUniforms, ribbon, shapeOf, type PlanModel } from './plan3d'
-import { DROP, dropAt, dropStyle, fallSpec, flailSpecs, letGo, onFeet, rainOrder, stepDrop, type DropStyle } from './rain'
+import {
+  cascadeStart,
+  DROP,
+  dropAt,
+  dropStyle,
+  fallSpec,
+  figureClock,
+  flailSpecs,
+  inSight,
+  leaveDelay,
+  leaveShare,
+  leaveSize,
+  leaveStretch,
+  onFeet,
+  releaseRanks,
+  releaseTimes,
+  stepCascade,
+  type Cascade,
+  type DropAt,
+  type DropStyle,
+} from './rain'
 import { buildFlows, buildGraph, type FlowUniforms, type GraphUniforms } from './syntax3d'
 import { fillFit, hourOf, OPEN_FIRST, OPEN_FROM, POSE_A, POSE_B, type StoryState } from './script'
 
@@ -355,6 +375,9 @@ export class Stage {
     const c = this.cast
     const cap = c.placed.length + c.walkers.length + c.patients.length + c.clinicians.length + c.sitters.length + 3
     this.crowd = new Crowd(cap, { detail: CROWD_DETAIL })
+    // the story's Place chapter takes the figures' shadows away in the air (rain.ts `shadowAt`): their shadow pass made
+    // now, so `warm` compiles it with the rest and the drop's first frame does not (it held two frames, 79 and 54 ms)
+    if (!opening) this.crowd.prepareShade()
     this.scene.add(this.crowd.group)
     const add = (type: BodyType): Actor => ({ f: this.crowd.add(type), shown: 0 })
     this.sim = new WalkerSim(c.walkers)
@@ -530,15 +553,19 @@ export class Stage {
     )
     this.scene.add(this.marks.mesh)
 
-    // the Place chapter's drop: Populate's figures, each let go at its moment (the field's value at its spot, the
-    // likeliest first), falling large in its arms-up pose, flailing, and landing in its own, its mark on the spot
-    // under it
+    // the Place chapter's drop: Populate's figures, each let go at its moment in one cascade (the field's value at its
+    // spot, the likeliest first), falling large in its arms-up pose, flailing, and landing in its own, its mark on the
+    // spot under it
     const rainMarks = arrivalMarks(this.placed, new THREE.Color(PALETTE.marigold), new THREE.Color(PALETTE.marigoldDeep), RAIN_MARK)
     this.placed.forEach((a, j) => rainMarks.at.setXY(j, a.f.pos.x, a.f.pos.z))
     this.scene.add(rainMarks.mesh)
+    const at = releaseTimes(c.placed.map((p) => p.value))
     this.rain = {
-      at: rainOrder(c.placed.map((p) => p.value)),
+      at,
+      rank: releaseRanks(at),
+      cascade: cascadeStart(),
       u: new Float32Array(this.placed.length),
+      gone: new Float32Array(this.placed.length),
       own: this.placed.map((a) => a.f.poseName),
       ownQ: this.placed.map((a) => evalPose(POSES[a.f.poseName as keyof typeof POSES], a.f.rig)),
       fallQ: this.placed.map((a) => evalPose(fallSpec(a.f.poseName), a.f.rig)),
@@ -549,6 +576,8 @@ export class Stage {
       heading: this.placed.map((a) => a.f.heading),
       held: this.placed.map(() => false),
       drawn: new Float32Array(this.placed.length),
+      drawnGone: new Float32Array(this.placed.length),
+      drop: dropAt(0),
       marks: rainMarks,
       primed: false,
     }
@@ -557,12 +586,17 @@ export class Stage {
     this.cutCrowd.sync(true)
   }
 
-  /** the Place chapter's drop, figure by figure in the cast's order (`placed`): each one's moment in it, its drop's
-   *  clock (s, rain.ts), its own pose, the arms-up one it falls in and the two it flails between, its style, whether it
-   *  lands on its feet, its heading, and whether the drop has it (rather than the story's own arrivals) */
+  /** the Place chapter's drop: the cascade's state (its one clock, and whether the figures are going: rain.ts), and
+   *  figure by figure in the cast's order (`placed`): each one's moment on it and its place in its order, its drop's
+   *  clock, how far it has gone, its own pose, the arms-up one it falls in and the two it flails between, its style,
+   *  whether it lands on its feet, its heading, and whether the drop has it (rather than the story's own arrivals) */
   private readonly rain: {
     at: number[]
+    rank: number[]
+    cascade: Cascade
     u: Float32Array
+    /** 0..1 (rain.ts `leaveShare`): how far each has gone, the reader having left the chapter */
+    gone: Float32Array
     own: PoseName[]
     ownQ: PoseQ[]
     fallQ: PoseQ[]
@@ -573,8 +607,11 @@ export class Stage {
     feet: boolean[]
     heading: number[]
     held: boolean[]
-    /** each clock as last drawn: a figure whose clock stands still is not drawn again */
+    /** each clock and how far it had gone as last drawn: a figure whose clock stands still is not drawn again */
     drawn: Float32Array
+    drawnGone: Float32Array
+    /** each figure's drop, written in turn (rain.ts `dropAt`'s `out`) */
+    drop: DropAt
     marks: ReturnType<typeof arrivalMarks>
     /** false until the first frame: a page opened in the middle of the drop shows those already let go landed */
     primed: boolean
@@ -738,22 +775,27 @@ export class Stage {
     m.age.needsUpdate = true
   }
 
-  /** The rain's clocks a frame on (rain.ts): each drop the scroll has let go plays forward in real time, each it no
-   *  longer has plays back up to the sky, faster. A figure is the rain's from its let-go until it is back in the sky.
-   *  Outside the chapter's reach (an earlier chapter, where everyone stands placed) and on the first frame none is in
-   *  the air; asking for less motion, none ever is. */
+  /** The drop's clocks a frame on (rain.ts): once the scroll reaches the chapter the cascade's clock runs forward in
+   *  real time, every figure let go at its own moment on it; scrolled back above the chapter, those in sight go where
+   *  they are, the last let go first, each swelling and shrinking to nothing; scrolled back in, the drop starts again.
+   *  A figure is the drop's from its let-go until it has gone. Outside the chapter's reach (an earlier chapter, where
+   *  everyone stands placed) and on the first frame none is in the air (a page opened in the chapter shows everyone
+   *  landed); asking for less motion, none ever is, and none goes but at once. */
   private rainClocks(s: StoryState, dt: number): void {
     const R = this.rain
-    const reduced = this.reducedMotion
+    const C = R.cascade
+    const go = s.rain > 0
     const snap = !R.primed || (s.rain <= 0 && s.placed > 0)
     R.primed = true
+    stepCascade(C, go, dt, snap || this.reducedMotion, C)
+    const m = C.leave >= 0 ? inSight(C, R.at) : 0
     let landed = 0
     for (let i = 0; i < this.placed.length; i++) {
-      const go = letGo(s.rain, R.at[i], reduced)
-      const u = snap ? (go ? DROP.end : 0) : stepDrop(R.u[i], go, dt, reduced)
+      const u = figureClock(C, R.at[i])
       R.u[i] = u
+      R.gone[i] = C.leave >= 0 && u > 0 ? leaveShare(C.leave - leaveDelay(m - 1 - R.rank[i], m)) : 0
       R.held[i] = u > 0
-      if (u >= DROP.fall) landed++
+      if (u >= DROP.fall && R.gone[i] < 1) landed++
     }
     this.landed = landed
   }
@@ -761,21 +803,27 @@ export class Stage {
   /** The dropped figures and their marks, drawn from their clocks: falling large, arms up, flailing, stretched and
    *  turning, coming down to their own size, casting no shadow; then landing on their spots, squashed, their shadows
    *  coming in, springing back up with a hop, the arms coming down into their own poses; a ripple under each as it
-   *  lands. One back out of sight is the story's again, hidden, in its own pose, its shadow its own. */
+   *  lands. Going, each swells and shrinks to nothing about its feet, its shadow and its mark with it. One back out of
+   *  sight is the story's again, hidden, in its own pose, its shadow its own. */
   private rainFigures(): void {
     const R = this.rain
     const m = R.marks
     let shown = false
     let changed = false
-    this.placed.forEach((a, i) => {
+    for (let i = 0; i < this.placed.length; i++) {
       const u = R.u[i]
-      if (u > 0) shown = true
-      if (u === R.drawn[i]) return
+      const gone = R.gone[i]
+      if (u > 0 && gone < 1) shown = true
+      if (u === R.drawn[i] && gone === R.drawnGone[i]) continue
       R.drawn[i] = u
+      R.drawnGone[i] = gone
       changed = true
+      const a = this.placed[i]
       const f = a.f
-      const d = dropAt(u, R.feet[i] ? 1 : RAIN_SOFT, R.feet[i], R.style[i])
-      m.k.setX(i, d.dot)
+      const d = dropAt(u, R.feet[i] ? 1 : RAIN_SOFT, R.feet[i], R.style[i], R.drop)
+      // going: scaled as a whole (its shadow with it, as crowd.ts draws it from the figure), about its feet
+      const size = leaveSize(gone)
+      m.k.setX(i, d.dot * size)
       m.age.setX(i, d.landed < 0 || this.reducedMotion ? 99 : d.landed)
       if (u <= 0) {
         mixPose(R.ownQ[i], R.ownQ[i], 1, f.pose)
@@ -787,12 +835,12 @@ export class Stage {
         f.pos.y = -0.25
         a.shown = 0
         f.dirty = true
-        return
+        continue
       }
       // drawn larger than itself in the air (appear scales the whole figure, crowd.ts), its own size on the floor
-      f.appear = d.appear * d.size
+      f.appear = d.appear * d.size * size
       f.pos.y = d.y
-      f.stretch = d.stretch
+      f.stretch = d.stretch * leaveStretch(gone)
       // no shadow in the air (it would lie on the floor away from the spot), coming in as it lands
       f.shadow = d.shadow
       f.heading = R.heading[i] + d.turn
@@ -802,7 +850,7 @@ export class Stage {
       // a cane is drawn from the hand to the floor: it comes into the hand once the arm is nearly down
       f.poseName = d.arms >= 0.9 ? R.own[i] : 'armsUp'
       f.dirty = true
-    })
+    }
     m.mesh.visible = shown
     m.u.uOpacity.value = shown ? 1 : 0
     if (!changed) return

@@ -331,6 +331,13 @@ export class Crowd {
     this.skeleton?.setStrength(skeletonStrength(k))
   }
 
+  /** Make the shadow pass that reads each figure's shadow strength now, for a crowd that will ask for less than a
+   *  figure's own (the story's drop): so it is compiled with the scene (build.ts `warm`), not on the frame that first
+   *  asks, which it would hold. */
+  prepareShade(): void {
+    if (!this.shade) this.useShade()
+  }
+
   /** The shadow strengths, and every shadow-casting mesh's shadow pass made to read them. */
   private useShade(): THREE.DataTexture {
     const rows = Math.ceil(this.capacity / SHADE_ROW)

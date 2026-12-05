@@ -109,8 +109,8 @@ export interface StoryState {
   pop: number
   /** the arrivals marked on the floor, so they read from far above: a dot under each body, a ripple as it lands */
   marks: number
-  /** the Place chapter's rain, 0..1: each of Populate's figures is let go at its own share of it, the likeliest floor
-   *  first (rain.ts) */
+  /** the Place chapter's rain, 0..1: above 0, the reader has reached it and the drop's cascade runs, on its own clock
+   *  (rain.ts) */
   rain: number
 }
 
@@ -436,10 +436,12 @@ const SHOTS: [number, Shot][] = [
   [8.15, S.populate],
 ]
 
-/** The Place chapter (10), on Populate's shot, the camera still. The rain runs through the first 0.45 of it, so every
- *  figure has landed before the story's stage scrolls away (the last chapter's stage is pinned for its first 0.62, then
- *  goes up as the library comes in under it; until 2026-12-03 the rain ran to 10.5 and the last were still landing as
- *  it went); the field fades back to a trace under them as the last come down. Until 2026-12-03 the story ended on
+/** The Place chapter (10), on Populate's shot, the camera still. The drop starts as the reader reaches it (`rain` above
+ *  0) and plays on its own clock, every figure landed about 2.7 s on, however the reader scrolls (rain.ts `CASCADE`;
+ *  decided 2026-12-04: until then the scroll let each figure go at its own share of `rain`, over the chapter's first
+ *  0.45, so a flick dropped them all at once, a wheel in bursts, and a pause left the rest in the sky; until 2026-12-03
+ *  that ran to 10.5 and the last were still landing as the stage went up at 10.62). The field fades back to a trace
+ *  under them as the reader goes on into the chapter. Until 2026-12-03 the story ended on
  *  Populate's figures easing in where they stand (P 9.5 to 9.9) with the furniture's own occupants and the nurse
  *  example; now only Populate's own come back, and only in the rain. */
 export const PLACE = {
@@ -745,7 +747,7 @@ export function stateAt(p: number): StoryState {
     radial: 0,
     pop: 0,
     marks: T.marks(p),
-    // even through the chapter: the figures' own moments in it (rain.ts `rainOrder`) give the rain its law
+    // even through the chapter's start: above 0, the drop's cascade runs on its own clock (rain.ts `stepCascade`)
     rain: clamp01((p - PLACE.rain[0]) / (PLACE.rain[1] - PLACE.rain[0])),
   }
 }

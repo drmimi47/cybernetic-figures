@@ -5,11 +5,18 @@ import { POSES, type PoseName, type PoseSpec } from '../three/poses'
  *  here places anyone: the spots are Populate's (cast.ts, from the export's staging of v1's placements), and all the
  *  drop reads from the field is its order: each spot's value, the likeliest floor first.
  *
- *  The scroll lets each figure go (`letGo`, from the chapter's `rain`, pure in the scroll). Its drop then plays in real
- *  time on its own clock (`stepDrop`): forward once it is let go, back and faster once it is not; and it is drawn from
- *  that clock alone (`dropAt`). So no figure ever stops in mid-air when the reader stops scrolling, and scrolling back
- *  plays each drop backwards, up out of sight. Asking for less motion, every figure stands placed from the chapter's
- *  first moment: a still.
+ *  The scroll only starts the drop: once the reader reaches the chapter (its `rain` above 0), one clock runs in real
+ *  time (`stepCascade`), and every figure is let go at its own moment on it (`releaseTimes`), the likeliest first, in
+ *  one even cascade: a few, rising to a steady stream, easing off at the end, each moment a little off an even spacing
+ *  so it reads as a crowd and not a metronome. Each drop is drawn from that one clock alone (`dropClock`, `dropAt`).
+ *  So how the reader scrolls never bunches the figures into bursts, none stops in mid-air when the scroll stops, every
+ *  one lands however far into the chapter the reader stops, and the rest is always the same. Scrolling back above the
+ *  chapter, the figures go where they are, standing or still falling: each swells a little past its size and shrinks to
+ *  nothing about its feet, the last let go first, one after another over a quarter of a second (`LEAVE`, `leaveSize`);
+ *  scrolled back into it, the drop starts again from the top. (Until 2026-12-04 the scroll let each figure go at its
+ *  own share of the chapter, so a flick dropped them all at once, a wheel in bursts, a pause left the rest unfallen;
+ *  and scrolling back ran the clock backwards, the drops flying back up.) Asking for less motion, every figure stands
+ *  placed from the chapter's first moment and is gone the moment the reader leaves it: a still.
  *
  *  A figure is drawn large as it is let go, as one falling from near the eye would be, and comes down to its own size
  *  on the floor; tall and thin as it speeds up, short and wide as it lands, its volume kept, then springing back up past
@@ -53,45 +60,205 @@ export const DROP = {
   shade: 0.22,
   /** s from let go until it stands settled in its own pose, the ripple under it run out */
   end: 2.0,
-  /** a drop plays back this many times faster than forward, when the scroll takes it back */
-  back: 2.6,
 } as const
 
-/** the order's law: by the chapter's progress r, N r^LAW of the N figures are let go (a few, then more and more) */
-export const RAIN_LAW = 1.8
+/** The cascade the figures are let go in, on one clock started by the scroll. */
+export const CASCADE = {
+  /** s from the first figure let go to the last: short enough to read as one gesture, long enough to see each fall */
+  window: 1.8,
+  /** the rate figures are let go at as it begins, a share of its full rate, and the share of the window it rises over */
+  from: 0.25,
+  rise: 0.35,
+  /** the rate it eases down to by its end (share of its full rate), over the window's last `tail` */
+  to: 0.55,
+  tail: 0.25,
+  /** how far a figure's moment strays from an even spacing, a share of one spacing (half of it either way at most, so
+   *  the order holds): a golden-ratio sequence, never two neighbours bunched or a gap left */
+  jitter: 0.7,
+} as const
+
+/** s on the cascade's clock by which every figure has been let go and has come to rest */
+export const CASCADE_END = CASCADE.window + DROP.end
+
+/** How the figures go when the scroll takes the reader back above the chapter: each where it is, one after another,
+ *  swelling a little past its size and shrinking to nothing about its feet. */
+export const LEAVE = {
+  /** s from the first figure starting to go to the last: the last let go goes first */
+  stagger: 0.28,
+  /** s one figure takes, from its size to nothing */
+  shrink: 0.38,
+  /** the share of that it swells over, and how far past its size (a share of it) */
+  swell: 0.3,
+  pop: 0.14,
+  /** how much shorter and wider it is as it swells, and taller and thinner as it goes (a share of its height) */
+  squash: 0.12,
+  /** how far a figure's start strays from an even spacing, a share of one spacing (a golden-ratio sequence) */
+  jitter: 0.8,
+} as const
+
+/** s from the reader leaving until every figure has gone */
+export const LEAVE_END = LEAVE.stagger + LEAVE.shrink
+
+/** The cascade's state: its clock, and whether the figures are going. */
+export interface Cascade {
+  /** s on the cascade's clock (it runs on while the figures go, so one still falling goes on falling) */
+  clock: number
+  /** s since the reader left the chapter while figures were in sight, or -1: none going */
+  leave: number
+  /** the clock as the reader left: only those let go before it are in sight to go, none is let go after */
+  cut: number
+}
+
+export const cascadeStart = (): Cascade => ({ clock: 0, leave: -1, cut: 0 })
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+/** the golden ratio's fraction: a sequence of its multiples strays from an even spacing without ever bunching */
+const GOLDEN = (Math.sqrt(5) - 1) / 2
 const smooth = (t: number) => {
   const c = clamp01(t)
   return c * c * (3 - 2 * c)
 }
+
+/** The cascade's rate at `x` (0..1 of its window), a share of its full rate: rising from `from`, full through the
+ *  middle, easing to `to` at the end. */
+export function cascadeRate(x: number): number {
+  const up = CASCADE.from + (1 - CASCADE.from) * smooth(x / CASCADE.rise)
+  const down = 1 - (1 - CASCADE.to) * smooth((x - (1 - CASCADE.tail)) / CASCADE.tail)
+  return up * down
+}
+
+/** samples of the cascade's cumulative rate, 0 at its start and 1 at its end (made once) */
+const CUMULATIVE = (() => {
+  const n = 512
+  const c = new Float64Array(n + 1)
+  for (let k = 0; k < n; k++) c[k + 1] = c[k] + (cascadeRate(k / n) + cascadeRate((k + 1) / n)) / 2
+  for (let k = 0; k <= n; k++) c[k] /= c[n]
+  return c
+})()
+
+/** 0..1 of the window by which the share `q` of the figures has been let go (the cumulative rate's inverse) */
+function cascadeAt(q: number): number {
+  const c = CUMULATIVE
+  const n = c.length - 1
+  let lo = 0
+  let hi = n
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1
+    if (c[mid] <= q) lo = mid
+    else hi = mid
+  }
+  return (lo + (q - c[lo]) / Math.max(1e-12, c[hi] - c[lo])) / n
+}
+
+/** Each figure's moment on the cascade's clock (s from its start), from the field's value at its spot: the likeliest
+ *  first (ties in the cast's order), each a share of the way through the figures, a little off its even spacing, timed
+ *  by the cascade's rate. Every moment is in 0..CASCADE.window, so every figure has landed and settled by CASCADE_END. */
+export function releaseTimes(values: number[]): number[] {
+  const n = values.length
+  const rank = values.map((_, i) => i).sort((a, b) => values[b] - values[a] || a - b)
+  const at = Array.from({ length: n }, () => 0)
+  rank.forEach((i, k) => {
+    const j = ((k + 1) * GOLDEN) % 1
+    at[i] = CASCADE.window * cascadeAt((k + 0.5 + CASCADE.jitter * (j - 0.5)) / n)
+  })
+  return at
+}
+
+/** The cascade `dt` s on. While the scroll has the reader in the chapter (`go`), its clock runs forward to
+ *  CASCADE_END; scrolled back in while the figures were going, it starts again from 0, fresh. Once the reader leaves,
+ *  the figures in sight go (`leave` counts up from 0) and, all gone by LEAVE_END, the cascade is back at its start.
+ *  Asking for less motion (or snapped, the stage's first frame), straight to either end, none going. Written into
+ *  `out` when given (the stage's own, which may be `c`), so a frame makes no new objects. */
+export function stepCascade(c: Cascade, go: boolean, dt: number, reduced = false, out?: Cascade): Cascade {
+  const o = out ?? cascadeStart()
+  const { clock, leave, cut } = c
+  if (reduced) {
+    o.clock = go ? CASCADE_END : 0
+    o.leave = -1
+    o.cut = 0
+  } else if (go) {
+    o.clock = Math.min(CASCADE_END, (leave >= 0 ? 0 : clock) + dt)
+    o.leave = -1
+    o.cut = 0
+  } else if (leave < 0 && clock <= 0) {
+    o.clock = 0
+    o.leave = -1
+    o.cut = 0
+  } else if (leave < 0) {
+    // the reader has just left: the figures in sight start to go
+    o.clock = clock
+    o.leave = 0
+    o.cut = clock
+  } else if (leave + dt >= LEAVE_END) {
+    // all gone: back at the start
+    o.clock = 0
+    o.leave = -1
+    o.cut = 0
+  } else {
+    o.clock = Math.min(CASCADE_END, clock + dt)
+    o.leave = leave + dt
+    o.cut = cut
+  }
+  return o
+}
+
+/** One figure's drop clock (s, `dropAt`) when the cascade's is at `c` and the figure is let go at `t` on it; at the
+ *  cascade's end, every one exactly at the drop's (not a rounding short of it), so the rest is always the same. */
+export const dropClock = (c: number, t: number) => (c >= CASCADE_END ? DROP.end : Math.max(0, Math.min(DROP.end, c - t)))
+
+/** A figure's drop clock on the cascade `c` (`dropClock`), let go at `t`: none for one not let go before the reader
+ *  left (it never is, while the others go). */
+export const figureClock = (c: Cascade, t: number) => (c.leave >= 0 && t >= c.cut ? 0 : dropClock(c.clock, t))
+
+/** How many of the figures let go at `at` are in sight to go on the cascade `c` (those let go before the reader left). */
+export function inSight(c: Cascade, at: ArrayLike<number>): number {
+  let m = 0
+  for (let i = 0; i < at.length; i++) if (at[i] < c.cut) m++
+  return m
+}
+
+/** Each figure's place in the cascade (0 the first let go), from its moment on it (`releaseTimes`). */
+export function releaseRanks(at: number[]): number[] {
+  const rank = Array.from({ length: at.length }, () => 0)
+  at.map((_, i) => i)
+    .sort((a, b) => at[a] - at[b] || a - b)
+    .forEach((i, k) => (rank[i] = k))
+  return rank
+}
+
+/** s after the reader leaves that a figure starts to go, `k` the figures let go after it (0: the last let go, which
+ *  goes first) of the `m` in sight: one after another over LEAVE.stagger, each a little off an even spacing, so a few
+ *  start together and never in batches. */
+export function leaveDelay(k: number, m: number): number {
+  if (m <= 1) return 0
+  const j = ((k + 1) * GOLDEN) % 1
+  return LEAVE.stagger * clamp01((k + LEAVE.jitter * (j - 0.5)) / (m - 1))
+}
+
+/** 0..1: how far a figure has gone `s` s after it started to go (0 not yet, 1 gone). */
+export const leaveShare = (s: number) => clamp01(s / LEAVE.shrink)
+
+/** A figure's size against its own `k` (leaveShare) of the way through going: swelling a little past it (eased out to
+ *  1 + LEAVE.pop), then shrinking to nothing, quicker and quicker. 1 before, 0 after. */
+export function leaveSize(k: number): number {
+  if (k <= 0) return 1
+  if (k >= 1) return 0
+  if (k < LEAVE.swell) {
+    const v = 1 - k / LEAVE.swell
+    return 1 + LEAVE.pop * (1 - v * v)
+  }
+  const v = (k - LEAVE.swell) / (1 - LEAVE.swell)
+  return (1 + LEAVE.pop) * (1 - v * v)
+}
+
+/** A figure's height drawn against its own (its volume kept, as `DropAt.stretch`) `k` of the way through going: short
+ *  and wide as it swells, tall and thin as it goes. 1 before and after. */
+export const leaveStretch = (k: number) => (k <= 0 || k >= 1 ? 1 : 1 - LEAVE.squash * Math.sin(2 * Math.PI * k))
 /** 0..1, overshooting by about `c` / 8 before it settles (c = 1.2: the arms swinging down past their pose and back;
  *  1.7: a figure popping into sight a little larger than it is) */
 const settle = (t: number, c = 1.2) => {
   const u = clamp01(t) - 1
   return 1 + (c + 1) * u * u * u + c * u * u
-}
-
-/** Each figure's moment in the drop (0..1 of the chapter's `rain`), from the field's value at its spot: the likeliest
- *  first (ties in the cast's order), a few at first and then more and more. Every moment is above 0 and at most 1, so
- *  no one falls before the chapter's drop begins and everyone has fallen by its end. */
-export function rainOrder(values: number[]): number[] {
-  const n = values.length
-  const rank = values.map((_, i) => i).sort((a, b) => values[b] - values[a] || a - b)
-  const at = Array.from({ length: n }, () => 1)
-  rank.forEach((i, k) => (at[i] = Math.pow((k + 0.5) / n, 1 / RAIN_LAW)))
-  return at
-}
-
-/** Whether a figure whose moment is `at` has been let go at the drop's progress `rain`; asking for less motion, every
- *  figure is, from its first moment. */
-export const letGo = (rain: number, at: number, reduced = false) => rain > 0 && (reduced || rain >= at)
-
-/** A drop's clock (s) `dt` s on: forward to its end once let go, back to 0 (faster) once not; asking for less motion,
- *  straight to either end. */
-export function stepDrop(u: number, go: boolean, dt: number, reduced = false): number {
-  if (reduced) return go ? DROP.end : 0
-  return go ? Math.min(DROP.end, u + dt) : Math.max(0, u - dt * DROP.back)
 }
 
 /** How one figure falls, so that no two fall alike. */
@@ -160,48 +327,56 @@ export interface DropAt {
 export const shadowAt = (u: number) => (u < DROP.fall ? 0 : smooth((u - DROP.fall) / DROP.shade))
 
 /** A drop at `u` s on its clock. `give` scales its stretch and squash (seated and lying figures land softer, on their
- *  seat or table), `hops` whether it hops once it has landed (only those who land on their feet), `style` its own. */
-export function dropAt(u: number, give = 1, hops = true, style: DropStyle = PLAIN): DropAt {
+ *  seat or table), `hops` whether it hops once it has landed (only those who land on their feet), `style` its own;
+ *  written into `out` when given (the stage's, so a frame makes no new objects). */
+export function dropAt(u: number, give = 1, hops = true, style: DropStyle = PLAIN, out?: DropAt): DropAt {
+  const o = out ?? ({} as DropAt)
   if (u <= 0) {
-    return { y: DROP.height, appear: 0, size: DROP.size * style.size, stretch: 1, arms: 0, flail: 0, turn: DROP.spin * style.spin, dot: 0, landed: -1, shadow: 0 }
+    o.y = DROP.height
+    o.appear = 0
+    o.size = DROP.size * style.size
+    o.stretch = 1
+    o.arms = 0
+    o.flail = 0
+    o.turn = DROP.spin * style.spin
+    o.dot = 0
+    o.landed = -1
+    o.shadow = 0
+    return o
   }
   const g = give * style.give
-  const flail = style.flail * Math.sin(2 * Math.PI * style.rate * u + style.phase)
+  o.flail = style.flail * Math.sin(2 * Math.PI * style.rate * u + style.phase)
   if (u < DROP.fall) {
     const t = u / DROP.fall
     const shown = settle(u / DROP.pop, 1.7)
     // the jiggle fades out by the floor, so its height runs straight into the landing
     const jiggle = DROP.jiggle * g * Math.sin(4 * Math.PI * style.rate * u + style.phase) * (1 - t)
-    return {
-      y: fallHeight(u),
-      appear: shown,
-      // its size comes down to its own, and stops changing, as it reaches the floor
-      size: 1 + (DROP.size * style.size - 1) * (1 - t) * (1 - t),
-      stretch: 1 + DROP.stretch * g * t * t + jiggle,
-      arms: 0,
-      flail,
-      turn: DROP.spin * style.spin * (1 - t) * (1 - t),
-      dot: Math.min(1, shown) * (0.25 + 0.75 * t * t),
-      landed: -1,
-      shadow: 0,
-    }
+    o.y = fallHeight(u)
+    o.appear = shown
+    // its size comes down to its own, and stops changing, as it reaches the floor
+    o.size = 1 + (DROP.size * style.size - 1) * (1 - t) * (1 - t)
+    o.stretch = 1 + DROP.stretch * g * t * t + jiggle
+    o.arms = 0
+    o.turn = DROP.spin * style.spin * (1 - t) * (1 - t)
+    o.dot = Math.min(1, shown) * (0.25 + 0.75 * t * t)
+    o.landed = -1
+    o.shadow = 0
+    return o
   }
   const s = u - DROP.fall
   // everything comes to rest exactly at the drop's end
   const rest = 1 - smooth(s / (DROP.end - DROP.fall))
   const hop = hops && s > DROP.hopFrom && s < DROP.hopTo ? Math.sin((Math.PI * (s - DROP.hopFrom)) / (DROP.hopTo - DROP.hopFrom)) : 0
-  return {
-    y: DROP.hop * hop * rest,
-    appear: 1,
-    size: 1,
-    stretch: 1 + (landing(s, g) - 1) * rest,
-    arms: u >= DROP.end ? 1 : settle((s - DROP.hold) / DROP.arms),
-    flail,
-    turn: 0,
-    dot: 1,
-    landed: s,
-    shadow: shadowAt(u),
-  }
+  o.y = DROP.hop * hop * rest
+  o.appear = 1
+  o.size = 1
+  o.stretch = 1 + (landing(s, g) - 1) * rest
+  o.arms = u >= DROP.end ? 1 : settle((s - DROP.hold) / DROP.arms)
+  o.turn = 0
+  o.dot = 1
+  o.landed = s
+  o.shadow = shadowAt(u)
+  return o
 }
 
 /** A figure's height against its own `s` s after it touches the floor (before the drop's end eases it to rest): from
