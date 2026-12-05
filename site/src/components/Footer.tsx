@@ -1,4 +1,5 @@
 import { NAME, THESIS, YEAR } from '../brand'
+import { footerLinks, ORDER } from '../pages/order'
 import Mark from './Mark'
 import { link } from './Nav'
 
@@ -32,18 +33,12 @@ export default function Footer() {
           <a href="/" onClick={link('/')}>
             Home
           </a>
-          <a href="/#every-body" onClick={link('/#every-body')}>
-            Every body
-          </a>
-          <a href="/#posable" onClick={link('/#posable')}>
-            Posable
-          </a>
-          <a href="/#plugins" onClick={link('/#plugins')}>
-            Plugins
-          </a>
-          <a href="/#system" onClick={link('/#system')}>
-            The system
-          </a>
+          {/* the home page's sections that have a footer link, in page order (pages/order.ts) */}
+          {footerLinks(ORDER).map((l) => (
+            <a key={l.href} href={l.href} onClick={link(l.href)}>
+              {l.label}
+            </a>
+          ))}
           <a href="/manifesto" onClick={link('/manifesto')}>
             Manifesto
           </a>

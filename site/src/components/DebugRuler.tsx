@@ -1,30 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { CHAPTERS } from '../story/script'
+import { ORDER, rulerSegments } from '../pages/order'
 import './debug-ruler.css'
 
 /** A ruler down the right edge, beside the scrollbar, for pinning down where a transition happens: each section's
  *  start in green with its number, a tick at every tenth of it lettered a (.1) to i (.9), and a marker with the
  *  exact position, read where the story reads it, at the middle of the screen.
  *
- *  The story's chapters keep the script's numbers, so "3.27" is P 3.27 in script.ts. The opening and the title band
- *  before it are -2 and -1; the sections after it go on from the story's chapter count (11 since the Place chapter,
- *  2026-12-03): the library 11, Every body 12, Posable 13 (added 2026-12-04), Plugins 14 ... the footer 20.
+ *  The numbers and names come from the page's order (pages/order.ts, `rulerSegments`). The story's chapters keep the
+ *  script's numbers, so "3.27" is P 3.27 in script.ts. What comes before it counts back from it: the opening -3, the
+ *  title band -2 and How it works -1 (since 2026-12-05; until then the opening was -2 and the title -1); the sections
+ *  after it go on from the story's chapter count (11 since the Place chapter, 2026-12-03): the library 11, Every body
+ *  12, Posable 13 (added 2026-12-04), Plugins 14, Render 15, the showcase 16 (added 2026-12-05) ... Values 19, the FAQ
+ *  20 (added 2026-12-05), the question 21 and the footer 22.
  *
  *  Shown on the dev server (or with ?ruler in the address); the ` key hides and shows it, remembered. Clicking a
  *  number or a letter scrolls there. */
 
-const AFTER: [string, string][] = [
-  ['library', 'Library'],
-  ['every-body', 'Every body'],
-  ['posable', 'Posable'],
-  ['plugins', 'Plugins'],
-  ['render-prompt', 'Render'],
-  ['system', 'The system'],
-  ['compare', 'Where it stands'],
-  ['values', 'Values'],
-  ['closing', 'The question'],
-  ['footer', 'Footer'],
-]
+const SEGMENTS = rulerSegments(ORDER, CHAPTERS)
 const LETTERS = 'abcdefghi'
 const STORE = 'figurant.ruler'
 /** px kept clear at the rail's ends */
@@ -54,21 +47,18 @@ interface Mark {
 function measure(): Segment[] {
   const sy = window.scrollY
   const segs: Segment[] = []
-  const add = (id: string, n: number, name: string) => {
-    const el = document.getElementById(id)
-    if (!el) return
-    const r = el.getBoundingClientRect()
-    segs.push({ n, name, top: r.top + sy, height: r.height })
+  const story = document.querySelector<HTMLElement>('.story')?.getBoundingClientRect()
+  for (const s of SEGMENTS) {
+    if ('chapter' in s) {
+      // the story's chapters share its height alike
+      if (!story) continue
+      const h = story.height / CHAPTERS.length
+      segs.push({ n: s.n, name: s.label, top: story.top + sy + s.chapter * h, height: h })
+      continue
+    }
+    const r = document.getElementById(s.id)?.getBoundingClientRect()
+    if (r) segs.push({ n: s.n, name: s.label, top: r.top + sy, height: r.height })
   }
-  add('top', -2, 'Opening')
-  add('promise', -1, 'Title')
-  const story = document.querySelector<HTMLElement>('.story')
-  if (story) {
-    const r = story.getBoundingClientRect()
-    const h = r.height / CHAPTERS.length
-    CHAPTERS.forEach((c, i) => segs.push({ n: i, name: c.label, top: r.top + sy + i * h, height: h }))
-  }
-  AFTER.forEach(([id, name], i) => add(id, CHAPTERS.length + i, name))
   return segs.sort((a, b) => a.top - b.top)
 }
 

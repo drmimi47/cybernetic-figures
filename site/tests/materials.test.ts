@@ -100,8 +100,13 @@ describe('the figures’ finish', () => {
         if (at) pinned.push(`${relative(SITE, f).replaceAll('\\', '/')} ${at[1]}`)
       }
     }
-    // the story's generic cut-outs (flat, grey) and the Render section's mannequins drawn from straight above
-    expect(pinned.sort()).toEqual(['scripts/prompt_mannequins.ts porcelain', 'src/story/stage.ts porcelain'])
+    // the story's generic cut-outs (flat, grey), the Render section's mannequins drawn from straight above and the
+    // showcase's figures, inked over their porcelain shading (scripts/showcase_figures.ts)
+    expect(pinned.sort()).toEqual([
+      'scripts/prompt_mannequins.ts porcelain',
+      'scripts/showcase_figures.ts porcelain',
+      'src/story/stage.ts porcelain',
+    ])
     // the Pose window's figure is the glaze itself, not a copy of its numbers
     const pose = readFileSync(join(SITE, 'src/pose/scene.ts'), 'utf8')
     expect(pose).toContain('materials().glaze.clone()')

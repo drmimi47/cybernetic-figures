@@ -1,0 +1,104 @@
+/* ---- Drawn with Figurant (Showcase.tsx) ------------------------------------------------------------------------
+   After Rayon's showcase: a centred heading and one line, then one row of drawings at one height, running off both
+   edges of the window (the strip stands outside .wrap, so it spans the page) and drifting leftwards. Crisp sheets: a
+   small radius, not the frames'. Its colours and sizes come from the --showcase-* tokens (styles/tokens.css). */
+
+.showcase {
+  overflow-x: clip;
+}
+
+.showcase__head {
+  max-width: 44rem;
+  margin: 0 auto clamp(40px, 6vh, 72px);
+  text-align: center;
+}
+
+.showcase__title {
+  font-size: clamp(2.3rem, 1.3rem + 3.2vw, 4.4rem);
+  text-wrap: balance;
+}
+
+.showcase__sub {
+  max-width: 36rem;
+  margin: clamp(16px, 2.2vh, 24px) auto 0;
+  text-wrap: balance;
+}
+
+/* the strip comes in as one, without the lift (a lift would show the row's edge moving) */
+.reveal.showcase__strip {
+  transform: none;
+}
+
+.showcase__viewport {
+  position: relative;
+  overflow: hidden;
+  padding-block: 4px;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.showcase__viewport.is-dragging {
+  cursor: grabbing;
+}
+
+/* the strip runs to the window's edges, so its focus ring is drawn inside it */
+.showcase__viewport:focus-visible {
+  outline-offset: -2px;
+  border-radius: 0;
+}
+
+.showcase__track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+}
+
+/* one copy of the drawings; its trailing gap is part of it, so a copy's width is the loop's period */
+.showcase__set {
+  display: flex;
+  gap: var(--showcase-gap);
+  margin: 0;
+  padding: 0 var(--showcase-gap) 0 0;
+  list-style: none;
+}
+
+.showcase__item {
+  position: relative;
+  flex: none;
+  height: var(--showcase-h);
+  aspect-ratio: var(--showcase-ar, 4 / 3);
+  border-radius: var(--showcase-radius);
+  overflow: hidden;
+  background: var(--showcase-fill);
+}
+
+.showcase__img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+.showcase__placeholder {
+  width: 100%;
+  height: 100%;
+  background: var(--showcase-placeholder);
+}
+
+/* a placeholder's kind, small in its corner, until a drawing takes its place */
+.showcase__kind {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  font-family: var(--mono);
+  font-size: var(--label);
+  font-weight: 500;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--showcase-kind);
+}

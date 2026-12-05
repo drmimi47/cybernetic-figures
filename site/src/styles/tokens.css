@@ -172,6 +172,62 @@
   --posable-hint: var(--ink-2);
 }
 
+/* ---- How it works' cards (sections/HowItWorks.tsx, how.css) --------------------------------------------------
+   One place to put the colour back: each card's picture ground, the step's number and words; the brief box and its
+   button (the opening's: Populate's marigold, story.css .prompt__go); the plan's floor, the field over it (v1's
+   field.png, multiplied in), furniture, door swings, windows and walls; the figures from above; the style tiles and
+   the one chosen. Greys for now, but for the box's button and caret, which keep the opening's marigold (the page's
+   grey layer greys them). To colour the step numbers, set --how-number to the step's ink (Populate marigold, the
+   picture violet). */
+:root {
+  --how-ground: color-mix(in srgb, var(--ink) 4%, var(--frame-fill));
+  --how-number: var(--ink-3);
+  --how-body: var(--ink-2);
+  --how-prompt-fill: var(--card);
+  --how-caret: var(--marigold-deep);
+  --how-go: var(--marigold);
+  --how-go-ink: var(--ink);
+  --how-floor: var(--card);
+  --how-field-opacity: 0.32;
+  --how-furniture: color-mix(in srgb, var(--ink) 8%, var(--card));
+  --how-furniture-line: color-mix(in srgb, var(--ink) 30%, transparent);
+  --how-swing: color-mix(in srgb, var(--ink) 35%, transparent);
+  --how-window: color-mix(in srgb, var(--ink) 30%, var(--card));
+  --how-wall: var(--ink);
+  --how-figure: color-mix(in srgb, var(--ink) 38%, var(--card));
+  --how-figure-line: var(--ink);
+  --how-figure-head: var(--ink);
+  --how-tile: var(--card);
+  --how-tile-on: var(--ink);
+}
+
+/* ---- Questions, answered (sections/Faq.tsx, faq.css) ----------------------------------------------------------
+   One place to put the colour back: the hairlines between the questions, a question and its answer, and the + in its
+   ring (at rest, under the pointer and open). Greys for now. To colour it, set --faq-icon and --faq-icon-ring-on to the
+   action's cobalt. */
+:root {
+  --faq-line: var(--line);
+  --faq-question: var(--ink);
+  --faq-answer: var(--ink-2);
+  --faq-icon: var(--ink);
+  --faq-icon-ring: var(--line-2);
+  --faq-icon-ring-on: var(--ink);
+  --faq-icon-hover: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+/* ---- Drawn with Figurant, the showcase (sections/Showcase.tsx, showcase.css) -----------------------------------
+   One place to put the colour back, and the strip's measures: the drawings' one height (smaller on a phone), the gap
+   between them and their corners (crisp sheets, not the frames' radius); behind a drawing while it loads, a placeholder
+   (black until real drawings take their places) and its kind's word. Greys and ink for now. */
+:root {
+  --showcase-h: clamp(210px, 18vw + 80px, 340px);
+  --showcase-gap: clamp(8px, 0.9vw, 14px);
+  --showcase-radius: 4px;
+  --showcase-fill: var(--paper-2);
+  --showcase-placeholder: var(--ink);
+  --showcase-kind: color-mix(in srgb, var(--card) 42%, var(--ink));
+}
+
 /* ---- who owns which ink ---------------------------------------------------------------------------------------
    Each stage of the product owns one ink, the same in the story, its plugin, the pill and the manifesto: the drawing
    cobalt, sight signal, people marigold, bodies rose, time jade, the picture violet. An owner sets --hue (and its

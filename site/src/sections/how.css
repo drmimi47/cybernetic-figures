@@ -1,0 +1,310 @@
+/* ---- How it works (HowItWorks.tsx) -----------------------------------------------------------------------------
+   After Snaptrude's: a heading with its button at the right, then three equal cards, each a picture over its numbered
+   step. Light, as the title band above it and the story below it are; its colours come from the --how-* tokens
+   (styles/tokens.css). */
+
+.how {
+  position: relative;
+  padding-block: clamp(88px, 14vh, 168px);
+  /* a hairline where the story's stage begins under it, as the title band had */
+  border-bottom: 1px solid var(--line);
+}
+
+.how__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px 40px;
+  margin-bottom: clamp(36px, 5.5vh, 64px);
+}
+
+.how__title {
+  font-size: clamp(2.3rem, 1.3rem + 3.2vw, 4.4rem);
+  max-width: 24ch;
+}
+
+/* the subtitle on its own line, in the softer ink, as the reference's grey second line */
+.how__subtitle {
+  display: block;
+}
+
+.how__cta {
+  flex: none;
+  margin-top: 0.6em;
+}
+
+.how__cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(12px, 1.6vw, 24px);
+}
+
+.how__card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: var(--frame-radius);
+  border: var(--frame-edge);
+  background: var(--frame-fill);
+  overflow: hidden;
+}
+
+/* the picture, the card's upper part, on its own ground */
+.how__pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 5 / 4;
+  margin: 10px 10px 0;
+  border-radius: calc(var(--frame-radius) - 8px);
+  background: var(--how-ground);
+  overflow: hidden;
+}
+
+.how__text {
+  padding: clamp(20px, 2vw, 28px) clamp(20px, 2vw, 28px) clamp(22px, 2.4vw, 32px);
+}
+
+.how__step {
+  margin: 0;
+  font-size: clamp(1.15rem, 1rem + 0.45vw, 1.4rem);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.how__n {
+  color: var(--how-number);
+}
+
+.how__body {
+  margin: 10px 0 0;
+  max-width: 34ch;
+  font-size: 0.98rem;
+  line-height: 1.5;
+  color: var(--how-body);
+  text-wrap: pretty;
+}
+
+/* ---- 1: the brief box (the opening's, story.css .prompt, drawn still and smaller) ---- */
+
+.how__prompt {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  width: 86%;
+  padding: 14px 12px 12px 18px;
+  border-radius: 18px;
+  background: var(--how-prompt-fill);
+  border: 1px solid var(--line);
+  box-shadow:
+    0 18px 44px rgba(20, 20, 22, 0.12),
+    0 2px 6px rgba(20, 20, 22, 0.05);
+}
+
+.how__prompt-text {
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+  font-size: clamp(0.95rem, 0.85rem + 0.3vw, 1.08rem);
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.how__caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 2px;
+  vertical-align: -0.18em;
+  background: var(--how-caret);
+  animation: caret 1s steps(1) infinite;
+}
+
+.how__go {
+  flex: none;
+  padding: 9px 14px;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--how-go-ink);
+  background: var(--how-go);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--how-go) 45%, transparent);
+}
+
+/* ---- 2: the plan's piece ---- */
+
+.how__plan {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.how__floor {
+  fill: var(--how-floor);
+}
+
+.how__field {
+  opacity: var(--how-field-opacity);
+  mix-blend-mode: multiply;
+}
+
+.how__furniture {
+  fill: var(--how-furniture);
+  stroke: var(--how-furniture-line);
+  stroke-width: 0.04;
+}
+
+.how__swing {
+  fill: none;
+  stroke: var(--how-swing);
+  stroke-width: 0.04;
+}
+
+.how__window {
+  fill: var(--how-window);
+}
+
+.how__wall {
+  fill: var(--how-wall);
+}
+
+.how__body {
+  fill: var(--how-figure);
+  stroke: var(--how-figure-line);
+  stroke-width: 0.035;
+}
+
+.how__head {
+  fill: var(--how-figure-head);
+}
+
+/* the figures land one by one, the likeliest first, as the cards come in */
+.how__fig {
+  opacity: 0;
+  transform: scale(0.3);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    opacity 0.5s var(--ease-out),
+    transform 0.7s var(--ease-out);
+  transition-delay: calc(500ms + var(--i, 0) * 28ms);
+}
+
+.reveal.is-in .how__fig {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---- 3: one figure in three styles ---- */
+
+.how__styles {
+  list-style: none;
+  margin: 0;
+  padding: 0 7%;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(8px, 1vw, 14px);
+  align-items: end;
+}
+
+.how__style {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+.how__tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  background: var(--how-tile);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+
+.how__style.is-on .how__tile {
+  box-shadow: inset 0 0 0 1.5px var(--how-tile-on);
+}
+
+.how__tile img {
+  position: absolute;
+  max-width: none;
+}
+
+.how__style-name {
+  font-family: var(--mono);
+  font-size: var(--label);
+  font-weight: 500;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.how__style.is-on .how__style-name {
+  color: var(--ink);
+}
+
+/* ---- reveal: the cards come in one after another ---- */
+
+.reveal.how__cards {
+  opacity: 1;
+  transform: none;
+}
+
+.reveal.how__cards > .how__card {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 0.8s var(--ease-out),
+    transform 1s var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 110ms);
+}
+
+.reveal.is-in.how__cards > .how__card {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .how__fig,
+  .reveal.how__cards > .how__card {
+    transition-delay: 0s;
+  }
+
+  .how__caret {
+    animation: none;
+  }
+}
+
+/* ---- narrow: the button under the heading, the cards one under another ---- */
+
+@media (max-width: 900px) {
+  .how__head {
+    flex-direction: column;
+  }
+
+  .how__cta {
+    margin-top: 0;
+  }
+
+  .how__cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .how__pic {
+    aspect-ratio: 4 / 3;
+  }
+
+  .how__styles {
+    padding: 0 14%;
+  }
+}
