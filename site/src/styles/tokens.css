@@ -160,6 +160,18 @@
   --pos-focus: var(--ink);
 }
 
+/* ---- Posable's window (sections/Posable.tsx, ragdoll/scene.ts) -------------------------------------------------
+   One place to put the colour back: the window's ground (the 3D scene is drawn over it, its canvas clear), the grid on
+   its floor (read once by the scene, its lines faded out into the ground), the little stone the figure kicks when it
+   is left alone (read once too, drawn matte: a pale grey, near the porcelain but still read against the ground), and
+   the hint. Greys for now. */
+:root {
+  --posable-ground: color-mix(in srgb, var(--ink) 4%, var(--frame-fill));
+  --posable-grid: var(--ink);
+  --posable-rock: color-mix(in srgb, var(--ink) 26%, var(--card));
+  --posable-hint: var(--ink-2);
+}
+
 /* ---- who owns which ink ---------------------------------------------------------------------------------------
    Each stage of the product owns one ink, the same in the story, its plugin, the pill and the manifesto: the drawing
    cobalt, sight signal, people marigold, bodies rose, time jade, the picture violet. An owner sets --hue (and its

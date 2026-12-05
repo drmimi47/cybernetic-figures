@@ -1,0 +1,106 @@
+/* ---- Posable (sections/Posable.tsx): a framed window on the left, one figure to pick up and fling; the claim on the
+   right. Its colours are the --posable-* tokens (styles/tokens.css). ---------------------------------------------- */
+
+.posable__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+  gap: clamp(40px, 6vw, 104px);
+  align-items: center;
+}
+
+.posable__window {
+  position: relative;
+  aspect-ratio: 1 / 0.94;
+  max-height: 82vh;
+  margin-inline: auto;
+  border-radius: var(--frame-radius);
+  border: var(--frame-edge);
+  background: var(--posable-ground);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.posable__host {
+  position: absolute;
+  inset: 0;
+}
+
+/* the page scrolls up and down over the window; a press on the figure holds it still (Posable.tsx) */
+.posable__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1s var(--ease-out);
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.posable__canvas.is-ready {
+  opacity: 1;
+}
+
+.posable__canvas.is-over {
+  cursor: grab;
+}
+
+.posable__canvas.is-holding {
+  cursor: grabbing;
+  touch-action: none;
+}
+
+/* the hint, until the reader first takes hold of the figure */
+.posable__hint {
+  position: absolute;
+  z-index: 2;
+  right: calc(var(--frame-pad) * 0.7);
+  bottom: calc(var(--frame-pad) * 0.6);
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--label);
+  font-weight: 500;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--posable-hint);
+  pointer-events: none;
+  transition: opacity 0.6s var(--ease-out);
+}
+
+.posable__hint.is-gone {
+  opacity: 0;
+}
+
+.posable__copy {
+  max-width: 33rem;
+}
+
+.posable__title {
+  font-size: clamp(2.3rem, 1.3rem + 3vw, 4.2rem);
+}
+
+.posable__lead {
+  margin: clamp(20px, 3vh, 30px) 0 0;
+}
+
+/* a narrower screen: the window first, the words under it */
+@media (max-width: 860px) {
+  .posable__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(28px, 6vw, 44px);
+  }
+
+  .posable__window {
+    aspect-ratio: 1 / 1;
+    max-height: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .posable__canvas,
+  .posable__hint {
+    transition: none;
+  }
+}

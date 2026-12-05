@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'
-import { BONES, KEYPOINTS, KP, KP_COLOR, KP_COUNT, keypointTone, writeKeypoints } from './keypoints'
+import { BONES, KEYPOINTS, KP, KP_COLOR, KP_COUNT, keypointTone, writeKeypoints, type KpTone } from './keypoints'
 import type { Rig } from './rig'
 
 /** A crowd's skeletons, drawn as a pose overlay is: each keypoint a dot with a light ring, each bone a line of
@@ -53,8 +53,12 @@ export class Skeleton {
   private readonly lines: LineSegments2
   private readonly bones: Int32Array
 
-  /** `width`: the bones' width, CSS px; `dot`: the dots' diameter, m, kept between `dotPx` CSS px */
-  constructor(capacity: number, { width = 2, dot = 0.05, dotPx = [3, 8] as [number, number] } = {}) {
+  /** `width`: the bones' width, CSS px; `dot`: the dots' diameter, m, kept between `dotPx` CSS px; `palette`: the
+   *  colours by side (the keypoint palette, keypoints.ts `KP_COLOR`, unless given) */
+  constructor(
+    capacity: number,
+    { width = 2, dot = 0.05, dotPx = [3, 8] as [number, number], palette = KP_COLOR as Record<KpTone, string> } = {},
+  ) {
     this.kp = new Float32Array(capacity * KP_COUNT * 3)
     for (let i = 1; i < this.kp.length; i += 3) this.kp[i] = FAR
     this.bones = new Int32Array(BONES.flatMap(([a, b]) => [KP[a], KP[b]]))
@@ -68,7 +72,7 @@ export class Skeleton {
     const c = new THREE.Color()
     for (let f = 0; f < capacity; f++) {
       BONES.forEach(([, , tone], b) => {
-        c.set(KP_COLOR[tone])
+        c.set(palette[tone])
         const o = (f * BONES.length + b) * 6
         c.toArray(cols, o)
         c.toArray(cols, o + 3)
@@ -90,7 +94,7 @@ export class Skeleton {
     pg.setAttribute('position', this.ptsPos)
     const pc = new Float32Array(this.kp.length)
     for (let f = 0; f < capacity; f++) {
-      KEYPOINTS.forEach((k, i) => c.set(KP_COLOR[keypointTone(k)]).toArray(pc, (f * KP_COUNT + i) * 3))
+      KEYPOINTS.forEach((k, i) => c.set(palette[keypointTone(k)]).toArray(pc, (f * KP_COUNT + i) * 3))
     }
     pg.setAttribute('kpColor', new THREE.BufferAttribute(pc, 3))
     this.dotMat = new THREE.ShaderMaterial({

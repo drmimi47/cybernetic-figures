@@ -6,6 +6,7 @@ import Footer from '../components/Footer'
 import EveryBody from '../sections/EveryBody'
 import Library from '../sections/Library'
 import Plugins from '../sections/Plugins'
+import Posable from '../sections/Posable'
 import RenderPrompt from '../sections/RenderPrompt'
 import Positioning from '../sections/Positioning'
 import SystemFlow from '../sections/SystemFlow'
@@ -22,6 +23,7 @@ export default function Home() {
         <Story />
         <Library />
         <EveryBody />
+        <Posable />
         <Plugins />
         <RenderPrompt />
         <SystemFlow />

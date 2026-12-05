@@ -287,8 +287,9 @@ const onBlock = (f: FootAt) => f.y > 0 && BLOCKS.some((b) => Math.abs(f.y - b.to
 
 /** A foot going from `a` to `b`, `k` of the way: stepping up onto a block, it rises first and then goes over; stepping
  *  down off one, it comes back first and then down; otherwise (level, or a leg raised) straight, lifting a little on
- *  the way. Returns where it is, and how high it is lifted off that. */
-function footPath(a: FootAt, b: FootAt, k: number): { at: FootAt; lift: number } {
+ *  the way. Returns where it is, and how high it is lifted off that. (Exported for the Posable window's reactions,
+ *  ragdoll/react.ts.) */
+export function footPath(a: FootAt, b: FootAt, k: number): { at: FootAt; lift: number } {
   const up = b.y - a.y
   let ky = k
   let kz = k
@@ -316,8 +317,9 @@ export interface Posed {
   lift: { L: number; R: number }
 }
 
-/** `a` eased toward `b` by k; the foot `step` on its own path. */
-function mixKey(a: Key, b: Key, k: number, step?: 'L' | 'R'): Posed {
+/** `a` eased toward `b` by k; the foot `step` on its own path. (Exported for the Posable window's reactions,
+ *  ragdoll/react.ts.) */
+export function mixKey(a: Key, b: Key, k: number, step?: 'L' | 'R'): Posed {
   const lift = { L: 0, R: 0 }
   const foot = (s: 'L' | 'R'): FootAt => {
     if (s === step) {

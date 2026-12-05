@@ -8,7 +8,7 @@ import './debug-ruler.css'
  *
  *  The story's chapters keep the script's numbers, so "3.27" is P 3.27 in script.ts. The opening and the title band
  *  before it are -2 and -1; the sections after it go on from the story's chapter count (11 since the Place chapter,
- *  2026-12-03), as the pill counts them: the library 11, Every body 12, Plugins 13 ... the footer 19.
+ *  2026-12-03): the library 11, Every body 12, Posable 13 (added 2026-12-04), Plugins 14 ... the footer 20.
  *
  *  Shown on the dev server (or with ?ruler in the address); the ` key hides and shows it, remembered. Clicking a
  *  number or a letter scrolls there. */
@@ -16,6 +16,7 @@ import './debug-ruler.css'
 const AFTER: [string, string][] = [
   ['library', 'Library'],
   ['every-body', 'Every body'],
+  ['posable', 'Posable'],
   ['plugins', 'Plugins'],
   ['render-prompt', 'Render'],
   ['system', 'The system'],

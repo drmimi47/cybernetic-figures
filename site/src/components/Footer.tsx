@@ -35,6 +35,9 @@ export default function Footer() {
           <a href="/#every-body" onClick={link('/#every-body')}>
             Every body
           </a>
+          <a href="/#posable" onClick={link('/#posable')}>
+            Posable
+          </a>
           <a href="/#plugins" onClick={link('/#plugins')}>
             Plugins
           </a>
