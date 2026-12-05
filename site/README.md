@@ -61,8 +61,9 @@ when the opening has not yet played to its title.
 
 ## Pages
 
-- `/`: the opening, the title and the story (`src/story/`), then the library (`src/library/`), Every body, Plugins,
-  Render, The system, Where it stands, Values and the closing question (`src/sections/`). The opening fills the head of the page edge to edge (`Opening.tsx`, its
+- `/`: the opening, the title, How it works (`src/sections/HowItWorks.tsx`) and the story (`src/story/`), then the library (`src/library/`), Every body, Plugins,
+  Render, The system, Where it stands, Values, the FAQ and the closing question (`src/sections/`), in the order
+  `src/pages/order.ts` sets (How it is built, Rearranging sections). The opening fills the head of the page edge to edge (`Opening.tsx`, its
   own stage) and plays like a looping video, scrolled away like any block, as Cascadeur's and Snaptrude's heads are.
   Three drawings take turns (`DRAWINGS` and `TIMING` in `script.ts`), 15 s each and 45 s round: the clinic's plan, a
   loft's section and a riverfront's master plan (the loft second since 2026-12-03; until then the riverfront was).
@@ -588,6 +589,77 @@ when the opening has not yet played to its title.
   `public/renders/styles/`, for these figures and for the household of the Plugins row's Render window:
   `python -m uv run python site/scripts/export_render_styles.py` from the repo root. The tests check every figure has
   all three (`tests/render_styles.test.ts`).
+- **How it works** (added 2026-12-05). `sections/HowItWorks.tsx` (`#how`), after Snaptrude's "How it works": the
+  heading and a subtitle, "From a brief to a populated drawing.", a button at the right, then three equal cards, each a
+  picture over its numbered step (words in `howCopy.ts`, held to what the page may say by `tests/how.test.ts`). It sits
+  between the title band and the story, the page's short answer before the long one; the debug ruler and the footer
+  list it. 1, Describe the brief: the opening's brief box drawn still, with the clinic's brief in it. 2, Populate: a
+  piece of the clinic's plan (Central Waiting and Reception) drawn as SVG from `public/data/clinic.json`, v1's
+  suitability field (`field.png`) faintly under it and the figures Populate placed there (`cast.placed`, the export's
+  staging of its body centres) seen from above at their size, landing likeliest first as the cards come in. 3, Choose
+  a style: one of v1's renders (the parent cooking) beside its sketch and poché (`public/renders/styles/`, the fixed
+  filter of `renderStyles.ts`), the sketch marked as chosen. The button, "Write a brief", scrolls back to the opening
+  and puts the reader in its brief box, the one thing on the page they can try (there is no product to sign up for).
+  Light, as the title band above and the story below are: the poché is ink and the renders are cut out for paper, and a
+  dark block would part the opening's clinic from the story's. Its colours are the `--how-*` tokens in
+  `styles/tokens.css`; the cards take the `--frame-*` tokens; on a narrow screen the cards stack.
+- **Questions, answered** (added 2026-12-05). `sections/Faq.tsx` (`#faq`, ruler 20, footer "FAQ"): six questions (ten until
+  the author cut four the same day: activity, bodies, sight, how good the placements are) a funding panel, a jury, a practitioner and a sceptic ask first, each answered in one to three sentences that say only
+  what the project documents (`faqCopy.ts`, the ADR or brief section behind each noted beside it; held to what the page
+  may say by `tests/faq.test.ts`). After Snaptrude's FAQ (looked at 2026-12-05): the heading in a column at the left
+  ("FAQ" over "Questions, answered."), held in view while the list scrolls, and the questions at the right between
+  hairlines, each a button with a + in a ring that turns to a −; as many open at once as the reader likes, as Motif's
+  and Snaptrude's both do. Motif sets its ten in one centred column under "FAQs", each with a chevron in a ring;
+  Snaptrude its four under a two-line heading at the left, a + at each question's start turning to a ×. An answer
+  opens to its own height (a grid row from 0fr to 1fr, 0.45 s; at once when less motion is asked for) and is hidden
+  from a screen reader while shut; each question is a button in a heading (`aria-expanded`, `aria-controls`), so Tab
+  and Enter or Space work it. It comes after Values and before the closing question: by then the case is made, and the
+  doubts it leaves are answered before the page asks its last question. Its colours are the `--faq-*` tokens.
+- **Drawn with Figurant, the showcase** (added 2026-12-05). `sections/Showcase.tsx` (`#showcase`, ruler 16, footer
+  "Showcase"), after Rayon's "Made by interior designers with Rayon.": a centred heading and one line, no button
+  (there is no gallery page yet), over one row of drawings at one height that runs off both edges of the window and
+  drifts leftwards at 24 px/s, forever. Its eight drawings are all real (below): the four black placeholders it
+  started with (a clinic plan, two upright details, a sheet of poses) were taken out the same day, the author content
+  with the eight. The list is `SHOWCASE_ITEMS` in `showcaseCopy.ts` (an id, a kind of plan / section / detail / render
+  / sheet, an alt, its `w` : `h`, and its `src`, a file in `public/`, drawn lazily, cropped to fill); an item without
+  a `src` still draws as a black placeholder marked with its kind, for planning a slot. The row is one track moved by a transform each frame,
+  the drawings two or more times over and wrapped every copy's width, so the loop has no seam; the copies after the
+  first are hidden from a screen reader. A press holds it, a drag scrubs it either way, and a fling glides out and
+  eases back into the drift (`showcaseDrift.ts`, the pure maths, held by `tests/showcase.test.ts`); a drag never
+  fires a click. A touch swipes it sideways and still scrolls the page (`touch-action: pan-y`). It rests while a
+  mouse is over it, while the keyboard is on it (the left and right arrows move it 280 px) and while it is off the
+  screen; with less motion asked for it never drifts but still drags. Placed after Render and before The system:
+  by then a figure has been placed, posed and drawn, and the row shows how many more there are. Its colours and
+  sizes are the `--showcase-*` tokens (340 px tall on a wide screen, 210 on a phone; corners 4 px, crisp sheets
+  rather than the frames' radius).
+  - The first real drawings (2026-12-05): four archive sheets, cropped to the drawing (titles, border text and
+    frames left out), brought to one light paper and ink, with the site's own lay figure set into them, in
+    `public/showcase/` (800 px tall, JPEG): `auditorium.jpg`, the Auditorium Building's lower floors in section
+    (HABS IL-1007, sheet 43, Historic American Buildings Survey, Library of Congress); `garnier.jpg`, Charles
+    Garnier's section through the Opéra's grand staircase (Bibliothèque nationale de France, via Wikimedia Commons);
+    `rijks.jpg`, the Rijksmuseum's "Perspectivische doorsnede" cut open (Rijksmuseum, RP-F-00-2469, Public Domain
+    Mark); `letarouilly.jpg`, the courtyard of the Sapienza in perspective (Paul Letarouilly, Édifices de Rome
+    moderne, via the Internet Archive). The figures are no image model's: each is the lay figure (`three/crowd.ts`)
+    posed from the library's poses, its feet set on treads and its hands on rails by `scripts/pose_solve.mjs`
+    (inside `LIMITS`), drawn from the drawing's own eye height and side (a section at the sheet's scale; a
+    perspective at its horizon, sized by the drawing's own figures) by `scripts/showcase_figures.html` /
+    `showcase_figures.ts` in a headless Chrome (`scripts/export_showcase_figures.mjs`, the dev server running), then
+    inked (outline, folds, a shaded fill; line for the line drawings, a wash for the tonal ones), masked behind
+    balustrades, shadowed and laid in by `scripts/showcase_composite.py` from a layout of each figure's pose, floor
+    point, scale and view.
+  - Four more, and two tighter (2026-12-05, the same day): `garnier.jpg` and `rijks.jpg` cropped closer, to the
+    staircase and to the galleries over the passage, so their figures read at the strip's height. Two plans, their
+    figures drawn from straight above (el 90) in line, at the sheet's scale: `hantz.jpg`, the Hantz House's first
+    floor (HABS AR-54, sheet 4, Historic American Buildings Survey, Library of Congress, via Wikimedia Commons), room
+    names, section marks and dimensions taken off and the floor's boards carried through; `farnsworth.jpg`, the
+    Farnsworth House (HABS IL-1150, sheet 3, Historic American Buildings Survey, Library of Congress, via Wikimedia
+    Commons), its labels, dimensions, title and north arrow taken off and its faint lines strengthened. Two renders,
+    greyscale: `felsenau.jpg`, the Felsenau cycle underpass (Marte.Marte Architekten, CC0, via Wikimedia Commons),
+    its figures in the `shade` style, lit as the render is (`key`) and casting its cyclist's shadow; `herzog.jpg`,
+    Herzogarchitektur, Hof des Gastes (2020), CC BY-SA 4.0, via Wikimedia Commons; with figures added, in the `flat`
+    style, cut out as a collage's figures are. That image with its figures is shared under CC BY-SA 4.0 too; its
+    item carries a `credit` (`showcaseCopy.ts`), the picture's hover title and the end of its alt, with no visible
+    caption, held by `tests/showcase.test.ts`. No other item has a credit on the page.
 - **The system** (added 2026-12-04). `sections/SystemFlow.tsx` (`#system`, "One system. Three loops.") draws the
   author's own hand-made workflow diagram as a flow diagram that draws itself in, after Stripe's integration diagrams,
   in the same frame as the Plugins window and the Render panel (since 2026-12-04: the `--frame-radius / -edge / -fill
@@ -756,10 +828,34 @@ when the opening has not yet played to its title.
 - **Design tokens** live in `src/styles/tokens.css`; names and lines in `src/brand.ts`.
 - **The debug ruler** (`src/components/DebugRuler.tsx`, home page, dev server only or `?ruler`): down the right
   edge, each section's start in green with its number, a tick at every tenth lettered a (.1) to i (.9), and the exact
-  position read at the middle of the screen. The story's chapters keep the script's numbers, so "3.27" is P 3.27 in
-  `script.ts`; the opening and the title band are -2 and -1, the sections after go on from 11 (since the Place
-  chapter: the library 11, Every body 12, Posable 13 (since 2026-12-04), Plugins 14, Render 15, The system 16,
-  Where it stands 17, Values 18, The question 19, the footer 20). Click a number or letter to go there; the ` key hides and shows it.
+  position read at the middle of the screen. Its numbers and names come from the page's order (`src/pages/order.ts`,
+  below). The story's chapters keep the script's numbers, so "3.27" is P 3.27 in
+  `script.ts`; what comes before it counts back from it: the opening -3, the title band -2 and How it works -1 (since
+  2026-12-05; until then the opening was -2 and the title -1); the sections after go on from 11 (since the Place
+  chapter: the library 11, Every body 12, Posable 13 (since 2026-12-04), Plugins 14, Render 15, the showcase 16
+  (since 2026-12-05), The system 17, Where it stands 18, Values 19, the FAQ 20 (since 2026-12-05), The question 21,
+  the footer 22). Click a number or
+  letter to go there; the ` key hides and shows it.
+- **Rearranging sections** (since 2026-12-05). The home page's order is one list, `ORDER` in `src/pages/order.ts`:
+  each section's key, its ruler marks (an id on the page and the ruler's name for it, the same as its `data-label`),
+  its footer link's words if it has one, and its ground (paper, night, or the library's night then paper). Move a
+  line there and the page (`pages/Home.tsx` renders `ORDER`), the debug ruler's numbers and names, and the footer's
+  links follow; the story stays one block, with the sections before it counting back from -1 and those after it on
+  from 11. `tests/order.test.ts` shuffles the list and checks the ruler counts without a gap and the footer stays in
+  page order, and holds the list to the sections themselves (each id on the page once, its `data-label` and its
+  `data-theme`). Still by hand:
+  - a **new** section: its component in `SECTIONS` (`Home.tsx`; the type checker asks for it) and its key in
+    `SectionKey`;
+  - a section's **words that name its neighbours** (the doc comments and this README's prose, e.g. "between the title
+    band and the story"), and the debug ruler's comment with the numbers;
+  - **How it works' hairline at its foot** (`.how`'s `border-bottom`, how.css) is drawn for the story's stage under
+    it, and the **title band's hairlines** (`.promise`, story.css) are part of the opening (`Opening.tsx` draws both
+    the opening and the title band; they move together);
+  - **`.section` has no padding at its foot**: a section relies on the next one's top padding (every section has
+    one, Values a margin); a section without top space put after one would sit against it;
+  - **in-page links by id** move with their sections and need nothing: the title band's "See it work" (`#pose`), the
+    closing's "Watch it again" (`#problem`), How it works' "Write a brief" (`#top`, the opening's box) and the
+    footer's.
 - **Black and white** (decided 2026-12-02): one grey backdrop-filter layer over every page (`styles/base.css`), under
   the debug ruler. The tokens keep the palette's colours under it.
 
