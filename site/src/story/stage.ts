@@ -61,6 +61,18 @@ export const backOut = (t: number) => {
  *  so its figures pop up there first and out from it (script.ts `OPEN_FROM`; on 2026-12-03 the front desk) */
 const WAVE_FROM: Pt = [OPEN_FROM.x, OPEN_FROM.y]
 
+/** The pose a figure takes standing where a seat, a table or a counter held it: the opening's drawing has no furniture
+ *  (its walls and its people only), so no one there sits, lies or leans on what is not drawn. A sitter or a patient
+ *  stands (an older one on a cane), a reader holds what they read, and staff at a counter carry a chart. Decided
+ *  2026-12-04 at the user's request: until then the opening's flat drawing held 3D benches, tables and counters,
+ *  standing up out of walls not yet raised. */
+function upright(pose: PoseName, type: BodyType): PoseName {
+  if (pose === 'sitRead') return 'phone'
+  if (pose === 'desk') return 'chart'
+  if (pose === 'sit' || pose === 'lie') return type === 'elderly' ? 'cane' : 'stand'
+  return pose
+}
+
 const LIGHT = {
   bg: new THREE.Color(PALETTE.paper),
   slab: new THREE.Color('#fbfaf6'),
@@ -326,6 +338,13 @@ export class Stage {
     const g = clinic.graph
     const sweep = g.nodes.map((n) => (n.depth < 0 ? 1 : ((n.depth - 1) / Math.max(1, g.max_depth)) * 0.92))
     this.plan = buildPlan(clinic.plan, clinic.change, clinic.revised, sweep, kindTint, new THREE.Color(PALETTE.cobaltLight))
+    // the opening's drawing: its walls and its people, no furniture (`upright`); the story's keeps it, for the poses
+    // its Pose chapter names and the counter its revision puts in
+    if (opening)
+      for (const m of [this.plan.furniture, this.plan.oldDesk, this.plan.newDesk]) {
+        this.plan.group.remove(m)
+        m.geometry.dispose()
+      }
     this.scene.add(this.plan.group)
     const [bx0, by0, bx1, by1] = clinic.plan.bounds
     this.ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.ShadowMaterial({ opacity: 0.12, color: 0x2a2620 }))
@@ -398,13 +417,14 @@ export class Stage {
       a.f.pos.set(p.x, 0, -p.y)
       a.f.heading = p.context === 'lie' && p.hx !== undefined ? lieHeading(p.hx, p.hy!) : rotOf(p.h)
       // each arrives in the pose its surroundings suggest (on a bench or an exam table, standing, it would stand in
-      // the furniture)
-      a.f.setPose(p.context, 0)
+      // the furniture); in the opening, which draws none, on its feet
+      a.f.setPose(opening ? upright(p.context, p.type) : p.context, 0)
       this.placed.push(a)
     }
     c.patients.forEach((p, i) => {
-      const a = add(i % 3 === 1 ? 'adult' : 'elderly')
-      a.f.setPose('lie', 0)
+      const type: BodyType = i % 3 === 1 ? 'adult' : 'elderly'
+      const a = add(type)
+      a.f.setPose(opening ? upright('lie', type) : 'lie', 0)
       a.f.pos.set(p.x, 0, -p.y)
       a.f.heading = lieHeading(p.hx, p.hy)
       this.patients.push(a)
@@ -418,13 +438,13 @@ export class Stage {
     }
     for (const p of c.sitters) {
       const a = add(p.type)
-      a.f.setPose(p.pose, 0)
+      a.f.setPose(opening ? upright(p.pose, p.type) : p.pose, 0)
       a.f.pos.set(p.x, 0, -p.y)
       a.f.heading = rotOf(p.h)
       this.sitters.push(a)
     }
     this.nurse = add('adult')
-    this.nurse.f.setPose('desk', 0)
+    this.nurse.f.setPose(opening ? upright('desk', 'adult') : 'desk', 0)
     this.patient = add('elderly')
     this.patient.f.pos.set(c.patient[0], 0, -c.patient[1])
     const patientHeading = ex.walks.desk.walk?.samples[0]?.[2] ?? Math.PI
@@ -683,9 +703,13 @@ export class Stage {
     const rv = s.revise
     this.plan.removedWall.scale.y = Math.max(0.004, s.wallH * (1 - smooth(rv * 1.6)))
     this.plan.removedWall.visible = rv < 0.98
-    this.plan.oldDesk.scale.y = Math.max(0.004, 1 - smooth(rv * 1.6))
+    // the furniture stands as the walls do: drawn flat in the flat drawing the story starts on, rising with the walls
+    // (decided 2026-12-04: until then it stood full height out of the flat drawing's walls)
+    const up = Math.min(1, s.wallH / CUT)
+    this.plan.furniture.scale.y = Math.max(0.004, up)
+    this.plan.oldDesk.scale.y = Math.max(0.004, up * (1 - smooth(rv * 1.6)))
     this.plan.oldDesk.visible = rv < 0.98
-    this.plan.newDesk.scale.y = Math.max(0.004, smooth((rv - 0.35) / 0.65))
+    this.plan.newDesk.scale.y = Math.max(0.004, up * smooth((rv - 0.35) / 0.65))
     this.plan.newDesk.visible = rv > 0.35
     this.plan.roomUniforms.uOpacity.value = s.rooms * (1 - dark)
     this.plan.roomUniforms.uSweep.value = s.sweep
