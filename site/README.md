@@ -82,7 +82,12 @@ when the opening has not yet played to its title.
   above the brief's box (`Stage.dock`). v1's Populate stood most of its people in Central Waiting, east of the first
   shot's middle (13 people left of it, 24 right), so the opening's own stage moves five of Populate's standing figures
   from there into the hall, each to the free spot farthest from anyone, until the shot is even (18 and 19;
-  `openingCast` in `cast.ts`, `OPEN_FIRST`). The story's stage keeps every placement where v1 put it. On a phone (a
+  `openingCast` in `cast.ts`, `OPEN_FIRST`). The story's stage keeps every placement where v1 put it. The opening's
+  clinic holds only its walls and its people: no benches, exam tables, counters, sinks, stairs or railings, and those
+  who sat, lay or leaned on them stand in their places (a reader holding what they read, staff at a counter with a
+  chart; `upright` in `stage.ts`). In the story the furniture rises with the walls, drawn flat on the floor while the
+  drawing is flat, so its Pose chapter and the revision's counter keep theirs (decided 2026-12-04, at the user's ask:
+  until then 3D furniture stood up out of the flat drawing's walls). On a phone (a
   screen taller than it is wide) every shot of it stands back alike only as far as fits the whole floor across 90% of
   the width, clear of the header (`fillFit`, `FLOOR_FILL`); a wide screen fits as the story does. Decided 2026-12-04:
   the camera starts on the hall in the middle of the drawing, the wave from there, and those figures moved, in the
@@ -127,8 +132,8 @@ when the opening has not yet played to its title.
   went down once sent), so it can always be written in. It docks where the arrow down was: the arrow was taken off on
   2026-12-03, and the drawings keep clear of the box by measuring it (`dockPx`). Asking for less motion, each drawing is shown
   populated and still for 8 s, then fades to the next (`nextStill`). It stops a little short of the
-  screen, so the white band after it shows at its foot and says there is more; the progress pill keeps out of the way
-  meanwhile. The band carries the title, "Let us populate your drawings." Then the story: Central Waiting close and
+  screen, so the white band after it shows at its foot and says there is more (the progress pill at the
+  foot of the screen was removed 2026-12-04; the nav's Manifesto link stays). The band carries the title, "Let us populate your drawings." Then the story: Central Waiting close and
   flat, full of people, which tilts to show the bodies, porcelain and then their skeletons (Pose); a question is set
   in big type; then Perceive, Revise, Animate, Render, the problem, Read, Populate and Place, where Populate's figures
   fall onto the spots it placed them on, arms up, and land in their own poses. The story's stage is built
@@ -342,6 +347,128 @@ when the opening has not yet played to its title.
   `?everybody=new`). The tests check the switch, that the previous version and its styles are still there, the cycle,
   the keys, the columns, a drag told from a tap and a scroll, and the captions against the body data, the name and
   the eye level only (`tests/everybody.test.ts`).
+- **Posable (chapter 13, added 2026-12-04).** `sections/Posable.tsx` (`#posable`, styles in `sections/posable.css`,
+  words in `sections/posableCopy.ts`), after Every body and before Plugins: a framed window on the left, "Yes, each
+  figure is fully posable." and a short paragraph on the right (stacked, the window first, under 860 px), after the
+  layout of a BIM product page the user shared. No button: nothing on the site yet is its target. In the window, the
+  site's glazed lay figure (the Pose window's light and glaze, `ragdoll/scene.ts`) stands three-quarters on to the
+  reader on a faint grid and waves with its near hand, a 5.4 s loop with a pause (`ragdoll/wave.ts`). A press on the
+  body takes hold of the nearest of its points and the figure becomes a ragdoll, hand-rolled, no library
+  (`ragdoll/solver.ts`, `ragdoll/body.ts`): 25 points (the rig's joints, the belly and breastbone, the skull, the
+  hands, heels and toes), Verlet steps at a fixed 1/240 s with 16 rounds of links a step; the pelvis, the chest and
+  each foot rigid, the bones at their lengths, every joint's range a least and a most distance between points across
+  it, measured from the rig over 900 poses inside its limits (`three/poses.ts` LIMITS); knees fold one way about the
+  hips' line, elbows about their own fold, carried from step to step; a floor with friction and grip, walls round a
+  1.9 x 1.6 x 2.05 m room the camera always takes in whole. The held point follows the pointer on a plane facing the
+  camera, spring-like; let go, it keeps its speed, so it can be thrown. The solved points are turned back into the
+  rig's joint turns each frame (`RigMapper`: each bone swung onto its points, its twist from the body's left-to-right
+  or the limb's fold), so the same porcelain parts are drawn. It never gets up: once it lies still it fades away and a
+  fresh figure fades in, waving (the fade, below). No buttons in the window; a finger on
+  the body holds the page still (`touch-action: none` from then), elsewhere the page scrolls (`pan-y`). Built once
+  near, drawn only while on screen; asking for less motion it stands still mid-wave and moves only when moved. Its
+  colours are the `--posable-*` tokens (`styles/tokens.css`).
+  `tests/ragdoll.test.ts` checks the bone lengths through a fling, coming to rest on the floor without sinking, the
+  joint limits and hinges, determinism at the fixed step, the room's bounds, a throw carried on, the mapping back to
+  the rig, the wave inside the rig's limits and the copy.
+  - **Alive, not limp (2026-12-05).** A press on the body is now a click or a drag (`ragdoll/press.ts`: moved 5 px
+    with a mouse, 10 with a finger, or held 260 ms, is a drag). A click plays a reaction, the next in turn
+    (`ragdoll/react.ts`, keyframed on the pattern of the rise: `mixKey`/`footPath` exported from `pose/moves.ts`, legs
+    solved with `solveLegs`, every key inside LIMITS, baked at 60 Hz): it stumbles back a step, arms up, catches itself
+    and looks at the reader; it flinches, shoulders and head drawn in, then
+    looks; it waves back, bigger, with a bounce. Taken hold of, it keeps its tone (`ragdoll/puppet.ts`, a powered
+    ragdoll): after each step's move the solver pulls each point toward a target shape in the body's own frames
+    (pelvis and chest, `solver.ts` `setShape`/`tone`; the targets come from a spare rig posed with `evalPose`), its net
+    push and turn taken out so it still falls and swings. Held, the trunk is firm and the limbs loose; let go gently, it
+    stands itself up over its feet (a scripted catch: the frame is drawn upright over where a foot landed, no balance
+    is simulated) and settles into the wave; thrown hard (its middle faster than 1.8 m/s over the last 0.4 s) or tipped
+    past 55°, it goes down braced (elbows bent, chin tucked) and lies there (the fade, below). Its
+    joints keep to their angles (`ragdoll/angles.ts`, after v1's `impossibility`/`within`): each frame the rig's turns
+    are read back as PoseSpec angles (the inverse of `evalPose`, tested round trip), clamped to LIMITS (the shoulder,
+    hip, wrist and ankle ranges as they were) and written back into the points (the pair distances stay as a first
+    pass). While it is handled, and until a second after it stands settled, the body turns glassy and the skeleton it
+    is posed by shows through (`three/skeleton.ts`, glazed as `crowd.ts` `setXray` does: the body's opacity
+    1 - 0.74k, the visor's 1 - k). Standing, its head follows the pointer anywhere on the page (the look split of
+    `crowd.ts`, clamped and smoothed as `LookingGroup.tsx` does, a slow look about when the pointer rests; one switch,
+    `HEAD_FOLLOWS` in `ragdoll/scene.ts`), not when the reader asks for less motion, where a reaction is also shorter.
+    The dev-only `window.posable` is gone. The tests add the angle read-back and clamp, the powered doll returning to
+    its shape and catching itself, hard throws in four directions inside the limits and braced, the reactions' keys in
+    limits and ending standing, the click/drag split and determinism.
+  - **The face, and left alone (2026-12-05).** Only a click on the head or the face makes it flinch: the pick notes
+    whether the ray passes inside the head's reach (the head-to-skull capsule, `HEAD_R` 0.13 m, times the pointer's
+    slack: 0.15 m with a mouse, 0.195 m with a finger), whatever part is in front; a click anywhere else on the body
+    plays the stumble and the wave back in turn (`react.ts` `reactionFor`). Left alone it goes sad
+    (`ragdoll/idle.ts`, keys in `ragdoll/sad.ts`, the stone in `ragdoll/rock.ts`): a timer counts while the window is
+    at least 35% on screen and it stands waving; the pointer over the figure, a finger on it, a click or a drag starts
+    it again, as anything but standing does. At `IDLE_S` (12 s, the one number to change), once the waving hand is
+    down, it eases into a sad stance (head down and toward its right foot, the chest bent so the shoulders come
+    forward, arms hanging, a breath in and a sigh), its head no longer following the pointer, and keeps sighing. Then a
+    loop: a small low-poly stone (an icosahedron split once, 80 faces, lumpy, matte, flat-shaded, `--posable-rock`)
+    rolls in from past the window's left edge (1.2 s) and stops just ahead of the right toe; it looks at it (0.6 s),
+    draws the foot back and swings it through (legs by `solveLegs`, the swing speeding up into the stone, which it
+    meets at 0.6 s of a 1.65 s kick); the stone flies off in an arc with a spin, bounces once or twice and rolls out
+    past the window's left edge (about 0.8 to 1.3 s), allowed beyond the room's walls; 1.3 s on, it rolls in again.
+    Each cycle's kick differs a little (its way within ±10°, its strength, so its speed, height and the kick's pace,
+    and its spin), from the cycle's number, so the same every time; a cycle runs about 4.6 to 5 s. The moment the
+    reader is back (hover, click), the loop stops: the stone fades where it is (flying on if it was flying), and it
+    lifts its head to the reader and gives a small happy wave (1.7 s), then waves as before and the timer starts
+    again; a drag from the mood takes the stone away at once. Asking for less motion, it shows the sad
+    stance still, the stone resting by its feet, and never kicks. The scene draws every frame while sad and nothing
+    is made per frame. The tests add the face/body split, every sad, kick and perk key in limits, the stone clear of
+    the standing figure, the state machine (rest, sad, the kick loop, perk; a hover and anything but standing reset
+    the timer; off screen it waits), the stone leaving the window and coming back, every kick of twelve leaving, the
+    still case, and determinism.
+  - **A fade, not getting up (2026-12-05).** The rail and its two buttons ("Give it a push", "Stand it back up") are
+    gone, with their copy, styles and tokens; the stumble is still a click on the body. The get-up through a crouch is
+    gone too (no `rise` mode, no `GETUP`, `RISE` or `riseAt`); a figure caught on its feet still settles to standing
+    where it is (`settle`, 0.75 s). Instead (`ragdoll/fade.ts`): once a figure that went down has lain at rest on the
+    floor for `REST_S` (1 s, `puppet.ts`; or tumbled 12 s), it fades away where it lies over 0.5 s, and a fresh figure
+    fades in at the room's middle over 0.6 s, waving, porcelain, the idle timer from nothing (`FADE`). On the floor the
+    head keeps its brace tone and the rest goes slack (`DOWN.keep`), so it lies with the chin tucked, no head-loll
+    before it goes, and comes to rest as soon as it did limp. Held up in the air longer than `HOLD_AIR_S` (4 s, unbroken;
+    in the air means a drag in progress with the lowest of the body's surface more than `AIR_CLEAR`, 5 cm, above the
+    floor, so dragging it along the floor never counts), it fades in the reader's grip: the scene lets go for them
+    (`onLetGo`, the page's drag ends) and the figure hangs where it was held as it fades. The body, the visor, the
+    skeleton and the shadow (the shadow floor's opacity) fade by one share. Fading away, presses pass through it;
+    fading in, it can be taken hold of once half there; a click on a figure lying down sends it at once. Asking for
+    less motion, each fade takes 0.1 s. Held, the legs are looser (`RATES.held.leg` 2.5 to 1.2, the held knees bent a
+    little more), so a lifted figure's legs dangle and bend; the arms stay as they were (looser, a hard throw no longer
+    went down braced). The skeleton is drawn in the keypoint palette through `SKELETON_COLORS` (`scene.ts`, a new
+    optional `palette` on `three/skeleton.ts`), which it already used; the page's grey layer (`base.css`) shows it in
+    greys for now. The stone is paler (`--posable-rock` 26% ink, was 42%). The tests add the fade state machine (lying
+    still and braced, then out, swapped once, then in, presses refused while it goes and until half back), the
+    reduced-motion swap, held up past the limit in the air against held on the floor, the unbroken air count, and that
+    no way of getting up is left.
+  - **Still on the floor, and the stone's loop (2026-12-05).** Black and white stays: the skeleton is still drawn in
+    the keypoint palette and shown grey by the page's layer (`base.css`, untouched), and nothing in the window steps
+    out of it. A figure thrown to the floor no longer twitches. Measured over ten hard throws at 60 and 144 frames/s,
+    it never lay still before it faded: in the half second before, its points still moved at up to 2.5 m/s (0.66 m of
+    path) and a drawn joint jumped up to 64° in a frame, with some 350 jumps over 6° a frame from a second after
+    landing on. The causes, each found by instrumenting the throw: the angle clamp ran straight across ±180° (a joint
+    just past one end was put at the other); the two Euler readings of a joint far outside its limits swapped from
+    frame to frame; the mapper's twist reference could lie along the bone; the press back into the limits pushed
+    points into the floor (a kick off it every frame) and fought the links there; the head's tone pulled the skull
+    into the floor; the limbs' wobble was barely damped; and "at rest" was called on the body's middle while the limbs
+    still moved. Now (`ragdoll/angles.ts`, `body.ts`, `solver.ts`, `puppet.ts`): ranges are circular and each reading
+    is kept near the last frame's; the twist fades out as its reference nears the bone; on the floor the joints are no
+    longer pressed back into the body (only drawn inside the limits) and never pressed into the floor; the floor
+    brakes it (`DOWN.brake`, more in the last 0.5 s, `DOWN.hush`); no drawn joint turns faster than 540°/s lying; and
+    it goes to sleep (a new `sleep` on the solver: every point held until a grab, a push or new positions) once still,
+    at the latest 0.9 s after landing (`DOWN.latest`), then lies perfectly still for `REST_S` (1 s) and fades. After:
+    no point moves and no drawn joint turns at all from sleep to the end of the fade, and no drawn jump over 6° a frame
+    from a second after landing. The head keeps twice its brace tone on the floor (`DOWN.keep.head` 2), so the chin
+    still ends tucked; the joint limits and the braced fall hold as before. The stone's loop: the spell's first stone
+    fades in where it rests, just ahead of the right toe (`MOOD.appear`, 0.4 s, no roll-in), and it looks at it until
+    the kick at 1.6 s; kicked, it flies, bounces and rolls out of the window as before; 1.3 s after it has gone, it
+    rolls back in along the floor from the side it left by (`KickPlan.fromX`, `fromZ`: past that edge, from no further
+    back than where it rests in the figure's frame, so never through its feet, and at most `MOOD.reach` 0.45 m further
+    forward), slowing to a stop at the foot over 1.2 s, turned as far as it rolled (about the level axis across its
+    way, a new `rx`, `rz` on `RockAt`); it looks 0.6 s and kicks again. The kicks still differ by the cycle's number,
+    the same every time. The reader back, the stone fades where it is, from as opaque as it was (flying on if it was
+    flying, stopped if it was rolling); asking for less motion, the still sad stance with the stone whole by its foot,
+    no loop. The tests add a hard throw in eight directions at 60 and 144 frames/s, asleep within 1.05 s of landing
+    and, over the last half second before the fade, under 1 mm of point motion in all and under 0.1° of drawn turn a
+    frame; and the stone fading in at the foot, every return rolling in from the exit side to the foot, slowing,
+    turned as far as it rolled and clear of the sad figure all the way, and the perk from fading in and from rolling.
 - **Plugins: the row.** The row of tabs (`sections/Plugins.tsx`) moves on by itself while it is in view, each tab
   shown for one pass of its loop (Populate 9 s, Pose 18 s, Perceive 15.8 s, Animate 18 s, Render 15 s). A click, tap
   or key in the section makes it wait; once it has been left alone for 8 s it moves on again (`sections/rowTimer.ts`,
@@ -514,38 +641,27 @@ when the opening has not yet played to its title.
   boxes overlap, that each group holds its members, that each loop's pieces and the shared ones are as above and a
   line can be pointed at only where no other loop's line runs along it, that inside the frame the phone's text is 11 px or more at 390 px
   and the wide one's 10 px or more from a 1280 px screen up, and that none of the site's banned words appear (`tests/flow.test.ts`).
-- **Where it stands** (a cube since 2026-12-04; before it a plane chart on any two of nine criteria, and before that
-  four cards on two axes). `sections/Positioning.tsx` (`#compare`, "Everyone else does half.") places the product
-  among 30 tools in a wireframe cube divided by its three mid-planes into 2 x 2 x 2 cells, in the same frame as the
-  Plugins window, the Render panel and the System diagram. Skill needed runs across and Control up (fixed, the
-  author's pair); the Depth select picks the third axis from the other seven criteria, opening on What people see
-  (with the project's people, the one depth that leaves the product alone in its high corner; the one it is named
-  for; `DEFAULT_Z` in `positioning/data.ts`). The readings are data (`positioning/data.ts`: the author's reading, 0 to
-  10, of each tool for one job, putting people into architectural drawings, checked Dec 2026; the nine criteria with
-  their axis ends; the tools' kinds; the product's speed, ease and cost marked as aims). The projection is pure
-  (`positioning/cube.ts`: orthographic, yaw then pitch, pitch held within 60 degrees, the box scaled to stay in the
-  frame as it turns); head-on it lands every reading on the plane's own numbers, and at rest the dots are nudged
-  apart and named by the plane's code (`positioning/layout.ts`: `relax`; `placeLabels` with 28 spots round a dot,
-  tried in 60 orders by `bestLabels`, shared through `placeDots`), so the cube opens reading as the plane did: 30 of
-  31 named at a 1440 px screen, 24 of 31 at 390 px. It turns once, gently, out and back, when it first comes into
-  view (never when asking for less motion). Dragging turns it (a finger drags across only, so the page still
-  scrolls, `touch-action: pan-y`, and the cube tips 20 degrees to show its top as it turns); with the chart focused,
-  the arrow keys turn it and Home turns it back; Reset view eases it back to head-on, and a turn that ends within 4
-  degrees of head-on settles there. While it turns the names fade and only the marks (small flat squares, the far a
-  little fainter and smaller, none of that head-on) follow; when it stops the names are placed again. A new depth
-  turns a head-on cube to three-quarters so the depth shows. The axes' end words sit at the cube's outer edges,
-  upright, fading as their axis turns toward the reader; the corner names (`WRITTEN_QUADS`) show head-on only.
-  Hover, focus or a tap shows a tool's name, kind, one line and its depth reading; Escape or a tap elsewhere lets
-  go. A reading that is an aim (skill needed always is) draws the product as a hollow marigold square, and the
-  footnote adds "A hollow Figurant marks an aim, not yet a measured fact." A visually hidden table gives each tool's
-  three readings to a screen reader. Colour: each kind's marks through `--pos-k-<kind>`, the cube's lines, words,
-  names and halo through `--pos-cube-*`, `--pos-word*`, `--pos-name`, `--pos-halo` (`styles/tokens.css`), greys for
-  now, the product `--pos-k-us` (marigold). Drawn in SVG, not three.js: 31 points and 27 lines, crisp text, the
-  tokens apply, and no further WebGL context on the page. The tests check the readings against the prototype's, the
-  aims, the written corners, on all 72 pairs at both widths that no two names overlap, no name covers a dot and the
-  product is always named; the cube head-on against the plane, dot for dot and name for name, for every depth; the
-  turned cube inside the frame with its words apart, at 168 views; depth order; and the banned words
-  (`tests/positioning.test.ts`).
+- **Where it stands** (a plain 2D chart on two fixed axes since 2026-12-04; earlier the same day a cube to turn, with a
+  chosen depth, and before it a plane on any two of nine criteria picked from two dropdowns; before that four cards
+  on two axes). `sections/Positioning.tsx` (`#compare`, "Everyone else does half.") places the product among 30 tools
+  on one plane in the same frame as the Plugins window, the Render panel and the System diagram. Skill needed runs
+  across, from Needs an expert to Anyone can use it, and Control up, from Fixed result to Fully editable
+  (the author's pair, `AXES` in `positioning/data.ts`); there are no pickers, no swap, no dragging or turning, and
+  (2026-12-04) no hint, no corner names and no footnote: the axis words, the dots and their names only. The readings are data (`positioning/data.ts`: the author's reading, 0 to 10, of each
+  tool for one job, putting people into architectural drawings, checked Dec 2026; all nine criteria with their axis
+  ends are kept, though the chart shows two; the tools' kinds; the product's speed, ease and cost marked as aims).
+  The layout is pure (`positioning/layout.ts`: two axes crossing in the middle with arrows at both ends, the axis
+  ends, the dots nudged apart only where they would touch by `relax`, and
+  named by `placeLabels` with 28 spots round a dot, tried in 60 orders by `bestLabels`): 30 of 31 named at a 1440 px
+  screen, 24 of 31 at 390 px. The product's quadrant is washed in marigold. Hover, focus or a tap shows a tool's
+  name, kind and one line; Escape or a tap elsewhere lets go. Skill needed is an aim for the product, so it is always
+  drawn as a hollow marigold ring (the author says so in person; no note on the page). A
+  visually hidden table gives each tool's two readings to a screen reader. Colour: each kind's dots through
+  `--pos-k-<kind>`, the axes, words, names and halo through `--pos-axis`, `--pos-word`, `--pos-name`, `--pos-halo`
+  (`styles/tokens.css`), greys for now, the product `--pos-k-us` (marigold). The tests check the readings against
+  the prototype's, the aims, the axis words, how many dots the chart's pair names at both
+  widths, on all 72 pairs at both widths that no two names overlap, no name covers a dot and the product is always
+  named, and the banned words (`tests/positioning.test.ts`).
 - **The opening's riverfront and loft.** Both are drawn for this page (`scripts/park.py`, `scripts/house_drawing.py`).
   The riverfront, M-A, the Bend (picked 2026-12-03 from five district-scale options; it replaced M-B, a neighbourhood
   park), is a dense city's waterfront on a river's outer bend: seating steps down to the water, a square, quays,
@@ -642,8 +758,8 @@ when the opening has not yet played to its title.
   edge, each section's start in green with its number, a tick at every tenth lettered a (.1) to i (.9), and the exact
   position read at the middle of the screen. The story's chapters keep the script's numbers, so "3.27" is P 3.27 in
   `script.ts`; the opening and the title band are -2 and -1, the sections after go on from 11 (since the Place
-  chapter: the library 11, Every body 12, Plugins 13, Render 14, The system 15 (since 2026-12-04), Where it stands
-  16, Values 17, The question 18, the footer 19) as the pill counts them. Click a number or letter to go there; the ` key hides and shows it.
+  chapter: the library 11, Every body 12, Posable 13 (since 2026-12-04), Plugins 14, Render 15, The system 16,
+  Where it stands 17, Values 18, The question 19, the footer 20). Click a number or letter to go there; the ` key hides and shows it.
 - **Black and white** (decided 2026-12-02): one grey backdrop-filter layer over every page (`styles/base.css`), under
   the debug ruler. The tokens keep the palette's colours under it.
 
