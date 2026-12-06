@@ -5,8 +5,10 @@ import { loadLibrary, pathOf, shiftOf, type LibraryData } from '../library/data'
 import { LIBRARY_COPY, hushBoxes, layoutAt } from '../library/copy'
 import { LibraryStage, sheetAt, type Layout, type Rect } from '../library/scene'
 import { LIBRARY_VH, SCENES, liftAt, libraryAt, libraryStill, type LibState, type SceneId } from '../library/timeline'
+import { LIBRARY_WARM_MARGIN, PREPARE_AFTER_MS, stepBudget } from '../library/warm'
 import { breath, queued } from '../three/build'
 import { mountCanvas } from '../three/studio'
+import { watchSize } from '../zoom'
 import './library.css'
 
 export default function Library() {
@@ -24,32 +26,62 @@ export default function Library() {
   useEffect(() => {
     let alive = true
     let raf = 0
-    let idle = 0
     // the near cells being painted, and their idle callback
     let near: NearPainter | null = null
     let nearIdle = 0
     let stage: LibraryStage | null = null
     let mount: ReturnType<typeof mountCanvas> | null = null
-    let ro: ResizeObserver | null = null
+    let unfit: (() => void) | null = null
     let io: IntersectionObserver | null = null
+    // the atlas's painting: begun a while after the page is set up (its timer), its next step (idle or a task), and
+    // whether the stage is wanted now (each step then runs as a task of its own, not only when the page is idle)
+    let prepTimer = 0
+    let paintStep: Step | null = null
+    let urgent = false
+    let hurry: (() => void) | null = null
+    let preparing: Promise<{ data: LibraryData; atlas: AtlasPainter }> | null = null
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     const sectionEl = root.current!
 
-    /** The atlas, drawn in the page's idle moments once the section is near; then the stage, its shaders compiled. */
-    const build = async () => {
-      const painter = new AtlasPainter()
-      const [data] = await Promise.all([loadLibrary(), painter.ready, document.fonts?.ready])
-      await new Promise<void>((done) => {
-        const go = (dl?: IdleDeadline) => {
-          if (!alive) return
-          const budget = dl ? Math.max(4, Math.min(12, dl.timeRemaining() - 1)) : 8
-          if (painter.step(budget)) done()
-          else idle = schedule(go)
-        }
-        idle = schedule(go)
-      })
+    /** The library's data and its atlas, painted in the page's idle moments from soon after it loads (warm.ts
+     *  PREPARE_AFTER_MS), or at once, a step a task, once the stage is wanted (`want`). */
+    const prepare = () => {
+      preparing ??= (async () => {
+        const atlas = new AtlasPainter()
+        const [data] = await Promise.all([loadLibrary(), atlas.ready, document.fonts?.ready])
+        await new Promise<void>((done) => {
+          const go = (dl?: IdleDeadline) => {
+            paintStep = null
+            if (!alive) return
+            if (atlas.step(stepBudget(urgent, dl?.timeRemaining()))) {
+              hurry = null
+              done()
+            } else paintStep = urgent ? task(go) : idleStep(go)
+          }
+          // wanted while waiting for an idle moment: the waiting step is swapped for a task
+          hurry = () => {
+            if (!paintStep) return
+            paintStep.cancel()
+            paintStep = task(go)
+          }
+          paintStep = urgent ? task(go) : idleStep(go)
+        })
+        return { data, atlas }
+      })()
+      return preparing
+    }
+
+    /** The section within LIBRARY_WARM_SCREENS: the words, the night and the drawing play from now on (`start`), the
+     *  atlas is finished at once if it is not yet, and the stage is built (its renderer, then the rest, each after a
+     *  frame, once the page's builds before it are done), its crowd then fading in over the night. */
+    const want = async () => {
+      urgent = true
+      hurry?.()
+      const [data] = await Promise.all([loadLibrary(), document.fonts?.ready])
+      if (!alive) return
+      const attach = start(data)
+      const { atlas } = await prepare()
       if (!alive || !host.current) return
-      // its renderer, then the rest, each after a frame, once the page's builds before it are done
       await queued(async () => {
         if (!alive || !host.current) return
         await breath()
@@ -57,15 +89,18 @@ export default function Library() {
         // the canvas laid out in one step, its WebGL context made in the next
         await breath()
         if (!alive) return
-        stage = new LibraryStage(mount.canvas, painter.levels)
+        stage = new LibraryStage(mount.canvas, atlas.levels)
         await stage.build(data)
       })
-      if (!alive || !stage) return
-      start(data, painter)
+      if (!alive || !stage || !mount) return
+      attach(stage, mount.canvas, atlas)
     }
 
-    const start = (data: LibraryData, atlas: AtlasPainter) => {
-      const st = stage!
+    /** The section's timeline, every frame it is near: the words, the night and the drawing from the start, the stage's
+     *  picture once it is built (the function returned hands it over). */
+    const start = (data: LibraryData) => {
+      let st: LibraryStage | null = null
+      let atlas: AtlasPainter | null = null
       const box = stageEl.current!
       let shown = -1
       let prev = performance.now()
@@ -78,19 +113,17 @@ export default function Library() {
       let L = layoutAt(box.clientWidth, box.clientHeight)
       const fit = () => {
         L = layoutAt(box.clientWidth, box.clientHeight)
-        st.resize(L.w, L.h)
+        st?.resize(L.w, L.h)
         last = ''
         refit = true
       }
-      ro = new ResizeObserver(fit)
-      ro.observe(box)
-      fit()
+      unfit = watchSize(box, fit)
 
       /** The figures the view opens close on, painted again as large as the screen shows them (paint.ts NearPainter),
        *  in the page's idle moments as the atlas was, once the stage wants them (scene.ts nearNeeds: at its shape and
        *  pixels, again if it changes, and again as the library comes back on the stage); not asking for less motion,
        *  whose still never opens close. */
-      const nearPaint = () => {
+      const nearPaint = (st: LibraryStage, atlas: AtlasPainter) => {
         const want = reduced.matches ? null : st.nearNeeds()
         if (!want || near?.want === want) return
         cancelIdle(nearIdle)
@@ -120,9 +153,9 @@ export default function Library() {
         const P = Math.max(0, Math.min(1, -rect.top / Math.max(1, rect.height - vh)))
         shown = shown < 0 || reduced.matches ? P : shown + (P - shown) * (1 - Math.exp(-real * 7.5))
         const s = reduced.matches ? libraryStill() : libraryAt(shown)
-        nearPaint()
+        if (st && atlas) nearPaint(st, atlas)
         const key = `${shown.toFixed(5)}|${L.w}x${L.h}|${reduced.matches}`
-        if (key === last && !st.nearBusy) return
+        if (key === last && !st?.nearBusy) return
         last = key
         if (sectionEl.classList.contains('is-still') !== reduced.matches) {
           sectionEl.classList.toggle('is-still', reduced.matches)
@@ -146,7 +179,7 @@ export default function Library() {
       }
       /** the library quietened under the words, as far as each is shown (no plate behind them): the problem's two
        *  clauses, on the night, and the answer (over the library only in the still) */
-      const quiet = (s: LibState, lift: number) =>
+      const quiet = (st: LibraryStage, s: LibState, lift: number) =>
         st.hush([
           ...hushBoxes([...boxes.a.map((rect) => ({ rect, k: s.problem[0] })), ...boxes.b.map((rect) => ({ rect, k: s.problem[1] }))], lift),
           ...hushBoxes(boxes.answer.map((rect) => ({ rect, k: s.answer }))),
@@ -175,8 +208,11 @@ export default function Library() {
         if (box.classList.contains('is-night') !== dark) box.classList.toggle('is-night', dark)
 
         if (refit) measure(s)
-        quiet(s, lift)
-        st.frame(s, L, sheet)
+        // the library and the figure, once the stage is built (until then the night, the words and the drawing alone)
+        if (st) {
+          quiet(st, s, lift)
+          st.frame(s, L, sheet)
+        }
 
         // the sheet and the drawing's two layers over it, in its region of the section; over the whole stage, the
         // layers only on the paper, below the night's foot (on their own sheet, the still's, they are on paper anyway)
@@ -211,35 +247,44 @@ export default function Library() {
       }
 
       raf = requestAnimationFrame(tick)
-      requestAnimationFrame(() => {
-        mount?.canvas.classList.add('is-ready')
-        sectionEl.classList.add('is-live')
-      })
+      sectionEl.classList.add('is-live')
+      return (built: LibraryStage, canvas: HTMLCanvasElement, painted: AtlasPainter) => {
+        st = built
+        atlas = painted
+        st.resize(L.w, L.h)
+        // drawn on the next frame, the words' boxes measured again for its hush; then faded in (library.css)
+        last = ''
+        refit = true
+        requestAnimationFrame(() => canvas.classList.add('is-ready'))
+      }
     }
 
-    /** the section near: start drawing the atlas */
+    // the atlas, in the page's idle moments, a while after the page is set up
+    prepTimer = window.setTimeout(() => void prepare().catch(() => undefined), PREPARE_AFTER_MS)
+    /** the section within LIBRARY_WARM_SCREENS: the timeline, then the stage */
     io = new IntersectionObserver(
       ([e]) => {
         if (!e.isIntersecting) return
         io?.disconnect()
         io = null
-        build().catch((err: unknown) => {
+        want().catch((err: unknown) => {
           console.error('library', err)
           sectionEl.classList.add('is-live')
         })
       },
-      { rootMargin: '150% 0px' },
+      { rootMargin: LIBRARY_WARM_MARGIN },
     )
     io.observe(sectionEl)
 
     return () => {
       alive = false
       cancelAnimationFrame(raf)
-      cancelIdle(idle)
+      clearTimeout(prepTimer)
+      paintStep?.cancel()
       cancelIdle(nearIdle)
       near?.release()
       io?.disconnect()
-      ro?.disconnect()
+      unfit?.()
       if (stage && mount) {
         stage.dispose()
         mount.release(stage.renderer)
@@ -351,4 +396,20 @@ function schedule(fn: IdleFn): number {
 function cancelIdle(id: number) {
   if (hasIdle) cancelIdleCallback(id)
   else clearTimeout(id)
+}
+
+/** a step of the atlas's painting, waiting to run */
+interface Step {
+  cancel(): void
+}
+/** `fn` in the page's next idle moment, however long that takes (the stage, once wanted, does not wait: `task`) */
+function idleStep(fn: IdleFn): Step {
+  if (!hasIdle) return task(fn)
+  const id = requestIdleCallback(fn)
+  return { cancel: () => cancelIdleCallback(id) }
+}
+/** `fn` as a task of its own, after whatever the page has waiting (a frame to draw among it) */
+function task(fn: IdleFn): Step {
+  const id = setTimeout(() => fn(), 0)
+  return { cancel: () => clearTimeout(id) }
 }

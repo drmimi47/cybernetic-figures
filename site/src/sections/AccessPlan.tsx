@@ -4,6 +4,7 @@ import { loadAccess, mainAngle, multi, type Access } from '../data'
 import { PALETTE } from '../palette'
 import { loopWhileVisible } from '../three/studio'
 import { floorMasks, shape, tinted } from './accessFloor'
+import { withCommand } from '../zoom'
 import './everybody.css'
 
 type Who = 'adult' | 'wheelchair'
@@ -171,6 +172,7 @@ export default function AccessPlan() {
   }
   // a radio group's keys: the arrows move to the other body (round the ends), Home and End to the first and last
   const onKey = (e: React.KeyboardEvent) => {
+    if (withCommand(e)) return // Ctrl/Cmd chords (the page zoom among them) are the browser's
     const at = WHO.indexOf(who)
     const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
     const to = d ? (at + d + WHO.length) % WHO.length : e.key === 'Home' ? 0 : e.key === 'End' ? WHO.length - 1 : -1

@@ -6,6 +6,7 @@ import DebugRuler from '../components/DebugRuler'
 import Footer from '../components/Footer'
 import EveryBody from '../sections/EveryBody'
 import Faq from '../sections/Faq'
+import Hosts from '../sections/Hosts'
 import HowItWorks from '../sections/HowItWorks'
 import Library from '../sections/Library'
 import Plugins from '../sections/Plugins'
@@ -31,6 +32,7 @@ const SECTIONS: Record<SectionKey, ComponentType> = {
   'render-prompt': RenderPrompt,
   showcase: Showcase,
   system: SystemFlow,
+  hosts: Hosts,
   compare: Positioning,
   values: Values,
   faq: Faq,

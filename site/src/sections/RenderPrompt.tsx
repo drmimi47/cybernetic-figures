@@ -11,7 +11,9 @@ import {
   type SetStateAction,
 } from 'react'
 import Reveal from '../components/Reveal'
+import { WARM_MARGIN } from '../components/useNear'
 import { LOOKS, lookSrc, nearestStop, stepLook } from './renderStyles'
+import { withCommand } from '../zoom'
 import './render-prompt.css'
 
 /** What v1's Render stage told the image model about a posed figure, for three of the household's figures: the posed
@@ -157,7 +159,8 @@ export default function RenderPrompt() {
     json<{ figures: LayFigure[] }>('/renders/lay/lay.json').then((d) => setLays(Object.fromEntries(d.figures.map((f) => [f.key, f]))))
   }, [])
 
-  // the other figures' images, fetched as the section comes near, so a figure shows at once when picked
+  // the other figures' images, fetched as the section comes near (WARM_SCREENS ahead), so a figure shows at once when
+  // picked
   useEffect(() => {
     const el = root.current
     if (!el || !figures) return
@@ -167,7 +170,7 @@ export default function RenderPrompt() {
         io.disconnect()
         for (const f of figures) for (const src of imagesOf(f.key)) new Image().src = src
       },
-      { rootMargin: '600px 0px' },
+      { rootMargin: WARM_MARGIN },
     )
     io.observe(el)
     return () => io.disconnect()
@@ -215,7 +218,7 @@ export default function RenderPrompt() {
     setHot(null)
   }
   const onTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
-    if (!figures) return
+    if (!figures || withCommand(e)) return // Ctrl/Cmd chords (the page zoom among them) are the browser's
     const n = figures.length
     const next =
       e.key === 'ArrowRight' ? (active + 1) % n : e.key === 'ArrowLeft' ? (active + n - 1) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1
@@ -240,6 +243,7 @@ export default function RenderPrompt() {
     if (e.currentTarget.hasPointerCapture(e.pointerId)) cutAt(e.clientX)
   }
   const onSliderKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (withCommand(e)) return // Ctrl/Cmd chords (the page zoom among them) are the browser's
     const by = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -5 : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 5 : 0
     const to = e.key === 'Home' ? 0 : e.key === 'End' ? 100 : by ? clamp(cut + by) : null
     if (to == null) return
@@ -493,6 +497,7 @@ function LookSlider({ at, onPick }: { at: number; onPick: Dispatch<SetStateActio
   }
   // stepped from the value as it stands, so keys pressed faster than a render each count
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (withCommand(e)) return // Ctrl/Cmd chords (the page zoom among them) are the browser's
     const key = e.key
     if (stepLook(0, key) == null) return
     e.preventDefault()

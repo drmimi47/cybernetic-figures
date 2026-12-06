@@ -82,12 +82,25 @@ populated uses Populate; someone who wants perceptant-level feedback adds Percei
 |---|---|---|
 | **Populate** | Project-specific figures placed where the drawing supports a body, from a brief in plain words | A drawing |
 | **Pose** | Figures posed by context (seated at a desk, leaning at a counter), or posed by hand; a pose library that grows | A figure or a placed population |
+| **Compose** | Figures set into a photo, render or sketch at their real depth, behind whatever stands in front of them | A picture |
 | **Perceive** | Perceptant feedback: what each figure sees, measured; questions answered with numbers ("can the nurse see the doors?"); suggested revisions | A populated drawing and a question |
 | **Animate** | A day in the space: several poses per figure at different moments, played together, so the drawing shows how it is inhabited over time | Posed figures and routes |
 | **Render** | The figures drawn in the project's own graphic style, as the people the brief describes, ready to drop into plans, sections and presentation boards | Any placed or posed figure |
 
 Something every plugin reads but the user never configures: the drawing (Parse) and the project's people (the
 brief).
+
+**Compose, the sixth plugin (proposed; the author's decision, 2026-12-05).** Compose takes a picture where there is
+no building model: a site photo, a render or a hand sketch. It reads the picture into near, middle and far (its
+floor, its horizon, and what stands in front of what), and figures are placed, posed and drawn into it as on a plan,
+each sized to the row of the floor it stands on and hidden behind whatever is nearer. Every part of the reading can be
+repainted by hand. The site shows it as a clearly drawn proposal: one porcelain mannequin walking into a photo of the
+Temple of Apollo at Side (Pixabay, CC0), behind its broken column and on to the rubble in front, with the masks
+traced by hand and the camera matched to the photo by hand (`site/src/compose/`). Hand-traced masks stand in for the
+automatic reading v3 would need; nothing on the page says the picture is read by itself. The FAQ grounds it: "What
+drawings does it read?" now says the building model where there is one and a picture through Compose, and a new item
+asks "Does it work on a photo, a render or a sketch?". Evidence for the talk: none yet beyond the hand-made demo; the
+reading itself is a spike to plan.
 
 ### Features to show (author's list, plus what v1 adds)
 The page shows each feature rather than describing it. The evidence column is for the talk, not the page.
@@ -116,7 +129,7 @@ this work yet?".
    - **Hero:** figures walking on to a real plan (a recording of v1, or a short animation).
    - **Promise:** one line about project-specific entourage, e.g. "Entourage made for your project. Figures that
      see the drawing they stand in."
-   - **The plugins:** Populate, Pose, Perceive, Animate and Render, as five doors.
+   - **The plugins:** Populate, Pose, Compose, Perceive, Animate and Render, as six doors (Compose added 2026-12-05).
    - **The nurse example,** as the headline story.
    - **Generic vs project-specific,** side by side on the same plan.
    - **A gallery** of outputs.

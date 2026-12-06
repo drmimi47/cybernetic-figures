@@ -6,6 +6,7 @@ import { loadLooks } from '../render/looks'
 import { planInfill, RenderScene } from '../render/scene'
 import { renderAt, STILL } from '../render/wipe'
 import { loopWhileVisible, mountCanvas } from '../three/studio'
+import { watchSize } from '../zoom'
 import './render.css'
 
 interface Props {
@@ -32,7 +33,7 @@ export default function RenderWindow({ active, reduced, onReady }: Props) {
   const [ready, setReady] = useState(false)
   const live = useRef({ active, reduced, onReady })
   live.current = { active, reduced, onReady }
-  const near = useNear(root, '900px 0px')
+  const near = useNear(root)
   /** s into the loop */
   const t = useRef(0)
 
@@ -48,7 +49,7 @@ export default function RenderWindow({ active, reduced, onReady }: Props) {
     let scene: RenderScene | null = null
     let mount: ReturnType<typeof mountCanvas> | null = null
     let stop: (() => void) | null = null
-    let ro: ResizeObserver | null = null
+    let unfit: (() => void) | null = null
     const build = async () => {
       const data = await loadHousehold()
       const loader = new THREE.TextureLoader()
@@ -71,9 +72,7 @@ export default function RenderWindow({ active, reduced, onReady }: Props) {
       scene = built
       const box = host.current
       const fit = () => scene!.resize(box.clientWidth, box.clientHeight)
-      ro = new ResizeObserver(fit)
-      ro.observe(box)
-      fit()
+      unfit = watchSize(box, fit)
       const el = root.current
       let first = true
       stop = loopWhileVisible(el, (dt) => {
@@ -103,7 +102,7 @@ export default function RenderWindow({ active, reduced, onReady }: Props) {
     return () => {
       alive = false
       stop?.()
-      ro?.disconnect()
+      unfit?.()
       if (scene && mount) {
         scene.dispose()
         mount.release(scene.renderer)

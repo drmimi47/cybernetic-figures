@@ -13,7 +13,7 @@ window, `scripts/export_v1_data.py` for the rest); the renders in `public/render
 ```
 npm install
 npm run dev        # http://127.0.0.1:5190 (SITE_PORT to change it)
-npm test           # Vitest: the story script and cast, keypoints, gait, the Perceive and Render windows (tests/)
+npm test           # Vitest: the story script and cast, keypoints, gait, the Perceive, Compose and Render windows (tests/)
 npm run build      # type-check, then build into dist/
 ```
 
@@ -59,10 +59,27 @@ longest 698 ms, before; 2, of 204 and 163 ms, after). What is left is a WebGL co
 each here) and the story's and Plugins' stage constructors (about 0.13 s); the story's is built as the scroll begins
 when the opening has not yet played to its title.
 
+A third pass (2026-12-05) made every section ready by the time a fast scroll reaches it. Scrolled from the top at
+6000 px/s, the library was a black screen for 0.9 to 1.9 s after it came on screen (headless Chrome, the GPU free) and
+3 to 9 s in a window sharing the GPU (18 fps): it began 1.5 screens ahead, 0.25 s of that scroll; it painted its atlas
+only in the page's idle moments (0.5 s of work, which a busy page stretched to 1.5 to 5.7 s); and each of its nine
+posters waited a frame of its own (1.6 s for 40 ms of work at 18 fps). Now (`library/warm.ts`) the atlas is painted in
+idle moments from 2.5 s after the page is set up, the stage is built eight screens ahead (`LIBRARY_WARM_SCREENS`),
+small build steps share a frame up to 30 ms of work (`pacer` in `three/build.ts`), and the words, the night and the
+drawing play from the start, the crowd fading in over them once built, so a scroll faster than the build shows the
+problem's line on the night, never a bare one. At the same scroll the library's canvas is in 25 to 160 ms after the
+section comes on screen (dev server and build alike), and before it in the shared window. The other scenes are built
+three screens ahead rather than one (`WARM_SCREENS` in `components/useNear.ts`, Posable, Plugins and its three
+windows, the Render section's images): Posable's window filled 0.85 s after it came on screen, now 0.16 to 0.25 s;
+Plugins' 0.77 s, now 0.17 to 0.36 s (to 0.8 s once in the build, sharing the GPU). The opening, the story (0.37 s
+when the scroll starts at once), Every body and the closing were ready already. The cost: the atlas (22 MB of canvas)
+is painted on every visit, and the library's WebGL context is made, a one-off 0.3 to 0.6 s hold, while the story is
+still on screen rather than at its end.
+
 ## Pages
 
 - `/`: the opening, the title, How it works (`src/sections/HowItWorks.tsx`) and the story (`src/story/`), then the library (`src/library/`), Every body, Plugins,
-  Render, The system, Where it stands, Values, the FAQ and the closing question (`src/sections/`), in the order
+  Render, The system, Where it works, Where it stands, Values, the FAQ and the closing question (`src/sections/`), in the order
   `src/pages/order.ts` sets (How it is built, Rearranging sections). The opening fills the head of the page edge to edge (`Opening.tsx`, its
   own stage) and plays like a looping video, scrolled away like any block, as Cascadeur's and Snaptrude's heads are.
   Three drawings take turns (`DRAWINGS` and `TIMING` in `script.ts`), 15 s each and 45 s round: the clinic's plan, a
@@ -272,8 +289,8 @@ when the opening has not yet played to its title.
   stipple, low poly, poché, clip art, glossy, pixel, ghost, hidden, glass, wire, cartoon, marker, plan blocks filled
   or not) painted from the site's own mannequin in its own poses (the rig's keypoints thickened by fixed widths,
   `library/paint.ts`), and two from v1's renders and their drawn looks (`public/renders/`); nothing downloaded, no
-  image model. 390 cells are painted once into a 2048 px atlas in the page's idle moments as the section comes near,
-  and painted again into each of its three smaller levels, its mipmaps (`ATLAS.levels`): each figure drawn afresh at the
+  image model. 390 cells are painted once into a 2048 px atlas in the page's idle moments from 2.5 s after the page
+  is set up (a step a task, not waiting for idle moments, once the stage is wanted; `library/warm.ts`), and painted again into each of its three smaller levels, its mipmaps (`ATLAS.levels`): each figure drawn afresh at the
   level's size with its lines and outlines held to at least a pixel of it (`HOLD_PX`), as a pen plotting it that small
   would, so the crowd keeps its line weights as the view pulls out (until 2026-12-03 the levels were the GPU's average
   of the atlas, every line thinned to a faint grey and a far crowd a smudge); the patterns a style fills its figures
@@ -470,8 +487,11 @@ when the opening has not yet played to its title.
     and, over the last half second before the fade, under 1 mm of point motion in all and under 0.1° of drawn turn a
     frame; and the stone fading in at the foot, every return rolling in from the exit side to the foot, slowing,
     turned as far as it rolled and clear of the sad figure all the way, and the perk from fading in and from rolling.
-- **Plugins: the row.** The row of tabs (`sections/Plugins.tsx`) moves on by itself while it is in view, each tab
-  shown for one pass of its loop (Populate 9 s, Pose 18 s, Perceive 15.8 s, Animate 18 s, Render 15 s). A click, tap
+- **Plugins: the row.** Six plugins since 2026-12-05, in the author's order: Populate, Compose, Animate, Render, Perceive, Pose. Their names, taglines and the
+  headline ("One figure. Six plugins.", the number written from the list) are in `sections/pluginsCopy.ts`, so the
+  count cannot drift from the row. The row of tabs (`sections/Plugins.tsx`) moves on by itself while it is in view,
+  each tab shown for one pass of its loop (Populate 9 s, Compose 24.7 s, Animate 18 s, Render 15 s, Perceive 15.8 s,
+  Pose 18 s). A click, tap
   or key in the section makes it wait; once it has been left alone for 8 s it moves on again (`sections/rowTimer.ts`,
   decided 2026-12-02; until then the first touch stopped it for good). Asking for less motion, it never moves on by
   itself.
@@ -504,6 +524,56 @@ when the opening has not yet played to its title.
   timeline, the limits, the feet, the seat, the blocks and the reference's poses against the rig, and the dots' sides
   (`tests/pose.test.ts`).
   Until 2026-12-02 the Pose tab played the close, tilted view over Central Waiting that Animate now shows.
+- **Plugins: Compose.** The sixth plugin, a proposal drawn as one (the author's decision, 2026-12-05; brief §0b):
+  figures set into a photo, a render or a sketch at their real depth, behind whatever stands in front of them. The
+  tab's window (`sections/ComposeWindow.tsx`, `src/compose/`) is a photo of the Temple of Apollo at Side, its own
+  portrait shape (819 x 1024) laid in the window's middle on the paper like a mounted print, and one porcelain
+  mannequin walking into it (`three/lay.ts`'s glazed parts, toned a little warmer and darker than the studio's, so it
+  sits in the evening light).
+  - **The picture read by hand.** Every outline is traced by hand in the picture's own pixels (`compose/masks.ts`):
+    the ground to the shore, then far (the wall, the entablature, the five columns, the far drums), middle (the drum,
+    the stones, the drum stack, the broken column) and near (the carved pedestal and the four stones of the rubble in
+    front). Each carries the row of the picture its foot stands on, its depth: a figure whose feet stand on a higher
+    row than a thing's foot is behind it. Nothing in the picture is found by a program; on the page the outlines are
+    simply drawn in, one by one, and each layer named small in mono (Far, Middle, Near, and the Horizon's dashed
+    line), with no word for how they were made.
+  - **The camera matched to the photo by hand** (`compose/picture.ts`): a level pinhole camera, the horizon at row
+    518 (the sea's line), the eye 3.4 m over the ground (a hand-set guess, consistent with the photo) and a focal
+    length of 1000 px; a row of the ground is then a distance, d = 1000 x 3.4 / (row - 518), and a size, (row - 518) /
+    3.4 px a metre. It was checked on the stones: the column bases' plinths come out about 0.6 m high and the shafts
+    about 0.85 m across at both rows 668 and 815. The three.js camera is this camera exactly
+    (`setViewOffset` puts the horizon on row 518), so a figure drawn by it stands where the photo's floor is.
+  - **Hidden behind what is in front.** The figure is drawn over the photo, and then each outline nearer than its
+    feet is drawn again from the photo's own pixels over it, so a column hides it as the column would. It casts no shadow on the ground (the author, 2026-12-05: the
+    contact shadow and the setting sun's cast shadow were taken out); the low sun only lights it.
+  - **The loop** (`compose/motion.ts`, one pass 24.7 s, its hold): the ground and each outline drawn in (from 0.25 s,
+    one every 0.16 s); the still frames of the figure along its way come up faint, a chronophotograph of eight frames
+    (`GHOST_TIMES`: six along the way in, one resting, one walking out), each hidden behind what is nearer just as the
+    live figure is; the live figure walks in from off the picture's right in front of the colonnade (15.2 m at 1.35
+    m/s), behind the drums (its legs hidden), behind the broken column (wholly hidden), forward past the pedestal,
+    turns to the camera at the rubble, sits back on it (seat 0.3 m), leans forward to rest, breathes, stands and walks
+    out right (5.5 m). It slows to a stop and gets going again over 0.9 m, so its speed never jumps. Once it has gone
+    the frames and the outlines fade and the loop starts again on the bare photo, so its last frame and its first are
+    the same picture. Asking for less motion, it holds the chronophotograph whole with the figure resting on the rubble
+    (`STILL_T`).
+  - **Motion by key poses, as NVIDIA's MotionBricks makes it** (SIGGRAPH 2026; named here and in code comments only,
+    never on the page): a few target poses, the motion between them filled in. The walk is the site's own gait
+    (`three/gait.ts`, feet planted where they land, `walkPose` arms), as every walking figure on the site walks;
+    arriving, turning, sitting, leaning, resting and standing are blends between keys of the pose library (standing,
+    seated, seated leaning forward: `pose/moves.ts`, the legs solved to where the feet stand).
+  - **How it is drawn** (`compose/scene.ts`): the chronophotograph is laid once for each size into a plate (a render
+    target), the photo and then each frame from the farthest to the nearest, each drawn alone and laid on faint
+    (premultiplied, 26%), with what stands in front of it drawn back from the photo; between the page's frames
+    (`pacer`), so laying it never holds a scroll. Each frame of the loop then draws the photo, the plate, the live
+    figure and the masks in front of it. The photo itself is an `<img>` under the canvas from the moment the section
+    comes near, so the window is never empty while the scene is built (`WARM_SCREENS`, `useNear`); the renderer keeps
+    its pixel ratio (`syncPixelRatio` before `setSize`, `watchSize`) and stops off screen. It plays by itself and takes
+    no input, and the stage under it rests.
+  - The tests (`tests/compose.test.ts`) check the camera's round trip and the bases' sizes, every outline inside the
+    picture with an area and the layers' depths in order, the ways starting and ending off the picture, the timeline in
+    order, a seamless wrap (off the picture, no frames, no outlines and the same pose at both ends), smoothness at
+    60 frames/s, the rig's joint limits, the seat, the figure hidden behind the broken column and never behind a far
+    thing, the plugins' order and count and the headline, and the words.
 - **Plugins: Perceive.** The Perceive tab's window (`sections/PerceiveWindow.tsx`, `src/perceive/`) draws Central
   Waiting by the front desk as an axonometric, with five perceptants, a "!" over each head, each placed for what its
   view says that the plan alone does not (decided 2026-12-03; until then seven of the story's cast, most of them
@@ -603,7 +673,7 @@ when the opening has not yet played to its title.
   Light, as the title band above and the story below are: the poché is ink and the renders are cut out for paper, and a
   dark block would part the opening's clinic from the story's. Its colours are the `--how-*` tokens in
   `styles/tokens.css`; the cards take the `--frame-*` tokens; on a narrow screen the cards stack.
-- **Questions, answered** (added 2026-12-05). `sections/Faq.tsx` (`#faq`, ruler 20, footer "FAQ"): six questions (ten until
+- **Questions, answered** (added 2026-12-05). `sections/Faq.tsx` (`#faq`, ruler 21, footer "FAQ"): six questions (ten until
   the author cut four the same day: activity, bodies, sight, how good the placements are) a funding panel, a jury, a practitioner and a sceptic ask first, each answered in one to three sentences that say only
   what the project documents (`faqCopy.ts`, the ADR or brief section behind each noted beside it; held to what the page
   may say by `tests/faq.test.ts`). After Snaptrude's FAQ (looked at 2026-12-05): the heading in a column at the left
@@ -632,21 +702,18 @@ when the opening has not yet played to its title.
   by then a figure has been placed, posed and drawn, and the row shows how many more there are. Its colours and
   sizes are the `--showcase-*` tokens (340 px tall on a wide screen, 210 on a phone; corners 4 px, crisp sheets
   rather than the frames' radius).
-  - The wheel and the enlarged drawing (2026-12-05, the author's ask). While the pointer is over the strip, a wheel or
-    a trackpad moves it sideways instead of the page (a non-passive `wheel` listener on the strip alone): the larger
-    of `deltaY` and `deltaX`, wheel down moving the drawings left; lines and pages turned into px. A trackpad's fine
-    steps (under 40 px) move it 1:1 at once; a mouse wheel's notch (40 px or more, or any step in lines or pages)
-    moves it 1.5 times its px, paid out over a short exponential ease (14 per second, most of it within 0.2 s), so a
-    notch glides and quick notches add up (`wheelDelta`, `wheelStep` in `showcaseDrift.ts`). It then rests, as under
-    any still mouse, and drifts again when the mouse leaves. Pinch-zoom (ctrl + wheel) passes through; touch keeps
-    the page's own scroll. The endless loop means a reader scrolling down with the mouse over the strip moves the
-    strip, not the page, until the mouse leaves its 340 px: the author's choice. A click on a drawing (never a
+  - The enlarged drawing (2026-12-05, the author's ask). For most of that day a wheel or a trackpad over the strip
+    moved it sideways instead of the page; the author then asked for the strip back as it was, so the wheel scrolls
+    the page everywhere again and only a click and a drag (or a touch's swipe, or the arrow keys) move the strip
+    (`tests/showcase.test.ts` holds that the strip listens for no wheel). The cursor stays the ordinary arrow over the
+    strip and its drawings, the closed hand only during a drag. A click on a drawing (never a
     drag, past the 5 px slop) or Enter on it opens it large: `ShowcaseLightbox`, a dialog (`aria-modal`, named by the
     drawing's alt) in a portal at the body, at z 75, over the nav and the manifesto and under the grey layer (z 80,
     so it stays greyscale) and the debug ruler. It grows out of its exact place in the strip (a FLIP on transform:
-    measured where it stands and where it will stand, 500 ms on `cubic-bezier(0.25, 0.8, 0.25, 1)`) over a scrim of
-    ink at 90% fading in, at its own proportions within 92 x 86% of the window and never past its natural size (the
-    files are 800 px tall, so on a big screen it stands at 800); the strip's copy is hidden while it is out. A click
+    measured where it stands and where it will stand, 500 ms on `cubic-bezier(0.25, 0.8, 0.25, 1)`) over a light scrim
+    (ink at 38%) fading in, at its own proportions within 62 x 64% of the window and never past its natural size, so
+    the page stays in sight around it (the author, 2026-12-05: at 92 x 86% over ink at 90% the site felt forgotten);
+    the close button is a filled ink disc; the strip's copy is hidden while it is out. A click
     anywhere, Esc or the close button shrinks it back (440 ms) into the copy in sight, measured as it closes (the
     strip is held while it is open, so it has not moved), or fades it if none is in sight. The left and right arrows
     cross to the drawing before or after (340 ms, a 36 px slide and crossfade). The page under it does not scroll
@@ -692,8 +759,8 @@ when the opening has not yet played to its title.
   in the same frame as the Plugins window and the Render panel (since 2026-12-04: the `--frame-radius / -edge / -fill
   / -pad` tokens in `styles/tokens.css`, which Render's panel and the frame here take whole and Plugins' window takes
   the edge and corners of). It comes after the plugins and the Render section, once each part has been seen, and
-  before Where it stands, which places the whole among the alternatives; the pill, the debug ruler and the footer list
-  it. The graph is data
+  before Where it works, which names the tools each loop runs in, and Where it stands, which places the whole among
+  the alternatives; the pill, the debug ruler and the footer list it. The graph is data
   (`flow/graph.ts`): the 26 boxes in the author's words and categories, the two dashed groups (Data ingestion,
   Kinematic adaptation), the three loops' chevrons (LIVE, STATIC, INTERACTIVE) and the 33 lines, each with the end
   its arrowhead is at; five lines merge at a junction into the one to the heatmap, and Grasshopper's joins
@@ -712,17 +779,18 @@ when the opening has not yet played to its title.
   arrowheads. Ours is one SVG per layout, drawn by CSS. Since 2026-12-05, at the author's asking, it no longer builds
   in from left to right (until then: the groups and chevrons fading in, each box popping out of a dashed slot as its
   first line reached it, the lines drawn along their routes, about 5 s, once): as it scrolls into view the whole
-  diagram fades in at once (0.5 s) with all three loops lit, and after 0.9 s the loops light up in turn, alone and
-  together (`flow/sequence.ts`, held by `tests/flow_cycle.test.ts`): LIVE, STATIC, INTERACTIVE, then LIVE+STATIC,
-  STATIC+INTERACTIVE, INTERACTIVE+LIVE (each pair keeping a loop of the one before), all three, then again; 2.8 s a
-  state, 3.4 s for all three, about 20 s a turn. At least one loop is always lit (the author, 2026-12-05: the 1.3 s rest
-  with nothing lit that ended each turn is gone, and all three to LIVE keeps LIVE lit across the wrap). A state lights the union of its
+  diagram fades in at once (0.5 s) with all three loops lit, and after 0.9 s the loops light up in turn
+  (`flow/sequence.ts`, held by `tests/flow_cycle.test.ts`): LIVE, STATIC, INTERACTIVE, all three, then LIVE again; 4.8 s
+  a loop, 6 s for all three, about 20 s a turn, each change a 0.9 s crossfade with each line drawn in 0.8 s, 80 ms a
+  step down its loop (the author's order and pace, 2026-12-05: the first cut also lit the three pairs, at 2.8 s a state
+  and 0.6 s fades, and ended each turn with 1.3 s of nothing lit). At least one loop is always lit, and all three to
+  LIVE keeps LIVE lit across the wrap. A state lights the union of its
   loops' parts (`litOf`: `litByLoop` for each, and a group whose member is lit): their boxes and chevrons in full ink
   (a box's edge firmer, a chevron filled), each line's ink drawn over its quiet line from its start to its end (by its
-  dash offset, `--len`, 0.52 s), its arrowhead turning to ink as the ink reaches it. A loop lights along its flow, a
-  step down it every 55 ms (`steps`, from the forward ranks, a feedback box a step after the box its line leaves, so
-  the loop closes last), each box as its first line reaches it, about 1 s for the longest. The parts not lit go quiet
-  (opacity 0.26, a chevron 0.42, so the loops' names stay legible) in 0.6 s, eased, and a line leaving runs its ink
+  dash offset, `--len`, 0.8 s), its arrowhead turning to ink as the ink reaches it. A loop lights along its flow, a
+  step down it every 80 ms (`steps`, from the forward ranks, a feedback box a step after the box its line leaves, so
+  the loop closes last), each box as its first line reaches it, about 1.8 s for the longest. The parts not lit go quiet
+  (opacity 0.26, a chevron 0.42, so the loops' names stay legible) in 0.9 s, eased, and a line leaving runs its ink
   off forwards, its tail following its head, as it fades; a part lit in both states keeps its class and does not
   move, so the seeds, the rig, Human entourage and User refinement, lit in every state but the rest, never blink.
   Lit and quiet read by value, so they hold in greyscale and keep the category tokens for when colour comes back. Each
@@ -758,6 +826,38 @@ and STATIC's lines run down together is shared too (`hitSegments`). The arrowhea
   boxes overlap, that each group holds its members, that each loop's pieces and the shared ones are as above and a
   line can be pointed at only where no other loop's line runs along it, that inside the frame the phone's text is 11 px or more at 390 px
   and the wide one's 10 px or more from a 1280 px screen up, and that none of the site's banned words appear (`tests/flow.test.ts`).
+- **Where it works** (added 2026-12-06, the author's ask). `sections/Hosts.tsx` (`#hosts`, ruler 18, footer "Where
+  it works", styles in `sections/hosts.css`), "Inside the tools you use. And on its own.": where the product runs,
+  after mnml.ai's "Works inside Rhino, Grasshopper, SketchUp, Revit and Archicad" (looked at 2026-12-06: a two-column
+  heading and a line, then large cards, 540 x 585 px at a 1900 px screen, each a screenshot of the plugin at work, the
+  tool's logo, a version line, a sentence and a download button; no hover). Ours keeps the idea and not the size: one
+  row of five small cards, about 230 x 154 px at 1440, each a line drawing of the host's role, its name, the loops it
+  runs and one line of what the product does there. The hosts are the System diagram's and no other (`hostsCopy.ts`,
+  each naming the boxes of `flow/graph.ts` it stands for): its four tools, Rhinoceros (LIVE: the drawing in progress,
+  peopled in the viewport), Grasshopper (the LIVE loop's plugin environment, and the tool the INTERACTIVE loop streams
+  into, so both), Revit (STATIC: a finished plan or section, populated in the browser) and TouchDesigner
+  (INTERACTIVE: people in the room, streamed in live, the space projected back), then the product's own app, the
+  STATIC loop's Web-based environment (_website_), "In the browser". No SketchUp or Archicad: the diagram has none.
+  The loops on each card are read from its boxes' lines (`hostLoops`), so they cannot drift. The browser's card is
+  the product's own home, last, set apart by a deeper ground, a firmer edge and the product's mark (the System's
+  Kinematic adaptation mark, `--flow-product-mark`); its words say it as a fact, no "coming soon" (no status labels on
+  the page). No logos: each glyph is drawn here in SVG (a curve and its control points, two components wired into one,
+  a sheet with its plan and title block on a stack, a depth sensor's bar and its waves, a browser window with a
+  figure in it); the tools' own logos are the author's decision. Each loop's name is set in a small chevron, after the
+  System's. Pointing at a card lifts it 3 px with a soft shadow and plays its glyph's one motion (the curve draws
+  itself, the wires flow, the sheet lifts off its stack, the waves go out, the figure steps into the window), and the
+  cards sharing none of its loops go quiet (opacity 0.42), as the System quiets the loops not lit; only for a pointer
+  that hovers (`@media (hover: hover)`), so a tap leaves nothing lifted. Nothing to click, so no tab stops. The cards
+  come in one after another as the row scrolls in (70 ms apart). Asking for less motion: no lift, no glyph motion, the
+  quieting at once. SVG and CSS only, no canvas, so it is ready as soon as it is near. Five across from 1200 px; three
+  across below (the browser's card spanning the last two, so the grid closes square), two below 600 px (the browser's
+  card the whole width). Placed straight after The system, which draws the three loops these cards name, and before
+  Where it stands. Its colours and measures are the `--hosts-*` tokens, and each loop's tag colour `--loop-live`,
+  `--loop-static`, `--loop-interactive` (`styles/tokens.css`, greys for now, for the System to share when colour comes
+  back). `tests/hosts.test.ts` checks the hosts against the graph (every tool box is a card, named as its box, the
+  browser is the website environment, each card's loops are its boxes' loops and all three are covered), the place in
+  the order, that no image or logo file is drawn, the banned words (and "coming soon", SketchUp, Archicad) and the
+  cards' length.
 - **Where it stands** (a plain 2D chart on two fixed axes since 2026-12-04; earlier the same day a cube to turn, with a
   chosen depth, and before it a plane on any two of nine criteria picked from two dropdowns; before that four cards
   on two axes). `sections/Positioning.tsx` (`#compare`, "Everyone else does half.") places the product among 18 tools (30 until 2026-12-05)
@@ -779,7 +879,7 @@ and STATIC's lines run down together is shared too (`hitSegments`). The arrowhea
   The layout is pure (`positioning/layout.ts`: two axes crossing in the middle with arrows at both ends, the axis
   ends, the dots nudged apart only where they would touch by `relax`, and
   named by `placeLabels` with 28 spots round a dot, tried in 60 orders by `bestLabels`): every name at a 1440 px screen and all but a
-  few at 390 px (19 dots; 30 and 24 of 31 before the trim). The product's quadrant is washed in marigold. Hover, focus or a tap shows a tool's
+  few at 390 px (19 dots; 30 and 24 of 31 before the trim). The product's quadrant, top right, is shaded a step darker than the other three (ink at 9%; until 2026-12-05 marigold at 8%, which all but vanished under the grey layer). Hover, focus or a tap shows a tool's
   name, kind and one line; Escape or a tap elsewhere lets go. Skill needed is an aim for the product, so it is always
   drawn as a hollow marigold ring (the author says so in person; no note on the page). A
   visually hidden table gives each tool's two readings to a screen reader. Colour: each kind's dots through
@@ -887,8 +987,8 @@ and STATIC's lines run down together is shared too (`hitSegments`). The arrowhea
   `script.ts`; what comes before it counts back from it: the opening -3, the title band -2 and How it works -1 (since
   2026-12-05; until then the opening was -2 and the title -1); the sections after go on from 11 (since the Place
   chapter: the library 11, Every body 12, Posable 13 (since 2026-12-04), Plugins 14, Render 15, the showcase 16
-  (since 2026-12-05), The system 17, Where it stands 18, Values 19, the FAQ 20 (since 2026-12-05), The question 21,
-  the footer 22). Click a number or
+  (since 2026-12-05), The system 17, Where it works 18 (since 2026-12-06), Where it stands 19, Values 20, the FAQ 21
+  (since 2026-12-05), The question 22, the footer 23). Click a number or
   letter to go there; the ` key hides and shows it.
 - **Rearranging sections** (since 2026-12-05). The home page's order is one list, `ORDER` in `src/pages/order.ts`:
   each section's key, its ruler marks (an id on the page and the ruler's name for it, the same as its `data-label`),
@@ -920,7 +1020,12 @@ The story's clinic is BSI (2020) "Medical-Dental Test Files," buildingSMART Inte
 this page by `scripts/clinic_plan.py`, which also draws the nurse example's revision (the wall between Reception and
 Central Waiting out, a counter in the opening); the export leaves wall-hung items off the drawing and draws the stair,
 its rails and the elevator at their plan heights. The apartments in Every body and in the Plugins section's Render
-window are from Swiss Dwellings v3.0.0 (Archilyse AG, CC BY 4.0). The opening's riverfront and loft are drawn for
+window are from Swiss Dwellings v3.0.0 (Archilyse AG, CC BY 4.0). The Compose window's photo
+(`public/compose/side.jpg`), the Temple of Apollo at Side in the evening, is from Pixabay (2016), shared through
+picryl ("The ruins of the temple of apollo in the evening") and dedicated to the public domain under CC0 1.0 (published on Pixabay
+before July 2017, under its CC0 terms then): https://picryl.com/media/turkey-columns-column-architecture-buildings-ae641a . No credit is
+needed and none is on the page. The picryl download was refused to an automated client, so the file is the copy the
+author pasted (819 x 1024 PNG), saved as a progressive JPEG (quality 88, 203 kB). The opening's riverfront and loft are drawn for
 this page, no source: the riverfront's figures placed by v1's Populate and posed by hand close up, by rule further
 off, the loft's figures posed by hand, their silhouettes made by v1's Render model from those poses.
 

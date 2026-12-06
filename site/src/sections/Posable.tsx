@@ -7,6 +7,7 @@ import { PRESS, classifyPress } from '../ragdoll/press'
 import { PosableScene } from '../ragdoll/scene'
 import { loopWhileVisible, mountCanvas } from '../three/studio'
 import { POSABLE_COPY } from './posableCopy'
+import { watchSize } from '../zoom'
 import './posable.css'
 
 /** Chapter 13: one figure in a framed window on the left, waving at the reader, its head following the pointer; clicked,
@@ -178,7 +179,7 @@ function listen(canvas: HTMLCanvasElement, scene: PosableScene, on: { touch: () 
 export default function Posable() {
   const win = useRef<HTMLDivElement>(null)
   const host = useRef<HTMLDivElement>(null)
-  const near = useNear(win, '900px 0px')
+  const near = useNear(win)
   const reduced = useReducedMotion()
   const still = useRef(reduced)
   still.current = reduced
@@ -191,7 +192,7 @@ export default function Posable() {
     let alive = true
     let built: PosableScene | null = null
     let stop: (() => void) | null = null
-    let ro: ResizeObserver | null = null
+    let unfit: (() => void) | null = null
     let seenIo: IntersectionObserver | null = null
     let unlisten: (() => void) | null = null
     const box = host.current
@@ -211,9 +212,7 @@ export default function Posable() {
       }
       built = s
       const fit = () => s.resize(box.clientWidth, box.clientHeight)
-      ro = new ResizeObserver(fit)
-      ro.observe(box)
-      fit()
+      unfit = watchSize(box, fit)
       let first = true
       stop = loopWhileVisible(el, (dt) => {
         s.frame(dt, still.current)
@@ -231,7 +230,7 @@ export default function Posable() {
     return () => {
       alive = false
       stop?.()
-      ro?.disconnect()
+      unfit?.()
       seenIo?.disconnect()
       unlisten?.()
       if (built) {

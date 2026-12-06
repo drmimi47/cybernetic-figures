@@ -16,6 +16,7 @@ import {
   type EditState,
 } from './edit'
 import type { Layout } from './layout'
+import { withCommand } from '../zoom'
 import './editor.css'
 
 /** Where it stands' editor: TEMPORARY and dev only. sections/Positioning.tsx loads this module only when
@@ -219,7 +220,7 @@ export default function PositioningEditor({ chart, section, layout, shown, onToo
     }
     const key = (e: KeyboardEvent) => {
       const id = dotOf(e.target)?.dataset.id
-      if (!id) return
+      if (!id || withCommand(e)) return // Ctrl/Cmd chords (the page zoom among them) are the browser's
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault()
         actions.current.remove(id)

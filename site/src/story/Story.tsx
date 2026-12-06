@@ -5,6 +5,7 @@ import { loadClinic, type Clinic } from '../data'
 import { CHAPTERS, DAY_MOMENTS, hourOf, stateAt, track } from './script'
 import { RENDERS, Stage } from './stage'
 import { openingSettled, story } from './progress'
+import { watchSize } from '../zoom'
 import './story.css'
 
 /** The home page's story (script.ts), scrolled chapter by chapter on one stage. It comes up under the opening card
@@ -74,7 +75,7 @@ export default function Story() {
     let raf = 0
     let stage: Stage | null = null
     let mount: ReturnType<typeof mountCanvas> | null = null
-    let ro: ResizeObserver | null = null
+    let unfit: (() => void) | null = null
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     ;(async () => {
       await whenOpeningAllows()
@@ -109,9 +110,7 @@ export default function Story() {
         stage!.resize(box.clientWidth, box.clientHeight)
         if (copy) stage!.copyRight = copy.getBoundingClientRect().right - box.getBoundingClientRect().left
       }
-      ro = new ResizeObserver(fit)
-      ro.observe(box)
-      fit()
+      unfit = watchSize(box, fit)
 
       const cards = Array.from(chapters.current!.querySelectorAll<HTMLElement>('[data-chapter]'))
       const counters = Array.from(root.current!.querySelectorAll<HTMLElement>('[data-count]'))
@@ -222,7 +221,7 @@ export default function Story() {
     return () => {
       alive = false
       cancelAnimationFrame(raf)
-      ro?.disconnect()
+      unfit?.()
       if (stage && mount) {
         stage.dispose()
         mount.release(stage.renderer)

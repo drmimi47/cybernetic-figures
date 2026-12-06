@@ -48,10 +48,17 @@ export const FAQ_COPY = {
       a: 'Cut-outs are one body in one pose, placed by hand and blind to the room around them, so every drawing gets the same people. Here they are the brief’s own people at their real sizes, standing where the plan supports a body.',
     },
     {
-      // ADR 0001 (IFC from Revit), fixtures/README.md (50 Swiss Dwellings plans), the clinic (BSI test files)
+      // ADR 0001 (IFC from Revit), fixtures/README.md (50 Swiss Dwellings plans), the clinic (BSI test files); Compose,
+      // brief §0b (2026-12-05)
       id: 'drawings',
       q: 'What drawings does it read?',
-      a: `${NAME} reads the building model rather than a picture of it: a Revit plan exported as IFC gives up its rooms, doors, windows and way in with no setup. It has been run on a clinic’s model and on 50 real apartment plans.`,
+      a: `${NAME} reads the building model where there is one: a Revit plan exported as IFC gives up its rooms, doors, windows and way in with no setup, and it has been run on a clinic’s model and on 50 real apartment plans. Where there is only a picture, Compose takes that instead.`,
+    },
+    {
+      // Compose, brief §0b (2026-12-05): the picture read into near, middle and far, every part of it open to the hand
+      id: 'pictures',
+      q: 'Does it work on a photo, a render or a sketch?',
+      a: 'Yes. It reads the picture’s floor, its horizon and what stands in front of what, and any of it can be repainted by hand. Figures are then placed, posed and drawn as on a plan, each sized to where it stands.',
     },
   ] satisfies Faq[],
 }

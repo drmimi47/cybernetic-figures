@@ -23,12 +23,12 @@ import {
   releaseSpeed,
   shortest,
   WHEEL_EASE,
-  wheelDelta,
   wheelStep,
   wrap,
   type Drift,
   type Rect,
 } from './showcaseDrift'
+import { withCommand } from '../zoom'
 import './showcase.css'
 
 /** Drawn with Figurant (added 2026-12-05), after Rayon's "Made by interior designers with Rayon.": a centred heading
@@ -39,9 +39,9 @@ import './showcase.css'
  *  The row is one track, moved by a transform each frame (showcaseDrift.ts holds the maths): the drawings two or more
  *  times over, wrapped every copy's width so the loop has no seam, the copies after the first hidden from a screen
  *  reader. A press grabs it, a drag scrubs it either way, and a fling glides out and eases back into the drift; a drag
- *  never fires a click. A touch swipes it sideways and still scrolls the page up and down (touch-action: pan-y). Over
- *  it, a wheel or a trackpad moves it sideways instead of the page (a notch glides, a trackpad's steps move it 1:1;
- *  pinch-zoom passes through). It rests while a mouse is over it, while the keyboard is on it (the arrow keys move it,
+ *  never fires a click. A touch swipes it sideways and still scrolls the page up and down (touch-action: pan-y). A
+ *  wheel over it scrolls the page, as anywhere (the author, 2026-12-05: the wheel moved the strip for a day; a click and
+ *  a drag move it, as before). It rests while a mouse is over it, while the keyboard is on it (the arrow keys move it,
  *  Tab steps through its drawings and brings each into view) and while it is off the screen (the frame loop stops);
  *  with less motion asked for it never drifts, but still drags.
  *
@@ -202,21 +202,6 @@ export default function Showcase() {
       hold(true)
       setOpen({ index: Number(li.dataset.index), origin: li })
     }
-    // over the strip, a wheel or a trackpad moves it sideways, not the page; pinch-zoom (ctrl + wheel) passes through
-    const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || held) return
-      const w = wheelDelta(e.deltaX, e.deltaY, e.deltaMode, vp.clientWidth)
-      if (!w.px) return
-      e.preventDefault()
-      hovered = true // only a pointer over the strip wheels it: it rests after, as under a still mouse
-      if (press) return
-      if (w.glide && !reducedRef.current) owed += w.px
-      else {
-        s.x = wrap(s.x + w.px, period)
-        paint()
-      }
-      wake()
-    }
     const onEnter = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return
       hovered = true
@@ -257,7 +242,7 @@ export default function Showcase() {
     }
     const onKey = (e: KeyboardEvent) => {
       const dir = e.key === 'ArrowRight' ? -1 : e.key === 'ArrowLeft' ? 1 : 0
-      if (!dir || e.altKey || e.ctrlKey || e.metaKey) return
+      if (!dir || e.altKey || withCommand(e)) return
       e.preventDefault()
       focused = true
       if (reducedRef.current) {
@@ -278,7 +263,6 @@ export default function Showcase() {
     vp.addEventListener('pointerenter', onEnter)
     vp.addEventListener('pointerleave', onLeave)
     vp.addEventListener('click', onClick, true)
-    vp.addEventListener('wheel', onWheel, { passive: false })
     vp.addEventListener('focusin', onFocusIn)
     vp.addEventListener('focusout', onFocusOut)
     vp.addEventListener('keydown', onKey)
@@ -296,7 +280,6 @@ export default function Showcase() {
       vp.removeEventListener('pointerenter', onEnter)
       vp.removeEventListener('pointerleave', onLeave)
       vp.removeEventListener('click', onClick, true)
-      vp.removeEventListener('wheel', onWheel)
       vp.removeEventListener('focusin', onFocusIn)
       vp.removeEventListener('focusout', onFocusOut)
       vp.removeEventListener('keydown', onKey)
@@ -438,7 +421,7 @@ const asRect = (r: DOMRect): Rect => ({ left: r.left, top: r.top, width: r.width
 
 /** A drawing open large over the page (a dialog, in a portal at the body so the strip's transform and clip leave it
  *  whole). It grows out of its place in the strip (a FLIP on transform alone, LIGHTBOX_MS on LIGHTBOX_EASE) over a
- *  scrim that fades in, at its own proportions within 92 x 86% of the window and never past its natural size; it
+ *  scrim that fades in, at its own proportions within 62 x 64% of the window and never past its natural size; it
  *  shrinks back into its copy in the strip (measured as it closes) on a click anywhere, Esc or the close button. The
  *  left and right arrows cross to the drawing before or after, sliding a little the way they go. With less motion
  *  asked for, it only fades. The page under it does not scroll (its scrollbar's room is kept, so nothing shifts), and
@@ -624,6 +607,7 @@ function ShowcaseLightbox({
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {})
   useEffect(() => {
     keyRef.current = (e: KeyboardEvent) => {
+      if (withCommand(e)) return // Ctrl/Cmd chords (the page zoom among them) are the browser's
       if (e.key === 'Escape') {
         e.preventDefault()
         close()
@@ -642,7 +626,7 @@ function ShowcaseLightbox({
     // a wheel over it moves nothing under it; pinch-zoom passes through
     const box = root.current
     const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey) e.preventDefault()
+      if (!withCommand(e)) e.preventDefault()
     }
     document.addEventListener('keydown', onKey)
     window.addEventListener('resize', onResize)

@@ -1,9 +1,9 @@
-/** The System section's cycle (sections/SystemFlow.tsx): once in view, the three loops light up in turn, alone and then
- *  together, so the reader sees each way in and then the parts they share. Each state lights the union of its loops'
- *  parts (litByLoop in flow/graph.ts); the rest stays in a quiet state, never gone. The order: each loop alone (LIVE,
- *  STATIC, INTERACTIVE), then the pairs, each keeping one loop from the pair before it (LIVE+STATIC, STATIC+INTERACTIVE,
- *  INTERACTIVE+LIVE), then all three, and again. At least one loop is always lit (the author's rule, 2026-12-05: the
- *  short rest with nothing lit that ended each turn is gone); all three to LIVE alone keeps LIVE lit throughout.
+/** The System section's cycle (sections/SystemFlow.tsx): once in view, the three loops light up in turn, each alone
+ *  and then all three together, so the reader sees each way in and then the parts they share. Each state lights the
+ *  union of its loops' parts (litByLoop in flow/graph.ts); the rest stays in a quiet state, never gone. The order (the
+ *  author's, 2026-12-05): LIVE, STATIC, INTERACTIVE, all three, and LIVE again; the pairs that once came between are
+ *  gone, and so is the rest with nothing lit. At least one loop is always lit; all three to LIVE keeps LIVE lit. Slower
+ *  than its first cut (2.8 s a state, 0.6 s fades), at the author's word: it changed too fast.
  *
  *  Timing in ms. A state change crossfades in FADE: what goes out dims at once; what comes in lights along its loop, a
  *  line drawn in ink from its start to its end and each box as its line reaches it, a STAGGER a step down the flow
@@ -20,25 +20,21 @@ export interface CycleState {
 }
 
 /** the crossfade between two states: the dimming, and each line's draw */
-export const FADE = 600
+export const FADE = 900
 /** a step further down a loop lights this much later */
-export const STAGGER = 55
+export const STAGGER = 80
 /** a line's ink is drawn along it in this time */
-export const DRAW = 520
+export const DRAW = 800
 /** from the section coming into view (all of it fading in quiet) to the first loop lighting */
 export const INTRO = 900
 
-const ONE = 2800
-const TWO = 2800
-const ALL = 3400
+const ONE = 4800
+const ALL = 6000
 
 export const SEQUENCE: CycleState[] = [
   { id: 'live', loops: ['live'], hold: ONE },
   { id: 'static', loops: ['static'], hold: ONE },
   { id: 'interactive', loops: ['interactive'], hold: ONE },
-  { id: 'live+static', loops: ['live', 'static'], hold: TWO },
-  { id: 'static+interactive', loops: ['static', 'interactive'], hold: TWO },
-  { id: 'interactive+live', loops: ['interactive', 'live'], hold: TWO },
   { id: 'all', loops: ['live', 'static', 'interactive'], hold: ALL },
 ]
 

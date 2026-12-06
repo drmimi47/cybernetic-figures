@@ -48,4 +48,18 @@ describe('Questions, answered', () => {
       expect(f.a.length, f.id).toBeLessThanOrEqual(320)
     }
   })
+
+  it('answers for a picture as well as a model, through Compose (2026-12-05)', () => {
+    const at = (id: string) => FAQ_COPY.items.find((f) => f.id === id)
+    const drawings = at('drawings')!
+    expect(drawings.a).toMatch(/building model/)
+    expect(drawings.a).toContain('Compose')
+    const pictures = at('pictures')!
+    expect(pictures.q).toMatch(/photo.*render.*sketch/)
+    expect(pictures.a).toMatch(/horizon/)
+    expect(pictures.a).toMatch(/by hand/)
+    // the picture follows the model's question, as Compose follows the plan
+    const ids = FAQ_COPY.items.map((f) => f.id)
+    expect(ids.indexOf('pictures')).toBe(ids.indexOf('drawings') + 1)
+  })
 })

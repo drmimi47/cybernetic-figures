@@ -19,6 +19,7 @@ export type SectionKey =
   | 'render-prompt'
   | 'showcase'
   | 'system'
+  | 'hosts'
   | 'compare'
   | 'values'
   | 'faq'
@@ -60,6 +61,7 @@ export const ORDER: readonly Section[] = [
   { key: 'render-prompt', marks: [mark('render-prompt', 'Render')], theme: 'paper' },
   { key: 'showcase', marks: [mark('showcase', 'Showcase')], footer: 'Showcase', theme: 'paper' },
   { key: 'system', marks: [mark('system', 'The system')], footer: 'The system', theme: 'paper' },
+  { key: 'hosts', marks: [mark('hosts', 'Where it works')], footer: 'Where it works', theme: 'paper' },
   { key: 'compare', marks: [mark('compare', 'Where it stands')], theme: 'paper' },
   { key: 'values', marks: [mark('values', 'Values')], theme: 'night' },
   { key: 'faq', marks: [mark('faq', 'FAQ')], footer: 'FAQ', theme: 'paper' },

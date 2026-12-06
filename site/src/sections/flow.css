@@ -29,8 +29,8 @@
   --flow-quiet: 0.26;
   --flow-quiet-label: 0.42;
   /* the crossfade between two states, and a line's ink drawn along it (flow/sequence.ts FADE, DRAW) */
-  --flow-fade: 600ms;
-  --flow-draw: 520ms;
+  --flow-fade: 900ms;
+  --flow-draw: 800ms;
   --flow-ease: cubic-bezier(0.45, 0, 0.25, 1);
 }
 

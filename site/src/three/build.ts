@@ -11,8 +11,22 @@ import { finish, glazeRoomOf, setGlazeRoom } from './materials'
 /** after the next frame is drawn: a step after it has the frame's whole budget to itself */
 export const breath = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 0)))
 
-/** ms of work a step of `warm` takes on before it lets the page draw a frame */
-const STEP_MS = 30
+/** ms of work a step of `warm` (or of a `pacer`) takes on before it lets the page draw a frame */
+export const STEP_MS = 30
+
+/** A build's breaths, taken only as needed: the function it returns lets the page draw a frame (`rest`, a `breath`)
+ *  once `ms` of the build's work have passed since the last one, and returns at once otherwise. Many small steps (the
+ *  library's nine posters, 2 to 9 ms each) then share a frame rather than each waiting for one of its own: with the
+ *  page busy (the story drawing, 18 fps) a breath a step cost the library 1.6 s for 40 ms of work (measured
+ *  2026-12-05). No frame is held longer than `ms` and the step after it. */
+export function pacer(ms = STEP_MS, rest: () => Promise<void> = breath, now: () => number = () => performance.now()): () => Promise<void> {
+  let since = now()
+  return async () => {
+    if (now() - since < ms) return
+    await rest()
+    since = now()
+  }
+}
 
 let chain: Promise<unknown> = Promise.resolve()
 

@@ -3,8 +3,9 @@ import * as THREE from 'three'
 import type { BodyType } from '../three/body'
 import { breath, prepareEnvironment, queued, warm } from '../three/build'
 import { bodiesReady, Crowd, type Figure } from '../three/crowd'
-import { loopWhileVisible, makeRenderer, mountCanvas, shadowFloor, studioLight } from '../three/studio'
+import { loopWhileVisible, makeRenderer, mountCanvas, shadowFloor, STUDIO_DPR, studioLight } from '../three/studio'
 import { useNear } from './useNear'
+import { syncPixelRatio, watchSize } from '../zoom'
 
 export interface Looker {
   type: BodyType
@@ -79,6 +80,7 @@ export default function LookingGroup({
         const w = el.clientWidth
         const h = el.clientHeight
         if (!w || !h) return
+        syncPixelRatio(renderer, STUDIO_DPR)
         renderer.setSize(w, h, false)
         camera.aspect = w / h
         // the whole row and its tallest body in frame, a little from below the eyes so they stand tall
@@ -88,9 +90,7 @@ export default function LookingGroup({
         camera.lookAt(cx, tall * 0.5, 0)
         camera.updateProjectionMatrix()
       }
-      const ro = new ResizeObserver(resize)
-      ro.observe(el)
-      resize()
+      const unfit = watchSize(el, resize)
       // its shaders, shadows and shapes ready before the first frame, drawn as it will be
       await warm(renderer, scene, camera)
 
@@ -169,7 +169,7 @@ export default function LookingGroup({
       })
       done = () => {
         stop()
-        ro.disconnect()
+        unfit()
         window.removeEventListener('pointermove', onMove)
         light.dispose()
         crowd.dispose()

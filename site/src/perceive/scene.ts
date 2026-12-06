@@ -8,6 +8,7 @@ import { breath, prebuild, queued, warm, type Prebuilt } from '../three/build'
 import { bodiesReady, Crowd, CROWD_DETAIL, type Figure } from '../three/crowd'
 import { COLOR } from '../three/materials'
 import { studioLight } from '../three/studio'
+import { pixelRatio, syncPixelRatio } from '../zoom'
 import { VIEW, type Marks, type MeasureName, type Perceptants } from './perceptants'
 
 /** The Perceive window's picture: one part of the clinic as an axonometric drawing (an orthographic camera, the walls
@@ -27,6 +28,8 @@ const smooth = (t: number) => {
 
 /** m: how high the picture's box reaches, for the heads and their marks */
 const TOP = 2.3
+/** the most device px a CSS px it draws at, following the page's zoom up to this (../zoom.ts) */
+const PERCEIVE_DPR = 1.75
 /** m: a mark's height over the eyes (the "!" over each head) */
 export const PIN_ABOVE = 0.42
 /** s: a field of view opening out from the eye; a remark's marks fading in */
@@ -91,7 +94,7 @@ export class PerceiveScene {
     prebuilt?: Prebuilt,
   ) {
     const r = prebuilt?.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-    r.setPixelRatio(Math.min(1.75, window.devicePixelRatio || 1))
+    r.setPixelRatio(pixelRatio(PERCEIVE_DPR))
     r.outputColorSpace = THREE.SRGBColorSpace
     r.toneMapping = THREE.NeutralToneMapping
     r.shadowMap.enabled = true
@@ -146,6 +149,7 @@ export class PerceiveScene {
     if (!w || !h) return
     this.width = w
     this.height = h
+    syncPixelRatio(this.renderer, PERCEIVE_DPR)
     this.renderer.setSize(w, h, false)
     this.res.set(w, h)
     for (const f of this.fovs) f.u.uRes.value.set(w, h)

@@ -1,34 +1,39 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import Reveal from '../components/Reveal'
+import { WARM_MARGIN } from '../components/useNear'
 import { loadClinic } from '../data'
 import { hourOf } from '../story/script'
-import { LOOPS, type PluginId } from '../story/loops'
+import { LOOPS } from '../story/loops'
 import { RENDERS, Stage } from '../story/stage'
 import { loopWhileVisible, mountCanvas } from '../three/studio'
+import { COMPOSE_HOLD } from '../compose/motion'
 import { PERCEIVE_HOLD } from '../perceive/cycle'
 import { POSE_HOLD } from '../pose/moves'
 import { RENDER_HOLD } from '../render/wipe'
+import ComposeWindow from './ComposeWindow'
 import PerceiveWindow from './PerceiveWindow'
 import PoseWindow from './PoseWindow'
 import RenderWindow from './RenderWindow'
+import { PLUGINS, PLUGINS_TITLE } from './pluginsCopy'
 import { rowMovesOn, rowPlays } from './rowTimer'
+import { withCommand } from '../zoom'
 import '../story/story.css'
 
-/** The five capabilities (docs/v2/review-and-brief.md §0b, Plugins; working names) as a row of tabs over one window
- *  onto the product, the way Cascadeur shows its solutions: the window is the story's stage again, each tab playing
- *  a short loop of it (story/loops.ts), but for Pose, Perceive and Render, which draw windows of their own over it. The row
- *  moves on by itself while it is in view, one pass of each tab's loop; a touch stops it, and it moves on again once
- *  the reader has left it alone for a few seconds (rowTimer.ts).
+/** The six capabilities (docs/v2/review-and-brief.md §0b, Plugins; working names; the row and its words in
+ *  pluginsCopy.ts) as a row of tabs over one window onto the product, the way Cascadeur shows its solutions: the window
+ *  is the story's stage again, each tab playing a short loop of it (story/loops.ts), but for Pose, Compose, Perceive and
+ *  Render, which draw windows of their own over it. The row moves on by itself while it is in view, one pass of each
+ *  tab's loop; a touch stops it, and it moves on again once the reader has left it alone for a few seconds
+ *  (rowTimer.ts).
  *  Each tab carries the ink its stage owns (styles/tokens.css, by `data-at`). The window carries no caption: each
  *  plugin's line is read out to a screen reader only. */
-const PLUGINS: { id: PluginId; name: string; line: string }[] = [
-  { id: 'populate', name: 'Populate', line: 'Figures for your project, from a brief in plain words.' },
-  { id: 'pose', name: 'Pose', line: 'Posed by what is around them, or by hand.' },
-  { id: 'perceive', name: 'Perceive', line: 'What each figure sees, measured. Ask a question, get a number, try a revision.' },
-  { id: 'animate', name: 'Animate', line: 'A day in the space, played out.' },
-  { id: 'render', name: 'Render', line: 'Each figure drawn as a real person, dressed as you describe.' },
-]
+
+/** the plugins whose windows are their own, drawn over the story's stage once built (the panel's ground covers the
+ *  resting stage until then) */
+type OwnWindow = 'pose' | 'compose' | 'render'
+const OWN: Record<OwnWindow, number> = { pose: POSE_HOLD, compose: COMPOSE_HOLD, render: RENDER_HOLD }
+const isOwn = (id: string): id is OwnWindow => id in OWN
 
 /** the clock's twelve hour marks, the quarters longer */
 const TICKS = Array.from({ length: 12 }, (_, i) => i)
@@ -72,6 +77,8 @@ export default function Plugins() {
   const poseOn = useRef(false)
   /** Render's own window is drawn (RenderWindow); until it is, the panel's ground covers the resting stage */
   const renderOn = useRef(false)
+  /** Compose's own window is drawn (ComposeWindow); until it is, the panel's ground covers the resting stage */
+  const composeOn = useRef(false)
 
   /** a click, tap or key in the section: the row waits, and moves on again once left alone */
   const touch = () => {
@@ -114,7 +121,8 @@ export default function Plugins() {
     }
   }, [])
 
-  // the window: a second stage, built once the section comes near, drawn only while the panel is on screen
+  // the window: a second stage, built once the section comes near (WARM_SCREENS ahead), drawn only while the panel is on
+  // screen
   useEffect(() => {
     let alive = true
     let stage: Stage | null = null
@@ -157,8 +165,8 @@ export default function Plugins() {
         if (r.bottom <= 0 || r.top >= window.innerHeight) return
         const i = activeRef.current
         const p = PLUGINS[i]
-        // Pose and Render play no loop of the story's: their windows are their own
-        const loop = p.id === 'pose' || p.id === 'render' ? null : LOOPS[p.id]
+        // Pose, Compose and Render play no loop of the story's: their windows are their own
+        const loop = isOwn(p.id) ? null : LOOPS[p.id]
         if (i !== shownTab) {
           shownTab = i
           switchT = 0
@@ -173,8 +181,8 @@ export default function Plugins() {
         // Perceive has its own window over the stage once it is drawn; until then the stage plays the story's loop
         const rest = p.id === 'perceive' && perceiveOn.current
         if (s && !rest) stage!.frame(s, dt, dt)
-        const hold = p.id === 'perceive' ? PERCEIVE_HOLD : p.id === 'pose' ? POSE_HOLD : loop ? loop.hold : RENDER_HOLD
-        const own = p.id === 'pose' ? poseOn : renderOn
+        const hold = p.id === 'perceive' ? PERCEIVE_HOLD : isOwn(p.id) ? OWN[p.id] : loop ? loop.hold : RENDER_HOLD
+        const own = p.id === 'pose' ? poseOn : p.id === 'compose' ? composeOn : renderOn
         const veil = loop ? (still ? 0 : loop.curtain(t)) : own.current ? 0 : 1
         const k = Math.max(veil, 1 - smooth(switchT / SWITCH_S))
         if (curtain.current) {
@@ -214,7 +222,7 @@ export default function Plugins() {
         io.disconnect()
         void build()
       },
-      { rootMargin: '900px 0px' },
+      { rootMargin: WARM_MARGIN },
     )
     if (section.current) io.observe(section.current)
     return () => {
@@ -230,6 +238,7 @@ export default function Plugins() {
   }, [])
 
   const onKey = (e: React.KeyboardEvent) => {
+    if (withCommand(e)) return // Ctrl/Cmd chords (the page zoom among them) are the browser's
     const n = PLUGINS.length
     const keys: Record<string, number> = {
       ArrowRight: (active + 1) % n,
@@ -254,13 +263,13 @@ export default function Plugins() {
       aria-labelledby="plugins-title"
       ref={section}
       onPointerDown={touch}
-      onKeyDown={touch}
+      onKeyDown={(e) => withCommand(e) || touch()}
     >
       <div className="wrap">
         <Reveal className="section__head plugins__head">
           <h2 className="h1" id="plugins-title">
-            One figure. Five plugins.
-            <span className="soft"> Take only what you need.</span>
+            {PLUGINS_TITLE.head}
+            <span className="soft"> {PLUGINS_TITLE.soft}</span>
           </h2>
         </Reveal>
       </div>
@@ -334,6 +343,13 @@ export default function Plugins() {
                 reduced={reduced}
                 onReady={() => {
                   poseOn.current = true
+                }}
+              />
+              <ComposeWindow
+                active={p.id === 'compose'}
+                reduced={reduced}
+                onReady={() => {
+                  composeOn.current = true
                 }}
               />
               <PerceiveWindow

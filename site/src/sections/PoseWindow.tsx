@@ -3,6 +3,7 @@ import { useNear } from '../components/useNear'
 import { STILL_T } from '../pose/moves'
 import { PoseScene } from '../pose/scene'
 import { loopWhileVisible, mountCanvas } from '../three/studio'
+import { watchSize } from '../zoom'
 import './pose.css'
 
 interface Props {
@@ -28,7 +29,7 @@ export default function PoseWindow({ active, reduced, onReady }: Props) {
   const [ready, setReady] = useState(false)
   const live = useRef({ active, reduced, onReady })
   live.current = { active, reduced, onReady }
-  const near = useNear(root, '900px 0px')
+  const near = useNear(root)
   /** s into the loop */
   const t = useRef(0)
 
@@ -43,15 +44,13 @@ export default function PoseWindow({ active, reduced, onReady }: Props) {
     let alive = true
     let scene: PoseScene | null = null
     let stop: (() => void) | null = null
-    let ro: ResizeObserver | null = null
+    let unfit: (() => void) | null = null
     const box = host.current
     const el = root.current
     const mount = mountCanvas(box, 'pose-win__canvas')
     const start = (built: PoseScene) => {
       const fit = () => built.resize(box.clientWidth, box.clientHeight)
-      ro = new ResizeObserver(fit)
-      ro.observe(box)
-      fit()
+      unfit = watchSize(box, fit)
       let first = true
       stop = loopWhileVisible(el, (dt) => {
         const L = live.current
@@ -82,7 +81,7 @@ export default function PoseWindow({ active, reduced, onReady }: Props) {
     return () => {
       alive = false
       stop?.()
-      ro?.disconnect()
+      unfit?.()
       if (scene) {
         scene.dispose()
         mount.release(scene.renderer)

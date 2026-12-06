@@ -14,6 +14,7 @@ import {
 import { PerceiveScene } from '../perceive/scene'
 import { sightMark } from '../perceive/sight'
 import { loopWhileVisible, mountCanvas } from '../three/studio'
+import { watchSize, withCommand } from '../zoom'
 import './perceive.css'
 
 interface Props {
@@ -55,7 +56,7 @@ export default function PerceiveWindow({ active, reduced, rowPlays, onInteract, 
   const measure = pointed ?? held
   const live = useRef({ active, reduced, rowPlays, measure, onInteract, onReady })
   live.current = { active, reduced, rowPlays, measure, onInteract, onReady }
-  const near = useNear(root, '900px 0px')
+  const near = useNear(root)
   /** the pointer is over the window, or the focus in it: it waits where it is (and moves on again after) */
   const resting = useRef({ pointer: false, focus: false })
 
@@ -99,7 +100,7 @@ export default function PerceiveWindow({ active, reduced, rowPlays, onInteract, 
     let scene: PerceiveScene | null = null
     let mount: ReturnType<typeof mountCanvas> | null = null
     let stop: (() => void) | null = null
-    let ro: ResizeObserver | null = null
+    let unfit: (() => void) | null = null
     const build = async () => {
       const [clinic, d] = await Promise.all([loadClinic(), loadPerceptants()])
       if (!alive || !host.current || !root.current) return
@@ -114,9 +115,7 @@ export default function PerceiveWindow({ active, reduced, rowPlays, onInteract, 
       scene = built
       const box = host.current
       const fit = () => scene!.resize(box.clientWidth, box.clientHeight)
-      ro = new ResizeObserver(fit)
-      ro.observe(box)
-      fit()
+      unfit = watchSize(box, fit)
       const at: { x: number; y: number }[] = []
       const el = root.current
       let first = true
@@ -151,7 +150,7 @@ export default function PerceiveWindow({ active, reduced, rowPlays, onInteract, 
     return () => {
       alive = false
       stop?.()
-      ro?.disconnect()
+      unfit?.()
       if (scene && mount) {
         scene.dispose()
         mount.release(scene.renderer)
@@ -160,6 +159,7 @@ export default function PerceiveWindow({ active, reduced, rowPlays, onInteract, 
   }, [near])
 
   const onKey = (e: React.KeyboardEvent) => {
+    if (withCommand(e)) return // Ctrl/Cmd chords (the page zoom among them) are the browser's
     const n = data?.perceptants.length ?? 0
     const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
     // arrows move along the "!"s; any other key only stops the window moving on

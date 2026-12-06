@@ -14,7 +14,7 @@
 }
 
 .showcase__title {
-  font-size: clamp(2.3rem, 1.3rem + 3.2vw, 4.4rem);
+  font-size: var(--h1);
   text-wrap: balance;
 }
 
@@ -35,7 +35,9 @@
   overflow: hidden;
   overflow: clip;
   padding-block: 4px;
-  cursor: grab;
+  /* the ordinary cursor over the strip and its drawings, no hand and no magnifier (the author, 2026-12-05); only a drag
+     in progress shows the closed hand */
+  cursor: default;
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -88,7 +90,7 @@
   border: 0;
   border-radius: inherit;
   background: none;
-  cursor: zoom-in;
+  cursor: default;
 }
 
 /* the item clips, so the ring is drawn inside the drawing */
@@ -131,7 +133,7 @@
   position: fixed;
   inset: 0;
   z-index: 75;
-  cursor: zoom-out;
+  cursor: default;
   touch-action: none;
   overscroll-behavior: contain;
   -webkit-tap-highlight-color: transparent;
@@ -169,7 +171,7 @@
   padding: 0;
   border: 1px solid var(--showcase-lb-close-ring);
   border-radius: 50%;
-  background: transparent;
+  background: var(--showcase-lb-close-fill);
   color: var(--showcase-lb-close);
   cursor: pointer;
   transition:

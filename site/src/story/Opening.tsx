@@ -27,6 +27,7 @@ import {
 } from './script'
 import { RENDERS, Stage } from './stage'
 import { settleOpening } from './progress'
+import { watchSize } from '../zoom'
 import './story.css'
 
 /** The head of the home page, as Cascadeur's and Snaptrude's are: one picture across the whole screen that plays like
@@ -130,7 +131,7 @@ export default function Opening() {
     let park: ParkScene | null = null
     let house: HouseScene | null = null
     let mount: ReturnType<typeof mountCanvas> | null = null
-    let ro: ResizeObserver | null = null
+    let unfit: (() => void) | null = null
     let stop: (() => void) | null = null
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     /** each drawing: built and its shaders compiled; being built; left out, its data missing */
@@ -237,9 +238,7 @@ export default function Opening() {
       // framed by its own box, in the middle of it: no copy beside it, no narrow-screen layout
       stage.panel = true
       stage.reducedMotion = reduced
-      ro = new ResizeObserver(fitAll)
-      ro.observe(host.current)
-      fitAll()
+      unfit = watchSize(host.current, fitAll)
 
       const el = head.current
       const button = prompt.current?.querySelector<HTMLElement>('.prompt__go')
@@ -380,7 +379,7 @@ export default function Opening() {
       window.clearTimeout(timer.current)
       io.disconnect()
       stop?.()
-      ro?.disconnect()
+      unfit?.()
       park?.dispose()
       house?.dispose()
       if (layersBack) layersBack.innerHTML = ''

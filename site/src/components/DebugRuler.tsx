@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CHAPTERS } from '../story/script'
 import { ORDER, rulerSegments } from '../pages/order'
+import { withCommand } from '../zoom'
 import './debug-ruler.css'
 
 /** A ruler down the right edge, beside the scrollbar, for pinning down where a transition happens: each section's
@@ -11,8 +12,9 @@ import './debug-ruler.css'
  *  script's numbers, so "3.27" is P 3.27 in script.ts. What comes before it counts back from it: the opening -3, the
  *  title band -2 and How it works -1 (since 2026-12-05; until then the opening was -2 and the title -1); the sections
  *  after it go on from the story's chapter count (11 since the Place chapter, 2026-12-03): the library 11, Every body
- *  12, Posable 13 (added 2026-12-04), Plugins 14, Render 15, the showcase 16 (added 2026-12-05) ... Values 19, the FAQ
- *  20 (added 2026-12-05), the question 21 and the footer 22.
+ *  12, Posable 13 (added 2026-12-04), Plugins 14, Render 15, the showcase 16 (added 2026-12-05), The system 17, Where
+ *  it works 18 (added 2026-12-06), Where it stands 19, Values 20, the FAQ 21 (added 2026-12-05), the question 22 and
+ *  the footer 23.
  *
  *  Shown on the dev server (or with ?ruler in the address); the ` key hides and shows it, remembered. Clicking a
  *  number or a letter scrolls there. */
@@ -94,7 +96,7 @@ export default function DebugRuler() {
   useEffect(() => {
     if (!import.meta.env.DEV && !new URLSearchParams(window.location.search).has('ruler')) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== '`' || e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key !== '`' || withCommand(e) || e.altKey) return
       const t = e.target as HTMLElement | null
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
       setOn((v) => {

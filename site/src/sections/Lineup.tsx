@@ -6,7 +6,7 @@ import { BODIES } from '../three/body'
 import { breath, prebuild, queued, warm } from '../three/build'
 import { bodiesReady, Crowd } from '../three/crowd'
 import { COLOR } from '../three/materials'
-import { loopWhileVisible, mountCanvas, shadowFloor, studioLight } from '../three/studio'
+import { loopWhileVisible, mountCanvas, shadowFloor, STUDIO_DPR, studioLight } from '../three/studio'
 import {
   advance,
   columnAt,
@@ -24,6 +24,7 @@ import {
   wake,
   type LineupCycle,
 } from './lineupCycle'
+import { pixelRatio, syncPixelRatio, watchSize, withCommand } from '../zoom'
 import './everybody.css'
 
 const SPACING = 1.15
@@ -102,7 +103,7 @@ export default function Lineup() {
       // the bodies, built in a worker (crowd.ts bodiesReady)
       await bodiesReady([1])
       await breath()
-      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
+      renderer.setPixelRatio(pixelRatio(STUDIO_DPR))
       renderer.outputColorSpace = THREE.SRGBColorSpace
       renderer.toneMapping = THREE.NeutralToneMapping
       renderer.shadowMap.enabled = true
@@ -150,15 +151,14 @@ export default function Lineup() {
         const w = el.clientWidth
         const h = el.clientHeight
         if (!w || !h) return
+        syncPixelRatio(renderer, STUDIO_DPR)
         renderer.setSize(w, h, false)
         const viewH = (half * 2 * h) / w
         camera.top = viewH * 0.62
         camera.bottom = -viewH * 0.38
         camera.updateProjectionMatrix()
       }
-      const ro = new ResizeObserver(resize)
-      ro.observe(el)
-      resize()
+      const unfit = watchSize(el, resize)
       // its shaders, shadows and shapes ready before the first frame, drawn as it will be
       await warm(renderer, scene, camera)
       let t = 0
@@ -217,7 +217,7 @@ export default function Lineup() {
       })
       done = () => {
         stop()
-        ro.disconnect()
+        unfit()
         light.dispose()
         for (const cr of crowds) cr.dispose()
         mount.release(renderer)
@@ -262,6 +262,7 @@ export default function Lineup() {
     choose(colOf(e))
   }
   const onKey = (e: React.KeyboardEvent) => {
+    if (withCommand(e)) return // Ctrl/Cmd chords (the page zoom among them) are the browser's
     const from = Number((e.target as HTMLElement).dataset.i ?? cyc.current.at)
     const to = keyTo(e.key, from, ORDER.length)
     if (to < 0) return

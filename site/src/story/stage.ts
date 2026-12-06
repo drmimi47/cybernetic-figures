@@ -33,9 +33,12 @@ import {
 } from './rain'
 import { buildFlows, buildGraph, type FlowUniforms, type GraphUniforms } from './syntax3d'
 import { fillFit, hourOf, OPEN_FIRST, OPEN_FROM, POSE_A, POSE_B, type StoryState } from './script'
+import { pixelRatio } from '../zoom'
 
 /** px: the page's fixed header (chrome.css .nav), which tags fade under */
 const HEADER = 66
+/** the most device px a CSS px the stage draws at, following the page's zoom up to this (../zoom.ts) */
+const STAGE_DPR = 1.75
 
 /** The story's stage: the clinic as a model, its people, the plan as read, its circulation, the nurse's sight, and
  *  a camera, all set from a StoryState each frame. */
@@ -268,6 +271,8 @@ export class Stage {
   private height = 1
   private time = 0
   private pixelRatio: number
+  /** how far `adapt` has lowered the pixel ratio below the page's (held as the page is zoomed) */
+  private pixelDrop = 0
   private slow = 0
   private readonly env: Environment
   reducedMotion = false
@@ -308,7 +313,7 @@ export class Stage {
   ) {
     this.overlay = overlay
     const r = prebuilt?.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, alpha, powerPreference: 'high-performance' })
-    this.pixelRatio = Math.min(1.75, window.devicePixelRatio || 1)
+    this.pixelRatio = this.ratioNow()
     r.setPixelRatio(this.pixelRatio)
     r.outputColorSpace = THREE.SRGBColorSpace
     r.toneMapping = THREE.NeutralToneMapping
@@ -677,9 +682,21 @@ export class Stage {
     return t
   }
 
+  /** the pixel ratio to draw at: the page's as it is zoomed, held to STAGE_DPR, less what `adapt` has dropped (never
+   *  below 1 for that, nor above the page's) */
+  private ratioNow(): number {
+    const page = pixelRatio(STAGE_DPR)
+    return Math.max(Math.min(1, page), page - this.pixelDrop)
+  }
+
   resize(w: number, h: number): void {
     this.width = w
     this.height = h
+    const pr = this.ratioNow()
+    if (pr !== this.pixelRatio) {
+      this.pixelRatio = pr
+      this.renderer.setPixelRatio(pr)
+    }
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
@@ -1150,7 +1167,8 @@ export class Stage {
     if (dt > 0.25) return
     this.slow = dt > 0.024 ? this.slow + dt : Math.max(0, this.slow - dt * 0.5)
     if (this.slow > 1.5 && this.pixelRatio > 1) {
-      this.pixelRatio = Math.max(1, this.pixelRatio - 0.25)
+      this.pixelDrop += 0.25
+      this.pixelRatio = this.ratioNow()
       this.renderer.setPixelRatio(this.pixelRatio)
       this.renderer.setSize(this.width, this.height, false)
       this.slow = 0

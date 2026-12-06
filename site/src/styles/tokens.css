@@ -75,16 +75,20 @@
   --mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --serif: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
 
-  --display: clamp(3.2rem, 1.2rem + 7.6vw, 8.5rem);
-  --h1: clamp(2.5rem, 1.1rem + 4.6vw, 5.25rem);
-  --h2: clamp(2rem, 1.15rem + 2.9vw, 3.6rem);
+  /* the big type, sized as mnml.ai's (measured 2026-12-05): --display its hero (38 px on a phone, 80 px from 1418 px
+     wide), the opening's title, the story's statement, the Values quote and the closing questions; --h1 its section
+     headlines (32 to 54 px, full from 1400 px), every section's heading; --h2 its next step down (32 to 48 px), the
+     story's chapter lines */
+  --display: clamp(2.375rem, 1.1rem + 4.4vw, 5rem);
+  --h1: clamp(2rem, 1.1rem + 2.6vw, 3.375rem);
+  --h2: clamp(2rem, 1.5rem + 1.9vw, 3rem);
   --h3: clamp(1.35rem, 1.05rem + 1vw, 1.85rem);
   --lead: clamp(1.06rem, 0.98rem + 0.36vw, 1.3rem);
   --body: 1rem;
   --small: 0.875rem;
   --label: 0.72rem;
 
-  --track-display: -0.045em;
+  --track-display: -0.03em;
   --track-head: -0.035em;
   --track-label: 0.08em;
 
@@ -143,7 +147,9 @@
    the product in the marigold, its corner of the plane washed in it. */
 :root {
   --pos-k-us: var(--marigold);
-  --pos-wash: color-mix(in srgb, var(--marigold) 8%, transparent);
+  /* the top-right corner (both skill and control), shaded darker than the other three so it reads at a glance, in
+     greyscale too (the author, 2026-12-05: marigold at 8% all but vanished under the grey layer) */
+  --pos-wash: color-mix(in srgb, var(--ink) 9%, transparent);
   --pos-k-cutout: color-mix(in srgb, var(--ink) 60%, var(--paper));
   --pos-k-lib3d: color-mix(in srgb, var(--ink) 55%, var(--paper));
   --pos-k-ai: color-mix(in srgb, var(--ink) 68%, var(--paper));
@@ -228,11 +234,66 @@
   --showcase-fill: var(--paper-2);
   --showcase-placeholder: var(--ink);
   --showcase-kind: color-mix(in srgb, var(--card) 42%, var(--ink));
-  --showcase-scrim: color-mix(in srgb, var(--ink) 90%, transparent);
+  /* a light dim, so the page still reads around the enlarged drawing (was ink at 90%) */
+  --showcase-scrim: color-mix(in srgb, var(--ink) 38%, transparent);
   --showcase-lb-shadow: 0 24px 80px -24px rgb(0 0 0 / 0.55);
+  /* the close button, a filled ink disc with a paper cross, legible over the lighter scrim and the page under it */
   --showcase-lb-close: var(--paper);
+  --showcase-lb-close-fill: var(--ink);
   --showcase-lb-close-ring: color-mix(in srgb, var(--paper) 35%, transparent);
-  --showcase-lb-close-hover: color-mix(in srgb, var(--paper) 12%, transparent);
+  --showcase-lb-close-hover: color-mix(in srgb, var(--ink) 80%, var(--paper));
+}
+
+/* ---- the Compose tab's window (sections/ComposeWindow.tsx, compose.css) ----------------------------------------
+   One place to put the colour back, and the window's measures: its ground round the picture, the margin and corners
+   of the picture laid on it and its shadow; the outlines picked out in the photo (a light line over a dark hairline,
+   a quiet wash in each, a lighter one on the ground) and the layers' names on their chips. Greys and the paper for
+   now (the photo itself is greyed by the page's grey layer). To colour it, set --compose-line to the drawing's
+   cobalt-light. */
+:root {
+  --compose-ground: color-mix(in srgb, var(--ink) 4%, var(--frame-fill));
+  --compose-margin: clamp(12px, 2.2vw, 28px);
+  --compose-radius: 4px;
+  --compose-shadow: 0 10px 30px -14px rgb(20 18 14 / 0.35);
+  --compose-line: var(--card);
+  --compose-line-under: rgb(20 20 22 / 0.65);
+  --compose-wash: color-mix(in srgb, var(--card) 14%, transparent);
+  --compose-ground-wash: color-mix(in srgb, var(--card) 7%, transparent);
+  --compose-tag-fill: color-mix(in srgb, var(--card) 86%, transparent);
+  --compose-tag-ink: var(--ink);
+}
+
+/* ---- the System's three loops, wherever they are named ---------------------------------------------------------
+   One place to give each loop a colour: LIVE (the drawing in progress), STATIC (the finished set), INTERACTIVE (the
+   room). Where it works' loop tags draw through these (sections/Hosts.tsx). Greys for now, one tone, so no loop reads
+   as more than another; to colour them, set each to an ink's deep shade (text on the paper, 4.5:1). */
+:root {
+  --loop-live: var(--ink-2);
+  --loop-static: var(--ink-2);
+  --loop-interactive: var(--ink-2);
+}
+
+/* ---- Where it works (sections/Hosts.tsx, hosts.css) -----------------------------------------------------------
+   One place to put the colour back, and the cards' measures: a card's ground, edge (at rest and pointed at) and the
+   shadow it lifts on; its glyph, name and note; the loop tags' edge; a quiet card's opacity. The product's own card,
+   the app in the browser, takes a deeper ground and the product's mark (the System's, marigold, greyed by the page's
+   grey layer). Greys for now. */
+:root {
+  --hosts-fill: var(--card);
+  --hosts-edge: var(--line);
+  --hosts-edge-on: var(--line-2);
+  --hosts-lift: 0 14px 30px -18px rgb(20 18 14 / 0.35);
+  --hosts-glyph: var(--ink);
+  --hosts-glyph-faint: color-mix(in srgb, var(--ink) 28%, transparent);
+  --hosts-name: var(--ink);
+  --hosts-note: var(--ink-2);
+  --hosts-tag-edge: var(--line-2);
+  --hosts-quiet: 0.42;
+  --hosts-home-fill: color-mix(in srgb, var(--ink) 6%, var(--card));
+  --hosts-home-edge: color-mix(in srgb, var(--ink) 26%, transparent);
+  --hosts-home-mark: var(--flow-product-mark);
+  --hosts-gap: clamp(8px, 0.9vw, 12px);
+  --hosts-min-h: 140px;
 }
 
 /* ---- who owns which ink ---------------------------------------------------------------------------------------
@@ -247,6 +308,7 @@
 [data-at='read'],
 [data-at='revise'],
 [data-at='compare'],
+[data-at='compose'],
 .mf__section:nth-of-type(3),
 .values__list > li:nth-child(5),
 .mf__values li:nth-child(5) {

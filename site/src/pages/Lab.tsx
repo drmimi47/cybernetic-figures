@@ -6,6 +6,7 @@ import { Crowd } from '../three/crowd'
 import { COLOR } from '../three/materials'
 import type { PoseName } from '../three/poses'
 import { fitToBox, loopWhileVisible, makeRenderer, mountCanvas, shadowFloor, studioLight } from '../three/studio'
+import { withCommand } from '../zoom'
 
 /** /lab: every body and every pose side by side, to tune the mannequins. Not linked from the site.
  *  ?close frames the lineup closely; ?side turns the poses to their profiles; ?back shows them from behind.
@@ -36,6 +37,13 @@ export default function Lab() {
     const controls = new OrbitControls(camera, canvas)
     controls.target.set(close ? -0.4 : 0, close ? 1.0 : 0.8, close ? 1.2 : 0)
     controls.enableDamping = true
+    // Ctrl + wheel (a trackpad's pinch) zooms the page, not the camera: stopped on the host, before the controls'
+    // own listener on the canvas would prevent it
+    const box = host.current!
+    const pageZoom = (e: WheelEvent) => {
+      if (withCommand(e)) e.stopPropagation()
+    }
+    box.addEventListener('wheel', pageZoom, { capture: true })
     const light = studioLight(scene, renderer, 8)
     scene.add(shadowFloor(60, 0.18))
     const crowds: Crowd[] = []
@@ -152,6 +160,7 @@ export default function Lab() {
     return () => {
       stop()
       stopFit()
+      box.removeEventListener('wheel', pageZoom, { capture: true })
       controls.dispose()
       light.dispose()
       for (const c of crowds) c.dispose()

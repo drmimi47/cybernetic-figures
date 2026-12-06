@@ -11,6 +11,7 @@ import { COLOR } from '../three/materials'
 import { studioLight } from '../three/studio'
 import { between, BODY_OF, closeOf, groupOf, hop, poseAs, squareOf, standOf, viewOf, wholeOf, type Household, type View } from './household'
 import { COVER, GROUP, GROUP_STOP, ORDER, STEPS, stepsAt, type RenderState } from './wipe'
+import { pixelRatio, syncPixelRatio } from '../zoom'
 
 /** The Render window's picture: v1's demo flat straight down (an orthographic camera over the plan), drawn as the site
  *  draws a plan (the walls' poché in ink, the cavities between wall pieces filled, the windows in their glass tint, the
@@ -30,6 +31,8 @@ import { COVER, GROUP, GROUP_STOP, ORDER, STEPS, stepsAt, type RenderState } fro
  *  four of the style pass (groupOf) and the whole flat (wholeOf), all turned as the household's frame (viewOf) is. Its
  *  own small scene, so the story's stage is left as it is. */
 
+/** the most device px a CSS px it draws at, following the page's zoom up to this (../zoom.ts) */
+const RENDER_DPR = 2
 /** m: the plan's floor and line heights */
 const LINE_Y = 0.012
 /** the mannequins' glaze, seen from above (the Render section's mannequins too, scripts/prompt_mannequins.ts) */
@@ -274,7 +277,7 @@ export class RenderScene {
     prebuilt?: Prebuilt,
   ) {
     const r = prebuilt?.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-    r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
+    r.setPixelRatio(pixelRatio(RENDER_DPR))
     r.outputColorSpace = THREE.SRGBColorSpace
     r.toneMapping = THREE.NeutralToneMapping
     // no shadows: the figures lie on the plan as the renders do
@@ -438,6 +441,7 @@ export class RenderScene {
 
   resize(w: number, h: number): void {
     if (!w || !h) return
+    syncPixelRatio(this.renderer, RENDER_DPR)
     this.renderer.setSize(w, h, false)
     this.drawn = ''
     this.stopsFor(w / h)

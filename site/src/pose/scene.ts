@@ -12,7 +12,8 @@ import { kitAt, placePart, type Attach } from '../three/kit'
 import { COLOR, materials } from '../three/materials'
 import { applyPose, blankPose, evalPose } from '../three/poses'
 import { Rig, type Joint } from '../three/rig'
-import { makeRenderer, shadowFloor, studioLight } from '../three/studio'
+import { makeRenderer, shadowFloor, STUDIO_DPR, studioLight } from '../three/studio'
+import { syncPixelRatio } from '../zoom'
 import { Gumball } from './gumball'
 import { JointsOverlay, dotOf } from './joints'
 import { BLOCKS, gumballAt, solvedAt, viewAt, type Block, type Ring } from './moves'
@@ -219,6 +220,7 @@ export class PoseScene {
     if (!w || !h) return
     this.width = w
     this.height = h
+    syncPixelRatio(this.renderer, STUDIO_DPR)
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()

@@ -9,7 +9,8 @@ import { COLOR, materials } from '../three/materials'
 import { applyPose, blankPose, evalPose, mixPose } from '../three/poses'
 import { JOINTS, Rig } from '../three/rig'
 import { Skeleton, skeletonStrength } from '../three/skeleton'
-import { makeRenderer, shadowFloor, studioLight } from '../three/studio'
+import { makeRenderer, shadowFloor, STUDIO_DPR, studioLight } from '../three/studio'
+import { syncPixelRatio } from '../zoom'
 import { KP_COLOR, type KpTone } from '../three/keypoints'
 import { P, pointsOf, ragdollBody, type Point, type RagdollBody } from './body'
 import { canPress, dollStep, fadeOut, fadeState, stepFade } from './fade'
@@ -344,6 +345,7 @@ export class PosableScene {
     if (!w || !h) return
     this.width = w
     this.height = h
+    syncPixelRatio(this.renderer, STUDIO_DPR)
     this.renderer.setSize(w, h, false)
     this.fit()
     this.dirty = true

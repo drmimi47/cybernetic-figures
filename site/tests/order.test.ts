@@ -47,7 +47,7 @@ describe('the home page order', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it('numbers the ruler as it did, the showcase and the FAQ each shifting what follows them by one', () => {
+  it('numbers the ruler as it did, the showcase, Where it works and the FAQ each shifting what follows them by one', () => {
     const named = rulerSegments(ORDER, CHAPTERS)
       .filter((s) => 'id' in s)
       .map((s) => [s.n, s.label])
@@ -62,15 +62,16 @@ describe('the home page order', () => {
       [15, 'Render'],
       [16, 'Showcase'],
       [17, 'The system'],
-      [18, 'Where it stands'],
-      [19, 'Values'],
-      [20, 'FAQ'],
-      [21, 'The question'],
-      [22, 'Footer'],
+      [18, 'Where it works'],
+      [19, 'Where it stands'],
+      [20, 'Values'],
+      [21, 'FAQ'],
+      [22, 'The question'],
+      [23, 'Footer'],
     ])
   })
 
-  it('keeps the footer links as they were, the showcase and the FAQ added', () => {
+  it('keeps the footer links as they were, the showcase, Where it works and the FAQ added', () => {
     expect(footerLinks(ORDER)).toEqual([
       { href: '/#how', label: 'How it works' },
       { href: '/#every-body', label: 'Every body' },
@@ -78,6 +79,7 @@ describe('the home page order', () => {
       { href: '/#plugins', label: 'Plugins' },
       { href: '/#showcase', label: 'Showcase' },
       { href: '/#system', label: 'The system' },
+      { href: '/#hosts', label: 'Where it works' },
       { href: '/#faq', label: 'FAQ' },
     ])
   })

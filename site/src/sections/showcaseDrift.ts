@@ -77,37 +77,12 @@ export function copiesFor(viewport: number, period: number): number {
   return Math.max(2, Math.ceil(viewport / period) + 1)
 }
 
-/* ---- the wheel and the trackpad ----------------------------------------------------------------------------------
-   Over the strip, a wheel or a trackpad moves it sideways instead of the page. A trackpad's fine steps move it 1:1, as
-   a finger would; a mouse wheel's coarse notches (or any step given in lines or pages) are owed to the strip and paid
-   out over a short exponential ease, so a notch glides instead of jumping and quick notches add up. */
+/* ---- a glide owed to the track ------------------------------------------------------------------------------------
+   A move the track owes (Tab bringing a drawing into view) is paid out over a short exponential ease, so it glides
+   instead of jumping. (Until 2026-12-05 a wheel's notches were paid out the same way; the wheel scrolls the page now.) */
 
-/** px a line of a wheel step (deltaMode 1) stands for: three lines, about a notch of Chrome's 100 px */
-export const WHEEL_LINE = 33
-/** px: a pixel step this big or bigger is a mouse wheel's notch (it glides); smaller is a trackpad's (1:1) */
-export const WHEEL_COARSE = 40
-/** a notch moves the strip this many times its own px: a drawing is about five notches wide */
-export const WHEEL_GAIN = 1.5
-/** per second: how fast the px a notch owes are paid out (95% within about 0.2 s) */
+/** per second: how fast the px owed are paid out (95% within about 0.2 s) */
 export const WHEEL_EASE = 14
-
-export interface WheelStep {
-  /** px the track moves, positive rightwards */
-  px: number
-  /** a notch's step, paid out over the ease; otherwise a trackpad's, moved at once */
-  glide: boolean
-}
-
-/** A wheel event's step: the larger of its two axes, so a sideways swipe moves the strip and so does the wheel, whose
- *  turn down (deltaY > 0) moves the drawings left, forward. Lines and pages are turned into px (`page`, the strip's
- *  width, for a page). A notch, or any step given in lines or pages, glides and takes WHEEL_GAIN. */
-export function wheelDelta(dx: number, dy: number, mode: number, page: number): WheelStep {
-  const d = Math.abs(dx) > Math.abs(dy) ? dx : dy
-  if (!d) return { px: 0, glide: false }
-  const px = d * (mode === 1 ? WHEEL_LINE : mode === 2 ? page : 1)
-  const glide = mode !== 0 || Math.abs(px) >= WHEEL_COARSE
-  return { px: -(glide ? px * WHEEL_GAIN : px), glide }
-}
 
 /** The shortest move that brings the track from one stand to another a whole number of periods away from `d`: a glide
  *  to an item never spins the long way round the loop. */
@@ -136,9 +111,10 @@ export const LIGHTBOX_FADE_MS = 160
 /** ms and px of the crossfade to the drawing before or after, with the arrow keys */
 export const LIGHTBOX_SWAP_MS = 340
 export const LIGHTBOX_SWAP_PX = 36
-/** the share of the window the enlarged drawing may fill */
-export const LIGHTBOX_W = 0.92
-export const LIGHTBOX_H = 0.86
+/** the share of the window the enlarged drawing may fill: about two-thirds, so the page stays in sight around it (the
+ *  author, 2026-12-05: at 92 x 86% over a near-black scrim the site felt forgotten) */
+export const LIGHTBOX_W = 0.62
+export const LIGHTBOX_H = 0.64
 
 export interface Rect {
   left: number

@@ -9,13 +9,9 @@ const key = (loops: Loop[]) => [...loops].sort().join('+')
 const every = [...NODES.map((n) => n.id), ...EDGES.map((e) => e.id), ...GROUPS.map((g) => g.id), ...CHEVRONS.map((c) => `chevron:${c.loop}`)]
 
 describe('the cycle', () => {
-  it('shows every loop alone, every pair and all three, each once, and never nothing', () => {
-    const keys = SEQUENCE.map((s) => key(s.loops))
-    expect(new Set(keys).size).toBe(keys.length)
-    for (const l of LOOPS) expect(keys).toContain(key([l]))
-    for (const [a, b] of [['live', 'static'], ['static', 'interactive'], ['interactive', 'live']] as Loop[][]) expect(keys).toContain(key([a, b]))
-    expect(keys).toContain(key(LOOPS))
-    // at least one loop always lit (the author's rule, 2026-12-05)
+  it('goes LIVE, STATIC, INTERACTIVE, all three, then LIVE again (the author’s order, 2026-12-05), never nothing', () => {
+    expect(SEQUENCE.map((s) => key(s.loops))).toEqual(['live', 'static', 'interactive', key(LOOPS)])
+    // at least one loop always lit
     for (const s of SEQUENCE) expect(s.loops.length, s.id).toBeGreaterThanOrEqual(1)
   })
 
@@ -24,19 +20,13 @@ describe('the cycle', () => {
     expect(first.loops.every((l) => last.loops.includes(l))).toBe(true)
   })
 
-  it('goes from each loop alone to the pairs to all three, each pair keeping a loop of the one before', () => {
-    const sizes = SEQUENCE.map((s) => s.loops.length)
-    expect(sizes).toEqual([1, 1, 1, 2, 2, 2, 3])
-    for (let i = 4; i <= 5; i++) expect(SEQUENCE[i].loops.some((l) => SEQUENCE[i - 1].loops.includes(l)), SEQUENCE[i].id).toBe(true)
-  })
-
-  it('holds each state long enough to read and crossfades in about 600 ms', () => {
-    for (const s of SEQUENCE.filter((x) => x.loops.length)) {
-      expect(s.hold, s.id).toBeGreaterThanOrEqual(2200)
-      expect(s.hold, s.id).toBeLessThanOrEqual(3500)
+  it('holds each state a slow read and crossfades in under a second (slower than the first cut, at the author’s word)', () => {
+    for (const s of SEQUENCE) {
+      expect(s.hold, s.id).toBeGreaterThanOrEqual(4000)
+      expect(s.hold, s.id).toBeLessThanOrEqual(7000)
     }
-    expect(FADE).toBeGreaterThanOrEqual(500)
-    expect(FADE).toBeLessThanOrEqual(700)
+    expect(FADE).toBeGreaterThanOrEqual(700)
+    expect(FADE).toBeLessThanOrEqual(1000)
     expect(INTRO).toBeLessThan(1500)
     expect(CYCLE).toBe(SEQUENCE.reduce((s, x) => s + x.hold, 0))
   })

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { NAME } from '../src/brand'
 import { SHOWCASE_COPY, SHOWCASE_ITEMS } from '../src/sections/showcaseCopy'
@@ -18,11 +19,7 @@ import {
   MAX_FLING,
   releaseSpeed,
   shortest,
-  WHEEL_COARSE,
   WHEEL_EASE,
-  WHEEL_GAIN,
-  WHEEL_LINE,
-  wheelDelta,
   wheelStep,
   wrap,
   type Drift,
@@ -229,29 +226,14 @@ describe('the showcase’s motion', () => {
   })
 })
 
-describe('the showcase’s wheel', () => {
-  it('turns the wheel down into the drawings moving left, and a sideways swipe moves it too', () => {
-    // a mouse notch in Chrome: 100 px down, gliding, with the gain
-    expect(wheelDelta(0, 100, 0, 1440)).toEqual({ px: -100 * WHEEL_GAIN, glide: true })
-    expect(wheelDelta(0, -100, 0, 1440)).toEqual({ px: 100 * WHEEL_GAIN, glide: true })
-    // a trackpad's fine steps, either axis, 1:1 and at once
-    expect(wheelDelta(0, 6, 0, 1440)).toEqual({ px: -6, glide: false })
-    expect(wheelDelta(-8, 1, 0, 1440)).toEqual({ px: 8, glide: false })
-    expect(wheelDelta(12, -3, 0, 1440)).toEqual({ px: -12, glide: false })
-    // nothing to move
-    expect(wheelDelta(0, 0, 0, 1440).px).toBe(0)
+describe('the showcase’s glide', () => {
+  it('leaves the wheel to the page: the strip listens for no wheel (the author, 2026-12-05)', () => {
+    const src = readFileSync(new URL('../src/sections/Showcase.tsx', import.meta.url), 'utf8')
+    const strip = src.slice(0, src.indexOf('function ShowcaseLightbox'))
+    expect(strip).not.toMatch(/addEventListener\(\s*'wheel'/)
   })
 
-  it('reads lines and pages as px, and lets them glide', () => {
-    expect(wheelDelta(0, 3, 1, 1440)).toEqual({ px: -3 * WHEEL_LINE * WHEEL_GAIN, glide: true })
-    expect(wheelDelta(0, 1, 2, 1200)).toEqual({ px: -1200 * WHEEL_GAIN, glide: true })
-    // even one line glides: a line is a notch's
-    expect(wheelDelta(0, 1, 1, 1440).glide).toBe(true)
-    expect(wheelDelta(0, WHEEL_COARSE - 1, 0, 1440).glide).toBe(false)
-    expect(wheelDelta(0, WHEEL_COARSE, 0, 1440).glide).toBe(true)
-  })
-
-  it('pays a notch out in full, smoothly, the same at any frame rate', () => {
+  it('pays a move out in full, smoothly, the same at any frame rate', () => {
     const pay = (fps: number, seconds: number) => {
       let owed = -150
       let moved = 0

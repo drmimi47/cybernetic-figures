@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { roomEnvironment, type Environment } from './build'
 import { COLOR } from './materials'
+import { pixelRatio, syncPixelRatio, watchSize } from '../zoom'
 
 /** A renderer, the studio light every scene shares, and a render loop that sleeps while its canvas is off screen. */
 
@@ -22,9 +23,12 @@ export function mountCanvas(host: HTMLElement, className: string) {
   }
 }
 
+/** the most device px a CSS px a studio renderer draws at (it follows the page's zoom up to this: ../zoom.ts) */
+export const STUDIO_DPR = 2
+
 export function makeRenderer(canvas: HTMLCanvasElement, opts: { alpha?: boolean } = {}): THREE.WebGLRenderer {
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: opts.alpha ?? false, powerPreference: 'high-performance' })
-  r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
+  r.setPixelRatio(pixelRatio(STUDIO_DPR))
   r.outputColorSpace = THREE.SRGBColorSpace
   r.toneMapping = THREE.NeutralToneMapping
   r.toneMappingExposure = 1.0
@@ -109,7 +113,7 @@ export function loopWhileVisible(el: Element, frame: (dt: number, t: number) => 
   }
 }
 
-/** Keep a renderer and camera sized to their canvas's box. */
+/** Keep a renderer and camera sized to their canvas's box, and drawn at the page's pixel ratio as it is zoomed. */
 export function fitToBox(
   canvas: HTMLCanvasElement,
   renderer: THREE.WebGLRenderer,
@@ -120,6 +124,7 @@ export function fitToBox(
     const w = canvas.clientWidth
     const h = canvas.clientHeight
     if (!w || !h) return
+    syncPixelRatio(renderer, STUDIO_DPR)
     renderer.setSize(w, h, false)
     if (camera instanceof THREE.PerspectiveCamera) {
       camera.aspect = w / h
@@ -127,8 +132,5 @@ export function fitToBox(
     }
     onResize?.(w, h)
   }
-  const ro = new ResizeObserver(resize)
-  ro.observe(canvas)
-  resize()
-  return () => ro.disconnect()
+  return watchSize(canvas, resize)
 }

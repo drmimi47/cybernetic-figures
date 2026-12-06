@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { bodiesReady, Crowd, type Figure } from '../three/crowd'
 import { blankPose, evalPose, mixPose, type PoseQ } from '../three/poses'
-import { breath, prepareEnvironment } from '../three/build'
+import { breath, pacer, prepareEnvironment } from '../three/build'
 import { studioLight } from '../three/studio'
+import { pixelRatio, syncPixelRatio } from '../zoom'
 import {
   ATLAS,
   LIBRARY_SEEDS,
@@ -40,6 +41,8 @@ import { liftAt, SCENES, START_SPAN, smooth, type LibState, type SceneId } from 
 
 /** CSS px: the least height a library figure is drawn at, however far the view pulls out */
 const MIN_PX = 8
+/** the most device px a CSS px the library draws at, following the page's zoom up to this (../zoom.ts) */
+const LIBRARY_DPR = 1.5
 /** log-span: the near texture (cells.ts NEAR) is kept on the GPU until the view has pulled this far past the close
  *  stretch's end, and sent again as the view comes back this near it */
 export const NEAR_KEEP = 0.2
@@ -407,7 +410,7 @@ export class LibraryStage {
    *  `build` it before drawing. */
   constructor(canvas: HTMLCanvasElement, levels: HTMLCanvasElement[]) {
     const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
-    r.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1))
+    r.setPixelRatio(pixelRatio(LIBRARY_DPR))
     r.outputColorSpace = THREE.SRGBColorSpace
     r.toneMapping = THREE.NeutralToneMapping
     r.setClearColor(0x000000, 0)
@@ -434,14 +437,17 @@ export class LibraryStage {
 
   /** The library, poster by poster; the figure and its light; then every shader compiled and the atlas sent to the
    *  GPU: each step after a frame has been drawn, as one long task would stall whatever the page is showing (the story
-   *  above, as it ends). */
+   *  above, as it ends). The posters and the quads, a few ms each, share a frame up to STEP_MS of work (`pacer`); the
+   *  heavier steps after them each wait for one of their own. */
   async build(data: LibraryData): Promise<void> {
     const r = this.renderer
     // the library: the middle poster and its eight neighbours, each its own, quad for quad; then cut to the
     // LIBRARY_FIGURES nearest the figure at their middle, a square of them (cells.ts nearest)
     const posters: Poster[] = []
+    await breath()
+    const pace = pacer()
     for (const seed of LIBRARY_SEEDS) {
-      await breath()
+      await pace()
       posters.push(poster(seed))
     }
     this.poster = posters[0]
@@ -459,7 +465,7 @@ export class LibraryStage {
     const mid = middleFigure(xy)
     this.cx = xy[2 * mid]
     this.cy = xy[2 * mid + 1]
-    await breath()
+    await pace()
     const { keep, half } = nearest(xy, this.cx, this.cy)
     this.half = half
     this.total = keep.length
@@ -470,7 +476,7 @@ export class LibraryStage {
     this.heights = new Float32Array(this.total)
     this.halves = new Float32Array(this.total * 2)
     this.lib.material.uniforms.uNear.value = this.nearNone
-    await breath()
+    await pace()
     keep.forEach((i, n) => {
       const q = quads[i]
       this.lib.set(n, q, xy[2 * i] - q.x, xy[2 * i + 1] - q.y)
@@ -673,7 +679,8 @@ export class LibraryStage {
   resize(w: number, h: number): void {
     if (!w || !h) return
     const shape = w / h !== this.width / this.height
-    const size = w !== this.width || h !== this.height
+    // a zoom may change the pixel ratio alone: the near figures are planned at the stage's pixels, so it counts as a size
+    const size = syncPixelRatio(this.renderer, LIBRARY_DPR) || w !== this.width || h !== this.height
     this.width = w
     this.height = h
     this.renderer.setSize(w, h, false)

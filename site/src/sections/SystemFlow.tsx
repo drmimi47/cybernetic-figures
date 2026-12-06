@@ -26,6 +26,7 @@ import {
   type Run,
 } from '../flow/graph'
 import { INTRO, SEQUENCE, delays, litOf, nextIndex } from '../flow/sequence'
+import { withCommand } from '../zoom'
 import './flow.css'
 
 /** The system as the author drew it (flow/graph.ts): three ways in, LIVE from a working drawing in Rhinoceros,
@@ -108,6 +109,7 @@ function Diagram({ layout, lit, was, shown, onShow, onPin, onLeave }: DiagramPro
         }
       : {}
   const keyOn = (loop: Loop) => (e: KeyboardEvent) => {
+    if (withCommand(e)) return // Ctrl/Cmd chords (the page zoom among them) are the browser's
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
       onPin(loop)

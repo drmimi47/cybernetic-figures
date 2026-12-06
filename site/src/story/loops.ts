@@ -1,11 +1,11 @@
 /** The Plugins section's window onto the product: one short loop per plugin, each a run of the story's own states
- *  (script.ts) played by time instead of the scroll, framed for a panel (no copy column beside it); Pose's and
- *  Render's windows are their own (pose/, render/). Pure: a loop and the seconds since its tab was chosen give one
- *  state. Nothing here is new data; every loop shows what the story shows, from v1's output. */
+ *  (script.ts) played by time instead of the scroll, framed for a panel (no copy column beside it); Pose's,
+ *  Compose's and Render's windows are their own (pose/, compose/, render/). Pure: a loop and the seconds since its
+ *  tab was chosen give one state. Nothing here is new data; every loop shows what the story shows, from v1's output. */
 
 import { hourOf, OPEN, openingAt, stateAt, track, type StoryState } from './script'
 
-export type PluginId = 'populate' | 'pose' | 'perceive' | 'animate' | 'render'
+export type PluginId = 'populate' | 'pose' | 'compose' | 'perceive' | 'animate' | 'render'
 
 export interface PluginLoop {
   id: StageLoopId
@@ -124,10 +124,13 @@ const animate: PluginLoop = {
   curtain: (t) => wrapCurtain(mod(t, ANIMATE_S), ANIMATE_S, 0.45, 0.7),
 }
 
+// Compose: no loop of the story's either. Its tab has a window of its own (sections/ComposeWindow.tsx: a photo, a
+// mannequin set into it among what stands in front of it), and the stage under it rests.
+
 // Render: no loop of the story's here. Its tab has a window of its own from the start (sections/RenderWindow.tsx:
 // v1's demo flat, its household posed and then rendered), and the stage under it rests.
 
 /** the plugins whose window is the story's stage */
-export type StageLoopId = Exclude<PluginId, 'pose' | 'render'>
+export type StageLoopId = Exclude<PluginId, 'pose' | 'compose' | 'render'>
 
 export const LOOPS: Record<StageLoopId, PluginLoop> = { populate, perceive, animate }

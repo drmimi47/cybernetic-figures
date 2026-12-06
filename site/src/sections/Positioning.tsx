@@ -13,6 +13,7 @@ import {
 import Reveal from '../components/Reveal'
 import { AXES, BY_ID, CRIT, KINDS, TOOLS, US, isAim, reading, val, type Tool } from '../positioning/data'
 import { layoutChart, type Measure, type TextBlock } from '../positioning/layout'
+import { withCommand } from '../zoom'
 import './positioning.css'
 
 /** Text measured in the page's own fonts, on a canvas. */
@@ -123,7 +124,7 @@ export default function Positioning() {
   // Escape, or a tap or click outside the chart, lets go
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      if (e.key !== 'Escape' || withCommand(e)) return
       setSt((s) => (s.hover || s.pin || (!s.muted && s.focus) ? { ...s, hover: null, pin: null, muted: true } : s))
     }
     const down = (e: PointerEvent) => {
@@ -169,7 +170,7 @@ export default function Positioning() {
   const onBlur = () => setSt((s) => ({ ...s, focus: null }))
   const onKey = (e: ReactKeyboardEvent) => {
     const d = dotOf(e.target)
-    if (!d || (e.key !== 'Enter' && e.key !== ' ')) return
+    if (!d || withCommand(e) || (e.key !== 'Enter' && e.key !== ' ')) return
     e.preventDefault()
     setSt((s) => {
       const pin = s.pin === d.dataset.id ? null : (d.dataset.id ?? null)
