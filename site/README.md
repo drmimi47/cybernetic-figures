@@ -764,7 +764,13 @@ and STATIC's lines run down together is shared too (`hitSegments`). The arrowhea
   on one plane in the same frame as the Plugins window, the Render panel and the System diagram. Skill needed runs
   across, from Needs an expert to Anyone can use it, and Control up, from Fixed result to Fully editable
   (the author's pair, `AXES` in `positioning/data.ts`); there are no pickers, no swap, no dragging or turning, and
-  (2026-12-04) no hint, no corner names and no footnote: the axis words, the dots and their names only. The readings are data (`positioning/data.ts`: the author's reading, 0 to 10, of each
+  (2026-12-04) no hint, no corner names and no footnote: the axis words, the dots and their names only. On 2026-12-05
+  the author placed the dots by hand with a temporary dev-only editor (`?edit` on the dev server,
+  `positioning/editor.tsx` and `edit.ts`, never in the production build): Figurant to the top-right corner, the
+  cut-out sets and the AI tools out towards Anyone can use it and down towards Fixed result, Siemens Jack, RAMSIS,
+  MetaHuman and hand compositing up the far left; the main session then moved the dots that sat on one another or on
+  an axis a few tenths apart (the 3D libraries, the crowd tools, the generative planners), so every name reads. The
+  chart's two readings go to 0.01 since; the other seven stay whole numbers. The readings are data (`positioning/data.ts`: the author's reading, 0 to 10, of each
   tool for one job, putting people into architectural drawings, checked Dec 2026; all nine criteria with their axis
   ends are kept, though the chart shows two; the tools' kinds; the product's speed, ease and cost marked as aims).
   The layout is pure (`positioning/layout.ts`: two axes crossing in the middle with arrows at both ends, the axis

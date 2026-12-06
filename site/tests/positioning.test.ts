@@ -16,14 +16,17 @@ const WIDTHS = { 1440: 1137, 390: 340 }
 const PAIRS: Axes[] = CRITERIA.flatMap((x) => CRITERIA.filter((y) => y.key !== x.key).map((y) => ({ x: x.key, y: y.key })))
 
 describe('the readings', () => {
-  it('has the 30 tools and the product, nine readings each, whole numbers 0 to 10', () => {
+  it('has the 30 tools and the product, nine readings each, 0 to 10: whole numbers, the chart’s two to 0.01', () => {
     expect(TOOLS).toHaveLength(31)
     expect(CRITERIA).toHaveLength(9)
     expect(new Set(TOOLS.map((t) => t.id)).size).toBe(31)
+    // the chart's pair was placed by hand by the author with the dev editor (2026-12-05), to two decimals
+    const chart = new Set(CRITERIA.map((c, i) => [c.key, i] as const).filter(([k]) => k === AXES.x || k === AXES.y).map(([, i]) => i))
     for (const t of TOOLS) {
       expect(t.s, t.id).toHaveLength(9)
-      for (const v of t.s) {
-        expect(Number.isInteger(v), t.id).toBe(true)
+      for (const [i, v] of t.s.entries()) {
+        if (chart.has(i)) expect(Math.abs(v * 100 - Math.round(v * 100)), `${t.id} ${i}`).toBeLessThan(1e-6)
+        else expect(Number.isInteger(v), `${t.id} ${i}`).toBe(true)
         expect(v).toBeGreaterThanOrEqual(0)
         expect(v).toBeLessThanOrEqual(10)
       }
