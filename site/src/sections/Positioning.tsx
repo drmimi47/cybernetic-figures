@@ -11,7 +11,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import Reveal from '../components/Reveal'
-import { AXES, BY_ID, CRIT, KINDS, TOOLS, US, isAim, reading, val } from '../positioning/data'
+import { AXES, BY_ID, CRIT, KINDS, TOOLS, US, isAim, reading, val, type Tool } from '../positioning/data'
 import { layoutChart, type Measure, type TextBlock } from '../positioning/layout'
 import './positioning.css'
 
@@ -27,6 +27,10 @@ function canvasMeasure(): Measure {
   }
 }
 
+/** The chart's editor (positioning/editor.tsx), TEMPORARY: loaded only in dev with `?edit` in the address, through
+ *  the dynamic import below, so a production build carries none of it. */
+type EditorModule = typeof import('../positioning/editor')
+
 /** Where the product stands among 30 tools: the author's reading of each, for one job, putting people into
  *  architectural drawings, on two fixed axes, skill needed across and control up. Hover, focus or a tap shows a
  *  tool's name, kind and one line. */
@@ -40,8 +44,25 @@ export default function Positioning() {
     muted: false,
   })
   const chart = useRef<HTMLDivElement>(null)
+  const section = useRef<HTMLElement>(null)
   const tip = useRef<HTMLDivElement>(null)
   const leave = useRef(0)
+  // the editor's hooks: the tools it has moved or taken out, the dot being dragged, the dots fading out
+  const [ed, setEd] = useState<EditorModule | null>(null)
+  const [tools, setTools] = useState<readonly Tool[]>(TOOLS)
+  const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null)
+  const [gone, setGone] = useState<ReadonlySet<string>>(() => new Set())
+
+  useEffect(() => {
+    if (import.meta.env.DEV) {
+      if (!new URLSearchParams(window.location.search).has('edit')) return
+      let on = true
+      import('../positioning/editor').then((m) => on && setEd(m))
+      return () => {
+        on = false
+      }
+    }
+  }, [])
 
   // the chart's width, and the fonts once they have loaded (names are measured in them)
   useEffect(() => {
@@ -59,8 +80,15 @@ export default function Positioning() {
     }
   }, [])
 
-  const L = useMemo(() => (W ? layoutChart(W, AXES, measure) : null), [W, measure])
-  const pos = useMemo(() => new Map(L?.dots.map((d) => [d.id, d])), [L])
+  const L = useMemo(() => (W ? layoutChart(W, AXES, measure, tools) : null), [W, measure, tools])
+  // a dot being dragged sits under the pointer, its name moved with it
+  const dots = useMemo(() => L?.dots.map((d) => (drag?.id === d.id ? { ...d, x: drag.x, y: drag.y } : d)) ?? [], [L, drag])
+  const labels = useMemo(() => {
+    const d = drag && L?.dots.find((o) => o.id === drag.id)
+    if (!L || !drag || !d) return L?.labels ?? []
+    return L.labels.map((l) => (l.id === drag.id ? { ...l, x: l.x + drag.x - d.x, y: l.y + drag.y - d.y } : l))
+  }, [L, drag])
+  const pos = useMemo(() => new Map(dots.map((d) => [d.id, d])), [dots])
 
   const shown = st.hover || st.pin || (st.muted ? null : st.focus)
 
@@ -166,7 +194,7 @@ export default function Positioning() {
     ))
 
   return (
-    <section className="section" id="compare" data-label="Where it stands" aria-labelledby="compare-title">
+    <section className="section" id="compare" data-label="Where it stands" aria-labelledby="compare-title" ref={section}>
       <div className="wrap">
         <Reveal className="section__head">
           <h2 className="h1" id="compare-title">
@@ -174,7 +202,7 @@ export default function Positioning() {
           </h2>
         </Reveal>
         <Reveal className="pos__frame" threshold={0.15}>
-          <div className="pos__chart" ref={chart} data-names={L ? `${L.labels.length}/${TOOLS.length}` : undefined}>
+          <div className="pos__chart" ref={chart} data-names={L ? `${L.labels.length}/${tools.length}` : undefined}>
             {L && (
               <svg
                 className={`pos__plane${shown ? ' has-on' : ''}`}
@@ -201,10 +229,10 @@ export default function Positioning() {
                   {L.axisEnds.map((b, i) => text(b, 'pos__end', `e${i}`))}
                 </g>
                 <g>
-                  {L.dots.map((d) => {
+                  {dots.map((d) => {
                     const t = BY_ID.get(d.id)!
                     const us = d.id === US
-                    const cls = ['pos__dot', us && 'pos__dot--us', d.hollow && 'is-hollow', d.id === shown && 'is-on']
+                    const cls = ['pos__dot', us && 'pos__dot--us', d.hollow && 'is-hollow', d.id === shown && 'is-on', gone.has(d.id) && 'is-gone']
                     return (
                       <g
                         key={d.id}
@@ -226,9 +254,9 @@ export default function Positioning() {
                   })}
                 </g>
                 <g className="pos__names" aria-hidden="true">
-                  {L.labels.map((l) => {
+                  {labels.map((l) => {
                     const us = l.id === US
-                    const cls = [us && 'pos__name--us', l.cross && 'pos__name--x', l.id === shown && 'is-on']
+                    const cls = [us && 'pos__name--us', l.cross && 'pos__name--x', l.id === shown && 'is-on', gone.has(l.id) && 'is-gone']
                     return (
                       <text
                         key={l.id}
@@ -275,7 +303,7 @@ export default function Positioning() {
                 </tr>
               </thead>
               <tbody>
-                {TOOLS.map((t) => (
+                {tools.map((t) => (
                   <tr key={t.id}>
                     <th scope="row">{t.name}</th>
                     {[X, Y].map((c) => (
@@ -291,6 +319,17 @@ export default function Positioning() {
           </div>
         </Reveal>
       </div>
+      {ed && chart.current && section.current && (
+        <ed.default
+          chart={chart.current}
+          section={section.current}
+          layout={L}
+          shown={shown}
+          onTools={setTools}
+          onDrag={setDrag}
+          onGone={setGone}
+        />
+      )}
     </section>
   )
 }

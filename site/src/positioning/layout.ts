@@ -75,10 +75,12 @@ export interface Layout {
   fl: number
 }
 
-/** The tab order: left to right, top to bottom, on the drawing and people pair, whichever pair is shown. */
-export const ORDER: readonly Tool[] = TOOLS.slice().sort(
-  (a, b) => val(a, 'plan') - val(b, 'plan') || val(b, 'people') - val(a, 'people'),
-)
+/** The tab order of a list of tools: left to right, top to bottom, on the drawing and people pair, whichever pair is
+ *  shown. */
+export const orderOf = (tools: readonly Tool[]): readonly Tool[] =>
+  tools.slice().sort((a, b) => val(a, 'plan') - val(b, 'plan') || val(b, 'people') - val(a, 'people'))
+
+export const ORDER: readonly Tool[] = orderOf(TOOLS)
 
 export const PHONE_W = 560
 
@@ -278,14 +280,27 @@ export function bestLabels(items: Item[], o: LabelOpts): Label[] {
   return best!.res
 }
 
-/** The whole chart at width W for a pair of axes. */
-export function layoutChart(W: number, ax: Axes, measure: Measure): Layout {
+/** A reading (0 to 10) to the chart's px at width W, and back: across on x, up on y. */
+export function scales(W: number) {
+  const G = geom(W)
+  return {
+    sx: (v: number) => G.x0 + (v / 10) * (G.x1 - G.x0),
+    sy: (v: number) => G.y1 - (v / 10) * (G.y1 - G.y0),
+    vx: (x: number) => ((x - G.x0) / (G.x1 - G.x0)) * 10,
+    vy: (y: number) => ((G.y1 - y) / (G.y1 - G.y0)) * 10,
+    /** the plot area: readings 0 to 10 on both axes */
+    box: { x0: G.x0, y0: G.y0, x1: G.x1, y1: G.y1 },
+  }
+}
+
+/** The whole chart at width W for a pair of axes (the tools default to the data's; the editor passes its own). */
+export function layoutChart(W: number, ax: Axes, measure: Measure, tools: readonly Tool[] = TOOLS): Layout {
   const G = geom(W)
   const { H, phone, cx, cy, top, bot } = G
   const X = CRIT[ax.x]
   const Y = CRIT[ax.y]
-  const sx = (v: number) => G.x0 + (v / 10) * (G.x1 - G.x0)
-  const sy = (v: number) => G.y1 - (v / 10) * (G.y1 - G.y0)
+  const { sx, sy } = scales(W)
+  const order = tools === TOOLS ? ORDER : orderOf(tools)
   const boxes: Box[] = []
 
   // two axes crossing in the middle, arrows at both ends
@@ -327,7 +342,7 @@ export function layoutChart(W: number, ax: Axes, measure: Measure): Layout {
   // dots, nudged apart only where they would touch
   const rd = phone ? 4.5 : 5.5
   const ru = phone ? 7.5 : 8
-  const nodes: Node[] = ORDER.map((t) => {
+  const nodes: Node[] = order.map((t) => {
     const us = t.id === US
     const tx = sx(val(t, ax.x))
     const ty = sy(val(t, ax.y))
@@ -335,7 +350,7 @@ export function layoutChart(W: number, ax: Axes, measure: Measure): Layout {
   })
   relax(nodes, { x0: 4, y0: top + 4, x1: W - 4, y1: bot - 4 }, boxes, phone ? 2 : 3)
   const dots = nodes.map((n, i) => {
-    const t = ORDER[i]
+    const t = order[i]
     return { id: n.id, x: n.x, y: n.y, r: n.r - 1, hollow: isAim(t, ax.x) || isAim(t, ax.y) }
   })
 
@@ -348,7 +363,7 @@ export function layoutChart(W: number, ax: Axes, measure: Measure): Layout {
     const near = (p: Dot) => dots.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < fl * 6).length
     const items: Item[] = dots
       .map((p, i) => {
-        const t = ORDER[i]
+        const t = order[i]
         const us = t.id === US
         const text = phone ? t.short : t.label
         const w = measure(text, us ? fl + 1.5 : fl, 'sans', us ? 600 : 400) + 2

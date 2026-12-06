@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { AXES, CRITERIA, KINDS, TOOLS, US, val, type Axes } from '../src/positioning/data'
-import { hit, layoutChart, type Measure } from '../src/positioning/layout'
+import { hit, layoutChart, scales, type Measure } from '../src/positioning/layout'
+import { EMPTY, applyEdits, clampPx, dataToPx, nudge, parseState, pxToData, report, toSnippet } from '../src/positioning/edit'
 
 /** Where it stands (sections/Positioning.tsx): the readings, ported from the positioning prototype, and the chart's
  *  layout on its fixed pair (and, so the placer stays sound, on every other pair too). */
@@ -96,6 +97,77 @@ describe('the chart', () => {
       }
     }, 120_000)
   }
+})
+
+describe('the editor (temporary, dev only)', () => {
+  const W = WIDTHS[1440]
+
+  it('maps px to readings and back, rounded to 2 decimals', () => {
+    for (const [x, y] of [[0, 0], [10, 10], [2.5, 7.25], [6.2, 8.1]]) {
+      const p = dataToPx(W, x, y)
+      expect(pxToData(W, p.x, p.y)).toEqual({ x, y })
+    }
+    // the same at a phone's width
+    const p = dataToPx(WIDTHS[390], 3.33, 4.44)
+    expect(pxToData(WIDTHS[390], p.x, p.y)).toEqual({ x: 3.33, y: 4.44 })
+    // up is more: a point higher on the chart reads higher
+    expect(dataToPx(W, 0, 10).y).toBeLessThan(dataToPx(W, 0, 0).y)
+  })
+
+  it('keeps a dragged point inside the plot area, readings 0 to 10', () => {
+    const { box } = scales(W)
+    expect(clampPx(W, -500, -500)).toEqual({ x: box.x0, y: box.y0 })
+    expect(clampPx(W, 1e5, 1e5)).toEqual({ x: box.x1, y: box.y1 })
+    expect(pxToData(W, -500, 1e5)).toEqual({ x: 0, y: 0 })
+    expect(pxToData(W, 1e5, -500)).toEqual({ x: 10, y: 10 })
+    expect(nudge(9.95, 0.1)).toBe(10)
+    expect(nudge(0.05, -0.5)).toBe(0)
+    expect(nudge(4, 0.1)).toBe(4.1)
+  })
+
+  it('prints the untouched data exactly as data.ts writes it', () => {
+    const src = readFileSync(new URL('../src/positioning/data.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+    const start = src.indexOf('export const TOOLS')
+    const block = src.slice(start, src.indexOf('\n]\n', start) + 2)
+    expect(toSnippet(applyEdits(TOOLS, AXES, EMPTY))).toBe(block)
+  })
+
+  it('prints the edits: moved readings replaced, removed tools left out, every other field kept', () => {
+    const st = { pos: { lumion: { x: 6.25, y: 8.1 }, [US]: { x: 9, y: 9.5 } }, removed: ['midjourney', 'testfit'] }
+    const out = applyEdits(TOOLS, AXES, st)
+    expect(out).toHaveLength(29)
+    expect(out.some((t) => t.id === 'midjourney' || t.id === 'testfit')).toBe(false)
+    const lumion = out.find((t) => t.id === 'lumion')!
+    const before = TOOLS.find((t) => t.id === 'lumion')!
+    expect(val(lumion, 'ease')).toBe(6.25)
+    expect(val(lumion, 'control')).toBe(8.1)
+    expect({ ...lumion, s: undefined }).toEqual({ ...before, s: undefined })
+    lumion.s.forEach((v, i) => i !== 3 && i !== 5 && expect(v).toBe(before.s[i]))
+    const snip = toSnippet(out)
+    expect(snip).not.toMatch(/'midjourney'|'testfit'/)
+    expect(snip).toContain("T('lumion', 'Lumion', 'Lumion', 'Lumion', 'lib3d', 'Fast, atmospheric stills and films with animated people.', [4, 3, 0, 8.1, 6, 6.25, 5, 9, 2]),")
+    expect(snip).toContain("T(US, NAME, NAME, NAME, 'us', ")
+    expect(snip).toContain("[9, 9, 9, 9.5, 8, 9, 7, 5, 3], ['speed', 'ease', 'afford']),")
+    // the stored form survives a reload, and junk reads as nothing
+    expect(parseState(JSON.stringify(st))).toEqual(st)
+    expect(parseState('not json')).toEqual(EMPTY)
+    expect(report(TOOLS, AXES, st).points).toHaveLength(29)
+    // the chart lays out the edited tools: Lumion's dot at its new readings, Figurant's too (it is never nudged)
+    const L = layoutChart(W, AXES, measure, out)
+    expect(L.dots).toHaveLength(29)
+    const us = dataToPx(W, 9, 9.5)
+    const d = L.dots.find((o) => o.id === US)!
+    expect([d.x, d.y]).toEqual([us.x, us.y])
+  })
+
+  it('stays out of the production chart: Positioning loads it only through a dev-guarded dynamic import', () => {
+    const src = readFileSync(new URL('../src/sections/Positioning.tsx', import.meta.url), 'utf8')
+    expect(src).not.toMatch(/from '\.\.\/positioning\/(editor|edit)'/)
+    expect(src).not.toMatch(/import '\.\.\/positioning\/editor/)
+    const calls = [...src.matchAll(/(typeof )?import\('\.\.\/positioning\/editor'\)/g)].filter((m) => !m[1])
+    expect(calls).toHaveLength(1)
+    expect(src).toMatch(/if \(import\.meta\.env\.DEV\) \{[^}]*import\('\.\.\/positioning\/editor'\)/)
+  })
 })
 
 describe('the words', () => {

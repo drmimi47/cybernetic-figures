@@ -1,0 +1,141 @@
+/* ---- Where it stands' editor (positioning/editor.tsx): TEMPORARY, dev only, with ?edit -------------------------
+   Plain on purpose, a dev tool and not part of the design. Loaded only with the editor, so a production build has
+   none of it. */
+
+#compare:has(.pos-edit__panel) {
+  position: relative;
+}
+
+/* the chart takes drags, not scrolls, while editing */
+#compare:has(.pos-edit__panel) .pos__plane {
+  touch-action: none;
+}
+
+#compare:has(.pos-edit__panel) .pos__dot {
+  cursor: grab;
+}
+
+#compare:has(.pos-edit__panel) .pos__dot:active {
+  cursor: grabbing;
+}
+
+/* a removed point fades out before it leaves the data */
+.pos__plane .pos__dot.is-gone,
+.pos__plane .pos__names text.is-gone {
+  opacity: 0 !important;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.pos-edit__panel {
+  --ed-bg: #fffef8;
+  --ed-ink: #1a1a1a;
+  --ed-line: #9a9a9a;
+  --ed-dim: #5a5a5a;
+  position: absolute;
+  z-index: 20;
+  /* below the site's fixed header when the section's top is at the window's */
+  top: 72px;
+  right: 12px;
+  width: min(380px, calc(100% - 24px));
+  max-height: calc(100% - 84px);
+  overflow: auto;
+  padding: 8px 10px;
+  background: var(--ed-bg);
+  color: var(--ed-ink);
+  border: 1px dashed var(--ed-line);
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
+  font: 11px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+  text-align: left;
+}
+
+.pos-edit__panel p {
+  margin: 0 0 6px;
+}
+
+.pos-edit__title {
+  font-weight: 700;
+}
+
+.pos-edit__hint {
+  color: var(--ed-dim);
+}
+
+.pos-edit__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin: 0 0 6px;
+}
+
+.pos-edit__panel button,
+.pos-edit__x {
+  font: inherit;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  padding: 2px 7px;
+  background: #f0f0f0;
+  color: #1a1a1a;
+  border: 1px solid #9a9a9a;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.pos-edit__panel button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.pos-edit__removed button {
+  font-size: 10px;
+  padding: 1px 5px;
+}
+
+.pos-edit__panel summary {
+  cursor: pointer;
+}
+
+.pos-edit__pre {
+  margin: 4px 0 0;
+  max-height: 40vh;
+  overflow: auto;
+  padding: 6px;
+  background: #f4f4f0;
+  border: 1px solid #ddd;
+  font-size: 10px;
+  line-height: 1.35;
+  white-space: pre;
+  user-select: text;
+}
+
+/* the × beside the dot whose name is shown */
+.pos-edit__x {
+  position: absolute;
+  z-index: 6;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  font-size: 13px;
+  line-height: 16px;
+  text-align: center;
+  background: #fff;
+  border-color: #b33;
+  color: #b33;
+  border-radius: 50%;
+}
+
+/* the live readings while a point is dragged or moved by the keys */
+.pos-edit__val {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  top: 0;
+  padding: 2px 6px;
+  background: #1a1a1a;
+  color: #fff;
+  border-radius: 3px;
+  font: 10.5px/1.3 ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: nowrap;
+  pointer-events: none;
+}
