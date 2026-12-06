@@ -16,10 +16,11 @@ const WIDTHS = { 1440: 1137, 390: 340 }
 const PAIRS: Axes[] = CRITERIA.flatMap((x) => CRITERIA.filter((y) => y.key !== x.key).map((y) => ({ x: x.key, y: y.key })))
 
 describe('the readings', () => {
-  it('has the 30 tools and the product, nine readings each, 0 to 10: whole numbers, the chart’s two to 0.01', () => {
-    expect(TOOLS).toHaveLength(31)
+  it('has the 18 tools and the product, nine readings each, 0 to 10: whole numbers, the chart’s two to 0.01', () => {
+    // 30 tools until the author trimmed twelve near-copies and far-off tools (2026-12-05)
+    expect(TOOLS).toHaveLength(19)
     expect(CRITERIA).toHaveLength(9)
-    expect(new Set(TOOLS.map((t) => t.id)).size).toBe(31)
+    expect(new Set(TOOLS.map((t) => t.id)).size).toBe(19)
     // the chart's pair was placed by hand by the author with the dev editor (2026-12-05), to two decimals
     const chart = new Set(CRITERIA.map((c, i) => [c.key, i] as const).filter(([k]) => k === AXES.x || k === AXES.y).map(([, i]) => i))
     for (const t of TOOLS) {
@@ -66,9 +67,8 @@ describe('the chart', () => {
   })
 
   it('names most of the dots on its pair, the product always, at both widths', () => {
-    // in the page's own fonts: 30 of 31 at a 1440 px screen, 24 of 31 at 390 px (2026-12-04); with these wider
-    // letters, 30 and 23; a little room below that
-    const floor = { 1440: 28, 390: 21 }
+    // every name at a 1440 px screen, all but a few at 390 px (19 dots since 2026-12-05; 30 and 24 of 31 before)
+    const floor = { 1440: TOOLS.length, 390: TOOLS.length - 4 }
     for (const [screen, W] of Object.entries(WIDTHS)) {
       const L = layoutChart(W, AXES, measure)
       expect(L.labels.length, screen).toBeGreaterThanOrEqual(floor[screen as unknown as keyof typeof floor])
@@ -81,7 +81,7 @@ describe('the chart', () => {
       for (const ax of PAIRS) {
         const L = layoutChart(W, ax, measure)
         const at = `${ax.x}/${ax.y} at ${screen}`
-        expect(L.dots, at).toHaveLength(31)
+        expect(L.dots, at).toHaveLength(TOOLS.length)
         // the product is always named
         expect(L.labels.some((l) => l.id === US), at).toBe(true)
         for (let i = 0; i < L.labels.length; i++) {
@@ -136,10 +136,10 @@ describe('the editor (temporary, dev only)', () => {
   })
 
   it('prints the edits: moved readings replaced, removed tools left out, every other field kept', () => {
-    const st = { pos: { lumion: { x: 6.25, y: 8.1 }, [US]: { x: 9, y: 9.5 } }, removed: ['midjourney', 'testfit'] }
+    const st = { pos: { lumion: { x: 6.25, y: 8.1 }, [US]: { x: 9, y: 9.5 } }, removed: ['midjourney', 'forma'] }
     const out = applyEdits(TOOLS, AXES, st)
-    expect(out).toHaveLength(29)
-    expect(out.some((t) => t.id === 'midjourney' || t.id === 'testfit')).toBe(false)
+    expect(out).toHaveLength(TOOLS.length - 2)
+    expect(out.some((t) => t.id === 'midjourney' || t.id === 'forma')).toBe(false)
     const lumion = out.find((t) => t.id === 'lumion')!
     const before = TOOLS.find((t) => t.id === 'lumion')!
     expect(val(lumion, 'ease')).toBe(6.25)
@@ -147,17 +147,17 @@ describe('the editor (temporary, dev only)', () => {
     expect({ ...lumion, s: undefined }).toEqual({ ...before, s: undefined })
     lumion.s.forEach((v, i) => i !== 3 && i !== 5 && expect(v).toBe(before.s[i]))
     const snip = toSnippet(out)
-    expect(snip).not.toMatch(/'midjourney'|'testfit'/)
+    expect(snip).not.toMatch(/'midjourney'|'forma'/)
     expect(snip).toContain("T('lumion', 'Lumion', 'Lumion', 'Lumion', 'lib3d', 'Fast, atmospheric stills and films with animated people.', [4, 3, 0, 8.1, 6, 6.25, 5, 9, 2]),")
     expect(snip).toContain("T(US, NAME, NAME, NAME, 'us', ")
     expect(snip).toContain("[9, 9, 9, 9.5, 8, 9, 7, 5, 3], ['speed', 'ease', 'afford']),")
     // the stored form survives a reload, and junk reads as nothing
     expect(parseState(JSON.stringify(st))).toEqual(st)
     expect(parseState('not json')).toEqual(EMPTY)
-    expect(report(TOOLS, AXES, st).points).toHaveLength(29)
+    expect(report(TOOLS, AXES, st).points).toHaveLength(TOOLS.length - 2)
     // the chart lays out the edited tools: Lumion's dot at its new readings, Figurant's too (it is never nudged)
     const L = layoutChart(W, AXES, measure, out)
-    expect(L.dots).toHaveLength(29)
+    expect(L.dots).toHaveLength(TOOLS.length - 2)
     const us = dataToPx(W, 9, 9.5)
     const d = L.dots.find((o) => o.id === US)!
     expect([d.x, d.y]).toEqual([us.x, us.y])

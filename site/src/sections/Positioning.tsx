@@ -31,7 +31,7 @@ function canvasMeasure(): Measure {
  *  the dynamic import below, so a production build carries none of it. */
 type EditorModule = typeof import('../positioning/editor')
 
-/** Where the product stands among 30 tools: the author's reading of each, for one job, putting people into
+/** Where the product stands among 18 tools: the author's reading of each, for one job, putting people into
  *  architectural drawings, on two fixed axes, skill needed across and control up. Hover, focus or a tap shows a
  *  tool's name, kind and one line. */
 export default function Positioning() {

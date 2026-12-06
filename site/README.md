@@ -760,7 +760,7 @@ and STATIC's lines run down together is shared too (`hitSegments`). The arrowhea
   and the wide one's 10 px or more from a 1280 px screen up, and that none of the site's banned words appear (`tests/flow.test.ts`).
 - **Where it stands** (a plain 2D chart on two fixed axes since 2026-12-04; earlier the same day a cube to turn, with a
   chosen depth, and before it a plane on any two of nine criteria picked from two dropdowns; before that four cards
-  on two axes). `sections/Positioning.tsx` (`#compare`, "Everyone else does half.") places the product among 30 tools
+  on two axes). `sections/Positioning.tsx` (`#compare`, "Everyone else does half.") places the product among 18 tools (30 until 2026-12-05)
   on one plane in the same frame as the Plugins window, the Render panel and the System diagram. Skill needed runs
   across, from Needs an expert to Anyone can use it, and Control up, from Fixed result to Fully editable
   (the author's pair, `AXES` in `positioning/data.ts`); there are no pickers, no swap, no dragging or turning, and
@@ -770,13 +770,16 @@ and STATIC's lines run down together is shared too (`hitSegments`). The arrowhea
   cut-out sets and the AI tools out towards Anyone can use it and down towards Fixed result, Siemens Jack, RAMSIS,
   MetaHuman and hand compositing up the far left; the main session then moved the dots that sat on one another or on
   an axis a few tenths apart (the 3D libraries, the crowd tools, the generative planners), so every name reads. The
-  chart's two readings go to 0.01 since; the other seven stay whole numbers. The readings are data (`positioning/data.ts`: the author's reading, 0 to 10, of each
+  chart's two readings go to 0.01 since; the other seven stay whole numbers. Later that day the author trimmed the chart to 18
+  tools and the product, dropping the near-copies and the tools furthest from the job (Nonscandinavia, LEGION, PTV
+  Viswalk, AnyLogic, RAMSIS, Isovist_App, mnml.ai, LookX, anima, Twinmotion, TestFit, Hypar), and brought Figurant down
+  from the very top (control 10 to 8.8) so it does not oversell. The readings are data (`positioning/data.ts`: the author's reading, 0 to 10, of each
   tool for one job, putting people into architectural drawings, checked Dec 2026; all nine criteria with their axis
   ends are kept, though the chart shows two; the tools' kinds; the product's speed, ease and cost marked as aims).
   The layout is pure (`positioning/layout.ts`: two axes crossing in the middle with arrows at both ends, the axis
   ends, the dots nudged apart only where they would touch by `relax`, and
-  named by `placeLabels` with 28 spots round a dot, tried in 60 orders by `bestLabels`): 30 of 31 named at a 1440 px
-  screen, 24 of 31 at 390 px. The product's quadrant is washed in marigold. Hover, focus or a tap shows a tool's
+  named by `placeLabels` with 28 spots round a dot, tried in 60 orders by `bestLabels`): every name at a 1440 px screen and all but a
+  few at 390 px (19 dots; 30 and 24 of 31 before the trim). The product's quadrant is washed in marigold. Hover, focus or a tap shows a tool's
   name, kind and one line; Escape or a tap elsewhere lets go. Skill needed is an aim for the product, so it is always
   drawn as a hollow marigold ring (the author says so in person; no note on the page). A
   visually hidden table gives each tool's two readings to a screen reader. Colour: each kind's dots through
