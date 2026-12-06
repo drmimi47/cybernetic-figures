@@ -35,7 +35,7 @@ export const SHOWCASE_COPY = {
   sub: 'Plans, sections, details and renders, every figure placed and posed by the drawing it stands in.',
   /** the strip's name for a screen reader, and how to move it */
   region: `Drawings made with ${NAME}`,
-  hint: 'Drag, or use the left and right arrow keys, to see more drawings.',
+  hint: 'Drag, scroll, or use the left and right arrow keys, to see more drawings; open one to see it large.',
 } as const
 
 export const SHOWCASE_ITEMS: readonly ShowcaseItem[] = [

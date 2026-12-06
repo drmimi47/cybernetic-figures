@@ -6,6 +6,7 @@ import {
   EDGES,
   GROUPS,
   JUNCTIONS,
+  LOOPS,
   NODES,
   TALL,
   WIDE,
@@ -14,11 +15,9 @@ import {
   hitSegments,
   isJunction,
   linesOf,
-  litByLoop,
   nodeText,
   pathD,
   plain,
-  ranks,
   routeLength,
   shorten,
   soleLoop,
@@ -26,64 +25,29 @@ import {
   type Loop,
   type Run,
 } from '../flow/graph'
+import { INTRO, SEQUENCE, delays, litOf, nextIndex } from '../flow/sequence'
 import './flow.css'
 
 /** The system as the author drew it (flow/graph.ts): three ways in, LIVE from a working drawing in Rhinoceros,
  *  STATIC from a finished one in Revit, INTERACTIVE from a person in a room, each through Data ingestion to the same
  *  heatmap and kinematic steps, and back out by its own loop. In the same frame as Plugins' window and Render's panel
- *  (the --frame-* tokens). After Stripe's animated integration diagrams (the note of how they are made: the README's
- *  System section): it draws itself in once as it scrolls into view, the groups and chevrons, then each node popping
- *  in as the lines reach it, the lines drawn along their routes with their arrowheads arriving last, the feedback
- *  lines after the forward flow; then it holds still. It has three highlights, one a loop: pointing at a piece of only
- *  one loop (its chevron, a box or a line of it) or focusing its chevron lights that loop and dims the rest, a click or
- *  tap keeps it; a piece shared by loops (the heatmap, the kinematic steps, the output, User refinement and the lines
- *  between them) does nothing. Two layouts of the same graph: wide on a desktop, scaled to
- *  the frame's width, tall on a phone, swapped by CSS. SVG and CSS only; asking for less motion, it is the finished
- *  diagram. */
+ *  (the --frame-* tokens). As it scrolls into view the whole diagram fades in at once, quiet; then the loops light up
+ *  in turn, alone and together (the cycle in flow/sequence.ts): the lit loops' boxes and chevrons come to full ink,
+ *  their lines drawn in ink along their direction, a step down the loop at a time, and the rest stays quiet; what goes
+ *  out dims, its ink running off its lines forwards. The cycle stops while the section is off the screen or the tab is
+ *  hidden. Pointing at a piece of only one loop (its chevron, a box or a line of it) or focusing its chevron shows that
+ *  loop and holds the cycle; a click or tap keeps it, again or anywhere else lets it go, and the cycle goes on; a piece
+ *  shared by loops does nothing. Two layouts of the same graph: wide on a desktop, scaled to the frame's width, tall on
+ *  a phone, swapped by CSS. SVG and CSS only: each part's state is a class, its change a CSS transition or a one-shot
+ *  animation. Asking for less motion, it does not cycle: all three loops stay lit. */
 
-/** seconds: the forward flow, a rank at a time */
-const STEP = 0.36
-const FIRST = 0.15
-/** units a second a line draws at, and its least and most time */
-const DRAW_SPEED = 560
-const BACK_SPEED = 720
+/** after leaving a piece, how long its loop stays shown before the cycle comes back (so crossing a gap between two
+ *  pieces of one loop does not flicker), ms */
+const GRACE = 350
 
-interface Timing {
-  node: Map<string, number>
-  edge: Map<string, { d: number; t: number }>
-}
-
-/** When each part comes in (s), from the forward flow's ranks and the lines' lengths in this layout. */
-function timing(layout: Layout): Timing {
-  const rank = ranks()
-  const node = new Map<string, number>()
-  const edge = new Map<string, { d: number; t: number }>()
-  for (const [id, k] of rank) node.set(id, FIRST + k * STEP)
-  const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
-  for (const e of EDGES.filter((x) => !x.back)) {
-    const len = routeLength(layout.routes[e.id])
-    const d = (node.get(e.from) ?? 0) + 0.16
-    const t = clamp(len / DRAW_SPEED, 0.22, 0.7)
-    edge.set(e.id, { d, t })
-    // a node comes in as its first line reaches it
-    if (!node.has(e.to) || node.get(e.to)! > d + t) node.set(e.to, d + t)
-  }
-  // the kinematic group comes in with its first step
-  node.set('kinematic', (node.get('seed') ?? 0) - 0.12)
-  const fwdEnd = Math.max(...[...edge.values()].map((v) => v.d + v.t))
-  let i = 0
-  for (const e of EDGES.filter((x) => x.back)) {
-    const len = routeLength(layout.routes[e.id])
-    const d = Math.max(fwdEnd + 0.1 + i * 0.12, (node.get(e.from) ?? fwdEnd) + 0.08)
-    const t = clamp(len / BACK_SPEED, 0.4, 1.3)
-    edge.set(e.id, { d, t })
-    if (!rank.has(e.to) && !node.has(e.to)) node.set(e.to, d + t)
-    i++
-  }
-  // feedback nodes not on the forward flow (Dynamic viewport feedback, User refinement, Spatial projection)
-  for (const n of NODES) if (!node.has(n.id)) node.set(n.id, fwdEnd)
-  return { node, edge }
-}
+const DELAY = delays()
+const ALL_LIT = litOf(LOOPS)
+const ms = (v: number | undefined) => `${Math.round(v ?? 0)}ms`
 
 function Runs({ runs }: { runs: Run[] }) {
   return runs.map((r, i) => (
@@ -122,18 +86,17 @@ function chevronPath(c: { x: number; y: number; w: number; h: number; dir: 'righ
 
 interface DiagramProps {
   layout: Layout
-  lit: Set<string> | null
+  /** what is lit now, and what was lit in the state before (its lines run their ink off) */
+  lit: Set<string>
+  was: Set<string>
   shown: Loop | null
   onShow: (loop: Loop | null) => void
   onPin: (loop: Loop) => void
   onLeave: () => void
 }
 
-function Diagram({ layout, lit, shown, onShow, onPin, onLeave }: DiagramProps) {
-  const t = useMemo(() => timing(layout), [layout])
-  const on = (id: string) => (lit ? (lit.has(id) ? ' is-lit' : ' is-dim') : '')
-  const s = (d: number, extra?: Record<string, number>): CSSProperties =>
-    ({ '--d': `${d.toFixed(2)}s`, ...Object.fromEntries(Object.entries(extra ?? {}).map(([k, v]) => [k, `${v.toFixed(2)}s`])) }) as CSSProperties
+function Diagram({ layout, lit, was, shown, onShow, onPin, onLeave }: DiagramProps) {
+  const on = (id: string) => (lit.has(id) ? ' is-lit' : was.has(id) ? ' is-dim is-leaving' : ' is-dim')
   /** a piece of one loop: pointing at it shows that loop, a click or tap keeps it; a shared piece does nothing */
   const point = (loop: Loop | null) =>
     loop
@@ -161,7 +124,7 @@ function Diagram({ layout, lit, shown, onShow, onPin, onLeave }: DiagramProps) {
       {/* the groups: dashed panels, their titles above */}
       {GROUPS.map((g) =>
         layout.groups[g.id].map((p, i) => (
-          <g key={`${g.id}${i}`} className={`fg fg--${g.id}${g.product ? ' fg--product' : ''}${lit ? (lit.has(g.id) || g.members.some((m) => lit.has(m)) ? ' is-lit' : ' is-dim') : ''}`} style={s(g.id === 'kinematic' ? t.node.get('kinematic')! : 0.05)}>
+          <g key={`${g.id}${i}`} className={`fg fg--${g.id}${g.product ? ' fg--product' : ''}${on(g.id)}`} style={{ '--nd': ms(DELAY.get(g.id)) } as CSSProperties}>
             <rect className="fg__panel" x={p.x} y={p.y} width={p.w} height={p.h} rx={layout.radius * 2} />
             {g.product && <circle className="fg__mark" cx={p.x + 13} cy={p.y - 7 - layout.titleFont * 0.34} r={3.4} />}
             <text className="fg__title" x={p.x + (g.product ? 21 : 10)} y={p.y - 7}>
@@ -171,7 +134,7 @@ function Diagram({ layout, lit, shown, onShow, onPin, onLeave }: DiagramProps) {
         )),
       )}
       {/* the three loops' chevrons: the tab stops */}
-      {CHEVRONS.map((c, i) => {
+      {CHEVRONS.map((c) => {
         const box = layout.chevrons[c.loop]
         const right = box.dir === 'right'
         const cx = right ? box.x + (box.w - 34) / 2 : box.x + box.w / 2
@@ -180,7 +143,6 @@ function Diagram({ layout, lit, shown, onShow, onPin, onLeave }: DiagramProps) {
           <g
             key={c.loop}
             className={`fc fc--${c.loop} is-hot${on(`chevron:${c.loop}`)}`}
-            style={s(0.1 + i * 0.1)}
             tabIndex={0}
             role="button"
             aria-pressed={shown === c.loop}
@@ -197,40 +159,37 @@ function Diagram({ layout, lit, shown, onShow, onPin, onLeave }: DiagramProps) {
           </g>
         )
       })}
-      {/* the lines: a dotted route always there, the solid line drawn along it, the arrowhead; a line of one loop has a
-          wide unseen stroke along it to point at */}
+      {/* the lines: a dotted route always there, the quiet line along it, the ink drawn over it while its loop is lit,
+          the arrowhead; a line of one loop has a wide unseen stroke along it to point at */}
       {EDGES.map((e) => {
         const pts = layout.routes[e.id]
         const head = e.head === 'end'
         const line = shorten(pts, head ? layout.head.len - layout.head.notch : 0)
         const d = pathD(line, layout.radius)
-        const tm = t.edge.get(e.id)!
         const loop = soleLoop(e.id)
         return (
           <g
             key={e.id}
             className={`fe${e.back ? ' fe--back' : ''}${loop ? ' is-hot' : ''}${on(e.id)}`}
-            style={{ ...s(tm.d, { '--t': tm.t }), '--len': `${(routeLength(line) + 1).toFixed(1)}px` } as CSSProperties}
+            style={{ '--dl': ms(DELAY.get(e.id)), '--len': `${(routeLength(line) + 1).toFixed(1)}px` } as CSSProperties}
             {...point(loop)}
           >
             {loop && <path className="fe__hit" d={hitSegments(layout, e.id).map(([a, b]) => `M${a[0]} ${a[1]} L${b[0]} ${b[1]}`).join(' ')} />}
             <path className="fe__base" d={d} />
             <path className="fe__line" d={d} />
+            <path className="fe__ink" d={d} />
             {head && <path className="fe__head" d={headD(pts, layout.head)} />}
           </g>
         )
       })}
-      {/* the nodes: an empty dashed slot where each will be, then the chip */}
+      {/* the nodes */}
       {NODES.map((n) => {
         const b = layout.nodes[n.id]
         const loop = soleLoop(n.id)
         return (
-          <g key={n.id} className={`fn fn--${n.category}${loop ? ' is-hot' : ''}${on(n.id)}`} style={s(t.node.get(n.id)!)} {...point(loop)}>
-            <rect className="fn__slot" x={b.x} y={b.y} width={b.w} height={b.h} rx={layout.radius} />
-            <g className="fn__chip">
-              <rect className="fn__box" x={b.x} y={b.y} width={b.w} height={b.h} rx={layout.radius} />
-              <Lines text={nodeText(n, layout)} cx={b.x + b.w / 2} cy={b.y + b.h / 2} line={layout.line} font={layout.font} />
-            </g>
+          <g key={n.id} className={`fn fn--${n.category}${loop ? ' is-hot' : ''}${on(n.id)}`} style={{ '--nd': ms(DELAY.get(n.id)) } as CSSProperties} {...point(loop)}>
+            <rect className="fn__box" x={b.x} y={b.y} width={b.w} height={b.h} rx={layout.radius} />
+            <Lines text={nodeText(n, layout)} cx={b.x + b.w / 2} cy={b.y + b.h / 2} line={layout.line} font={layout.font} />
           </g>
         )
       })}
@@ -241,27 +200,53 @@ function Diagram({ layout, lit, shown, onShow, onPin, onLeave }: DiagramProps) {
 export default function SystemFlow() {
   const reduced = useReducedMotion()
   const fig = useRef<HTMLElement>(null)
+  // in view once (it fades in), and in view now (the cycle runs only then)
   const [isIn, setIn] = useState(false)
-  // the loop shown (none, LIVE, STATIC or INTERACTIVE: the only four states), and whether a click or tap keeps it
+  const [inView, setInView] = useState(false)
+  const [hidden, setHidden] = useState(() => document.hidden)
+  // the cycle's state: all three lit as it comes in (the last state), then LIVE alone, never nothing lit
+  const [step, setStep] = useState(SEQUENCE.length - 1)
+  // the loop shown by pointing or focus (holding the cycle), and whether a click or tap keeps it
   const [shown, setShown] = useState<Loop | null>(null)
   const [pinned, setPinned] = useState(false)
+  const grace = useRef<number | undefined>(undefined)
 
-  // in view: draw in, once
   useEffect(() => {
     const el = fig.current
     if (!el) return
     const io = new IntersectionObserver(
       ([e]) => {
-        if (e.isIntersecting && e.intersectionRatio > 0.15) {
-          setIn(true)
-          io.disconnect()
-        }
+        const on = e.isIntersecting && e.intersectionRatio > 0.15
+        setInView(on)
+        if (on) setIn(true)
       },
-      { threshold: [0.15, 0.3] },
+      { threshold: [0, 0.15, 0.3] },
     )
     io.observe(el)
     return () => io.disconnect()
   }, [])
+
+  useEffect(() => {
+    const on = () => setHidden(document.hidden)
+    document.addEventListener('visibilitychange', on)
+    return () => document.removeEventListener('visibilitychange', on)
+  }, [])
+
+  // the cycle: each state holds, then the next; held while off the screen, the tab hidden or a loop shown, and on
+  // coming back the state it was at holds again in full (the first time, a shorter wait as the diagram fades in)
+  const first = useRef(true)
+  const running = isIn && inView && !hidden && !shown && !reduced
+  useEffect(() => {
+    if (!running) return
+    const wait = first.current ? INTRO : SEQUENCE[step].hold
+    const id = window.setTimeout(() => {
+      first.current = false
+      setStep(nextIndex)
+    }, wait)
+    return () => window.clearTimeout(id)
+  }, [running, step])
+
+  useEffect(() => () => window.clearTimeout(grace.current), [])
 
   // a kept loop goes when the reader clicks or taps anywhere but a piece of a loop
   useEffect(() => {
@@ -276,25 +261,37 @@ export default function SystemFlow() {
     return () => document.removeEventListener('pointerdown', off)
   }, [pinned])
 
-  const lit = useMemo(() => (shown ? litByLoop(shown) : null), [shown])
+  // what is lit: the loop shown, or the cycle's state, or with less motion all three; and what was lit before it
+  const lit = useMemo(() => (shown ? litOf([shown]) : reduced ? ALL_LIT : litOf(SEQUENCE[step].loops)), [shown, reduced, step])
+  const [prev, setPrev] = useState<{ now: Set<string>; was: Set<string> }>({ now: lit, was: new Set() })
+  if (prev.now !== lit) setPrev({ now: lit, was: prev.now })
+  const was = prev.now === lit ? prev.was : prev.now
 
+  const show = (loop: Loop) => {
+    window.clearTimeout(grace.current)
+    setShown(loop)
+  }
   const onShow = (loop: Loop | null) => {
     if (loop === null) {
+      window.clearTimeout(grace.current)
       setPinned(false)
       setShown(null)
-    } else if (!pinned) setShown(loop)
+    } else if (!pinned) show(loop)
   }
   const onPin = (loop: Loop) => {
     const same = pinned && shown === loop
     setPinned(!same)
-    setShown(same ? null : loop)
+    if (same) setShown(null)
+    else show(loop)
   }
   const onLeave = () => {
-    if (!pinned) setShown(null)
+    if (pinned) return
+    window.clearTimeout(grace.current)
+    grace.current = window.setTimeout(() => setShown(null), GRACE)
   }
 
-  const cls = ['flow', isIn || reduced ? 'is-in' : '', shown ? 'has-focus' : ''].filter(Boolean).join(' ')
-  const props = { lit, shown, onShow, onPin, onLeave }
+  const cls = ['flow', isIn || reduced ? 'is-in' : ''].filter(Boolean).join(' ')
+  const props = { lit, was, shown, onShow, onPin, onLeave }
   return (
     <section className="section system" id="system" data-label="The system" aria-labelledby="system-title">
       <div className="wrap">
@@ -308,7 +305,7 @@ export default function SystemFlow() {
         </Reveal>
         {/* the frame Plugins' window and Render's panel sit in (the --frame-* tokens) */}
         <Reveal className="flow__frame">
-          <figure className={cls} ref={fig}>
+          <figure className={cls} ref={fig} data-state={shown ? `shown:${shown}` : reduced ? 'all' : SEQUENCE[step].id}>
             <div className="flow__stage flow__stage--wide">
               <Diagram layout={WIDE} {...props} />
             </div>

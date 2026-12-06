@@ -1,7 +1,8 @@
 /* ---- the system (SystemFlow.tsx) ------------------------------------------------------------------------------
-   After Stripe's integration diagrams: chips in a frame, dotted routes that are always there with a solid line drawn
-   along each, chips popping in (fade, and scale from .75) as their lines reach them. Each category's colours are its
-   tokens (--flow-<category>-fill / -ink / -line, styles/tokens.css). */
+   After Stripe's integration diagrams: chips in a frame, dotted routes that are always there with a solid line along
+   each. The loops light up in turn (flow/sequence.ts): a lit loop's chips and chevron in full ink, its lines drawn in
+   ink along their direction; the rest quiet. Each category's colours are its tokens (--flow-<category>-fill / -ink /
+   -line, styles/tokens.css); lit and quiet read by value, so they hold in greyscale. */
 
 /* the frame Plugins' window and Render's panel sit in: the same edge, corners, fill and padding (styles/tokens.css) */
 .flow__frame {
@@ -22,6 +23,15 @@
   --flow-chevron: color-mix(in srgb, var(--ink) 55%, transparent);
   --flow-chevron-fill: var(--paper);
   --flow-chevron-on: color-mix(in srgb, var(--ink) 9%, var(--paper));
+  /* a lit line's ink */
+  --flow-ink: var(--ink);
+  /* the quiet state: a part not lit, and a chevron (a loop's name) not lit */
+  --flow-quiet: 0.26;
+  --flow-quiet-label: 0.42;
+  /* the crossfade between two states, and a line's ink drawn along it (flow/sequence.ts FADE, DRAW) */
+  --flow-fade: 600ms;
+  --flow-draw: 520ms;
+  --flow-ease: cubic-bezier(0.45, 0, 0.25, 1);
 }
 
 .flow__stage {
@@ -60,6 +70,50 @@
   }
 }
 
+/* ---- the diagram comes in: all of it at once, quiet (no build from left to right) ---- */
+
+.flow__svg {
+  opacity: 0;
+  transition: opacity 0.5s var(--ease-out);
+}
+
+.flow.is-in .flow__svg {
+  opacity: 1;
+}
+
+/* ---- lit and quiet (the cycle in flow/sequence.ts) ----
+   Each part is lit or quiet (is-dim), and a line lit in the state before is leaving. A part lit in both states keeps
+   its class and does not move. Going quiet starts at once; lighting waits for the part's place down its loop (--nd for
+   a box, a group, --dl for a line: flow/sequence.ts delays). */
+
+.fn,
+.fe,
+.fc,
+.fg {
+  opacity: 1;
+  transition: opacity var(--flow-fade) var(--flow-ease);
+}
+
+.fn.is-lit,
+.fg.is-lit {
+  transition-delay: var(--nd, 0ms);
+}
+
+.fe.is-lit {
+  transition-delay: var(--dl, 0ms);
+}
+
+.fn.is-dim,
+.fe.is-dim,
+.fg.is-dim {
+  opacity: var(--flow-quiet);
+}
+
+/* the chevrons are the loops' names: quiet, they stay easier to read */
+.fc.is-dim {
+  opacity: var(--flow-quiet-label);
+}
+
 /* ---- groups and chevrons ---- */
 
 .fg__panel {
@@ -96,27 +150,8 @@
   stroke-width: 1;
   stroke-dasharray: 5 4;
   transition:
-    fill 0.6s var(--ease-out),
-    stroke 0.6s var(--ease-out),
-    opacity 0.6s var(--ease-out) var(--d);
-}
-
-/* groups and chevrons fade in first */
-.fg > *,
-.fc__shape,
-.fc__text {
-  opacity: 0;
-}
-
-.fg > *,
-.fc__text {
-  transition: opacity 0.6s var(--ease-out) var(--d);
-}
-
-.flow.is-in .fg > *,
-.flow.is-in .fc__shape,
-.flow.is-in .fc__text {
-  opacity: 1;
+    fill var(--flow-fade) var(--flow-ease),
+    stroke var(--flow-fade) var(--flow-ease);
 }
 
 .fc__text text {
@@ -124,7 +159,7 @@
   fill: var(--ink);
 }
 
-/* the loop pointed at */
+/* a lit loop's chevron, filled */
 .fc.is-lit .fc__shape {
   fill: var(--flow-chevron-on);
   stroke: var(--ink);
@@ -140,6 +175,7 @@
 
 .fe__base,
 .fe__line,
+.fe__ink,
 .fe__hit {
   fill: none;
 }
@@ -155,87 +191,75 @@
   stroke: var(--flow-route);
   stroke-width: 1;
   stroke-dasharray: 1.5 3.5;
-  opacity: 0;
-  transition: opacity 0.4s linear calc(var(--d) - 0.3s);
 }
 
+/* the quiet line, always there */
 .fe__line {
   stroke: var(--flow-drawn);
   stroke-width: 1.25;
-  /* --len: the line's length, so it is drawn along its route by its dash offset */
+}
+
+/* the ink over it while its loop is lit: drawn from its start to its end (by its dash offset; --len, the line's
+   length), and on leaving run off forwards, its tail following its head, as it fades */
+.fe__ink {
+  stroke: var(--flow-ink);
+  stroke-width: 1.6;
+  stroke-linecap: round;
   stroke-dasharray: var(--len) var(--len);
   stroke-dashoffset: var(--len);
-  transition:
-    stroke-dashoffset var(--t) cubic-bezier(0.66, 0, 0.34, 1) var(--d),
-    stroke 0.6s var(--ease-out);
+  opacity: 0;
 }
 
+.fe.is-lit .fe__ink {
+  animation: fe-draw var(--flow-draw) cubic-bezier(0.55, 0, 0.3, 1) var(--dl, 0ms) both;
+}
+
+.fe.is-leaving .fe__ink {
+  animation: fe-leave var(--flow-fade) cubic-bezier(0.45, 0, 0.55, 1) both;
+}
+
+@keyframes fe-draw {
+  from {
+    stroke-dashoffset: var(--len);
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes fe-leave {
+  from {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: calc(-1 * var(--len));
+    opacity: 0;
+  }
+}
+
+/* the arrowhead turns to ink as its line's ink reaches it, and back at once on going quiet */
 .fe__head {
   fill: var(--flow-drawn);
-  opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
-  transform: scale(0.4);
-  transition:
-    opacity 0.15s linear calc(var(--d) + var(--t) - 0.08s),
-    transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--d) + var(--t) - 0.08s),
-    fill 0.6s var(--ease-out);
+  transition: fill calc(var(--flow-fade) * 0.6) var(--flow-ease);
 }
 
-.flow.is-in .fe__base {
-  opacity: 1;
-}
-
-.flow.is-in .fe__line {
-  stroke-dashoffset: 0;
-}
-
-.flow.is-in .fe__head {
-  opacity: 1;
-  transform: none;
-}
-
-/* the lines of the loop shown, in ink */
-.fe.is-lit {
-  --flow-drawn: var(--ink);
+.fe.is-lit .fe__head {
+  fill: var(--flow-ink);
+  transition-delay: calc(var(--dl, 0ms) + var(--flow-draw) * 0.85);
 }
 
 /* ---- nodes ---- */
-
-.fn__slot {
-  fill: none;
-  stroke: var(--flow-route);
-  stroke-width: 1;
-  stroke-dasharray: 3 3;
-  transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1) var(--d);
-}
-
-.fn__chip {
-  opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
-  transform: scale(0.75);
-  transition:
-    opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1) var(--d),
-    transform 0.5s cubic-bezier(0.4, 0, 0.2, 1) var(--d);
-}
-
-.flow.is-in .fn__chip {
-  opacity: 1;
-  transform: none;
-}
-
-.flow.is-in .fn__slot {
-  opacity: 0;
-}
 
 .fn__box {
   fill: var(--fn-fill);
   stroke: var(--fn-line);
   stroke-width: 1;
   transition:
-    stroke 0.3s var(--ease-out),
-    stroke-width 0.3s var(--ease-out);
+    stroke var(--flow-fade) var(--flow-ease),
+    stroke-width var(--flow-fade) var(--flow-ease);
 }
 
 .fn text {
@@ -302,22 +326,12 @@
   --fn-line: var(--flow-output-line);
 }
 
-/* the nodes of the loop shown, a firmer edge */
+/* a lit loop's boxes, a firmer edge, as they light */
 .fn.is-lit .fn__box {
   stroke: var(--ink);
+  stroke-width: 1.3;
+  transition-delay: var(--nd, 0ms);
 }
 
-/* ---- pointing at a loop: the rest steps back ---- */
-
-.fn,
-.fe,
-.fc,
-.fg {
-  transition: opacity 0.3s var(--ease-out);
-}
-
-.flow.has-focus .is-dim {
-  opacity: 0.22;
-}
-
-/* less motion: the finished diagram (the component sets is-in at once; base.css cuts every transition short) */
+/* less motion: no cycle, all three loops lit (the component); base.css cuts every transition and animation short, so
+   each line's ink is simply there */

@@ -218,7 +218,9 @@
 /* ---- Drawn with Figurant, the showcase (sections/Showcase.tsx, showcase.css) -----------------------------------
    One place to put the colour back, and the strip's measures: the drawings' one height (smaller on a phone), the gap
    between them and their corners (crisp sheets, not the frames' radius); behind a drawing while it loads, a placeholder
-   (black until real drawings take their places) and its kind's word. Greys and ink for now. */
+   (black until real drawings take their places) and its kind's word. A drawing opened large stands over a scrim of ink
+   (the light sheets read best on the dark), lifted by a soft shadow, with a close button in paper. Greys and ink for
+   now. */
 :root {
   --showcase-h: clamp(210px, 18vw + 80px, 340px);
   --showcase-gap: clamp(8px, 0.9vw, 14px);
@@ -226,6 +228,11 @@
   --showcase-fill: var(--paper-2);
   --showcase-placeholder: var(--ink);
   --showcase-kind: color-mix(in srgb, var(--card) 42%, var(--ink));
+  --showcase-scrim: color-mix(in srgb, var(--ink) 90%, transparent);
+  --showcase-lb-shadow: 0 24px 80px -24px rgb(0 0 0 / 0.55);
+  --showcase-lb-close: var(--paper);
+  --showcase-lb-close-ring: color-mix(in srgb, var(--paper) 35%, transparent);
+  --showcase-lb-close-hover: color-mix(in srgb, var(--paper) 12%, transparent);
 }
 
 /* ---- who owns which ink ---------------------------------------------------------------------------------------

@@ -3,13 +3,27 @@ import { NAME } from '../src/brand'
 import { SHOWCASE_COPY, SHOWCASE_ITEMS } from '../src/sections/showcaseCopy'
 import {
   advance,
+  bringIntoView,
   copiesFor,
   DECAY,
   DRIFT_SPEED,
+  fitLightbox,
+  flipFrom,
   FLING_STALE_MS,
   handSpeed,
+  LIGHTBOX_CLOSE_MS,
+  LIGHTBOX_H,
+  LIGHTBOX_MS,
+  LIGHTBOX_W,
   MAX_FLING,
   releaseSpeed,
+  shortest,
+  WHEEL_COARSE,
+  WHEEL_EASE,
+  WHEEL_GAIN,
+  WHEEL_LINE,
+  wheelDelta,
+  wheelStep,
   wrap,
   type Drift,
 } from '../src/sections/showcaseDrift'
@@ -182,5 +196,130 @@ describe('the showcase’s motion', () => {
       // the window's far edge, at the worst x (one period in), still lands on the track
       expect(copiesFor(vw, p) * p).toBeGreaterThanOrEqual(p + vw)
     }
+  })
+
+  it('brings a drawing of the first copy into the middle, and keeps it the first copy', () => {
+    const vw = 1440
+    for (const [offset, width] of [
+      [0, 500],
+      [300, 500],
+      [2000, 520],
+      [P - 520, 520],
+    ]) {
+      const x = bringIntoView(offset, width, vw, P)
+      expect(x).toBeLessThanOrEqual(0)
+      expect(x).toBeGreaterThan(-P)
+      // on screen, whole
+      expect(offset + x).toBeGreaterThanOrEqual(0)
+      expect(offset + x + width).toBeLessThanOrEqual(vw)
+    }
+    expect(bringIntoView(2000, 520, vw, P)).toBeCloseTo((vw - 520) / 2 - 2000, 9)
+  })
+
+  it('goes the short way round the loop', () => {
+    expect(shortest(100, P)).toBe(100)
+    expect(shortest(P - 100, P)).toBeCloseTo(-100, 9)
+    expect(shortest(-P + 100, P)).toBeCloseTo(100, 9)
+    for (const d of [-9000, -2000, 0, 1500, 7000]) {
+      const r = shortest(d, P)
+      expect(Math.abs(r)).toBeLessThanOrEqual(P / 2 + 1e-9)
+      const k = (d - r) / P
+      expect(Math.abs(k - Math.round(k))).toBeLessThan(1e-9)
+    }
+  })
+})
+
+describe('the showcase’s wheel', () => {
+  it('turns the wheel down into the drawings moving left, and a sideways swipe moves it too', () => {
+    // a mouse notch in Chrome: 100 px down, gliding, with the gain
+    expect(wheelDelta(0, 100, 0, 1440)).toEqual({ px: -100 * WHEEL_GAIN, glide: true })
+    expect(wheelDelta(0, -100, 0, 1440)).toEqual({ px: 100 * WHEEL_GAIN, glide: true })
+    // a trackpad's fine steps, either axis, 1:1 and at once
+    expect(wheelDelta(0, 6, 0, 1440)).toEqual({ px: -6, glide: false })
+    expect(wheelDelta(-8, 1, 0, 1440)).toEqual({ px: 8, glide: false })
+    expect(wheelDelta(12, -3, 0, 1440)).toEqual({ px: -12, glide: false })
+    // nothing to move
+    expect(wheelDelta(0, 0, 0, 1440).px).toBe(0)
+  })
+
+  it('reads lines and pages as px, and lets them glide', () => {
+    expect(wheelDelta(0, 3, 1, 1440)).toEqual({ px: -3 * WHEEL_LINE * WHEEL_GAIN, glide: true })
+    expect(wheelDelta(0, 1, 2, 1200)).toEqual({ px: -1200 * WHEEL_GAIN, glide: true })
+    // even one line glides: a line is a notch's
+    expect(wheelDelta(0, 1, 1, 1440).glide).toBe(true)
+    expect(wheelDelta(0, WHEEL_COARSE - 1, 0, 1440).glide).toBe(false)
+    expect(wheelDelta(0, WHEEL_COARSE, 0, 1440).glide).toBe(true)
+  })
+
+  it('pays a notch out in full, smoothly, the same at any frame rate', () => {
+    const pay = (fps: number, seconds: number) => {
+      let owed = -150
+      let moved = 0
+      let biggest = 0
+      for (let i = 0; i < fps * seconds; i++) {
+        const step = wheelStep(owed, 1 / fps, WHEEL_EASE)
+        owed -= step
+        moved += step
+        biggest = Math.max(biggest, Math.abs(step))
+      }
+      return { owed, moved, biggest }
+    }
+    const a = pay(60, 1)
+    const b = pay(120, 1)
+    // all but a hair paid within a second, the same either way
+    expect(Math.abs(a.owed)).toBeLessThan(0.01)
+    expect(a.moved).toBeCloseTo(b.moved, 6)
+    // no frame jumps: the first 60 fps frame moves a fifth of the notch, not the whole of it
+    expect(a.biggest).toBeLessThan(150 * 0.25)
+    // and most of it is done within a fifth of a second
+    expect(Math.abs(pay(60, 0.2).owed)).toBeLessThan(150 * 0.1)
+    expect(wheelStep(100, 0, WHEEL_EASE)).toBe(0)
+  })
+})
+
+describe('the showcase’s enlarged drawing', () => {
+  it('fits the window, at its own proportions, never past its natural size, in the middle', () => {
+    for (const [vw, vh] of [
+      [1880, 1000],
+      [1000, 800],
+      [390, 844],
+      [3840, 2160],
+    ]) {
+      for (const it of SHOWCASE_ITEMS) {
+        const r = fitLightbox(it.w, it.h, vw, vh)
+        expect(r.width).toBeLessThanOrEqual(vw * LIGHTBOX_W + 1e-6)
+        expect(r.height).toBeLessThanOrEqual(vh * LIGHTBOX_H + 1e-6)
+        expect(r.width).toBeLessThanOrEqual(it.w + 1e-6)
+        expect(r.width / r.height).toBeCloseTo(it.w / it.h, 9)
+        expect(r.left + r.width / 2).toBeCloseTo(vw / 2, 9)
+        expect(r.top + r.height / 2).toBeCloseTo(vh / 2, 9)
+        // as large as the limits allow: one of the three holds it
+        const k = r.width / it.w
+        expect(Math.max(k, (r.width / vw) / LIGHTBOX_W, (r.height / vh) / LIGHTBOX_H)).toBeCloseTo(1, 9)
+      }
+    }
+    // a 4K window shows the 800 px drawings at their own size, no more
+    expect(fitLightbox(1274, 800, 3840, 2160).height).toBe(800)
+  })
+
+  it('starts the growth exactly over the drawing in the strip', () => {
+    const from = { left: 40, top: 600, width: 541.4, height: 340 }
+    const to = { left: 303, top: 100, width: 1274, height: 800 }
+    const t = flipFrom(from, to)
+    const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+), ([\d.]+)\)/.exec(t)
+    expect(m).not.toBeNull()
+    const [dx, dy, sx, sy] = m!.slice(1).map(Number)
+    // with the origin at the top left, the box's corners land on the strip's drawing's
+    expect(to.left + dx).toBeCloseTo(from.left, 6)
+    expect(to.top + dy).toBeCloseTo(from.top, 6)
+    expect(to.width * sx).toBeCloseTo(from.width, 6)
+    expect(to.height * sy).toBeCloseTo(from.height, 6)
+    expect(flipFrom(from, { left: 0, top: 0, width: 0, height: 0 })).toBe('none')
+  })
+
+  it('grows and shrinks at a gentle pace', () => {
+    expect(LIGHTBOX_MS).toBeGreaterThanOrEqual(450)
+    expect(LIGHTBOX_MS).toBeLessThanOrEqual(550)
+    expect(LIGHTBOX_CLOSE_MS).toBeLessThanOrEqual(LIGHTBOX_MS)
   })
 })

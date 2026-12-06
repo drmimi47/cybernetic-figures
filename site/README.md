@@ -632,6 +632,32 @@ when the opening has not yet played to its title.
   by then a figure has been placed, posed and drawn, and the row shows how many more there are. Its colours and
   sizes are the `--showcase-*` tokens (340 px tall on a wide screen, 210 on a phone; corners 4 px, crisp sheets
   rather than the frames' radius).
+  - The wheel and the enlarged drawing (2026-12-05, the author's ask). While the pointer is over the strip, a wheel or
+    a trackpad moves it sideways instead of the page (a non-passive `wheel` listener on the strip alone): the larger
+    of `deltaY` and `deltaX`, wheel down moving the drawings left; lines and pages turned into px. A trackpad's fine
+    steps (under 40 px) move it 1:1 at once; a mouse wheel's notch (40 px or more, or any step in lines or pages)
+    moves it 1.5 times its px, paid out over a short exponential ease (14 per second, most of it within 0.2 s), so a
+    notch glides and quick notches add up (`wheelDelta`, `wheelStep` in `showcaseDrift.ts`). It then rests, as under
+    any still mouse, and drifts again when the mouse leaves. Pinch-zoom (ctrl + wheel) passes through; touch keeps
+    the page's own scroll. The endless loop means a reader scrolling down with the mouse over the strip moves the
+    strip, not the page, until the mouse leaves its 340 px: the author's choice. A click on a drawing (never a
+    drag, past the 5 px slop) or Enter on it opens it large: `ShowcaseLightbox`, a dialog (`aria-modal`, named by the
+    drawing's alt) in a portal at the body, at z 75, over the nav and the manifesto and under the grey layer (z 80,
+    so it stays greyscale) and the debug ruler. It grows out of its exact place in the strip (a FLIP on transform:
+    measured where it stands and where it will stand, 500 ms on `cubic-bezier(0.25, 0.8, 0.25, 1)`) over a scrim of
+    ink at 90% fading in, at its own proportions within 92 x 86% of the window and never past its natural size (the
+    files are 800 px tall, so on a big screen it stands at 800); the strip's copy is hidden while it is out. A click
+    anywhere, Esc or the close button shrinks it back (440 ms) into the copy in sight, measured as it closes (the
+    strip is held while it is open, so it has not moved), or fades it if none is in sight. The left and right arrows
+    cross to the drawing before or after (340 ms, a 36 px slide and crossfade). The page under it does not scroll
+    (the root's overflow hidden, its scrollbar's room kept by `scrollbar-gutter: stable`, so nothing shifts), Tab
+    stays on the close button, and the keyboard goes back to the drawing in the strip on closing. With less motion
+    asked for, it only fades (160 ms). Only the first copy's drawings are buttons (Tab reaches each, and the strip
+    glides to bring a focused one into view: the strip clips, `overflow: clip`, and never scrolls); the copies are
+    hidden from a screen reader and only clickable. The cursor is `zoom-in` over a drawing, `grabbing` while
+    dragging, `zoom-out` over the open one. No caption: the Hof des Gastes credit stays the enlarged picture's
+    `title` and the end of its alt. The FLIP and fit maths are `fitLightbox` and `flipFrom`; the scrim, shadow and
+    close button are the `--showcase-scrim` and `--showcase-lb-*` tokens.
   - The first real drawings (2026-12-05): four archive sheets, cropped to the drawing (titles, border text and
     frames left out), brought to one light paper and ink, with the site's own lay figure set into them, in
     `public/showcase/` (800 px tall, JPEG): `auditorium.jpg`, the Auditorium Building's lower floors in section
@@ -661,7 +687,8 @@ when the opening has not yet played to its title.
     item carries a `credit` (`showcaseCopy.ts`), the picture's hover title and the end of its alt, with no visible
     caption, held by `tests/showcase.test.ts`. No other item has a credit on the page.
 - **The system** (added 2026-12-04). `sections/SystemFlow.tsx` (`#system`, "One system. Three loops.") draws the
-  author's own hand-made workflow diagram as a flow diagram that draws itself in, after Stripe's integration diagrams,
+  author's own hand-made workflow diagram as a flow diagram whose loops light up in turn, after Stripe's integration
+  diagrams,
   in the same frame as the Plugins window and the Render panel (since 2026-12-04: the `--frame-radius / -edge / -fill
   / -pad` tokens in `styles/tokens.css`, which Render's panel and the frame here take whole and Plugins' window takes
   the edge and corners of). It comes after the plugins and the Render section, once each part has been seen, and
@@ -682,22 +709,40 @@ when the opening has not yet played to its title.
   come in with a fade and a scale from 0.75 (0.5 s, `cubic-bezier(.4,0,.2,1)`) into dashed empty slots, a 2 px dot
   grid masked to fade at its top and foot (ours had one too, dropped 2026-12-04 for the frame's plain fill), a
   separate re-routed layout for narrow screens, and the component mounted only as it comes near; its lines carry no
-  arrowheads. Ours is one SVG per layout, drawn by CSS: as it scrolls into
-  view the groups and chevrons fade in, each box pops out of its dashed slot as the first line reaches it, the lines
-  draw along their routes (by their dash offset, `--len`), each arrowhead arriving at its line's end, the feedback
-  lines after the forward flow (about 5 s in all), once; then it holds still (the dots that travelled the lines one
-  loop at a time after it were taken out 2026-12-04, at the author's asking). It has three highlights, one a loop,
-  and no other (since 2026-12-04; a box used to light its own lines in and out): pointing at any piece of only one
-  loop, its chevron, a box or a line (each such line has a 14-unit unseen stroke along it to point at), or focusing
-  its chevron (the three chevrons are the tab stops, Enter or Space keeping it), puts that loop's boxes, lines and
-  arrowheads in ink, its chevron filled, and dims the rest; a click or tap keeps it, again or anywhere else lets it go.
-  The pieces of more than one loop do nothing (`soleLoop` in `flow/graph.ts`): the heatmap (LIVE and STATIC), the
-  Kinematic adaptation group and its seed and rig steps, Human entourage and User refinement (all three), the
-  junction the five ingestion lines merge at, and the six lines among them (into the heatmap, from it to the seeds,
+  arrowheads. Ours is one SVG per layout, drawn by CSS. Since 2026-12-05, at the author's asking, it no longer builds
+  in from left to right (until then: the groups and chevrons fading in, each box popping out of a dashed slot as its
+  first line reached it, the lines drawn along their routes, about 5 s, once): as it scrolls into view the whole
+  diagram fades in at once (0.5 s) with all three loops lit, and after 0.9 s the loops light up in turn, alone and
+  together (`flow/sequence.ts`, held by `tests/flow_cycle.test.ts`): LIVE, STATIC, INTERACTIVE, then LIVE+STATIC,
+  STATIC+INTERACTIVE, INTERACTIVE+LIVE (each pair keeping a loop of the one before), all three, then again; 2.8 s a
+  state, 3.4 s for all three, about 20 s a turn. At least one loop is always lit (the author, 2026-12-05: the 1.3 s rest
+  with nothing lit that ended each turn is gone, and all three to LIVE keeps LIVE lit across the wrap). A state lights the union of its
+  loops' parts (`litOf`: `litByLoop` for each, and a group whose member is lit): their boxes and chevrons in full ink
+  (a box's edge firmer, a chevron filled), each line's ink drawn over its quiet line from its start to its end (by its
+  dash offset, `--len`, 0.52 s), its arrowhead turning to ink as the ink reaches it. A loop lights along its flow, a
+  step down it every 55 ms (`steps`, from the forward ranks, a feedback box a step after the box its line leaves, so
+  the loop closes last), each box as its first line reaches it, about 1 s for the longest. The parts not lit go quiet
+  (opacity 0.26, a chevron 0.42, so the loops' names stay legible) in 0.6 s, eased, and a line leaving runs its ink
+  off forwards, its tail following its head, as it fades; a part lit in both states keeps its class and does not
+  move, so the seeds, the rig, Human entourage and User refinement, lit in every state but the rest, never blink.
+  Lit and quiet read by value, so they hold in greyscale and keep the category tokens for when colour comes back. Each
+  part's state is a class (`is-lit`, `is-dim`, `is-leaving`) and each change a CSS transition or a one-shot
+  animation; nothing runs per frame. The cycle stops while the section is off the screen (an IntersectionObserver) or
+  the tab is hidden, and goes on from the state it was at. It travels no dots along the lines (those, after the old
+  build-in, were taken out 2026-12-04 at the author's asking): the ink is drawn once a state. Pointing at any piece
+  of only one loop, its chevron, a box or a line (each such line has a 14-unit unseen stroke along it to point at),
+  or focusing its chevron (the three chevrons are the tab stops, Enter or Space keeping it), shows that loop alone
+  and holds the cycle; leaving, it waits 0.35 s (so crossing the gap between two pieces of one loop does not flicker)
+  and the cycle comes back; a click or tap keeps it, again or anywhere else lets it go. The cycle is not announced to
+  screen readers (a change every 3 s would talk over the page); the chevrons say which loop they show.
+  The pieces of more than one loop do nothing when pointed at (`soleLoop` in `flow/graph.ts`): the heatmap (LIVE and
+  STATIC), the Kinematic adaptation group and its seed and rig steps, Human entourage and User refinement (all three),
+  the junction the five ingestion lines merge at, and the six lines among them (into the heatmap, from it to the seeds,
   seeds to rig to entourage, entourage to User refinement and back to the seeds); on the phone the right rail LIVE's
-  and STATIC's lines run down together is shared too (`hitSegments`). The arrowheads are
+and STATIC's lines run down together is shared too (`hitSegments`). The arrowheads are
   shapes of their own, a notched head whose tip is the line's last point on the box's edge, the line stopping behind
-  it. Asking for less motion, it is the finished diagram. The wide layout shows from 900 px, its viewBox scaled to the
+  it. Asking for less motion, it does not cycle: all three loops stay lit, still (pointing at one still shows it
+  alone, at once). The wide layout shows from 900 px, its viewBox scaled to the
   frame's width, never scrolling: about 1114 px across at a 1280 px screen (the boxes' text 10.7 px, the chevrons' and
   group titles' 10.3 px), 1134 px from about 1400 px up, where the page's column stops growing (10.9 and 10.5 px);
   under 1280 px it gets smaller (8.5 px at 1024). The tall one below 900 px, 11 px on a 390 px phone. Colour: each box is
