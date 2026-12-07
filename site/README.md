@@ -80,7 +80,7 @@ still on screen rather than at its end.
 
 - `/`: the opening, the title, How it works (`src/sections/HowItWorks.tsx`) and the story (`src/story/`), then the library (`src/library/`), Every body, Plugins,
   Render, The system, Where it works, Where it stands, Values, the FAQ and the closing question (`src/sections/`), in the order
-  `src/pages/order.ts` sets (How it is built, Rearranging sections). The opening fills the head of the page edge to edge (`Opening.tsx`, its
+  `src/pages/order.ts` sets (How it is built, Re-ordering the page). The opening fills the head of the page edge to edge (`Opening.tsx`, its
   own stage) and plays like a looping video, scrolled away like any block, as Cascadeur's and Snaptrude's heads are.
   Three drawings take turns (`DRAWINGS` and `TIMING` in `script.ts`), 15 s each and 45 s round: the clinic's plan, a
   loft's section and a riverfront's master plan (the loft second since 2026-12-03; until then the riverfront was).
@@ -151,7 +151,13 @@ still on screen rather than at its end.
   2026-12-03, and the drawings keep clear of the box by measuring it (`dockPx`). Asking for less motion, each drawing is shown
   populated and still for 8 s, then fades to the next (`nextStill`). It stops a little short of the
   screen, so the white band after it shows at its foot and says there is more (the progress pill at the
-  foot of the screen was removed 2026-12-04; the nav's Manifesto link stays). The band carries the title, "Let us populate your drawings." Then the story: Central Waiting close and
+  foot of the screen was removed 2026-12-04; the nav's Manifesto link stays). The promise, "Let us populate your
+  drawings." (`PROMISE` in `brand.ts`, the page's one h1), stands on the picture's first screen at its top left, in line
+  with the nav's name, still while the drawings change under it, a blurred wash of the paper behind its words keeping
+  them clear of the linework (`.opening__title`, decided 2026-12-06, the author's ask: until then the title sat only on
+  the band below the fold; tried against shortening the picture so the band's title showed at its foot, which shrank
+  the drawings to two thirds of the screen). The band after the picture now leads with the next line, "Figures that
+  see the drawing they stand in." (an h2, `PROMISE_2`), and keeps its two buttons. Then the story: Central Waiting close and
   flat, full of people, which tilts to show the bodies, porcelain and then their skeletons (Pose); a question is set
   in big type; then Perceive, Revise, Animate, Render, the problem, Read, Populate and Place, where Populate's figures
   fall onto the spots it placed them on, arms up, and land in their own poses. The story's stage is built
@@ -337,7 +343,7 @@ still on screen rather than at its end.
   texel a device px, the close stretch covered, packed apart in 2048 px, cut alike where they would not fit, laid in the
   same place as the atlas cell), the painters' dressing order, hem, shoes, joints and plan arms, and the poses'
   contacts and limits (`tests/library.test.ts`).
-- **Every body (chapter 12).** `sections/EveryBody.tsx`: the five bodies at their real sizes, side by side in an
+- **Every body.** `sections/EveryBody.tsx`: the five bodies at their real sizes, side by side in an
   orthographic camera (v1's statures, the chair's 30" clear width, each eye height standing or seated), then the
   access plan. The figures are drawn as before; what changed on 2026-12-04 is how the reader works them. The lineup
   (`sections/Lineup.tsx`) is one row of five columns, each the figure and its caption under it: pointing at a column
@@ -365,7 +371,7 @@ still on screen rather than at its end.
   `?everybody=new`). The tests check the switch, that the previous version and its styles are still there, the cycle,
   the keys, the columns, a drag told from a tap and a scroll, and the captions against the body data, the name and
   the eye level only (`tests/everybody.test.ts`).
-- **Posable (chapter 13, added 2026-12-04).** `sections/Posable.tsx` (`#posable`, styles in `sections/posable.css`,
+- **Posable (added 2026-12-04).** `sections/Posable.tsx` (`#posable`, styles in `sections/posable.css`,
   words in `sections/posableCopy.ts`), after Every body and before Plugins: a framed window on the left, "Yes, each
   figure is fully posable." and a short paragraph on the right (stacked, the window first, under 860 px), after the
   layout of a BIM product page the user shared. No button: nothing on the site yet is its target. In the window, the
@@ -780,8 +786,10 @@ still on screen rather than at its end.
   Light, as the title band above and the story below are: the poché is ink and the renders are cut out for paper, and a
   dark block would part the opening's clinic from the story's. Its colours are the `--how-*` tokens in
   `styles/tokens.css`; the cards take the `--frame-*` tokens; on a narrow screen the cards stack.
-- **Questions, answered** (added 2026-12-05). `sections/Faq.tsx` (`#faq`, ruler 22 since the walk-through, footer "FAQ"): six questions (ten until
-  the author cut four the same day: activity, bodies, sight, how good the placements are) a funding panel, a jury, a practitioner and a sceptic ask first, each answered in one to three sentences that say only
+- **Questions, answered** (added 2026-12-05). `sections/Faq.tsx` (`#faq`, ruler 22 since the walk-through, footer "FAQ"): ten questions (ten at first,
+  six once the author cut four the same day: activity, bodies, sight, how good the placements are; then the picture
+  question, and three more added 2026-12-06, the author's ask: "Who is it for?" first, "How do you know it's right?" after where people go, "What happens to my
+  drawings?" after the AI question) a funding panel, a jury, a practitioner and a sceptic ask first, each answered in one to three sentences that say only
   what the project documents (`faqCopy.ts`, the ADR or brief section behind each noted beside it; held to what the page
   may say by `tests/faq.test.ts`). After Snaptrude's FAQ (looked at 2026-12-05): the heading in a column at the left
   ("FAQ" over "Questions, answered."), held in view while the list scrolls, and the questions at the right between
@@ -792,7 +800,7 @@ still on screen rather than at its end.
   from a screen reader while shut; each question is a button in a heading (`aria-expanded`, `aria-controls`), so Tab
   and Enter or Space work it. It comes after Values and before the closing question: by then the case is made, and the
   doubts it leaves are answered before the page asks its last question. Its colours are the `--faq-*` tokens.
-- **Drawn with Figurant, the showcase** (added 2026-12-05). `sections/Showcase.tsx` (`#showcase`, ruler 17 since the walk-through, footer
+- **Populated with Figurant, the showcase** (added 2026-12-05 as "Drawn with Figurant.", retitled 2026-12-06). `sections/Showcase.tsx` (`#showcase`, ruler 17 since the walk-through, footer
   "Showcase"), after Rayon's "Made by interior designers with Rayon.": a centred heading and one line, no button
   (there is no gallery page yet), over one row of drawings at one height that runs off both edges of the window and
   drifts leftwards at 24 px/s, forever. Its eight drawings are all real (below): the four black placeholders it
@@ -967,7 +975,8 @@ and STATIC's lines run down together is shared too (`hitSegments`). The arrowhea
   cards' length.
 - **Where it stands** (a plain 2D chart on two fixed axes since 2026-12-04; earlier the same day a cube to turn, with a
   chosen depth, and before it a plane on any two of nine criteria picked from two dropdowns; before that four cards
-  on two axes). `sections/Positioning.tsx` (`#compare`, "Everyone else does half.") places the product among 18 tools (30 until 2026-12-05)
+  on two axes). `sections/Positioning.tsx` (`#compare`, "Easy to start, yours to change. No one else does both.", since 2026-12-06,
+  when it matched the chart's two axes; "Everyone else does half." until then) places the product among 18 tools (30 until 2026-12-05)
   on one plane in the same frame as the Plugins window, the Render panel and the System diagram. Skill needed runs
   across, from Needs an expert to Anyone can use it, and Control up, from Fixed result to Fully editable
   (the author's pair, `AXES` in `positioning/data.ts`); there are no pickers, no swap, no dragging or turning, and
@@ -1090,35 +1099,67 @@ and STATIC's lines run down together is shared too (`hitSegments`). The arrowhea
 - **The debug ruler** (`src/components/DebugRuler.tsx`, home page, dev server only or `?ruler`): down the right
   edge, each section's start in green with its number, a tick at every tenth lettered a (.1) to i (.9), and the exact
   position read at the middle of the screen. Its numbers and names come from the page's order (`src/pages/order.ts`,
-  below). The story's chapters keep the script's numbers, so "3.27" is P 3.27 in
-  `script.ts`; what comes before it counts back from it: the opening -3, the title band -2 and How it works -1 (since
-  2026-12-05; until then the opening was -2 and the title -1); the sections after go on from 11 (since the Place
-  chapter: the library 11, Every body 12, Posable 13 (since 2026-12-04), Plugins 14, Render 15, the walk-through 16
-  (since 2026-12-06), the showcase 17 (since 2026-12-05), The system 18, Where it works 19 (since 2026-12-06), Where it
-  stands 20, Values 21, the FAQ 22 (since 2026-12-05), The question 23, the footer 24). Click a number or
-  letter to go there; the ` key hides and shows it.
-- **Rearranging sections** (since 2026-12-05). The home page's order is one list, `ORDER` in `src/pages/order.ts`:
-  each section's key, its ruler marks (an id on the page and the ruler's name for it, the same as its `data-label`),
-  its footer link's words if it has one, and its ground (paper, night, or the library's night then paper). Move a
-  line there and the page (`pages/Home.tsx` renders `ORDER`), the debug ruler's numbers and names, and the footer's
-  links follow; the story stays one block, with the sections before it counting back from -1 and those after it on
-  from 11. `tests/order.test.ts` shuffles the list and checks the ruler counts without a gap and the footer stays in
-  page order, and holds the list to the sections themselves (each id on the page once, its `data-label` and its
-  `data-theme`). Still by hand:
-  - a **new** section: its component in `SECTIONS` (`Home.tsx`; the type checker asks for it) and its key in
-    `SectionKey`;
-  - a section's **words that name its neighbours** (the doc comments and this README's prose, e.g. "between the title
-    band and the story"), and the debug ruler's comment with the numbers;
-  - **How it works' hairline at its foot** (`.how`'s `border-bottom`, how.css) is drawn for the story's stage under
-    it, and the **title band's hairlines** (`.promise`, story.css) are part of the opening (`Opening.tsx` draws both
-    the opening and the title band; they move together);
-  - **`.section` has no padding at its foot**: a section relies on the next one's top padding (every section has
-    one, Values a margin); a section without top space put after one would sit against it;
-  - **in-page links by id** move with their sections and need nothing: the title band's "See it work" (`#pose`), the
-    closing's "Watch it again" (`#problem`), How it works' "Write a brief" (`#top`, the opening's box) and the
-    footer's.
+  below) and from nowhere else, so none is written here: the story's chapters keep the script's numbers, so "3.27" is
+  P 3.27 in `script.ts`; what comes before the story counts back from it (the mark just before it is -1), what comes
+  after it goes on from the story's chapter count, and the footer is last. Click a number or letter to go there; the
+  ` key hides and shows it.
+- **Re-ordering the page** (one list since 2026-12-05; every other tie to a place cut 2026-12-06). The home page's
+  order is `ORDER` in `src/pages/order.ts`, and moving a line there is the only edit: each line is a section's key,
+  its ruler marks (an id on the page and the ruler's name for it), its footer link's words if it has one, and its
+  ground (paper, night, or the library's night then paper). From it follow the page itself (`pages/Home.tsx` renders
+  `ORDER`), the debug ruler's numbers and names, the footer's links, each section's `id` and `data-label` (spread on
+  its `<section>` by `anchorOf`), and the arrows of the in-page links (`arrowTo`: the title band's "See it work" and
+  How it works' "Write a brief" point up or down by where their target lies). Nothing else is keyed to a place:
+  - **spacing**: a `.section` has no space at its foot and lives on the top space of what follows; where what follows
+    brings none (the story's and the library's stages, the opening's picture) or nothing follows (the last before the
+    footer), it keeps the same space at its own foot (`sections.css`, `:has()`);
+  - **the hairline where the story's stage begins** is drawn at the foot of whatever stands before the story on the
+    paper (`story.css`; How it works, as the page stands; the title band draws its own), not by How it works for it;
+  - **loading** goes by distance from the screen, not by the page's order: each scene is built as it comes near
+    (`useNear`, three screens; the story and the library eight), never before the opening's first play allows
+    (`story/progress.ts` `openingAllows`, at once where the opening is not on the screen), and the builds run one at a
+    time, the nearest the screen first (`three/build.ts` `queued`). The library paints its atlas in the page's idle
+    moments from 2.5 s on wherever it stands;
+  - **links** go by id (`#pose`, `#problem`, `#top`, the footer's), and How it works' "Write a brief" scrolls to the
+    opening wherever it is.
+  `tests/order.test.ts` runs the numbering, the footer, the anchors and the arrows on the page as it stands, reversed,
+  60 shuffles, every section first and last and every pair of neighbours swapped; holds the list to the sections (each
+  id on the page once, no `data-label` written by hand, its theme); checks every in-page link has its target; and
+  fails if a section's number is written into its words or beside its name anywhere in `src/`. No other test holds a
+  section to a place. Tried 2026-12-06 on the dev server with the walk-through just under the opening, the library and
+  the showcase at the end, Every body just before the story, the opening third, the story last: every section rendered
+  and every scene was ready on arrival at a 3000 to 6000 px/s scroll, but the library put just under the opening,
+  reached in the page's first seconds, whose crowd fades in two or three seconds after its night and words.
+  Still by hand, and worth a look before moving a section:
+  - a **new** section: its component in `SECTIONS` (`Home.tsx`; the type checker asks for it), its key in `SectionKey`,
+    and `{...anchorOf('key')}` on its `<section>`;
+  - the **opening and the title band** are one component (`Opening.tsx`) and move together; the **story** is one block;
+  - **words that lean on what came before** (listed for the author on 2026-12-06): the closing's "Watch it again" (to
+    `#top`, the opening, since 2026-12-06; it went to the story's problem until then), the
+    story's first chapter coming "up under the opening card" on its drawing, Posable's "Yes, each figure is fully
+    posable." answering the library's line, Where it works' "each loop of the system" (The system's term), the
+    walk-through's "Send it somewhere." (its "it" a figure met before); and the doc comments and this README's prose
+    that place a section ("between the title band and the story");
+  - **two nights side by side** (Values before the library, whose stage starts on the night) read as one dark block.
 - **Black and white** (decided 2026-12-02): one grey backdrop-filter layer over every page (`styles/base.css`), under
   the debug ruler. The tokens keep the palette's colours under it.
+
+## Call to action and contact (placeholders)
+
+Added 2026-12-06 (the author's ask): one call to action, "Join the pilot", and a contact address. Both are
+**placeholders**, kept in one place, `src/brand.ts` (marked `PLACEHOLDER`):
+
+- `CONTACT_EMAIL` (`'hello@example.com'`): the footer's Contact column, as a mail link;
+- `PILOT` (`'Join the pilot'`): the button's words;
+- `PILOT_HREF` (`'/#footer'`): where the button goes. While it is a placeholder it scrolls to the footer, where the
+  contact address stands, so a click in a talk goes nowhere surprising. Set it to a sign-up page (`'https://...'`,
+  opened as a plain link) or to `PILOT_MAIL` (a mail to `CONTACT_EMAIL` with the subject "Figurant pilot"); links that
+  start with `/` stay in the page (`to()` in `components/Nav.tsx`).
+
+The button stands in three places: the nav, at its right (a size down from the page's accent button, `.nav__cta` in
+`components/chrome.css`); the closing, as its accent button, with "Watch it again ↺" and "Read the manifesto" beside it
+as ghosts; and the footer's Contact column, under the address (there, while `PILOT_HREF` is the footer itself, it asks
+by mail, `PILOT_MAIL`).
 
 ## Data and credit
 

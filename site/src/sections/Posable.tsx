@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import Reveal from '../components/Reveal'
+import { anchorOf } from '../pages/order'
 import { useNear } from '../components/useNear'
 import { useReducedMotion } from '../components/useReducedMotion'
 import { PRESS, classifyPress } from '../ragdoll/press'
@@ -10,7 +11,7 @@ import { POSABLE_COPY } from './posableCopy'
 import { watchSize } from '../zoom'
 import './posable.css'
 
-/** Chapter 13: one figure in a framed window on the left, waving at the reader, its head following the pointer; clicked,
+/** Posable: one figure in a framed window on the left, waving at the reader, its head following the pointer; clicked,
  *  it reacts (on the face, a flinch; on the chest or a shoulder, a stumble back; elsewhere, a wave back); left alone a while, it goes sad and
  *  kicks a little stone out of the window until the reader comes back (the pointer over it, a click, a drag), when it
  *  perks up (src/ragdoll/idle.ts); taken hold of, it can be flung as a ragdoll that keeps its tone and its joint limits
@@ -236,7 +237,7 @@ export default function Posable() {
   }, [near])
 
   return (
-    <section className="section posable" id="posable" data-label="Posable" aria-labelledby="posable-title">
+    <section className="section posable" {...anchorOf('posable')} aria-labelledby="posable-title">
       <div className="wrap posable__grid">
         <Reveal className="posable__frame">
           <div className="posable__window" ref={win}>

@@ -256,7 +256,7 @@ export class WalkScene {
       await breath()
       await warm(scene.renderer, scene.scene, scene.camera)
       return scene
-    })
+    }, canvas)
   }
 
   constructor(

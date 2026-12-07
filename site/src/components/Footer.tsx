@@ -1,7 +1,7 @@
-import { NAME, THESIS, YEAR } from '../brand'
+import { CONTACT_EMAIL, NAME, PILOT, PILOT_HREF, PILOT_MAIL, THESIS, YEAR } from '../brand'
 import { footerLinks, ORDER } from '../pages/order'
 import Mark from './Mark'
-import { link } from './Nav'
+import { link, to } from './Nav'
 
 export default function Footer() {
   return (
@@ -14,6 +14,15 @@ export default function Footer() {
             <br />
             Project-specific entourage.
           </p>
+        </div>
+        {/* the contact and the call to action (brand.ts: placeholders until the author has the real ones). While the
+            pilot's link is this footer, the footer's own asks by mail. */}
+        <div className="footer__col">
+          <p className="label">Contact</p>
+          <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+          <a className="footer__cta" {...to(PILOT_HREF === '/#footer' ? PILOT_MAIL : PILOT_HREF)}>
+            {PILOT} <span aria-hidden="true">→</span>
+          </a>
         </div>
         <div className="footer__col">
           <p className="label">Research</p>

@@ -176,7 +176,7 @@ export default function LookingGroup({
         mount.release(renderer)
       }
       if (!alive) done()
-    })
+    }, el)
     return () => {
       alive = false
       // a build still under way frees itself when it ends

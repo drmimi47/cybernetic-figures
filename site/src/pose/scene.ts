@@ -152,7 +152,7 @@ export class PoseScene {
       await warm(renderer, scene.scene, scene.camera)
       await renderer.compileAsync(scene.overlay, scene.camera)
       return scene
-    })
+    }, canvas)
   }
 
   /** `prebuilt`: its renderer and its softboxes made ahead, a step each (`create`) */

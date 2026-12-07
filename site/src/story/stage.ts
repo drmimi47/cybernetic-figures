@@ -296,7 +296,7 @@ export class Stage {
       const stage = new Stage(canvas, overlay, clinic, fields, renderTex, { alpha, opening, prebuilt })
       await warm(stage.renderer, stage.scene, stage.camera, [fields.field, fields.path, fields.view, ...renderTex])
       return stage
-    })
+    }, canvas)
   }
 
   constructor(

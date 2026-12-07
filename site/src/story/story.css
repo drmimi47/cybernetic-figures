@@ -9,6 +9,13 @@
   transition: color 0.6s var(--ease-out);
 }
 
+/* a hairline where the story's stage begins: at the foot of whatever stands before it on the paper (How it works, as
+   the page stands; the title band draws its own), so it is there in any order of the page (pages/order.ts). Not under
+   a night, whose edge is the change of ground itself. */
+main > :has(+ .story):not([data-theme='dark']) {
+  border-bottom: 1px solid var(--line);
+}
+
 .story__stage {
   position: sticky;
   top: 0;
@@ -215,7 +222,41 @@
   opacity: 0;
 }
 
-/* ---- the title, on a white band between the opening and the story ------------------------------------------- */
+/* the promise, the page's h1, on the picture's first screen (2026-12-06, the author's ask): at its top left, in line
+   with the nav's name above it, quiet beside the drawing but read first. It stays still while the drawings change
+   under it; a wash of the paper round its words keeps them clear of the linework, and it ends well above the brief's
+   box at the foot. */
+.opening__title {
+  position: absolute;
+  z-index: 4;
+  top: clamp(88px, 15vh, 148px);
+  left: calc(max(var(--gutter), (100% - 1120px) / 2) + 18px);
+  max-width: min(11ch, calc(100% - 2 * var(--gutter)));
+  margin: 0;
+  font-size: clamp(2.1rem, 1.2rem + 3vw, 4rem);
+  font-weight: 450;
+  line-height: 1;
+  letter-spacing: var(--track-display);
+  text-wrap: balance;
+  color: var(--ink);
+  pointer-events: none;
+  text-shadow:
+    0 0 2px var(--paper),
+    0 0 14px var(--paper),
+    0 0 28px var(--paper);
+}
+
+.opening__title::before {
+  content: '';
+  position: absolute;
+  inset: -0.3em -0.45em -0.4em;
+  z-index: -1;
+  border-radius: 0.6em;
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  filter: blur(18px);
+}
+
+/* ---- the title band, on a white band between the opening and the story -------------------------------------- */
 
 .promise {
   position: relative;

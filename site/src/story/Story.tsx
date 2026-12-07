@@ -4,7 +4,8 @@ import { mountCanvas } from '../three/studio'
 import { loadClinic, type Clinic } from '../data'
 import { CHAPTERS, DAY_MOMENTS, hourOf, stateAt, track } from './script'
 import { RENDERS, Stage } from './stage'
-import { openingSettled, story } from './progress'
+import { openingAllows, story } from './progress'
+import { nearMargin } from '../components/useNear'
 import { watchSize } from '../zoom'
 import './story.css'
 
@@ -44,20 +45,24 @@ const smooth = (t: number) => {
   return c * c * (3 - 2 * c)
 }
 
-/** Settled once the opening card has played to its title, or the reader scrolls, or the page was opened further down:
- *  then the story's stage is built without stalling the opening. */
-function whenOpeningAllows(): Promise<void> {
-  if (window.scrollY > window.innerHeight * 0.5) return Promise.resolve()
+/** Screens ahead of the reader the story's stage is built: its build is one of the page's longest (the stage's
+ *  constructor and its environment), so as far ahead as the library's (library/warm.ts). Where the story stands just
+ *  under the opening, as it does, it is within this from the start, and is built once the opening allows. */
+export const STORY_WARM_SCREENS = 8
+
+/** Settled once the story is within STORY_WARM_SCREENS of the screen (`io` set to the observer, to be let go). */
+function whenNear(el: Element, keep: (io: IntersectionObserver) => void): Promise<void> {
   return new Promise((go) => {
-    const done = () => {
-      window.removeEventListener('scroll', done)
-      clearTimeout(late)
-      go()
-    }
-    window.addEventListener('scroll', done, { passive: true })
-    // and in any case, not long after the opening's first play
-    const late = setTimeout(done, 15000)
-    void openingSettled.then(done)
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return
+        io.disconnect()
+        go()
+      },
+      { rootMargin: nearMargin(STORY_WARM_SCREENS) },
+    )
+    io.observe(el)
+    keep(io)
   })
 }
 
@@ -77,8 +82,11 @@ export default function Story() {
     let mount: ReturnType<typeof mountCanvas> | null = null
     let unfit: (() => void) | null = null
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let near: IntersectionObserver | null = null
     ;(async () => {
-      await whenOpeningAllows()
+      // built once it is near (wherever the page's order puts it), and once the opening's first play allows
+      await whenNear(root.current!, (io) => (near = io))
+      await openingAllows()
       const clinic = await loadClinic()
       const loader = new THREE.TextureLoader()
       const [fieldTex, pathTex, viewTex, ...renderTex] = await Promise.all([
@@ -220,6 +228,7 @@ export default function Story() {
     })
     return () => {
       alive = false
+      ;(near as IntersectionObserver | null)?.disconnect()
       cancelAnimationFrame(raf)
       unfit?.()
       if (stage && mount) {
@@ -261,7 +270,8 @@ export default function Story() {
             Poses come from the space.
             <span className="soft">
               {' '}
-              At a counter, they lean on it. On a bench, they sit. On an exam table, they lie. In a corridor, they walk.
+              The brief says what they are doing; the space says how. At a counter, they lean on it. On a bench, they sit.
+              On an exam table, they lie.
             </span>
           </h2>
         </Chapter>

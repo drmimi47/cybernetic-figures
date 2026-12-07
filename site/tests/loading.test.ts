@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { WARM_MARGIN, WARM_SCREENS, nearMargin } from '../src/components/useNear'
 import { IDLE_STEP_MS, LIBRARY_WARM_MARGIN, LIBRARY_WARM_SCREENS, URGENT_STEP_MS, stepBudget } from '../src/library/warm'
-import { STEP_MS, pacer } from '../src/three/build'
+import { STEP_MS, pacer, pickNext, queued, screenDistance } from '../src/three/build'
 
 // When the page's scenes get ready (components/useNear.ts, library/warm.ts, three/build.ts pacer): far enough ahead
 // that a fast scroll does not arrive at an empty window, and the library's build in as few frames as its work needs.
@@ -71,5 +71,47 @@ describe('pacer', () => {
     t = STEP_MS
     await pace()
     expect(rests).toBe(1)
+  })
+})
+
+describe('the build queue', () => {
+  // three/build.ts: one build at a time, the one nearest the screen first, wherever the page's order puts its section
+  const el = (top: number, h = 400) => ({ getBoundingClientRect: () => ({ top, bottom: top + h, width: 800, height: h }) }) as unknown as Element
+  const dist = (e: Element) => screenDistance(e.getBoundingClientRect(), 900)
+
+  it('measures how far an element is from the screen, none where it is on it', () => {
+    expect(screenDistance({ top: 100, bottom: 500 }, 900)).toBe(0)
+    expect(screenDistance({ top: -300, bottom: 20 }, 900)).toBe(0)
+    expect(screenDistance({ top: 1500, bottom: 1900 }, 900)).toBe(600)
+    expect(screenDistance({ top: -2000, bottom: -1200 }, 900)).toBe(1200)
+    // not laid out (display: none): last
+    expect(screenDistance({ top: 0, bottom: 0, width: 0, height: 0 }, 900)).toBe(Infinity)
+  })
+
+  it('starts the nearest first, not the first to ask; at one distance, the first to ask', () => {
+    const far = { near: el(9000), seq: 0 }
+    const near = { near: el(1200), seq: 1 }
+    const above = { near: el(-3000), seq: 2 }
+    expect(pickNext([far, near, above], dist)).toBe(1)
+    expect(pickNext([far, above], dist)).toBe(1)
+    // a build that names no place counts as on the screen
+    expect(pickNext([near, { seq: 3 }], dist)).toBe(1)
+    expect(pickNext([{ near: el(100), seq: 5 }, { near: el(300), seq: 4 }], dist)).toBe(1)
+  })
+
+  it('runs one build at a time, every one in the end', async () => {
+    const ran: string[] = []
+    let live = 0
+    const job = (k: string) => async () => {
+      live++
+      expect(live).toBe(1)
+      await new Promise((r) => setTimeout(r, 5))
+      ran.push(k)
+      live--
+      return k
+    }
+    const out = await Promise.all([queued(job('a')), queued(job('b')), queued(async () => Promise.reject(new Error('x'))).catch(() => 'failed'), queued(job('c'))])
+    expect(out).toEqual(['a', 'b', 'failed', 'c'])
+    expect(ran).toEqual(['a', 'b', 'c'])
   })
 })

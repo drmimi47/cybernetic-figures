@@ -1,4 +1,4 @@
-/* ---- Drawn with Figurant (Showcase.tsx) ------------------------------------------------------------------------
+/* ---- Populated with Figurant (Showcase.tsx) -------------------------------------------------------------------
    After Rayon's showcase: a centred heading and one line, then one row of drawings at one height, running off both
    edges of the window (the strip stands outside .wrap, so it spans the page) and drifting leftwards. Crisp sheets: a
    small radius, not the frames'. Its colours and sizes come from the --showcase-* tokens (styles/tokens.css). */

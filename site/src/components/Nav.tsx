@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NAME } from '../brand'
+import { NAME, PILOT, PILOT_HREF } from '../brand'
 import { go } from '../App'
 import Mark from './Mark'
 import { usePageAt } from './usePageAt'
@@ -32,10 +32,20 @@ export default function Nav({ solid = false }: { solid?: boolean }) {
               {l.label}
             </a>
           ))}
+          {/* the one call to action (brand.ts: a placeholder until the author has the real one) */}
+          <a className="btn btn--accent nav__cta" {...to(PILOT_HREF)}>
+            {PILOT}
+          </a>
         </nav>
       </div>
     </header>
   )
+}
+
+/** A link's href and, for one of the site's own ('/...'), its click (`link`); any other (a mail link, another site)
+ *  is left to the browser. */
+export function to(href: string) {
+  return href.startsWith('/') ? { href, onClick: link(href) } : { href }
 }
 
 /** In-page anchors scroll smoothly; other paths change the page without a reload. */

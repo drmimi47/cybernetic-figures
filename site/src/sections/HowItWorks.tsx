@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import Reveal from '../components/Reveal'
+import { anchorOf, arrowTo } from '../pages/order'
 import { bbox, loadClinic, multi, type Clinic, type Polygon } from '../data'
 import { lookSrc, LOOKS, type Look } from './renderStyles'
 import { HOW_COPY } from './howCopy'
@@ -161,21 +162,24 @@ function toBrief(e: React.MouseEvent) {
   if (e.metaKey || e.ctrlKey) return
   e.preventDefault()
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
+  // to the opening's top, wherever the page's order puts it (the page's top, as it stands)
+  const head = document.getElementById(anchorOf('opening').id)
+  const top = head ? Math.max(0, window.scrollY + head.getBoundingClientRect().top) : 0
+  window.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' })
   document.querySelector<HTMLTextAreaElement>('.opening .prompt__input')?.focus({ preventScroll: true })
 }
 
 export default function HowItWorks() {
   return (
-    <section className="how" id="how" data-label="How it works" aria-labelledby="how-title">
+    <section className="how" {...anchorOf('how')} aria-labelledby="how-title">
       <div className="wrap">
         <Reveal className="how__head">
           <h2 className="h1 how__title" id="how-title">
             {HOW_COPY.title}
             <span className="soft how__subtitle">{HOW_COPY.subtitle}</span>
           </h2>
-          <a className="btn btn--accent how__cta" href="/#top" onClick={toBrief}>
-            {HOW_COPY.cta} <span aria-hidden="true">↑</span>
+          <a className="btn btn--accent how__cta" href={`/#${anchorOf('opening').id}`} onClick={toBrief}>
+            {HOW_COPY.cta} <span aria-hidden="true">{arrowTo('how', 'opening')}</span>
           </a>
         </Reveal>
         <Reveal as="ol" className="how__cards" threshold={0.15}>

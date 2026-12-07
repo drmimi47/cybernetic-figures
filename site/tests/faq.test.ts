@@ -49,6 +49,19 @@ describe('Questions, answered', () => {
     }
   })
 
+  it('says who it is for, what happens to the drawings and why its places are right, first the who (2026-12-06)', () => {
+    const at = (id: string) => FAQ_COPY.items.find((f) => f.id === id)
+    expect(FAQ_COPY.items[0].id).toBe('who')
+    expect(at('who')!.a).toMatch(/clinics/)
+    // no prices or tiers: the pitch is for the work, not the plan
+    expect(at('who')!.a).not.toMatch(/price|pricing|tier|licen[cs]e|subscription|\$|€/i)
+    // the drawing never leaves: only a posed figure and its style line do
+    expect(at('privacy')!.a).toMatch(/never the drawing/)
+    // the evidence is the plans the page shows, and no study promised
+    expect(at('evidence')!.a).toMatch(/50 real apartment plans/)
+    expect(at('evidence')!.a).not.toMatch(/study/i)
+  })
+
   it('answers for a picture as well as a model, through Compose (2026-12-05)', () => {
     const at = (id: string) => FAQ_COPY.items.find((f) => f.id === id)
     const drawings = at('drawings')!

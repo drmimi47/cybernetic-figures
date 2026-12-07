@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import Reveal from '../components/Reveal'
+import { anchorOf } from '../pages/order'
 import type { Loop } from '../flow/graph'
 import { HOSTS_COPY, hostLoops, loopName, type Glyph as GlyphKind, type Host } from './hostsCopy'
 import './hosts.css'
@@ -142,7 +143,7 @@ export default function Hosts() {
   // the loops of the card pointed at; the cards sharing none of them go quiet
   const [active, setActive] = useState<Loop[] | null>(null)
   return (
-    <section className="section hosts" id="hosts" data-label="Where it works" aria-labelledby="hosts-title">
+    <section className="section hosts" {...anchorOf('hosts')} aria-labelledby="hosts-title">
       <div className="wrap">
         <Reveal className="section__head">
           <h2 className="h1" id="hosts-title">

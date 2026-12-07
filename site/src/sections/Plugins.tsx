@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import Reveal from '../components/Reveal'
+import { anchorOf } from '../pages/order'
+import { openingAllows } from '../story/progress'
 import { WARM_MARGIN } from '../components/useNear'
 import { loadClinic } from '../data'
 import { hourOf } from '../story/script'
@@ -220,7 +222,10 @@ export default function Plugins() {
       ([e]) => {
         if (!e.isIntersecting) return
         io.disconnect()
-        void build()
+        // not before the opening's first play allows, should the page's order put this near it (as useNear)
+        void openingAllows().then(() => {
+          if (alive) void build()
+        })
       },
       { rootMargin: WARM_MARGIN },
     )
@@ -258,8 +263,7 @@ export default function Plugins() {
   return (
     <section
       className="section plugins"
-      id="plugins"
-      data-label="Plugins"
+      {...anchorOf('plugins')}
       aria-labelledby="plugins-title"
       ref={section}
       onPointerDown={touch}

@@ -1,6 +1,8 @@
 import Reveal from '../components/Reveal'
+import { anchorOf } from '../pages/order'
 import LookingGroup, { type Looker } from '../components/LookingGroup'
-import { link } from '../components/Nav'
+import { link, to } from '../components/Nav'
+import { PILOT, PILOT_HREF } from '../brand'
 
 /** The five bodies of Every body, gathered loosely, each turned a little its own way. */
 const GROUP: Looker[] = [
@@ -13,7 +15,7 @@ const GROUP: Looker[] = [
 
 export default function Closing() {
   return (
-    <section className="closing" id="closing" data-label="The question" aria-labelledby="closing-title">
+    <section className="closing" {...anchorOf('closing')} aria-labelledby="closing-title">
       <div className="wrap">
         <Reveal>
           <h2 className="closing__q" id="closing-title">
@@ -21,7 +23,12 @@ export default function Closing() {
             <span className="soft"> and what can they see?</span>
           </h2>
           <div className="closing__actions">
-            <a className="btn btn--accent" href="/#problem" onClick={link('/#problem')}>
+            {/* the one call to action (brand.ts: a placeholder until the author has the real one), then the page again
+                from its top, wherever the opening stands (2026-12-06; it went to the story's problem until then) */}
+            <a className="btn btn--accent" {...to(PILOT_HREF)}>
+              {PILOT}
+            </a>
+            <a className="btn btn--ghost" href="/#top" onClick={link('/#top')}>
               Watch it again <span aria-hidden="true">↺</span>
             </a>
             <a className="btn btn--ghost" href="/manifesto" onClick={link('/manifesto')}>

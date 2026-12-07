@@ -413,18 +413,20 @@ describe('the walk: the view from the eyes', () => {
 })
 
 describe('the walk: its place and its words', () => {
-  it('stands right after Render and before the Showcase, on the paper, numbered 16', () => {
-    const keys = ORDER.map((s) => s.key)
-    expect(keys.indexOf('walk')).toBe(keys.indexOf('render-prompt') + 1)
-    expect(keys.indexOf('showcase')).toBe(keys.indexOf('walk') + 1)
+  // where it stands is ORDER's alone (pages/order.ts; tests/order.test.ts moves it about): here only that it is on the
+  // page, on the paper, and numbered by the ruler from its place, whatever that is (until 2026-12-06 this held it
+  // right after Render and before the Showcase, numbered 16)
+  it('stands on the page, on the paper, numbered by the ruler from its place in the order', () => {
     const sec = ORDER.find((s) => s.key === 'walk')!
+    expect(sec).toBeDefined()
     expect(sec.theme).toBe('paper')
     expect(sec.marks).toEqual([{ id: 'walk', label: 'Walk-through' }])
-    const seg = rulerSegments(ORDER, CHAPTERS).find((s) => 'id' in s && s.id === 'walk')!
-    expect(seg.n).toBe(16)
+    const segs = rulerSegments(ORDER, CHAPTERS)
+    const seg = segs.find((s) => 'id' in s && s.id === 'walk')!
+    expect(seg.label).toBe('Walk-through')
+    expect(new Set(segs.map((s) => s.n)).size).toBe(segs.length)
     const tsx = src('../src/sections/WalkThrough.tsx')
-    expect(tsx).toContain('id="walk"')
-    expect(tsx).toContain('data-label="Walk-through"')
+    expect(tsx).toContain("{...anchorOf('walk')}")
     expect(tsx).not.toContain('data-theme')
   })
 

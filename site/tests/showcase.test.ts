@@ -25,7 +25,7 @@ import {
   type Drift,
 } from '../src/sections/showcaseDrift'
 
-/** Drawn with Figurant (sections/Showcase.tsx): its words say only what the page may say, its drawings are a strip's
+/** Populated with Figurant (sections/Showcase.tsx): its words say only what the page may say, its drawings are a strip's
  *  worth at sheet proportions, and its motion (showcaseDrift.ts) loops without a seam, settles a fling into the drift
  *  and comes out the same every time for the same steps. */
 

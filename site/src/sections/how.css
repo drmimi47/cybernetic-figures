@@ -6,8 +6,8 @@
 .how {
   position: relative;
   padding-block: clamp(88px, 14vh, 168px);
-  /* a hairline where the story's stage begins under it, as the title band had */
-  border-bottom: 1px solid var(--line);
+  /* (the hairline at its foot, where the story's stage begins under it, is drawn by whatever stands before the story:
+     story.css) */
 }
 
 .how__head {

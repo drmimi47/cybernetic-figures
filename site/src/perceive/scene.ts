@@ -83,7 +83,7 @@ export class PerceiveScene {
       const scene = new PerceiveScene(canvas, clinic, data, prebuilt)
       await warm(scene.renderer, scene.scene, scene.camera)
       return scene
-    })
+    }, canvas)
   }
 
   constructor(

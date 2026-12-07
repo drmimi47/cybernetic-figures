@@ -107,7 +107,7 @@ The page shows each feature rather than describing it. The evidence column is fo
 
 | Feature | How the page shows it | Evidence for the talk |
 |---|---|---|
-| **Perceptant feedback for better design decisions.** Figures tell the designer what they can see, so a decision can be checked before it is drawn. | The nurse example: move the desk, and the share of routes she sees jumps | v1: Umwelt reports (4 measures), the walk, the revised drawing, ~10% → ~51% (ADR 0151, 0152) |
+| **Perceptant feedback for better design decisions.** Figures tell the designer what they can see, so a decision can be checked before it is drawn. | The nurse example: open the wall, and the share of routes she sees jumps | The clinic on the page: 0% of the patient's routes seen from the front desk, 45% from the counter in the opened wall (`site/public/data/clinic.json`, `example.routes_seen`); v1: Umwelt reports (4 measures), the walk, the revised drawing (ADR 0151; ADR 0152 records v1's ward demo, ~10% → ~51%) |
 | **Context-aware auto-posing, across a day.** Poses come from what is around the figure. Several moments per figure, animated together, show how the space is inhabited over time. | A ward from morning to night: the same figures in different poses | v1: poses from the brief's activity words (ADR 0117); motion is spike 2 (§5) |
 | **Personalised entourage communicates intent.** Figures that are the project's real users tell clients and stakeholders what the space is for, better than generic cut-outs. | Generic entourage beside project-specific figures, on the same plan | v1: Render stage, 7 figures in `image-archive/renders/` |
 | **Inclusive by construction.** Because figures come from the project's people, they include children, older people and people using mobility aids, at their real sizes and eye heights. They reveal where an impaired user is cornered or cannot see. | One plan seen at a child's eye height, an adult's, and from a wheelchair | v1: measured statures per type, aid sized to ADA's 30" clear width, eye height per type; a wheelchair question for Perceive (§4.1) |
@@ -138,8 +138,11 @@ this work yet?".
    (layers) → figures placed and posed → what each one sees → the drawing changes.
 3. **One page per plugin:** what it is for, what it shows the user (v1 output, or the proposed flow as polished
    mock-ups).
-4. **Case study: the nurse station.** The demo's strongest story (ADR 0152) as a readable page, with its numbers:
-   the nurse's field takes in about 10% of the routes from the desk and about 51% from the L's corner.
+4. **Case study: the nurse station.** The demo's strongest story as a readable page, with the numbers the home page
+   shows: on the clinic, the nurse at the front desk sees 0% of a patient's routes from the entrance, and 45% from a
+   counter in the opened wall between reception and the waiting room (`site/public/data/clinic.json`,
+   `example.routes_seen`). (ADR 0152 records v1's ward demo, the same story on the ward: about 10% from the desk and
+   about 51% from the L's corner.)
 5. **Research.** §3 to §3d below, rewritten as explainers:
    - the mannequin and pose data;
    - placements as keyframes;
@@ -185,12 +188,13 @@ this work yet?".
 - render outputs from the Render stage: the seven figures in `image-archive/renders/`, with their settings and
   prompts;
 - numbers from the vision model and the walk (ADR 0151, 0152);
-- the hospital ward fixtures as the running example.
+- the clinic (BSI's medical-dental test files) as the running example, as the page has it; v1's hospital ward
+  fixtures behind ADR 0152.
 
 ### Small live pieces (optional, at most two)
 The page is static first. One or two interactive pieces can make the argument better than a picture. Each one draws
 precomputed JSON exported from v1's backend, so the site needs no server.
-- **A field of view:** drag a figure on the ward plan and see its field.
+- **A field of view:** drag a figure on the clinic plan and see its field.
 - **A pose toy:** turn one mannequin and see its plan figure.
 
 ### Build
@@ -257,7 +261,8 @@ What the best of them share, as rules for this site:
   - Honour `prefers-reduced-motion`.
 - **Proof without customers.**
   - The survey: 65% of 20 respondents spend more than 30 minutes populating each drawing.
-  - The nurse example: about 10% vs 51% of the routes seen.
+  - The nurse example: 0% vs 45% of the routes seen, front desk vs the counter in the opened wall (the clinic, as the
+    page shows it; ADR 0152's ward demo had about 10% vs 51%).
   - 50 real plans tested.
   - Citations on the research pages.
   - Stripe's live counter shows a number can be a hero element.

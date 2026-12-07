@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import Reveal from '../components/Reveal'
+import { anchorOf } from '../pages/order'
 import { useReducedMotion } from '../components/useReducedMotion'
 import { SHOWCASE_COPY, SHOWCASE_ITEMS, type ShowcaseItem } from './showcaseCopy'
 import {
@@ -31,8 +32,8 @@ import {
 import { withCommand } from '../zoom'
 import './showcase.css'
 
-/** Drawn with Figurant (added 2026-12-05), after Rayon's "Made by interior designers with Rayon.": a centred heading
- *  and one line over a row of drawings that runs off both edges of the window and drifts slowly leftwards, forever.
+/** Populated with Figurant (added 2026-12-05 as "Drawn with Figurant.", retitled 2026-12-06), after Rayon's "Made by
+ *  interior designers with Rayon.": a centred heading and one line over a row of drawings that runs off both edges of the window and drifts slowly leftwards, forever.
  *  Placed after Render and before the system: by then the reader has seen a figure placed, posed and drawn, and the row
  *  shows how many more there are (pages/order.ts). No button under the heading: there is no gallery page yet.
  *
@@ -301,7 +302,7 @@ export default function Showcase() {
   }
 
   return (
-    <section className="section showcase" id="showcase" data-label="Showcase" aria-labelledby="showcase-title">
+    <section className="section showcase" {...anchorOf('showcase')} aria-labelledby="showcase-title">
       <div className="wrap">
         <Reveal className="showcase__head">
           <h2 className="h1 showcase__title" id="showcase-title">

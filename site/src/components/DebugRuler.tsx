@@ -8,13 +8,10 @@ import './debug-ruler.css'
  *  start in green with its number, a tick at every tenth of it lettered a (.1) to i (.9), and a marker with the
  *  exact position, read where the story reads it, at the middle of the screen.
  *
- *  The numbers and names come from the page's order (pages/order.ts, `rulerSegments`). The story's chapters keep the
- *  script's numbers, so "3.27" is P 3.27 in script.ts. What comes before it counts back from it: the opening -3, the
- *  title band -2 and How it works -1 (since 2026-12-05; until then the opening was -2 and the title -1); the sections
- *  after it go on from the story's chapter count (11 since the Place chapter, 2026-12-03): the library 11, Every body
- *  12, Posable 13 (added 2026-12-04), Plugins 14, Render 15, the showcase 16 (added 2026-12-05), The system 17, Where
- *  it works 18 (added 2026-12-06), Where it stands 19, Values 20, the FAQ 21 (added 2026-12-05), the question 22 and
- *  the footer 23.
+ *  The numbers and names come from the page's order (pages/order.ts, `rulerSegments`), and from nowhere else: move a
+ *  section there and its number here follows. The story's chapters keep the script's numbers, so "3.27" is P 3.27 in
+ *  script.ts. What comes before the story counts back from it (the mark just before it is -1); what comes after it goes
+ *  on from the story's chapter count; the footer is last.
  *
  *  Shown on the dev server (or with ?ruler in the address); the ` key hides and shows it, remembered. Clicking a
  *  number or a letter scrolls there. */

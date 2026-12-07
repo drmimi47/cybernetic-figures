@@ -28,17 +28,79 @@ export function pacer(ms = STEP_MS, rest: () => Promise<void> = breath, now: () 
   }
 }
 
-let chain: Promise<unknown> = Promise.resolve()
-
 /** ms a build waits at most for the one before it */
 const WAIT_MS = 6000
 
-/** Run `build` once every build queued before it is done (or has failed, or taken over WAIT_MS). */
-export function queued<T>(build: () => Promise<T>): Promise<T> {
-  const before = Promise.race([chain, new Promise((done) => setTimeout(done, WAIT_MS))])
-  const run = before.then(build, build)
-  chain = run.catch(() => undefined)
-  return run
+/** a build waiting its turn: where its scene is on the page (an element of it), and when it asked */
+interface Waiting {
+  near?: Element | null
+  seq: number
+  start: () => void
+}
+
+/** px from the screen to an element: 0 on it, else how far above or below; Infinity where it is not on the page */
+export function screenDistance(r: { top: number; bottom: number; width?: number; height?: number }, vh: number): number {
+  if (r.width === 0 && r.height === 0 && r.top === 0 && r.bottom === 0) return Infinity
+  return r.bottom < 0 ? -r.bottom : r.top > vh ? r.top - vh : 0
+}
+
+/** The build to start next among those waiting: the one whose scene is nearest the screen, as the page is now (so a
+ *  section the reader has reached is built before one they have left or not come to, wherever the page's order puts
+ *  them); a build that names no element counts as on the screen; at an equal distance, the one that asked first. Pure
+ *  but for reading the elements' boxes (`dist`). */
+export function pickNext<J extends { near?: Element | null; seq: number }>(waiting: readonly J[], dist: (el: Element) => number): number {
+  let best = -1
+  let bestD = Infinity
+  waiting.forEach((w, i) => {
+    const d = w.near ? dist(w.near) : 0
+    if (best < 0 || d < bestD || (d === bestD && w.seq < waiting[best].seq)) {
+      best = i
+      bestD = d
+    }
+  })
+  return best
+}
+
+const waiting: Waiting[] = []
+let busy = false
+let seq = 0
+
+function startNext() {
+  if (busy || !waiting.length) return
+  const vh = typeof window === 'undefined' ? 0 : window.innerHeight
+  const i = pickNext(waiting, (el) => screenDistance(el.getBoundingClientRect(), vh))
+  const [w] = waiting.splice(i, 1)
+  w.start()
+}
+
+/** Run `build` once the build running before it is done (or has failed, or taken over WAIT_MS), one at a time; of
+ *  those waiting, the one nearest the screen goes first (`pickNext`, by `near`, an element of its scene: its canvas).
+ *  Until 2026-12-06 they went in the order they asked, which was the page's order only while the page was built from
+ *  the top down; a section moved up or down the page (pages/order.ts) now still gets its turn by where it is. */
+export function queued<T>(build: () => Promise<T>, near?: Element | null): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    waiting.push({
+      near,
+      seq: seq++,
+      start: () => {
+        busy = true
+        let freed = false
+        const free = () => {
+          if (freed) return
+          freed = true
+          clearTimeout(late)
+          busy = false
+          startNext()
+        }
+        const late = setTimeout(free, WAIT_MS)
+        Promise.resolve()
+          .then(build)
+          .then(resolve, reject)
+          .finally(free)
+      },
+    })
+    startNext()
+  })
 }
 
 /** the studio's environment: a room, prefiltered for the renderer it lights with (three/studio.ts) */

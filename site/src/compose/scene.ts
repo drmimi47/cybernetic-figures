@@ -105,7 +105,7 @@ export class ComposeScene {
       await renderer.compileAsync(scene.photoScene, scene.flat)
       await renderer.compileAsync(scene.maskScene, scene.flat)
       return scene
-    })
+    }, canvas)
   }
 
   private constructor(renderer: THREE.WebGLRenderer, env: THREE.WebGLRenderTarget, photo: THREE.Texture) {

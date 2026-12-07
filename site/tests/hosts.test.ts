@@ -7,7 +7,7 @@ import { ORDER } from '../src/pages/order'
 import { HOSTS_COPY, TOOL_NODES, hostLoops } from '../src/sections/hostsCopy'
 
 /** Where it works (sections/Hosts.tsx, hostsCopy.ts): its hosts are the System diagram's, read from flow/graph.ts so
- *  they cannot drift from it; it sits after The system in the page's order; and its words say only what the page may
+ *  they cannot drift from it; it is on the page (its place is the page's order's); and its words say only what the page may
  *  say, each card's line kept short. */
 
 const hosts = HOSTS_COPY.hosts
@@ -62,10 +62,10 @@ describe('Where it works: the hosts', () => {
 })
 
 describe('Where it works: the page', () => {
-  it('comes straight after The system, before Where it stands, linked from the footer', () => {
-    const keys = ORDER.map((s) => s.key)
-    expect(keys.indexOf('hosts')).toBe(keys.indexOf('system') + 1)
-    expect(keys.indexOf('compare')).toBe(keys.indexOf('hosts') + 1)
+  // where it stands is ORDER's alone (pages/order.ts; tests/order.test.ts moves it about). Until 2026-12-06 this held
+  // it straight after The system and before Where it stands; it reads best after The system (its lead names "each loop
+  // of the system"), which is the author's call when the page is reordered (README, Re-ordering the page).
+  it('is on the page, on the paper, linked from the footer', () => {
     const s = ORDER.find((x) => x.key === 'hosts')!
     expect(s.marks).toEqual([{ id: 'hosts', label: 'Where it works' }])
     expect(s.footer).toBe('Where it works')

@@ -18,16 +18,37 @@ export const FAQ_COPY = {
   soft: 'answered.',
   items: [
     {
+      // brief §0 and §0b (who the pitch is for); the clinic and the plans the page shows (2026-12-06, the author's ask)
+      id: 'who',
+      q: 'Who is it for?',
+      a: 'Architects, interior designers and students drawing spaces where who can see and reach what matters: clinics, schools, care homes and public buildings. It is made for every drawing that has to show who a space is for, not only that people are in it.',
+    },
+    {
       // ADR 0003, 0015, 0026, 0045, 0117; Populate's fit test (ADR 0020)
       id: 'placement',
       q: 'How does it decide where people go?',
       a: 'From the drawing alone. Each spot is scored by layers that measure the plan, such as how much movement passes through it between rooms and how much of a view out it has, and a body is placed only where it fits. Every layer can be shown on its own, so you can see why a figure stands where it does.',
     },
     {
+      // ADR 0026, 0052 (each layer inspectable, its lines drawn from the real computation), 0087, 0089 (every reading
+      // states its number); the clinic (BSI test files: 154 spaces in the page's data) and fixtures/README.md (50 Swiss
+      // Dwellings plans) (2026-12-06, the author's ask)
+      id: 'evidence',
+      q: 'How do you know it’s right?',
+      a: 'Every figure’s place is explained: each layer behind it can be shown on its own, and every reading a figure gives states its number. It has populated a clinic of more than 150 rooms and 50 real apartment plans.',
+    },
+    {
       // ADR 0140, 0144: the posed mannequin's references and the prompt are sent, not the plan
       id: 'ai',
       q: 'Isn’t this just AI image generation?',
       a: 'No. The figures are posable 3D bodies, placed by the drawing and posed before any picture is made. An image model comes in only at the end, to draw each posed figure as a person; it is sent that figure, never your drawing.',
+    },
+    {
+      // ADR 0140, 0143 (the key stays in the backend; only the posed figure's references and one style line go out)
+      // (2026-12-06, the author's ask)
+      id: 'privacy',
+      q: 'What happens to my drawings?',
+      a: 'They stay with you. Only to draw a figure as a person is anything sent out: that posed figure and one style line, never the drawing.',
     },
     {
       // ADR 0045 (influence sliders), 0064, 0079, 0083, 0107
@@ -52,13 +73,13 @@ export const FAQ_COPY = {
       // brief §0b (2026-12-05)
       id: 'drawings',
       q: 'What drawings does it read?',
-      a: `${NAME} reads the building model where there is one: a Revit plan exported as IFC gives up its rooms, doors, windows and way in with no setup, and it has been run on a clinic’s model and on 50 real apartment plans. Where there is only a picture, Compose takes that instead.`,
+      a: `${NAME} reads the building model where there is one: a Revit plan exported as IFC gives up its rooms, doors, windows and way in with no setup. Where there is only a picture, Compose takes that instead.`,
     },
     {
       // Compose, brief §0b (2026-12-05): the picture read into near, middle and far, every part of it open to the hand
       id: 'pictures',
       q: 'Does it work on a photo, a render or a sketch?',
-      a: 'Yes. It reads the picture’s floor, its horizon and what stands in front of what, and any of it can be repainted by hand. Figures are then placed, posed and drawn as on a plan, each sized to where it stands.',
+      a: 'Yes. Compose reads the picture’s floor, its horizon and its depth, and any of it can be repainted by hand. Then figures are placed, posed and drawn as on a plan, each sized to where it stands.',
     },
   ] satisfies Faq[],
 }

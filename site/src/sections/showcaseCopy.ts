@@ -31,10 +31,10 @@ export interface ShowcaseItem {
 }
 
 export const SHOWCASE_COPY = {
-  title: `Drawn with ${NAME}.`,
-  sub: 'Plans, sections, details and renders, every figure placed and posed by the drawing it stands in.',
+  title: `Populated with ${NAME}.`,
+  sub: 'Plans, sections and renders, every figure placed and posed by the drawing it stands in.',
   /** the strip's name for a screen reader, and how to move it */
-  region: `Drawings made with ${NAME}`,
+  region: `Drawings populated with ${NAME}`,
   hint: 'Drag, scroll, or use the left and right arrow keys, to see more drawings; open one to see it large.',
 } as const
 

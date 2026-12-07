@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { loadClinic } from '../data'
-import { PROMISE, PROMISE_2 } from '../brand'
+import { PROMISE, PROMISE_2, PROMISE_2_SOFT } from '../brand'
 import { link } from '../components/Nav'
 import { bodiesReady } from '../three/crowd'
 import { loopWhileVisible, mountCanvas } from '../three/studio'
@@ -27,6 +27,8 @@ import {
 } from './script'
 import { RENDERS, Stage } from './stage'
 import { settleOpening } from './progress'
+import { arrowTo } from '../pages/order'
+import { WARM_MARGIN } from '../components/useNear'
 import { watchSize } from '../zoom'
 import './story.css'
 
@@ -105,6 +107,11 @@ interface Box {
 
 /** a brief as one line */
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim()
+
+/** the title band's line in two tones: its words before `PROMISE_2_SOFT` in the ink, the rest in the inks */
+const cut = PROMISE_2.lastIndexOf(PROMISE_2_SOFT)
+const lead = cut > 0 ? PROMISE_2.slice(0, cut) : PROMISE_2
+const soft = cut > 0 ? PROMISE_2.slice(cut) : ''
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 const smooth = (t: number) => {
@@ -360,7 +367,8 @@ export default function Opening() {
       for (const g of layers.props) g.style.opacity = smooth(((s.arrive[g.dataset.fig ?? ''] ?? 1) - 0.6) / 0.4).toFixed(3)
     }
 
-    // built once it is near the screen: at once on arrival, later if the page was reloaded further down
+    // built once it is near the screen (WARM_SCREENS ahead, as every scene is, wherever the page's order puts it): at
+    // once on arrival at the top, later if the page was reloaded further down or it stands further down
     const io = new IntersectionObserver(
       ([e]) => {
         if (!e.isIntersecting) return
@@ -368,7 +376,7 @@ export default function Opening() {
         // without the clinic, the story need not wait for it
         build().catch(() => settleOpening())
       },
-      { rootMargin: '100% 0px' },
+      { rootMargin: WARM_MARGIN },
     )
     if (head.current) io.observe(head.current)
     const timer = unsentTimer
@@ -446,6 +454,8 @@ export default function Opening() {
         <div className="opening__svg opening__svg--front" ref={front} aria-hidden="true" />
         <div className="opening__veil" ref={veil} aria-hidden="true" />
         <div className="opening__overlay" ref={overlay} aria-hidden="true" />
+        {/* the promise on the first screen, over the picture (2026-12-06, the author's ask): the page's one h1 */}
+        <h1 className="opening__title">{PROMISE}</h1>
         <div className="prompt" ref={prompt} onMouseDown={onBoxDown}>
           <div className="prompt__field">
             <textarea
@@ -472,14 +482,16 @@ export default function Opening() {
       </section>
 
       <section className="promise" id="promise" aria-labelledby="promise-title">
-        <h1 className="promise__title" id="promise-title">
-          {PROMISE}
-          <span className="soft"> {PROMISE_2}</span>
-        </h1>
+        {/* the line after the promise, which the picture's h1 has said (until 2026-12-06 both lines were the h1, here) */}
+        <h2 className="promise__title" id="promise-title">
+          {lead}
+          <span className="soft">{soft}</span>
+        </h2>
         <div className="promise__actions">
           <a className="btn btn--accent" href="/#pose" onClick={link('/#pose')}>
             See it work
-            <span aria-hidden="true">↓</span>
+            {/* the way the story's Pose chapter lies from here, in the page's order */}
+            <span aria-hidden="true">{arrowTo('opening', 'story')}</span>
           </a>
           <a className="btn btn--ghost" href="/manifesto" onClick={link('/manifesto')}>
             Read the manifesto

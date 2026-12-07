@@ -36,8 +36,17 @@
 /* ---- sections --------------------------------------------------------------------------------------------- */
 
 .section {
+  --section-space: clamp(96px, 16vh, 184px);
   position: relative;
-  padding-block: clamp(96px, 16vh, 184px) 0;
+  padding-block: var(--section-space) 0;
+}
+
+/* A section has no space at its foot: the space between two is the top of the one after (every .section's, How it
+   works', Values' margin, the closing's). Where what comes next brings none of its own (the story's and the library's
+   stages, the opening's picture) or nothing comes next on the page, it keeps the same space at its own foot, so it
+   never sits against its neighbour in any order of the page (pages/order.ts). */
+main > .section:is(:has(+ :is(.story, .library, .opening)), :last-child) {
+  padding-bottom: var(--section-space);
 }
 
 .section__head {
@@ -588,7 +597,7 @@
 
 .footer__grid {
   display: grid;
-  grid-template-columns: 1.2fr 1fr 1.3fr 0.7fr;
+  grid-template-columns: 1.1fr 0.9fr 1fr 1.3fr 0.7fr;
   gap: 32px;
 }
 
@@ -618,6 +627,17 @@
 
 .footer__col a:hover {
   color: var(--action);
+}
+
+/* the call to action under the contact (brand.ts PILOT), in the action's ink */
+.footer__col a.footer__cta {
+  margin-top: 6px;
+  font-weight: 500;
+  color: var(--action);
+}
+
+.footer__col a.footer__cta:hover {
+  color: var(--action-deep);
 }
 
 .footer__base {

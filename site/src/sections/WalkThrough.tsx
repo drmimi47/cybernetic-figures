@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Reveal from '../components/Reveal'
+import { anchorOf } from '../pages/order'
 import { useNear } from '../components/useNear'
 import { useReducedMotion } from '../components/useReducedMotion'
 import { loadClinic } from '../data'
@@ -159,7 +160,7 @@ export default function WalkThrough() {
 
   const first = data?.stops[0]
   return (
-    <section className="section walk" id="walk" data-label="Walk-through" aria-labelledby="walk-title" ref={root}>
+    <section className="section walk" {...anchorOf('walk')} aria-labelledby="walk-title" ref={root}>
       <div className="wrap">
         <Reveal className="section__head">
           <h2 className="h1" id="walk-title">

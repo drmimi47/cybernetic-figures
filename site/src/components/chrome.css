@@ -116,3 +116,36 @@
   background: color-mix(in srgb, var(--link, currentColor) 32%, transparent);
   color: inherit;
 }
+
+/* the call to action at the nav's right (brand.ts PILOT): the page's accent button, a size down to sit in the pill.
+   The links' hover tint is not for it: it keeps the button's own. */
+.nav__links {
+  align-items: center;
+}
+
+.nav__links a.nav__cta {
+  height: 40px;
+  margin-left: 4px;
+  padding: 0 16px;
+  font-size: 0.88rem;
+  color: var(--action-ink);
+  opacity: 1;
+}
+
+.nav__links a.nav__cta:hover {
+  background: var(--action-deep);
+  color: var(--action-ink);
+}
+
+.nav.is-dark .nav__links a.nav__cta:hover {
+  background: var(--action-deep);
+  color: var(--action-ink);
+}
+
+@media (max-width: 640px) {
+  .nav__links a.nav__cta {
+    height: 36px;
+    padding: 0 14px;
+    font-size: 0.84rem;
+  }
+}

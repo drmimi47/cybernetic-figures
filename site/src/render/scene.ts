@@ -263,7 +263,7 @@ export class RenderScene {
       const scene = new RenderScene(canvas, data, renders, looks, infill, prebuilt)
       await warm(scene.renderer, scene.scene, scene.camera, [...renders, ...looks])
       return scene
-    })
+    }, canvas)
   }
 
   constructor(

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import Reveal from '../components/Reveal'
+import { anchorOf } from '../pages/order'
 import { useReducedMotion } from '../components/useReducedMotion'
 import {
   CHEVRONS,
@@ -295,7 +296,7 @@ export default function SystemFlow() {
   const cls = ['flow', isIn || reduced ? 'is-in' : ''].filter(Boolean).join(' ')
   const props = { lit, was, shown, onShow, onPin, onLeave }
   return (
-    <section className="section system" id="system" data-label="The system" aria-labelledby="system-title">
+    <section className="section system" {...anchorOf('system')} aria-labelledby="system-title">
       <div className="wrap">
         <Reveal className="section__head">
           <h2 className="h1" id="system-title">

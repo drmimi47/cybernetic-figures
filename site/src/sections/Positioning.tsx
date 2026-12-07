@@ -11,6 +11,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import Reveal from '../components/Reveal'
+import { anchorOf } from '../pages/order'
 import { AXES, BY_ID, CRIT, KINDS, TOOLS, US, isAim, reading, val, type Tool } from '../positioning/data'
 import { layoutChart, type Measure, type TextBlock } from '../positioning/layout'
 import { withCommand } from '../zoom'
@@ -195,11 +196,14 @@ export default function Positioning() {
     ))
 
   return (
-    <section className="section" id="compare" data-label="Where it stands" aria-labelledby="compare-title" ref={section}>
+    <section className="section" {...anchorOf('compare')} aria-labelledby="compare-title" ref={section}>
       <div className="wrap">
         <Reveal className="section__head">
           <h2 className="h1" id="compare-title">
-            Everyone else does half.
+            {/* what the chart shows: the product alone in the corner that is easy to use and fully editable (until
+                2026-12-06 "Everyone else does half.") */}
+            Easy to start, yours to change.
+            <span className="soft"> No one else does both.</span>
           </h2>
         </Reveal>
         <Reveal className="pos__frame" threshold={0.15}>

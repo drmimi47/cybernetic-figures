@@ -1,4 +1,4 @@
-/** Which version of Every body (chapter 12, `sections/EveryBody.tsx`) the page shows: the one switch.
+/** Which version of Every body (`sections/EveryBody.tsx`) the page shows: the one switch.
  *
  *  - `new`: the lineup as one row of five bodies to pick from, each column (the figure and its caption) one target:
  *    point to look, click or tap to keep, drag across to compare, arrow keys along the row; it moves on by itself

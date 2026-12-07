@@ -1,4 +1,5 @@
 import Reveal from '../components/Reveal'
+import { anchorOf } from '../pages/order'
 import { link } from '../components/Nav'
 
 export const VALUES: [string, string][] = [
@@ -12,7 +13,7 @@ export const VALUES: [string, string][] = [
 /** The manifesto's values, as a dark interlude before the close. */
 export default function Values() {
   return (
-    <section className="values" id="values" data-label="Values" data-theme="dark" aria-labelledby="values-title">
+    <section className="values" {...anchorOf('values')} data-theme="dark" aria-labelledby="values-title">
       <div className="wrap">
         <Reveal className="values__head">
           <blockquote className="values__quote" id="values-title">

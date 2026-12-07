@@ -273,7 +273,7 @@ export class PosableScene {
       scene.rock.visible = false
       scene.setXray(0)
       return scene
-    })
+    }, canvas)
   }
 
   private constructor(renderer: THREE.WebGLRenderer, env: THREE.WebGLRenderTarget, colors: PosableColors) {

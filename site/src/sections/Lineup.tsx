@@ -223,7 +223,7 @@ export default function Lineup() {
         mount.release(renderer)
       }
       if (!alive) done()
-    })
+    }, el)
     return () => {
       alive = false
       // a build still under way frees itself when it ends

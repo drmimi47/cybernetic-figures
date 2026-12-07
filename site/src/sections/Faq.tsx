@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import Reveal from '../components/Reveal'
+import { anchorOf } from '../pages/order'
 import { FAQ_COPY } from './faqCopy'
 import './faq.css'
 
@@ -20,7 +21,7 @@ export default function Faq() {
       return next
     })
   return (
-    <section className="section faq" id="faq" data-label="FAQ" aria-labelledby="faq-title">
+    <section className="section faq" {...anchorOf('faq')} aria-labelledby="faq-title">
       <div className="wrap faq__grid">
         <Reveal className="faq__head">
           <p className="label faq__label">{FAQ_COPY.label}</p>

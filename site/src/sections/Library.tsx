@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { PAGE_THEME } from '../components/usePageAt'
+import { anchorOf } from '../pages/order'
+import { openingAllows } from '../story/progress'
 import { AtlasPainter, NearPainter } from '../library/paint'
 import { loadLibrary, pathOf, shiftOf, type LibraryData } from '../library/data'
 import { LIBRARY_COPY, hushBoxes, layoutAt } from '../library/copy'
@@ -73,16 +75,20 @@ export default function Library() {
 
     /** The section within LIBRARY_WARM_SCREENS: the words, the night and the drawing play from now on (`start`), the
      *  atlas is finished at once if it is not yet, and the stage is built (its renderer, then the rest, each after a
-     *  frame, once the page's builds before it are done), its crowd then fading in over the night. */
+     *  frame, once its turn in the page's builds comes: three/build.ts `queued`, the nearest first), its crowd then
+     *  fading in over the night. Its turn is asked for at once, the atlas finished inside it: so where the page's order
+     *  puts the library near the top and the reader comes straight to it, a scene asked for while the atlas was being
+     *  painted (the story's, further off) does not go first. Where it stands, the atlas is painted long before. */
     const want = async () => {
       urgent = true
       hurry?.()
       const [data] = await Promise.all([loadLibrary(), document.fonts?.ready])
       if (!alive) return
       const attach = start(data)
-      const { atlas } = await prepare()
-      if (!alive || !host.current) return
+      const painted = prepare()
+      let atlas: AtlasPainter | null = null
       await queued(async () => {
+        atlas = (await painted).atlas
         if (!alive || !host.current) return
         await breath()
         mount = mountCanvas(host.current, 'library__canvas')
@@ -91,8 +97,8 @@ export default function Library() {
         if (!alive) return
         stage = new LibraryStage(mount.canvas, atlas.levels)
         await stage.build(data)
-      })
-      if (!alive || !stage || !mount) return
+      }, sectionEl)
+      if (!alive || !stage || !mount || !atlas) return
       attach(stage, mount.canvas, atlas)
     }
 
@@ -267,10 +273,13 @@ export default function Library() {
         if (!e.isIntersecting) return
         io?.disconnect()
         io = null
-        want().catch((err: unknown) => {
-          console.error('library', err)
-          sectionEl.classList.add('is-live')
-        })
+        // not before the opening's first play allows, should the page's order put the library near it
+        openingAllows()
+          .then(() => (alive ? want() : undefined))
+          .catch((err: unknown) => {
+            console.error('library', err)
+            sectionEl.classList.add('is-live')
+          })
       },
       { rootMargin: LIBRARY_WARM_MARGIN },
     )
@@ -293,7 +302,7 @@ export default function Library() {
   }, [])
 
   return (
-    <section className="library" id="library" data-label="Library" ref={root} style={{ height: `${LIBRARY_VH}vh` }} aria-labelledby="library-title">
+    <section className="library" {...anchorOf('library')} ref={root} style={{ height: `${LIBRARY_VH}vh` }} aria-labelledby="library-title">
       <div className="library__stage" ref={stageEl}>
         <div className="library__night" ref={nightEl} data-theme="dark" aria-hidden="true" />
         <div className="library__sheet" ref={sheetEl} aria-hidden="true" />

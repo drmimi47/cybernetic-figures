@@ -11,6 +11,7 @@ import {
   type SetStateAction,
 } from 'react'
 import Reveal from '../components/Reveal'
+import { anchorOf } from '../pages/order'
 import { WARM_MARGIN } from '../components/useNear'
 import { LOOKS, lookSrc, nearestStop, stepLook } from './renderStyles'
 import { withCommand } from '../zoom'
@@ -281,7 +282,7 @@ export default function RenderPrompt() {
   const posed = fig ? `The mannequin posed as ${fig.who.toLowerCase()} ${fig.short}, from straight above` : ''
 
   return (
-    <section className="section rp" id="render-prompt" data-label="Render" aria-labelledby="rp-title" ref={root}>
+    <section className="section rp" {...anchorOf('render-prompt')} aria-labelledby="rp-title" ref={root}>
       <div className="wrap">
         <Reveal className="section__head">
           <h2 className="h1" id="rp-title">

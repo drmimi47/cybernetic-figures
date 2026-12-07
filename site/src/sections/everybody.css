@@ -1,4 +1,4 @@
-/* ---- Every body (chapter 12), the version since 2026-12-04: Lineup.tsx and AccessPlan.tsx -------------------------
+/* ---- Every body, the version since 2026-12-04: Lineup.tsx and AccessPlan.tsx --------------------------------------
    The version before keeps its own styles in sections.css (.lineup*, .access*, .seg), untouched; everything here is
    either a class of its own (.bodies*) or under .access--next, so both versions can be on the page's styles at once. */
 
