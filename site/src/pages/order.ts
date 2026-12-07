@@ -17,6 +17,7 @@ export type SectionKey =
   | 'posable'
   | 'plugins'
   | 'render-prompt'
+  | 'walk'
   | 'showcase'
   | 'system'
   | 'hosts'
@@ -59,6 +60,7 @@ export const ORDER: readonly Section[] = [
   { key: 'posable', marks: [mark('posable', 'Posable')], footer: 'Posable', theme: 'paper' },
   { key: 'plugins', marks: [mark('plugins', 'Plugins')], footer: 'Plugins', theme: 'paper' },
   { key: 'render-prompt', marks: [mark('render-prompt', 'Render')], theme: 'paper' },
+  { key: 'walk', marks: [mark('walk', 'Walk-through')], theme: 'paper' },
   { key: 'showcase', marks: [mark('showcase', 'Showcase')], footer: 'Showcase', theme: 'paper' },
   { key: 'system', marks: [mark('system', 'The system')], footer: 'The system', theme: 'paper' },
   { key: 'hosts', marks: [mark('hosts', 'Where it works')], footer: 'Where it works', theme: 'paper' },

@@ -20,6 +20,7 @@ import { REACTIONS, bake, reactionFor, sample, type Baked, type ReactionName } f
 import { rockGeometry } from './rock'
 import { MOOD_CLIPS } from './sad'
 import { type Box } from './solver'
+import { HEAD_R, rayToSegment, spotOf, type Spot } from './spot'
 import { STILL_T, facing, handUp, lookInto, wavePose, waveSpec } from './wave'
 
 /** The Posable window's picture (sections/Posable.tsx): the site's porcelain lay figure, in the glaze and the studio
@@ -27,8 +28,9 @@ import { STILL_T, facing, handUp, lookInto, wavePose, waveSpec } from './wave'
  *
  *  - `wave`: at rest it waves at the reader (wave.ts), its head following the reader's pointer (`HEAD_FOLLOWS`), or
  *    looking about a little when the pointer is still.
- *  - `react`: clicked, it plays a short reaction (react.ts): on the head or the face it flinches; anywhere else on the
- *    body it stumbles back and catches itself, or waves back, bigger, in turn.
+ *  - `react`: clicked, it plays a short reaction (react.ts, by where the click lands, spot.ts): on the head or the
+ *    face it flinches; on the chest or a shoulder it stumbles back and catches itself; anywhere else it waves back,
+ *    bigger.
  *  - `sad`: left alone a while (idle.ts `IDLE_S`), it goes sad and kicks a little stone out of the window, again and
  *    again (idle.ts, sad.ts, rock.ts), its head no longer following the pointer, until the reader comes back (the
  *    pointer over it, a click, a drag): then it perks up, looks at the reader, gives a small happy wave and stands.
@@ -90,11 +92,8 @@ const SETTLE_S = 0.75
 /** the glass and the skeleton: s to come in and to go, and s they stay after it stands settled */
 const XRAY = { in: 0.3, out: 0.6, hold: 1 }
 
-/** m: the head's reach for a pointer, from the head joint to the skull (a click inside it is on the face: it flinches);
- *  generous, so a finger finds it (a finger's reach is wider again, sections/Posable.tsx) */
-const HEAD_R = 0.13
-/** the shapes a pointer takes hold of: two points and a radius (m), for each part of the body; the head's is `FACE` */
-const FACE = 3
+/** the shapes a pointer takes hold of: two points and a radius (m), for each part of the body (which reaction a click
+ *  plays is spot.ts's, by its own zones) */
 const GRIPS: [Point, Point, number][] = [
   ['pelvis', 'spine', 0.13],
   ['spine', 'neck', 0.15],
@@ -180,11 +179,14 @@ export class PosableScene {
   private readonly fade = fadeState()
   /** called when the scene lets go of the figure for the reader (held up too long): the page ends its drag */
   onLetGo: (() => void) | null = null
-  /** the reactions a click plays, baked (react.ts), and the next one a click on the body plays */
+  /** the reactions a click plays, baked (react.ts) */
   private readonly reactions: Baked[]
-  private next = 0
-  /** the last pick landed on the head (the face) */
-  private face = false
+  /** where the last pick landed (spot.ts): the face, the chest or a shoulder, or elsewhere on the body */
+  private where: Spot = 'body'
+  /** the pointer's ray as plain numbers, for spot.ts, and the nearest approach of it to a part */
+  private readonly rayO = [0, 0, 0]
+  private readonly rayD = [0, 0, 0]
+  private readonly near = { gap: 0, t: 0, s: 0 }
   /** left alone (idle.ts): the timer and the mood, this cycle's kick, where the figure stands for the stone, the clip
    *  playing and the stone as drawn; the mood's clips baked (sad.ts) */
   private readonly idle = idleState()
@@ -464,44 +466,32 @@ export class PosableScene {
   /** The point a pointer at (nx, ny) (normalised, -1..1) would take hold of, or -1; `slack` widens the body's parts (a
    *  finger). Sets `hit`, where on the body it lands. */
   pick(nx: number, ny: number, slack = 1): number {
-    this.face = false
+    this.where = 'body'
     // fading away, or not yet half there: nothing to take hold of
     if (!canPress(this.fade)) return -1
     this.ndc.set(nx, ny)
     this.ray.setFromCamera(this.ndc, this.camera)
-    const o = this.ray.ray.origin
-    const d = this.ray.ray.direction
+    this.ray.ray.origin.toArray(this.rayO)
+    this.ray.ray.direction.toArray(this.rayD)
     const p = this.pts
+    const near = this.near
     let best = Infinity
     let found = -1
-    for (let g = 0; g < GRIPS.length; g++) {
-      const [pa, pb, radius] = GRIPS[g]
+    for (const [pa, pb, radius] of GRIPS) {
       const a = P[pa]
       const b = P[pb]
-      const A = this.v2.set(p[a * 3], p[a * 3 + 1], p[a * 3 + 2])
-      const u = this.v3.set(p[b * 3], p[b * 3 + 1], p[b * 3 + 2]).sub(A)
-      // the nearest points of the ray and the part's line
-      const w = this.v4.copy(o).sub(A)
-      const bb = d.dot(u)
-      const cc = u.dot(u)
-      const dd = d.dot(w)
-      const ee = u.dot(w)
-      const den = cc - bb * bb
-      let tc = den > 1e-9 ? (ee - bb * dd) / den : 0
-      tc = Math.max(0, Math.min(1, tc))
-      const sc = Math.max(0, tc * bb - dd)
-      // the gap between them
-      const gx = o.x + d.x * sc - (A.x + u.x * tc)
-      const gy = o.y + d.y * sc - (A.y + u.y * tc)
-      const gz = o.z + d.z * sc - (A.z + u.z * tc)
-      const gap = Math.sqrt(gx * gx + gy * gy + gz * gz)
-      // inside the head's reach: on the face, whatever part is in front of it
-      if (g === FACE && gap <= radius * slack) this.face = true
-      if (gap > radius * slack || sc >= best) continue
-      best = sc
-      found = tc < 0.5 ? a : b
-      this.hit.set(A.x + u.x * tc, A.y + u.y * tc, A.z + u.z * tc)
+      rayToSegment(this.rayO, this.rayD, p, a, b, 0, near)
+      if (near.gap > radius * slack || near.s >= best) continue
+      best = near.s
+      found = near.t < 0.5 ? a : b
+      const t = near.t
+      this.hit.set(
+        p[a * 3] + (p[b * 3] - p[a * 3]) * t,
+        p[a * 3 + 1] + (p[b * 3 + 1] - p[a * 3 + 1]) * t,
+        p[a * 3 + 2] + (p[b * 3 + 2] - p[a * 3 + 2]) * t,
+      )
     }
+    if (found >= 0) this.where = spotOf(this.rayO, this.rayD, p, slack)
     return found
   }
 
@@ -557,12 +547,12 @@ export class PosableScene {
     return this.mode === 'doll' && this.puppet.doll.grabbed >= 0 && this.fade.phase !== 'out'
   }
 
-  /** A click on the figure at (nx, ny): standing, it reacts (on the face, a flinch; elsewhere, the next of the
-   *  others); sad, it perks up (perking up already, it reacts); lying on the floor, it fades away and a fresh one comes
+  /** A click on the figure at (nx, ny): standing, it reacts (on the face, a flinch; on the chest or a shoulder, a
+   *  stumble back; elsewhere, a wave back); sad, it perks up (perking up already, it reacts); lying on the floor, it fades away and a fresh one comes
    *  at once. Returns whether the click was on it. */
   click(nx: number, ny: number, slack = 1): boolean {
     if (this.pick(nx, ny, slack) < 0) return false
-    const face = this.face
+    const where = this.where
     if (this.mode === 'sad') {
       if (wake(this.idle)) {
         this.dirty = true
@@ -571,7 +561,7 @@ export class PosableScene {
       this.unmood()
     }
     wake(this.idle)
-    if (this.mode === 'wave' || this.mode === 'react') this.react(reactionFor(face, face ? 0 : this.next++))
+    if (this.mode === 'wave' || this.mode === 'react') this.react(reactionFor(where))
     else if (this.mode === 'doll' && !this.holding && this.puppet.state === 'fall') this.goAway()
     return true
   }
@@ -594,10 +584,10 @@ export class PosableScene {
     this.setXray(0)
   }
 
-  /** Play a reaction (the next of the body's in turn, or the one named), from wherever the figure stands now. */
-  react(name?: ReactionName): void {
+  /** Play the reaction named, from wherever the figure stands now. */
+  react(name: ReactionName): void {
     if (this.mode !== 'wave' && this.mode !== 'react') return
-    const i = this.reactions.findIndex((b) => b.name === (name ?? reactionFor(false, this.next++)))
+    const i = this.reactions.findIndex((b) => b.name === name)
     const rig = this.rig
     // from the pose it is in: its joints, its pelvis's height, and how far a reaction had carried it
     for (const j of JOINTS) this.from.q[j].copy(rig.j[j].quaternion)

@@ -1,0 +1,261 @@
+/* The walk-through (sections/WalkThrough.tsx): the head, the plugins it draws on as quiet labels, the window (the
+   drawing with the gumball in it, the cursor over it, the tags, the view from the eyes' frame, caption and hints, the
+   curtain over the wrap) and the three lines under it. Colours and measures from the --walk-* tokens
+   (styles/tokens.css). */
+
+/* the plugins it draws on: small, quiet, set as labels */
+.walk__uses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--mono);
+  font-size: var(--label);
+  letter-spacing: var(--track-label);
+  color: var(--walk-uses);
+}
+
+.walk__uses b {
+  font-weight: 500;
+  text-transform: uppercase;
+  color: var(--walk-line);
+  margin-right: 0.35em;
+}
+
+/* the window: the drawing edge to edge in a frame, as wide as the page */
+.walk__win {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-height: 78vh;
+  width: 100%;
+  border: var(--frame-edge);
+  border-radius: var(--frame-radius);
+  background: var(--walk-paper);
+  overflow: hidden;
+  isolation: isolate;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.walk__host {
+  position: absolute;
+  inset: 0;
+}
+
+.walk__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.6s var(--ease-out);
+}
+
+.walk__win.is-on .walk__canvas {
+  opacity: 1;
+}
+
+/* the drawn cursor over the drawing (in px) */
+.walk__marks {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.walk__cursor path {
+  fill: var(--walk-cursor);
+  stroke: var(--walk-cursor-edge);
+  stroke-width: 1.25px;
+  stroke-linejoin: round;
+}
+
+/* a stop's tag: over its head, its foot on the spot */
+.walk__tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  padding: 4px 8px 5px;
+  border: 1px solid var(--walk-tag-edge);
+  border-radius: 6px;
+  background: var(--walk-tag-fill);
+  color: var(--walk-tag-ink);
+  font-size: var(--label);
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* the view from the eyes: drawn into the canvas under this frame (walk/scene.ts), nearly the window's size in its
+   middle (the page sets its box from the scene's, and grows it from the figure); its caption inside its foot, the look
+   round's hints at its edges */
+.walk__eye {
+  position: absolute;
+  z-index: 1;
+  inset: 5%;
+  border-radius: var(--walk-eye-radius);
+  box-shadow:
+    inset 0 0 0 1px var(--walk-eye-edge),
+    var(--walk-eye-shadow);
+  transform-origin: 0 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.walk__eye-caption {
+  position: absolute;
+  left: clamp(10px, 2.2%, 22px);
+  bottom: clamp(10px, 2.6%, 22px);
+  max-width: min(30em, calc(50% - 44px));
+  margin: 0;
+  padding: 8px 12px 9px;
+  border-radius: 8px;
+  background: var(--walk-eye-caption-fill);
+  color: var(--walk-eye-caption);
+  font-size: var(--small);
+  line-height: 1.3;
+}
+
+.walk__eye-k {
+  display: block;
+  margin-bottom: 3px;
+  font-family: var(--mono);
+  font-size: var(--label);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--walk-uses);
+}
+
+/* the look round's hints: an arrow at each edge, lit as the view turns that way */
+.walk__hint {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--walk-hint-fill);
+  color: var(--walk-hint-ink);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.walk__hint--left {
+  left: 12px;
+  top: calc(50% - 15px);
+}
+
+.walk__hint--right {
+  right: 12px;
+  top: calc(50% - 15px);
+}
+
+.walk__hint--up {
+  top: 12px;
+  left: calc(50% - 15px);
+}
+
+.walk__hint--down {
+  bottom: 12px;
+  left: calc(50% - 15px);
+}
+
+/* the curtain over the loop's wrap (and over the window until its picture is drawn) */
+.walk__curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: var(--walk-curtain);
+  opacity: 1;
+  pointer-events: none;
+}
+
+/* the three lines under the window */
+.walk__lines {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px clamp(16px, 3vw, 40px);
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--walk-line);
+  font-size: var(--small);
+}
+
+.walk__line-n {
+  display: block;
+  margin-bottom: 2px;
+  font-family: var(--mono);
+  font-size: var(--label);
+  letter-spacing: var(--track-label);
+  color: var(--walk-uses);
+}
+
+@media (max-width: 640px) {
+  .walk__win {
+    aspect-ratio: 1 / 1;
+    max-height: none;
+  }
+
+  /* the caption across the view's foot, the hints gathered in a cross at its right */
+  .walk__eye-caption {
+    left: 8px;
+    bottom: 8px;
+    max-width: calc(100% - 112px);
+    padding: 6px 8px 7px;
+    font-size: var(--label);
+  }
+
+  .walk__eye-k {
+    font-size: 0.6rem;
+  }
+
+  .walk__hint {
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
+
+  .walk__hint--left {
+    left: auto;
+    right: 64px;
+    top: auto;
+    bottom: 36px;
+  }
+
+  .walk__hint--right {
+    right: 8px;
+    top: auto;
+    bottom: 36px;
+  }
+
+  .walk__hint--up {
+    top: auto;
+    left: auto;
+    right: 36px;
+    bottom: 64px;
+  }
+
+  .walk__hint--down {
+    left: auto;
+    right: 36px;
+    bottom: 8px;
+  }
+
+  .walk__tag {
+    font-size: 0.66rem;
+    padding: 3px 6px 4px;
+  }
+
+  .walk__lines {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

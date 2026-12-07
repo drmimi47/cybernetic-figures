@@ -6,14 +6,14 @@ entourage, then the sections that make the case, and a manifesto. The plan is `d
 Static Vite + React + TypeScript + three.js. No API: every plan, field, population, view and route it draws was
 computed by v1 and exported once into `public/data/` (`scripts/export_clinic.py` for the story's clinic,
 `scripts/export_perceptants.py` for the Plugins section's Perceive window, `scripts/export_household.py` for its Render
-window, `scripts/export_v1_data.py` for the rest); the renders in `public/renders/` come from v1's Render stage.
+window, `scripts/export_walk.py` for the walk-through, `scripts/export_v1_data.py` for the rest); the renders in `public/renders/` come from v1's Render stage.
 
 ## Run
 
 ```
 npm install
 npm run dev        # http://127.0.0.1:5190 (SITE_PORT to change it)
-npm test           # Vitest: the story script and cast, keypoints, gait, the Perceive, Compose and Render windows (tests/)
+npm test           # Vitest: the story script and cast, keypoints, gait, the Perceive, Compose and Render windows, the walk-through (tests/)
 npm run build      # type-check, then build into dist/
 ```
 
@@ -413,8 +413,12 @@ still on screen rather than at its end.
     limits and ending standing, the click/drag split and determinism.
   - **The face, and left alone (2026-12-05).** Only a click on the head or the face makes it flinch: the pick notes
     whether the ray passes inside the head's reach (the head-to-skull capsule, `HEAD_R` 0.13 m, times the pointer's
-    slack: 0.15 m with a mouse, 0.195 m with a finger), whatever part is in front; a click anywhere else on the body
-    plays the stumble and the wave back in turn (`react.ts` `reactionFor`). Left alone it goes sad
+    slack: 0.15 m with a mouse, 0.195 m with a finger), whatever part is in front. Since 2026-12-06 only a click on the
+    chest or a shoulder makes it stumble back, and a click anywhere else on the body (the belly, the hips, the arms
+    below the shoulder, the legs, the feet) makes it wave back (`ragdoll/spot.ts`: the chest is the trunk's capsule
+    from 35% of the way up from the spine to the neck, 0.14 m, the shoulders one capsule from shoulder to shoulder,
+    0.085 m, both times the same slack, whatever part is in front; the face is asked first; `react.ts` `reactionFor`).
+    The window's "Tap it. Grab it." hint is gone (2026-12-06). Left alone it goes sad
     (`ragdoll/idle.ts`, keys in `ragdoll/sad.ts`, the stone in `ragdoll/rock.ts`): a timer counts while the window is
     at least 35% on screen and it stands waving; the pointer over the figure, a finger on it, a click or a drag starts
     it again, as anything but standing does. At `IDLE_S` (12 s, the one number to change), once the waving hand is
@@ -659,6 +663,109 @@ still on screen rather than at its end.
   `public/renders/styles/`, for these figures and for the household of the Plugins row's Render window:
   `python -m uv run python site/scripts/export_render_styles.py` from the repo root. The tests check every figure has
   all three (`tests/render_styles.test.ts`).
+- **The walk-through** (added 2026-12-06; revised the same day: Rhino's Gumball, no cane, prints without outline,
+  the large view from the eyes and its look round). `sections/WalkThrough.tsx` (`#walk`, ruler 16 "Walk-through", no
+  footer link, as Render has none), right after the Render section and before the showcase: "Send it somewhere." with
+  "It walks there, and tells you what it saw." soft, a lead line, the plugins it draws on as quiet labels (Pose · the
+  drag, Animate · the walk, Perceive · what it sees), one framed window and three lines under it (`walkCopy.ts`). It
+  is a feature, not a seventh plugin: the Plugins row stays at six and its words are unchanged (`tests/walk.test.ts`
+  holds both). A loop only, nothing to drag. In the Perceive window's axonometric of Central Waiting (its VIEW, the
+  walls to the plan's cut, the furniture in place), framed round the three routes and the start, the older person
+  stands, without a cane. Rhino's Gumball (Rhino 7 and 8; `walk/gumball.ts`) comes up at its feet, drawn in the scene
+  over everything (no depth test, drawn last) and kept about one size an arrow on the screen as Rhino keeps it (12.5%
+  of the picture's width, 72 to 150 px, 0.45 to 2.2 m; about 150 px on a desktop): from a small white ball with a dark
+  edge, an arrow for each axis with a modest cone head (X red, Y green, Z blue), a quarter-circle rotation arc for each
+  axis between the other two in its colour, clear of the shafts and inside the heads, a small scale box on each shaft
+  just inside its head, and the floor's planar square (between X and Y, in Z's blue), the one of Rhino's three squares
+  the loop takes, so nothing crowds the middle. Every line is a tube of one weight (the shafts', the arcs'), so it
+  antialiases and keeps its weight, and every part lies on a thin halo of the paper (`--walk-gumball-halo`), so where
+  one crosses another or a wall it is broken cleanly. Turned for the camera (Rhino's gumball aligned to the object):
+  `walk/motion.ts` `gumYaw` searches the turn about Z, by the degree, at which it reads most open from the Perceive
+  window's VIEW (`gumOpen`: the least angle on the screen between two arrows, plus the least by which two fall short
+  of opposite, where the arc between them would be seen edge-on), which is Z straight up and X and Y one each side of
+  straight down, X to the left (on the screen X at 220°, Y at 320°, Z at 90°: 99° to 130° apart). The camera does not
+  move, so all three sends take the same turn. A drawn cursor works it as a Rhino user would: onto a handle, which
+  lights (Rhino's yellow), is drawn over the rest and outlined in a thin dark line (`--walk-gumball-line`), so it
+  reads in grey too, where the yellow is a light grey, while every other part dims to 35% (the middle stays); pressed
+  and dragged. An arrow moves the gumball along its own axis only, as far as the way to the stop runs along it: the
+  first send drags the x arrow 4.9 m out (down and left on the screen, past the front desk's wall), then the y arrow
+  1.5 m back, the gumball and a faint preview of the figure (0.3, near Compose's ghosts) going with each drag, landing
+  exactly on the stop; then the cursor takes the Z arc and turns it to the way the figure is to face there, the
+  preview turning with it, and lets go. While the arc is turned it travels round with the cursor over a faint fan of
+  the angle swept, and the arrows stay where they were (turned with it, two of them would come to lie over the Z arrow
+  on the screen). The next two sends drag the floor's planar square (X and Y at once), then turn the arc. The preview
+  stays until the figure has walked into it. Its footprints are laid on the floor one after another, left and right;
+  it turns, walks them and stops, turning as the preview faced. At the first stop the view from its eyes opens over the
+  drawing: it grows from where the figure stands to 90% of the window each way, in its middle, rounded, over a scrim
+  of the paper (0.72) through which the plan still shows round it, with v1's phrase and "Through its eyes · eyes
+  1.48 m" inside its foot. The cursor then presses in it and drags left, right, up and down, and the camera turns with
+  it (35° left, 35° right, back, 20° up, 20° down, back, eased), an arrow hint at each edge lit as it turns that way
+  (on a phone the hints gather in a small cross at the view's right, and the caption runs across its foot); then it
+  closes back into the figure. The second and third stops show their tags only, for pace. Each stop gets a short tag
+  stating its number (hidden while the view is open), and as the figure is sent on it leaves a ghost there (Compose's
+  `GHOST_ALPHA`, 0.26, drawn in the scene: each body's depth first, then its colour where it is nearest, so a ghost is
+  one faint surface hidden by the walls as the live figure is). At the last stop the figure fades into its ghost, the
+  drawing holds (three ghosts, every print, three tags) and a paper curtain closes over the wrap. Asked for less
+  motion, that last frame is shown still, the view from the eyes not opened.
+  - **The loop's timing** (`walk/motion.ts`, `timeline`): about 33.6 s. Send 1 (5.17 m): gumball up at 0.3 s, the x
+    arrow lit at 0.75 s and dragged 0.95 to 1.65 s, the y arrow 2.0 to 2.5 s, the Z arc turned 2.85 to 3.6 s, prints
+    laid 3.75 to 4.55 s, turn out, walking 4.75 to 9.85 s, turned by 10.4 s; the view from its eyes opens at 10.5 s
+    (grown by 11.0 s), is looked round 11.55 to 15.15 s and has closed by 15.8 s. Send 2 (4.50 m): gumball at 15.9 s,
+    the planar square 16.5 to 17.1 s, the arc to 18.0 s, walking 18.85 to 23.45 s, there by 24.0 s. Send 3 (3.44 m):
+    gumball at 24.25 s, square 24.85 to 25.35 s, arc to 26.15 s, walking 27.0 to 30.7 s, there by 31.25 s; from 31.55 s
+    it fades into its ghost over 0.5 s, the drawing holds 1.1 s, the curtain closes over the last 0.45 s and opens over
+    the first 0.5 s. The three routes alone are 13.1 m, about 12.5 s of walking at the pace used (1.2 m/s, not stated
+    on the page; easing in and out over 0.5 m at each end); the gumball's drags, the view from the eyes (5.3 s with its
+    look round) and the stops take the rest. The test holds a pass under 34 s.
+  - **No cane here.** The section's figure is the Perceive window's older person, drawn without its cane (the author,
+    2026-12-06): it stands in the plain pose (`walk/motion.ts` `WALK_POSE`, poses.ts `stand`) and walks the ordinary
+    gait (`walkPose` with the arms swinging their full 20°, the pelvis pitched 1°). crowd.ts draws an older person's
+    cane while it stands in `cane` or is marked walking, so this figure, its ghosts and its preview stand in `stand`
+    and are never marked walking (`bareFigure`, `poseFigure`; its walk is posed here); the older person elsewhere on
+    the site (the Perceive window, the story) keeps its cane. The tests check its crowd draws no cane standing or
+    walking. The view from its eyes and v1's readings keep the eyes they were exported with, the Perceive window's for
+    this body in its `cane` pose (1.477 m, the head looking about 17° down); in the plain pose the rig's eyes would be
+    1.508 m up and 8 cm further back. The numbers are left as v1 gave them.
+  - **Every print under its foot, by construction.** The figure walks with the site's gait (`three/gait.ts`: `walkPose`
+    for the arms and trunk), its cycle advanced by the distance walked over `strideFor`'s stride. Each foot is then
+    set where the gait puts it measured along v1's route rather than straight ahead of the body (`Walker.walkSpec`):
+    the foot's distance along the route by a new, additive `shift` argument to `Gait.legs` (metres forward per foot;
+    none by default, so every other walker is unchanged), its distance across by the hip's abduction and its turn by
+    the hip's twist, each measured on the rig and corrected three times, so a planted foot stays put where the way
+    bends. A print is where that foot stands flat (the middle of its flat stance), for every step walked wholly in the
+    stride (it eases from standing into the walk over 0.45 m at each end, `mixSpec`); at each stop two more prints are
+    its standing feet. Tested: every print within 1 cm of its foot's sole all the while that foot is flat, the standing
+    feet on the stop's two prints, the prints laid before they are walked and landed on in order. The prints are one
+    mesh (each print's times in its vertices, one uniform a frame), a fill only, no outline: faint as it is laid (0.16),
+    strong as its foot lands (0.62), settling after (0.42); its colour is `--walk-print`, a plain hex the drawing reads
+    once.
+  - **Where every number comes from.** `scripts/export_walk.py` runs v1 in-process (no API, nothing downloaded, no image
+    provider): `server.walk_along` for each route (v1's /api/walk, ADR 0151, 0152; the older person's body radius 0.2286
+    m, the clinic's 0.1016 m grid, nobody else in the room), each from where the last one stopped, and `_look`,
+    `standpoint` and `report` at each stop for the view and v1's Sense readings and phrases (ADR 0087, 0089), with the
+    Perceive window's eyes for this body in its cane pose (`export_perceptants.py` EYES: 1.477 m; see No cane here). The
+    designer's stops (decided 2026-12-06): start (-7.4, 31.2) facing west; 1, in front of the front desk (-12.4, 29.95)
+    facing north into the room (0.55 m further from the wall than the Perceive window's spot for this body, so its feet
+    and prints are not hidden behind the wall from the drawing's view; there v1 gives 82% of the room's floor, not that
+    window's 86%); 2, the mouth of the corridor (-8.45, 28.45) facing south; 3, the end of the benches (-9.5, 31.72)
+    facing east. The tags are fixed templates stating v1's number: "Sees 82% of the room's floor" (Floor seen's room
+    share), "Walls within 2.0 m: 47% of its view" (Enclosure), "Sees outside: 3% of its view" (View out); the view's
+    caption is v1's own phrase, "Sees most of the Central waiting's floor (82%, 269.0 m² of floor in all)". The designer
+    chooses every stop and heading; nothing on the page says why the figure goes (ADR 0015, 0006). Information lost:
+    v1's routes go round the drawing's furniture, but its sight does not see it (it reads the stripped plan,
+    `server._vision_ctx`), so a bench never blocks a view in these numbers; the section draws the furniture all the
+    same. The steps and the pace are the site's, not v1's.
+  - Built once the section comes near (`useNear`), a build step at a time behind the page's others (`queued`,
+    `prebuild`, `bodiesReady`, `warm`), drawn only while on screen (`loopWhileVisible`), at up to 1.75 device px a CSS
+    px following the page's zoom (`syncPixelRatio` before every `setSize`, `watchSize`). The figure's pose is made into
+    the same objects each frame; the gumball is set by its transform, its handles' colours and strengths only while the
+    lit one or its strength changes, and the arc's fan by writing its points in place; the cursor (SVG, in px), the tags (projected as Perceive's pins are) and the view's frame (sized once a
+    size, grown by a transform) are set by attribute. The view from the eyes is drawn into a target the size of its open
+    box in device px (so it is sharp at its size, at any zoom), again only while it turns, and laid into the canvas with
+    the scrim; for it the walls, furniture and floor take their own tones (`--walk-eye-wall`, `-furniture`, `-floor`,
+    `-sky`), so white walls and benches no longer vanish on a white floor. Colours and measures are the `--walk-*`
+    tokens in `styles/tokens.css`, greyscale but for the gumball (under the page's grey layer for now). In development
+    only, `window.__walkAt = <s>` holds a moment for a look.
 - **How it works** (added 2026-12-05). `sections/HowItWorks.tsx` (`#how`), after Snaptrude's "How it works": the
   heading and a subtitle, "From a brief to a populated drawing.", a button at the right, then three equal cards, each a
   picture over its numbered step (words in `howCopy.ts`, held to what the page may say by `tests/how.test.ts`). It sits
@@ -673,7 +780,7 @@ still on screen rather than at its end.
   Light, as the title band above and the story below are: the poché is ink and the renders are cut out for paper, and a
   dark block would part the opening's clinic from the story's. Its colours are the `--how-*` tokens in
   `styles/tokens.css`; the cards take the `--frame-*` tokens; on a narrow screen the cards stack.
-- **Questions, answered** (added 2026-12-05). `sections/Faq.tsx` (`#faq`, ruler 21, footer "FAQ"): six questions (ten until
+- **Questions, answered** (added 2026-12-05). `sections/Faq.tsx` (`#faq`, ruler 22 since the walk-through, footer "FAQ"): six questions (ten until
   the author cut four the same day: activity, bodies, sight, how good the placements are) a funding panel, a jury, a practitioner and a sceptic ask first, each answered in one to three sentences that say only
   what the project documents (`faqCopy.ts`, the ADR or brief section behind each noted beside it; held to what the page
   may say by `tests/faq.test.ts`). After Snaptrude's FAQ (looked at 2026-12-05): the heading in a column at the left
@@ -685,7 +792,7 @@ still on screen rather than at its end.
   from a screen reader while shut; each question is a button in a heading (`aria-expanded`, `aria-controls`), so Tab
   and Enter or Space work it. It comes after Values and before the closing question: by then the case is made, and the
   doubts it leaves are answered before the page asks its last question. Its colours are the `--faq-*` tokens.
-- **Drawn with Figurant, the showcase** (added 2026-12-05). `sections/Showcase.tsx` (`#showcase`, ruler 16, footer
+- **Drawn with Figurant, the showcase** (added 2026-12-05). `sections/Showcase.tsx` (`#showcase`, ruler 17 since the walk-through, footer
   "Showcase"), after Rayon's "Made by interior designers with Rayon.": a centred heading and one line, no button
   (there is no gallery page yet), over one row of drawings at one height that runs off both edges of the window and
   drifts leftwards at 24 px/s, forever. Its eight drawings are all real (below): the four black placeholders it
@@ -826,7 +933,7 @@ and STATIC's lines run down together is shared too (`hitSegments`). The arrowhea
   boxes overlap, that each group holds its members, that each loop's pieces and the shared ones are as above and a
   line can be pointed at only where no other loop's line runs along it, that inside the frame the phone's text is 11 px or more at 390 px
   and the wide one's 10 px or more from a 1280 px screen up, and that none of the site's banned words appear (`tests/flow.test.ts`).
-- **Where it works** (added 2026-12-06, the author's ask). `sections/Hosts.tsx` (`#hosts`, ruler 18, footer "Where
+- **Where it works** (added 2026-12-06, the author's ask). `sections/Hosts.tsx` (`#hosts`, ruler 19 since the walk-through, footer "Where
   it works", styles in `sections/hosts.css`), "Inside the tools you use. And on its own.": where the product runs,
   after mnml.ai's "Works inside Rhino, Grasshopper, SketchUp, Revit and Archicad" (looked at 2026-12-06: a two-column
   heading and a line, then large cards, 540 x 585 px at a 1900 px screen, each a screenshot of the plugin at work, the
@@ -986,9 +1093,9 @@ and STATIC's lines run down together is shared too (`hitSegments`). The arrowhea
   below). The story's chapters keep the script's numbers, so "3.27" is P 3.27 in
   `script.ts`; what comes before it counts back from it: the opening -3, the title band -2 and How it works -1 (since
   2026-12-05; until then the opening was -2 and the title -1); the sections after go on from 11 (since the Place
-  chapter: the library 11, Every body 12, Posable 13 (since 2026-12-04), Plugins 14, Render 15, the showcase 16
-  (since 2026-12-05), The system 17, Where it works 18 (since 2026-12-06), Where it stands 19, Values 20, the FAQ 21
-  (since 2026-12-05), The question 22, the footer 23). Click a number or
+  chapter: the library 11, Every body 12, Posable 13 (since 2026-12-04), Plugins 14, Render 15, the walk-through 16
+  (since 2026-12-06), the showcase 17 (since 2026-12-05), The system 18, Where it works 19 (since 2026-12-06), Where it
+  stands 20, Values 21, the FAQ 22 (since 2026-12-05), The question 23, the footer 24). Click a number or
   letter to go there; the ` key hides and shows it.
 - **Rearranging sections** (since 2026-12-05). The home page's order is one list, `ORDER` in `src/pages/order.ts`:
   each section's key, its ruler marks (an id on the page and the ruler's name for it, the same as its `data-label`),
@@ -1037,6 +1144,7 @@ python -m uv run python site/scripts/clinic_plan.py         # the clinic's plans
 python -m uv run python site/scripts/export_clinic.py       # clinic.json and the layers' PNGs (a few minutes)
 python -m uv run python site/scripts/export_perceptants.py  # perceptants.json, the Perceive window's (half a minute)
 python -m uv run python site/scripts/export_household.py    # household.json, the Render window's (needs node)
+python -m uv run python site/scripts/export_walk.py         # walk.json, the walk-through's routes and remarks (a few seconds)
 python -m uv run python site/scripts/export_park.py         # park.json, the opening's riverfront (v1's Populate, ~5 min; needs node)
 python -m uv run python site/scripts/export_house.py        # house.json and its two SVGs, the opening's loft (needs node)
 python -m uv run python site/scripts/export_loft_figures.py --offline  # renders/loft/, the loft's silhouettes, from the kept generations

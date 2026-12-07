@@ -47,7 +47,7 @@ describe('the home page order', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it('numbers the ruler as it did, the showcase, Where it works and the FAQ each shifting what follows them by one', () => {
+  it('numbers the ruler as it did, the showcase, Where it works, the FAQ and the walk-through each shifting what follows them by one', () => {
     const named = rulerSegments(ORDER, CHAPTERS)
       .filter((s) => 'id' in s)
       .map((s) => [s.n, s.label])
@@ -60,14 +60,15 @@ describe('the home page order', () => {
       [13, 'Posable'],
       [14, 'Plugins'],
       [15, 'Render'],
-      [16, 'Showcase'],
-      [17, 'The system'],
-      [18, 'Where it works'],
-      [19, 'Where it stands'],
-      [20, 'Values'],
-      [21, 'FAQ'],
-      [22, 'The question'],
-      [23, 'Footer'],
+      [16, 'Walk-through'],
+      [17, 'Showcase'],
+      [18, 'The system'],
+      [19, 'Where it works'],
+      [20, 'Where it stands'],
+      [21, 'Values'],
+      [22, 'FAQ'],
+      [23, 'The question'],
+      [24, 'Footer'],
     ])
   })
 

@@ -30,7 +30,8 @@ import {
   type IdleInput,
   type World,
 } from '../src/ragdoll/idle'
-import { BODY_REACTIONS, REACTIONS, STAND, STANCE, bake, lengthOf, reactionAt, reactionFor, sample } from '../src/ragdoll/react'
+import { REACTIONS, STAND, STANCE, bake, lengthOf, reactionAt, reactionFor, sample } from '../src/ragdoll/react'
+import { rayToSegment, spotOf } from '../src/ragdoll/spot'
 import { rockGeometry } from '../src/ragdoll/rock'
 import { KICK, KICK_CONTACT, MOOD_CLIPS, PERK, SAD, SAD_IN, SIGH } from '../src/ragdoll/sad'
 import { PHYSICS, Ragdoll, shapeOf, type Box } from '../src/ragdoll/solver'
@@ -905,14 +906,62 @@ describe('the reactions to a click', () => {
   })
 })
 
-describe('a click on the face or the body', () => {
-  it('flinches only for the head or the face, and plays the others in turn for the body', () => {
-    for (let turn = 0; turn < 6; turn++) expect(reactionFor(true, turn)).toBe('flinch')
-    const body = [0, 1, 2, 3].map((turn) => reactionFor(false, turn))
-    expect(body).toEqual(['stumble', 'wave', 'stumble', 'wave'])
-    expect(BODY_REACTIONS).not.toContain('flinch')
-    // every body reaction is one of the baked ones
-    for (const name of BODY_REACTIONS) expect(REACTIONS.some((r) => r.name === name)).toBe(true)
+describe('a click on the face, the chest or the body', () => {
+  it('flinches for the face, stumbles back for the chest or a shoulder, and waves back anywhere else', () => {
+    expect(reactionFor('face')).toBe('flinch')
+    expect(reactionFor('chest')).toBe('stumble')
+    expect(reactionFor('body')).toBe('wave')
+    for (const s of ['face', 'chest', 'body'] as const) expect(REACTIONS.some((r) => r.name === reactionFor(s))).toBe(true)
+  })
+
+  // the figure standing as the wave stands, three-quarters on, and a ray from a camera in front of it to a point on it
+  const rig = new Rig(BODIES.adult)
+  applyPose(rig, evalPose(wavePose(0), rig))
+  rig.update()
+  const pts = pointsOf(rig, body.specs, new Float64Array(n * 3))
+  const at = (i: number) => new THREE.Vector3(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2])
+  const cam = new THREE.Vector3(0.35, 1.25, 3.4)
+  const rayTo = (p: THREE.Vector3) => {
+    const d = p.clone().sub(cam).normalize()
+    return { o: cam.toArray(), d: d.toArray() }
+  }
+  const spotAt = (p: THREE.Vector3, slack = 1.15) => {
+    const { o, d } = rayTo(p)
+    return spotOf(o, d, pts, slack)
+  }
+  const mid = (a: THREE.Vector3, b: THREE.Vector3, k: number) => a.clone().lerp(b, k)
+
+  it('reads the chest and both shoulders as the chest', () => {
+    expect(spotAt(at(P.sternum))).toBe('chest')
+    expect(spotAt(mid(at(P.spine), at(P.neck), 0.6))).toBe('chest')
+    for (const x of ['L', 'R'] as const) {
+      expect(spotAt(at(P[`shoulder${x}`]))).toBe('chest')
+      // just down the upper arm from the shoulder
+      expect(spotAt(mid(at(P[`shoulder${x}`]), at(P[`elbow${x}`]), 0.15))).toBe('chest')
+    }
+  })
+
+  it('reads the head as the face, and the belly, the hips, the legs, the feet and the hands as the body', () => {
+    expect(spotAt(at(P.skull))).toBe('face')
+    for (const p of ['belly', 'pelvis', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'toeL', 'toeR', 'handL', 'handR'] as const)
+      expect(spotAt(at(P[p])), p).toBe('body')
+    // halfway down the upper arms, and the elbows
+    for (const x of ['L', 'R'] as const) {
+      expect(spotAt(at(P[`elbow${x}`])), `elbow${x}`).toBe('body')
+    }
+  })
+
+  it('finds the nearest approach of a ray to a part', () => {
+    const near = { gap: 0, t: 0, s: 0 }
+    const line = new Float64Array([0, 0, 0, 0, 2, 0])
+    rayToSegment([1, 1, -5], [0, 0, 1], line, 0, 1, 0, near)
+    expect(near.gap).toBeCloseTo(1, 9)
+    expect(near.t).toBeCloseTo(0.5, 9)
+    expect(near.s).toBeCloseTo(5, 9)
+    // from halfway on, the low end is not part of it
+    rayToSegment([0.2, 0.2, -5], [0, 0, 1], line, 0, 1, 0.5, near)
+    expect(near.t).toBeCloseTo(0.5, 9)
+    expect(near.gap).toBeCloseTo(Math.hypot(0.2, 0.8), 9)
   })
 })
 

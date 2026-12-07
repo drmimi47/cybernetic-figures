@@ -16,6 +16,7 @@ import Positioning from '../sections/Positioning'
 import Showcase from '../sections/Showcase'
 import SystemFlow from '../sections/SystemFlow'
 import Values from '../sections/Values'
+import WalkThrough from '../sections/WalkThrough'
 import Closing from '../sections/Closing'
 import { ORDER, type SectionKey } from './order'
 import '../sections/sections.css'
@@ -30,6 +31,7 @@ const SECTIONS: Record<SectionKey, ComponentType> = {
   posable: Posable,
   plugins: Plugins,
   'render-prompt': RenderPrompt,
+  walk: WalkThrough,
   showcase: Showcase,
   system: SystemFlow,
   hosts: Hosts,

@@ -169,13 +169,12 @@
 /* ---- Posable's window (sections/Posable.tsx, ragdoll/scene.ts) -------------------------------------------------
    One place to put the colour back: the window's ground (the 3D scene is drawn over it, its canvas clear), the grid on
    its floor (read once by the scene, its lines faded out into the ground), the little stone the figure kicks when it
-   is left alone (read once too, drawn matte: a pale grey, near the porcelain but still read against the ground), and
-   the hint. Greys for now. */
+   is left alone (read once too, drawn matte: a pale grey, near the porcelain but still read against the ground). No
+   hint in the window (the author, 2026-12-06). Greys for now. */
 :root {
   --posable-ground: color-mix(in srgb, var(--ink) 4%, var(--frame-fill));
   --posable-grid: var(--ink);
   --posable-rock: color-mix(in srgb, var(--ink) 26%, var(--card));
-  --posable-hint: var(--ink-2);
 }
 
 /* ---- How it works' cards (sections/HowItWorks.tsx, how.css) --------------------------------------------------
@@ -389,4 +388,48 @@
   --hue-tint: var(--rose-tint);
   --hue-light: var(--rose-light);
   --hue-on: var(--ink);
+}
+
+/* ---- the walk-through (sections/WalkThrough.tsx, walk.css, walk/scene.ts, walk/gumball.ts) ------------------------
+   One place to put the colour back, and the window's measures: its ground and the plan's paper, the prints on the
+   floor (a fill only, read once by the drawing, so a plain hex), Rhino's Gumball (its X, Y and Z in Rhino's red, green
+   and blue, the handle under the cursor lit in Rhino's yellow and outlined in a dark line so it reads in grey too, its
+   white middle and the middle's edge, the paper's halo every part lies on: plain hexes the drawing reads; colour-ready
+   under the page's grey layer), the cursor, the tags at each stop, the view from the eyes
+   (its own tones for the walls, furniture, floor and what lies above the walls, so they read apart; the paper's scrim
+   round it; its edge, radius, caption and the look round's hints) and the curtain over the loop's wrap. Greys but for
+   the gumball. To colour it, set --walk-print to the people's marigold-deep. */
+:root {
+  --walk-ground: color-mix(in srgb, var(--ink) 4%, var(--frame-fill));
+  --walk-paper: var(--paper);
+  --walk-print: #6f6a61;
+  --walk-gumball-x: #e0262b;
+  --walk-gumball-y: #1f9e36;
+  --walk-gumball-z: #2450e0;
+  --walk-gumball-active: #ffd21f;
+  --walk-gumball-centre: #f6f6f4;
+  --walk-gumball-edge: #5b5b5b;
+  --walk-gumball-line: #1c1c1e;
+  --walk-gumball-halo: #fbfaf7;
+  --walk-cursor: var(--ink);
+  --walk-cursor-edge: var(--card);
+  --walk-tag-fill: color-mix(in srgb, var(--card) 92%, transparent);
+  --walk-tag-ink: var(--ink);
+  --walk-tag-edge: var(--line-2);
+  --walk-tag-num: var(--ink);
+  --walk-eye-wall: #9c978f;
+  --walk-eye-furniture: #6f6a62;
+  --walk-eye-floor: #e2ded6;
+  --walk-eye-sky: #f2f0eb;
+  --walk-eye-scrim: #f3f1ec;
+  --walk-eye-edge: color-mix(in srgb, var(--ink) 22%, transparent);
+  --walk-eye-radius: 14px;
+  --walk-eye-shadow: 0 18px 40px -18px rgb(20 18 14 / 0.5);
+  --walk-eye-caption: var(--ink);
+  --walk-eye-caption-fill: color-mix(in srgb, var(--card) 90%, transparent);
+  --walk-hint-fill: color-mix(in srgb, var(--card) 86%, transparent);
+  --walk-hint-ink: var(--ink);
+  --walk-uses: var(--ink-3);
+  --walk-line: var(--ink-2);
+  --walk-curtain: var(--paper);
 }

@@ -1,11 +1,12 @@
 import { easeTurn, mixKey, solveLegs, type FootAt, type Key, type Posed, type Stance } from '../pose/moves'
 import { blankPose, evalPose, mixPose, type Limb, type PoseQ, type PoseSpec } from '../three/poses'
 import type { Rig } from '../three/rig'
+import type { Spot } from './spot'
 import { wavePose } from './wave'
 
 /** What the Posable window's figure does when it is clicked (scene.ts, mode `react`): a short scripted reaction, then
- *  back to waving. A click on the head or the face makes it flinch; a click anywhere else on the body plays the others
- *  in turn (`reactionFor`). Each is a few keyframes, the body above the legs in a PoseSpec's angles and the legs as a
+ *  back to waving. A click on the head or the face makes it flinch; on the chest or a shoulder it stumbles back;
+ *  anywhere else on the body it waves back (`reactionFor`, spot.ts). Each is a few keyframes, the body above the legs in a PoseSpec's angles and the legs as a
  *  stance (where the feet stand, how far the pelvis is carried and lowered), eased from one to the next (pose/moves.ts `mixKey`, with `footPath` for a foot that steps, and `easeTurn`) and the legs solved to the
  *  feet by two-bone IK (moves.ts `solveLegs`), as the Pose window plays its loop. Every keyframe and every moment
  *  between is inside the rig's joint limits, and each ends standing as the wave stands, looking at the reader
@@ -168,14 +169,11 @@ const WAVE_BACK: Reaction = {
 
 export const REACTIONS: Reaction[] = [STUMBLE, FLINCH, WAVE_BACK]
 
-/** the reactions a click on the body (not the head) plays, in turn */
-export const BODY_REACTIONS: ReactionName[] = ['stumble', 'wave']
-
-/** The reaction a click plays: on the head or the face, the flinch; anywhere else, the `turn`th of the others. */
-export function reactionFor(face: boolean, turn: number): ReactionName {
-  if (face) return 'flinch'
-  const n = BODY_REACTIONS.length
-  return BODY_REACTIONS[((turn % n) + n) % n]
+/** The reaction a click plays, by where it lands (spot.ts): on the head or the face, the flinch; on the chest or a
+ *  shoulder, the stumble back; anywhere else, the wave back (the author, 2026-12-06: until then a click off the head
+ *  played the stumble and the wave in turn). */
+export function reactionFor(spot: Spot): ReactionName {
+  return spot === 'face' ? 'flinch' : spot === 'chest' ? 'stumble' : 'wave'
 }
 
 /** s: a reaction's length */

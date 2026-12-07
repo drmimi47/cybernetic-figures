@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import Reveal from '../components/Reveal'
 import { useNear } from '../components/useNear'
@@ -11,7 +11,7 @@ import { watchSize } from '../zoom'
 import './posable.css'
 
 /** Chapter 13: one figure in a framed window on the left, waving at the reader, its head following the pointer; clicked,
- *  it reacts (on the face, a flinch; elsewhere a stumble or a wave back, in turn); left alone a while, it goes sad and
+ *  it reacts (on the face, a flinch; on the chest or a shoulder, a stumble back; elsewhere, a wave back); left alone a while, it goes sad and
  *  kicks a little stone out of the window until the reader comes back (the pointer over it, a click, a drag), when it
  *  perks up (src/ragdoll/idle.ts); taken hold of, it can be flung as a ragdoll that keeps its tone and its joint limits
  *  (src/ragdoll/); once it lies still on the floor, or has been held up in the air too long, it fades away and a fresh
@@ -49,7 +49,7 @@ function tokenColor(el: HTMLElement, name: string, fallback: string): THREE.Colo
  *  leaves the page to scroll. A mouse over the figure, or a finger on it, tells it the reader is here (its timer starts
  *  again; sad, it perks up). The pointer anywhere on the page is passed on for the figure's head to follow. Held up too
  *  long, the scene lets go for the reader (`onLetGo`) and the drag ends there. Returns the way to stop listening. */
-function listen(canvas: HTMLCanvasElement, scene: PosableScene, on: { touch: () => void }): () => void {
+function listen(canvas: HTMLCanvasElement, scene: PosableScene): () => void {
   /** the press on the figure: its pointer, where it went down (CSS px and normalised), when, and whether it is a drag */
   let press: { id: number; cx: number; cy: number; x: number; y: number; t: number; touch: boolean; slack: number; drag: boolean } | null = null
   let timer = 0
@@ -72,7 +72,6 @@ function listen(canvas: HTMLCanvasElement, scene: PosableScene, on: { touch: () 
     }
     press.drag = true
     canvas.classList.add('is-holding')
-    on.touch()
     scene.drag(p.x, p.y)
   }
   const down = (e: PointerEvent) => {
@@ -116,7 +115,7 @@ function listen(canvas: HTMLCanvasElement, scene: PosableScene, on: { touch: () 
       scene.release()
       canvas.classList.remove('is-holding')
     } else if (e.type === 'pointerup' && classifyPress(Math.hypot(e.clientX - was.cx, e.clientY - was.cy), performance.now() - was.t, true, was.touch) === 'click') {
-      if (scene.click(was.x, was.y, was.slack)) on.touch()
+      scene.click(was.x, was.y, was.slack)
     }
   }
   // the scene let go of the figure for the reader: the drag ends, and the page may scroll again
@@ -183,9 +182,6 @@ export default function Posable() {
   const reduced = useReducedMotion()
   const still = useRef(reduced)
   still.current = reduced
-  const [ready, setReady] = useState(false)
-  /** the reader has clicked or taken hold of the figure: the hint goes */
-  const [taken, setTaken] = useState(false)
 
   useEffect(() => {
     if (!near || !host.current || !win.current) return
@@ -218,11 +214,10 @@ export default function Posable() {
         s.frame(dt, still.current)
         if (first) {
           first = false
-          setReady(true)
           requestAnimationFrame(() => canvas.classList.add('is-ready'))
         }
       })
-      unlisten = listen(canvas, s, { touch: () => setTaken(true) })
+      unlisten = listen(canvas, s)
       // on screen, for the timer that counts while the figure is left alone
       seenIo = new IntersectionObserver(([entry]) => s.setSeen(entry.isIntersecting), { threshold: SEEN })
       seenIo.observe(el)
@@ -246,9 +241,6 @@ export default function Posable() {
         <Reveal className="posable__frame">
           <div className="posable__window" ref={win}>
             <div className="posable__host" ref={host} />
-            <p className={`posable__hint${taken || !ready ? ' is-gone' : ''}`} aria-hidden="true">
-              {POSABLE_COPY.hint}
-            </p>
           </div>
         </Reveal>
         <Reveal className="posable__copy">

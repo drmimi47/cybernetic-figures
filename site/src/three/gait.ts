@@ -144,10 +144,16 @@ export class Gait {
   }
 
   /** The legs and the pelvis's dip at `phase` (cycles; the left heel lands at whole numbers), into `spec`.
-   *  `pitch`: the pelvis's forward pitch in the spec, deg, which the hips allow for. */
-  legs(phase: number, spec: PoseSpec, pitch = 0): void {
+   *  `pitch`: the pelvis's forward pitch in the spec, deg, which the hips allow for. `shift`: m each foot (left, right)
+   *  is set further forward than the cycle puts it, for a walker whose way bends (walk/motion.ts lays each foot on its
+   *  print along the way); none by default. */
+  legs(phase: number, spec: PoseSpec, pitch = 0, shift?: readonly [number, number]): void {
     const u = phase - Math.floor(phase)
     const feet = [this.footAt(u, this.foot), this.footAt((u + 0.5) % 1, this.foot2)]
+    if (shift) {
+      feet[0].z += shift[0]
+      feet[1].z += shift[1]
+    }
     // the pelvis rides as high as both legs allow, knees never quite straight: it dips while both feet are down
     const reachMax = 0.985 * (this.a + this.b)
     let hipY = this.hipY - 0.008 * this.leg
