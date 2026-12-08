@@ -1,4 +1,4 @@
-/* ---- What Render is told (RenderPrompt.tsx) ------------------------------------------------------------------
+/* ---- What Render is told (RenderPrompt.tsx `RenderSent`, in the Plugins section's Render card since 2026-12-07) --
    One picture to drag across, the posed mannequin to the returned person, both on the paper, a slider beside it for
    the style the person is shown in (render, sketch, outline, poché), and the few phrases written for the figure. The
    dots use the keypoint palette (--kp-*); the phrases are tinted by their source, four of the six inks, checked for
@@ -10,13 +10,6 @@
   --rp-pose: var(--marigold);
   --rp-style: var(--jade-deep);
   --rp-note: var(--rose);
-}
-
-.rp__panel {
-  padding: var(--frame-pad);
-  border-radius: var(--frame-radius);
-  background: var(--frame-fill);
-  border: var(--frame-edge);
 }
 
 /* the picture's column holds the style slider too, so it takes a little more than half */
@@ -116,8 +109,8 @@
 }
 
 .rp-wipe__knob:focus-visible {
-  outline: 3px solid var(--action);
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 /* the returned person in each style, stacked: the one chosen shows, a short crossfade between */
@@ -148,7 +141,7 @@
   display: grid;
   grid-template-rows: repeat(var(--n), var(--stop));
   padding: var(--pad) 14px var(--pad) 0;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   touch-action: none;
   user-select: none;
@@ -156,8 +149,8 @@
 }
 
 .rp-look:focus-visible {
-  outline: 3px solid var(--action);
-  outline-offset: 4px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .rp-look__track {
@@ -193,8 +186,8 @@
 
 .rp-look:focus-visible .rp-look__thumb {
   box-shadow:
-    0 0 0 3px var(--card),
-    0 0 0 6px var(--action);
+    0 0 0 var(--focus-offset) var(--card),
+    0 0 0 calc(var(--focus-offset) + var(--focus-width)) var(--focus-color);
 }
 
 .rp-look__stop {
@@ -235,9 +228,9 @@
   gap: 4px 16px;
   margin: 0;
   font-family: var(--mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.04em;
-  color: var(--ink-2);
+  font-size: var(--label-sm);
+  letter-spacing: var(--track-data);
+  color: var(--label-ink);
 }
 
 /* ---- dots: the parts the prompt places, where they are on the posed mannequin ---- */
@@ -289,8 +282,8 @@
 
 .rp-dot:focus-visible::before {
   box-shadow:
-    0 0 0 2px var(--paper),
-    0 0 0 4px var(--action);
+    0 0 0 var(--focus-offset) var(--paper),
+    0 0 0 calc(var(--focus-offset) + var(--focus-width)) var(--focus-color);
 }
 
 .rp-dot__tag {
@@ -359,8 +352,8 @@
 }
 
 .rp-pick__btn:focus-visible {
-  outline: 2px solid var(--action);
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .rp-pick__face {
@@ -393,9 +386,9 @@
 .rp-pick__who small {
   overflow: hidden;
   font-family: var(--mono);
-  font-size: 0.56rem;
+  font-size: var(--label-sm);
   font-weight: 400;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-label);
   text-transform: uppercase;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -428,10 +421,11 @@
   align-items: center;
   gap: 7px;
   font-family: var(--mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.08em;
+  font-size: var(--label-sm);
+  font-weight: 500;
+  letter-spacing: var(--track-label);
   text-transform: uppercase;
-  color: var(--ink-2);
+  color: var(--label-ink);
 }
 
 .rp-word dt::before {
@@ -509,7 +503,7 @@
   border-radius: 999px;
   background: var(--paper);
   font-family: var(--mono);
-  font-size: 0.66rem;
+  font-size: var(--label-sm);
   color: var(--ink);
   cursor: default;
   transition:
@@ -536,8 +530,8 @@
 }
 
 .rp-place:focus-visible {
-  outline: 2px solid var(--action);
-  outline-offset: 1px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .rp-rest {
@@ -551,22 +545,12 @@
   text-wrap: pretty;
 }
 
+/* (the small ghost pill, .btn .btn--ghost .btn--sm: its size, edge, hover and focus are every button's; its words in
+   the ink, as every ghost pill's, not the paragraph's soft one) */
 .rp-rest__btn {
-  height: 34px;
-  padding: 0 16px;
-  border: 1px solid var(--ink);
-  border-radius: 999px;
-  background: transparent;
-  font-size: 0.82rem;
-  font-weight: 500;
   color: var(--ink);
-  cursor: pointer;
-  transition:
-    background-color 0.2s,
-    color 0.2s;
 }
 
-.rp-rest__btn:hover,
 .rp-rest__btn[aria-expanded='true'] {
   border-color: var(--hue-deep, var(--ink));
   background: var(--hue-deep, var(--ink));
@@ -662,8 +646,8 @@
 }
 
 .rp-seg--link:focus-visible {
-  outline: 2px solid var(--action);
-  outline-offset: 1px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
   border-radius: 3px;
 }
 
@@ -681,10 +665,10 @@
   border-top: 1px solid var(--line);
   list-style: none;
   font-family: var(--mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.06em;
+  font-size: var(--label-sm);
+  letter-spacing: var(--track-label);
   text-transform: uppercase;
-  color: var(--ink-2);
+  color: var(--label-ink);
 }
 
 .rp-key li {
@@ -785,12 +769,48 @@
   }
 }
 
+/* the style slider as a row under the picture at any width (RenderSent `row`: the Plugins section's Render card), as a
+   phone has it above */
+.rp-sent--row .rp-stagerow {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.rp-sent--row .rp-look {
+  --tick-y: 16px;
+  grid-template-rows: none;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  padding: 0;
+  touch-action: pan-y;
+}
+
+.rp-sent--row .rp-look__track {
+  top: var(--tick-y);
+  bottom: auto;
+  left: calc(50% / var(--n));
+  right: calc(50% / var(--n));
+  width: auto;
+  height: 2px;
+  margin: -1px 0 0;
+}
+
+.rp-sent--row .rp-look__thumb {
+  top: var(--tick-y);
+  left: calc((var(--at) + 0.5) * 100% / var(--n));
+}
+
+.rp-sent--row .rp-look__stop {
+  flex-direction: column;
+  gap: 8px;
+  padding: calc(var(--tick-y) - 6px) 0 6px;
+  font-size: 0.82rem;
+}
+
 @media (max-width: 520px) {
   .rp-pick__btn {
     flex-direction: column;
     gap: 4px;
     padding: 8px 4px;
-    border-radius: 14px;
+    border-radius: var(--radius-md);
     text-align: center;
   }
 

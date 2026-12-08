@@ -2,9 +2,8 @@
 export const NAME = 'Figurant'
 /** the page's one h1, over the opening's picture (Opening.tsx) */
 export const PROMISE = 'Let us populate your drawings.'
-/** the title band's line under the picture; its words from `PROMISE_2_SOFT` on are drawn in the inks */
+/** the h1's soft second line, drawn in the inks (a band of its own under the picture until 2026-12-07) */
 export const PROMISE_2 = 'Figures that see the drawing they stand in.'
-export const PROMISE_2_SOFT = 'the drawing they stand in.'
 export const THESIS = 'Cybernetic Figures: Perceptants in an Architecture of Intention'
 export const YEAR = 2026
 

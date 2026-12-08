@@ -1,0 +1,143 @@
+/* ---- Under the hood (Stack.tsx) --------------------------------------------------------------------------------
+   After Elephant's stack table: rows between hairlines, full width, no card. Three columns: the step (a small mono
+   number, its name large and light), a soft line, and what it runs on in small mono capitals at the right. Narrower,
+   the line and the tech share the right column; on a phone all three stack, left-aligned, the tech wrapping. Its
+   colours come from the --stack-* tokens (styles/tokens.css). */
+
+.stack__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--stack-line);
+}
+
+/* the rows come in one by one, as the FAQ's do (faq.css) */
+.reveal.stack__list {
+  opacity: 1;
+  transform: none;
+}
+
+.reveal.stack__list > li {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.7s var(--ease-out),
+    transform 0.9s var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 60ms);
+}
+
+.reveal.is-in.stack__list > li {
+  opacity: 1;
+  transform: none;
+}
+
+.stack__row {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 4.4fr) minmax(0, 4.6fr);
+  column-gap: clamp(20px, 3vw, 48px);
+  align-items: baseline;
+  padding: clamp(22px, 3.2vh, 36px) 0;
+  border-bottom: 1px solid var(--stack-line);
+}
+
+.stack__step {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(12px, 1.4vw, 20px);
+  margin: 0;
+  font: inherit;
+  min-width: 0;
+}
+
+.stack__n {
+  flex: none;
+  font-family: var(--mono);
+  font-size: var(--label);
+  font-weight: 500;
+  letter-spacing: var(--track-label);
+  color: var(--stack-number);
+  /* sits on the name's line, a little above its baseline, as a superscript would */
+  transform: translateY(-0.9em);
+}
+
+.stack__name {
+  font-size: clamp(1.6rem, 1.15rem + 1.5vw, 2.5rem);
+  font-weight: 300;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--stack-name);
+}
+
+.stack__line {
+  margin: 0;
+  font-size: clamp(0.98rem, 0.94rem + 0.2vw, 1.1rem);
+  line-height: 1.45;
+  letter-spacing: -0.008em;
+  color: var(--stack-desc);
+  text-wrap: pretty;
+}
+
+.stack__tech {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--label);
+  font-weight: 500;
+  line-height: 1.7;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  text-align: right;
+  color: var(--stack-tech);
+  overflow-wrap: anywhere;
+}
+
+/* a part of the tech line stays whole, its dot after it (a line breaks only after a middle dot); on the narrowest
+   screens a part longer than the column may break too */
+.stack__part {
+  white-space: nowrap;
+}
+
+@media (max-width: 359px) {
+  .stack__part {
+    white-space: normal;
+  }
+}
+
+/* narrower: the step at the left, its line over its tech at the right */
+@media (max-width: 900px) {
+  .stack__row {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    row-gap: 10px;
+  }
+
+  .stack__line,
+  .stack__tech {
+    grid-column: 2;
+  }
+
+  .stack__step {
+    grid-row: 1 / span 2;
+  }
+
+  .stack__tech {
+    text-align: left;
+  }
+}
+
+/* a phone: the step, then its line, then its tech, one under another */
+@media (max-width: 640px) {
+  .stack__row {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+  }
+
+  .stack__step,
+  .stack__line,
+  .stack__tech {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .stack__line {
+    margin-top: 4px;
+  }
+}

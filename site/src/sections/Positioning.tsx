@@ -225,7 +225,7 @@ export default function Positioning() {
               >
                 <g aria-hidden="true">
                   {/* the corner that has both, washed; two axes crossing in the middle, arrows at both ends */}
-                  <rect className="pos__wash" x={L.cx} y={L.top} width={L.W - L.cx} height={L.cy - L.top} />
+                  <rect className="pos__wash" x={L.cx} y={L.top} width={Math.max(0, L.W - L.cx)} height={Math.max(0, L.cy - L.top)} />
                   <line className="pos__axis" x1={2} x2={L.W - 2} y1={L.cy} y2={L.cy} />
                   <line className="pos__axis" x1={L.cx} x2={L.cx} y1={L.top + 2} y2={L.bot - 2} />
                   {L.arrows.map((d) => (

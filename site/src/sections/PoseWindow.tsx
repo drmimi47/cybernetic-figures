@@ -11,8 +11,8 @@ interface Props {
   active: boolean
   /** the reader asks for less motion: nothing moves */
   reduced: boolean
-  /** the picture is built and drawn, so the window shows it over the story's stage */
-  onReady: () => void
+  /** the picture is built and drawn */
+  onReady?: () => void
 }
 
 /** The Pose tab's window: one glazed porcelain mannequin with two plinth blocks, its skeleton and a dot on every joint
@@ -64,7 +64,7 @@ export default function PoseWindow({ active, reduced, onReady }: Props) {
         if (first) {
           first = false
           setReady(true)
-          L.onReady()
+          L.onReady?.()
         }
       })
     }

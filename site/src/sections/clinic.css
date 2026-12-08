@@ -1,0 +1,167 @@
+/* The reel's clinic (sections/ReelClinic.tsx): its last two scenes, sight and revise, on one stage. The line at the
+   top left, the share at the foot of the same column; the stage over the whole frame behind them, its picture to the
+   right (ReelClinic.tsx frames it there) and faded out under the words (its paper the frame's own); on a phone (a
+   frame under 560 px) the line, the stage, the share, one under another.
+   The share takes the access plan's look (everybody.css .plan__share, .plan__num, .plan__cap). Each scene's line and
+   share lie one over the other; ReelClinic.tsx sets how far each shows. */
+
+.clinic {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'line stage'
+    '. stage'
+    'share stage'
+    'key stage';
+  column-gap: clamp(16px, 3cqi, 48px);
+  padding: var(--reel-pad) var(--reel-pad) var(--reel-foot);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.clinic__line {
+  grid-area: line;
+  align-self: start;
+}
+
+.clinic__share {
+  grid-area: share;
+  align-self: end;
+}
+
+.clinic__share p {
+  margin: 0;
+}
+
+.clinic__share .plan__who {
+  color: var(--ink-2);
+}
+
+.clinic__line,
+.clinic__share,
+.clinic__key {
+  position: relative;
+  z-index: 1;
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* the stage: the whole frame, its picture faded out toward the words' column (a mask on the canvas, not a veil over
+   it, so the words stand on the frame's own paper) */
+.clinic__stage {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent 38%, #000 56%);
+  mask-image: linear-gradient(90deg, transparent 38%, #000 56%);
+}
+
+.clinic__host,
+.clinic__overlay,
+.clinic__poster,
+.clinic__poster img {
+  position: absolute;
+  inset: 0;
+}
+
+.clinic__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.6s var(--ease-out);
+}
+
+.clinic.is-ready .clinic__canvas {
+  opacity: 1;
+}
+
+.clinic__overlay {
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* each scene's still until the stage is drawn: Sight's, then Revise's */
+.clinic__poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.clinic__poster--revise,
+.clinic.is-revise .clinic__poster--sight,
+.clinic.is-ready .clinic__poster {
+  display: none;
+}
+
+.clinic.is-revise:not(.is-ready) .clinic__poster--revise {
+  display: block;
+}
+
+/* the routes' two inks, as the story's legend names them: solid in the nurse's view, v1's dots out of it */
+.clinic__key {
+  grid-area: key;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 12px 0 0;
+  font-size: clamp(0.72rem, 0.6rem + 0.4cqi, 0.9rem);
+  color: var(--ink-2);
+}
+
+.clinic__key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.clinic__key i {
+  display: inline-block;
+  width: 22px;
+}
+
+.clinic__seen {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.clinic__unseen {
+  height: 0;
+  border-top: 4px dotted #5d5f63;
+}
+
+/* a phone: the line, the stage, the share */
+@container (max-width: 560px) {
+  .clinic {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'line' 'stage' 'share';
+    row-gap: 4px;
+  }
+
+  .clinic__stage {
+    grid-area: stage;
+    position: relative;
+    inset: auto;
+    margin: 0 calc(-1 * var(--reel-pad));
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .clinic__key {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clinic__canvas {
+    transition: none;
+  }
+}

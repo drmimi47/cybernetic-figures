@@ -1,0 +1,39 @@
+/* ---- the question (QuestionBanner.tsx) ---------------------------------------------------------------------------
+   A thin band of text, after motif.io's "Designing a building shouldn't feel like being crushed by one." (studied
+   2026-12-07): on the page's own ground, with no picture, panel or rule of its own; one headline in display type at
+   the size of a section's title and a light weight, set left on the page's measure, two lines on a wide screen; a strip of
+   space above and below it (motif's is 128 px each way), less than a section's; nothing moving. Motif sets its line in
+   one ink; this one keeps the story's two tones, the answer on a line of its own through the inks. It is a .section, so
+   it ends on the section rule as every other does (sections.css), wherever the page's order puts it; its space at top
+   and foot is the same as a section's, scaled down to about three quarters. */
+
+.section.qband {
+  --section-top: clamp(44px, 3vw + 3.5vh, 96px);
+  --section-foot: clamp(44px, 3vw + 3.5vh, 96px);
+}
+
+.qband__line {
+  margin: 0;
+  max-width: 36ch;
+  font-size: var(--h1);
+  font-weight: var(--head-weight);
+  line-height: 1;
+  letter-spacing: var(--track-display);
+  text-wrap: balance;
+  color: var(--ink);
+}
+
+/* the answer: a line of its own, in the inks (as the opening's soft line and the closing question's run) */
+.qband__ink {
+  display: block;
+  color: var(--ink-2);
+}
+
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .qband__ink {
+    background: var(--ink-sweep);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}

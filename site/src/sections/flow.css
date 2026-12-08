@@ -166,8 +166,8 @@
 }
 
 .fc:focus-visible .fc__shape {
-  stroke: var(--action);
-  stroke-width: 2;
+  stroke: var(--focus-color);
+  stroke-width: var(--focus-width);
   stroke-dasharray: none;
 }
 

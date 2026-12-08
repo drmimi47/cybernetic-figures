@@ -1,20 +1,27 @@
 /// <reference types="node" />
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { NAME } from '../src/brand'
 import { LOOPS, NODES, loopsOf, plain } from '../src/flow/graph'
 import { ORDER } from '../src/pages/order'
-import { HOSTS_COPY, TOOL_NODES, hostLoops } from '../src/sections/hostsCopy'
+import { HOSTS_COPY, LEFT_OFF, TOOL_NODES, hostLoops } from '../src/sections/hostsCopy'
 
 /** Where it works (sections/Hosts.tsx, hostsCopy.ts): its hosts are the System diagram's, read from flow/graph.ts so
- *  they cannot drift from it; it is on the page (its place is the page's order's); and its words say only what the page may
- *  say, each card's line kept short. */
+ *  they cannot drift from it, but for the tools the author left off on purpose (LEFT_OFF); each tool's logo is a file of
+ *  site/public/logos/, asked for only once it is there; it is on the page (its place is the page's order's); the row is
+ *  still (nothing on a pointer); and its words say only what the page may say. */
 
 const hosts = HOSTS_COPY.hosts
 const node = (id: string) => NODES.find((n) => n.id === id)
-const words = [HOSTS_COPY.title, HOSTS_COPY.soft, HOSTS_COPY.lead, ...hosts.flatMap((h) => [h.name, h.note])]
+const words = [HOSTS_COPY.title, HOSTS_COPY.soft, HOSTS_COPY.lead, HOSTS_COPY.trademarks, ...hosts.map((h) => h.name)]
+const src = (file: string) => readFileSync(new URL(`../src/sections/${file}`, import.meta.url), 'utf8')
+const publicFile = (path: string) => new URL(`../public${path}`, import.meta.url)
 
 describe('Where it works: the hosts', () => {
+  it('are exactly Rhinoceros, Grasshopper, Revit and In the browser, in that order', () => {
+    expect(hosts.map((h) => h.name)).toEqual(['Rhinoceros', 'Grasshopper', 'Revit', 'In the browser'])
+    expect(hosts.map((h) => h.id)).toEqual(['rhino', 'grasshopper', 'revit', 'browser'])
+  })
+
   it('stand for boxes of the System diagram, each box once', () => {
     const all = hosts.flatMap((h) => h.nodes)
     expect(new Set(all).size).toBe(all.length)
@@ -22,10 +29,17 @@ describe('Where it works: the hosts', () => {
     expect(new Set(hosts.map((h) => h.id)).size).toBe(hosts.length)
   })
 
-  it('are every tool of the diagram and no other, each named as its box', () => {
+  it('are every tool of the diagram but those left off on purpose, each named as its box', () => {
     const tools = hosts.filter((h) => !h.home)
-    // each tool card's first box is a tool, and the four tools are all here (no SketchUp, no Archicad)
-    expect(tools.map((h) => h.nodes[0]).sort()).toEqual([...TOOL_NODES].sort())
+    // TouchDesigner is in the diagram and left off this row by the author: a documented exclusion, not a gap
+    expect(Object.keys(LEFT_OFF)).toEqual(['touch'])
+    for (const [id, why] of Object.entries(LEFT_OFF)) {
+      expect(node(id)!.category, id).toBe('tool')
+      expect(why.length, id).toBeGreaterThan(0)
+      expect(tools.some((h) => h.nodes.includes(id)), id).toBe(false)
+    }
+    // every other tool is here (no SketchUp, no Archicad)
+    expect(tools.map((h) => h.nodes[0]).sort()).toEqual(TOOL_NODES.filter((id) => !(id in LEFT_OFF)).sort())
     for (const h of tools) {
       expect(node(h.nodes[0])!.category).toBe('tool')
       expect(h.name).toBe(plain(node(h.nodes[0])!.text))
@@ -33,15 +47,15 @@ describe('Where it works: the hosts', () => {
     expect(TOOL_NODES).toEqual(['rhino', 'revit', 'touch', 'gh'])
   })
 
-  it('end on the product’s own home: the STATIC loop’s web-based environment', () => {
+  it('end on the product’s own home: the STATIC loop’s web-based environment, with no third-party logo', () => {
     const home = hosts.filter((h) => h.home)
     expect(home).toHaveLength(1)
     expect(hosts.at(-1)).toBe(home[0])
     const env = node(home[0].nodes[0])!
     expect(env.category).toBe('environment')
     expect(plain(env.text)).toMatch(/web-based environment.*website/i)
-    expect(home[0].note).toContain(NAME)
-    expect(home[0].note).toMatch(/browser|tab/i)
+    expect(home[0].name).toMatch(/browser/i)
+    expect(home[0].logo).toBeUndefined()
   })
 
   it('run the loops their boxes run, and between them all three', () => {
@@ -50,21 +64,51 @@ describe('Where it works: the hosts', () => {
     // the LIVE loop's plugin environment, and the tool the INTERACTIVE loop streams into
     expect(at('grasshopper')).toEqual(['live', 'interactive'])
     expect(at('revit')).toEqual(['static'])
-    expect(at('touchdesigner')).toEqual(['interactive'])
     expect(at('browser')).toEqual(['static'])
     for (const h of hosts) expect(hostLoops(h)).toEqual(LOOPS.filter((l) => h.nodes.some((id) => loopsOf(id).includes(l))))
     expect(new Set(hosts.flatMap(hostLoops))).toEqual(new Set(LOOPS))
   })
 
-  it('follow the diagram’s rows: LIVE, STATIC, INTERACTIVE, then the browser', () => {
-    expect(hosts.map((h) => h.id)).toEqual(['rhino', 'grasshopper', 'revit', 'touchdesigner', 'browser'])
+  it('carry no descriptions: a card is its logo and its name', () => {
+    for (const h of hosts) expect(Object.keys(h).sort(), h.id).not.toContain('note')
+    expect(src('Hosts.tsx')).not.toMatch(/host__note|\.note\b/)
+    expect(src('hosts.css')).not.toMatch(/host__note/)
+  })
+})
+
+describe('Where it works: the logos', () => {
+  const tools = hosts.filter((h) => !h.home)
+
+  it('each tool has its logo, a file of site/public/logos/', () => {
+    expect(tools.map((h) => h.logo)).toEqual(['/logos/rhinoceros.png', '/logos/grasshopper.png', '/logos/revit.svg'])
+    for (const h of tools) expect(h.logo, h.id).toMatch(/^\/logos\/[a-z]+\.(svg|png)$/)
+  })
+
+  it('a logo is asked for once its file is there, and only then (otherwise its name stands in)', () => {
+    // drop a file in site/public/logos/ and set its `logoReady` (hostsCopy.ts); this keeps the two together
+    for (const h of tools) expect(!!h.logoReady, `${h.id}: logoReady must say whether ${h.logo} is there`).toBe(existsSync(publicFile(h.logo!)))
+  })
+
+  it('falls back to the name, never a broken image', () => {
+    const tsx = src('Hosts.tsx')
+    expect(tsx).toMatch(/onError=/)
+    expect(tsx).toMatch(/host__word/)
+    expect(tsx).toMatch(/alt=\{host\.name\}/)
+  })
+
+  it('are drawn in greys through one token, ready for colour', () => {
+    const css = src('hosts.css')
+    expect(css).toMatch(/filter:\s*var\(--hosts-logo-filter\)/)
+    expect(css).toMatch(/object-fit:\s*contain/)
+    const tokens = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8')
+    expect(tokens).toMatch(/--hosts-logo-filter:\s*grayscale\(1\)/)
   })
 })
 
 describe('Where it works: the page', () => {
   // where it stands is ORDER's alone (pages/order.ts; tests/order.test.ts moves it about). Until 2026-12-06 this held
-  // it straight after The system and before Where it stands; it reads best after The system (its lead names "each loop
-  // of the system"), which is the author's call when the page is reordered (README, Re-ordering the page).
+  // it straight after The system and before Where it stands; since 2026-12-07 The system comes after it, at the page's
+  // end, so its lead no longer names "each loop of the system" and stands on its own (held below).
   it('is on the page, on the paper, linked from the footer', () => {
     const s = ORDER.find((x) => x.key === 'hosts')!
     expect(s.marks).toEqual([{ id: 'hosts', label: 'Where it works' }])
@@ -72,9 +116,11 @@ describe('Where it works: the page', () => {
     expect(s.theme).toBe('paper')
   })
 
-  it('draws its glyphs itself: no image, no logo file', () => {
-    const src = readFileSync(new URL('../src/sections/Hosts.tsx', import.meta.url), 'utf8')
-    expect(src).not.toMatch(/<img\b|<image\b|\.(svg|png|jpe?g|webp|avif)['"]/i)
+  it('is still: no lift, no dimming, nothing on a pointer (the author’s ask, 2026-12-07)', () => {
+    const tsx = src('Hosts.tsx')
+    const css = src('hosts.css')
+    expect(tsx).not.toMatch(/onPointer|onMouse|onFocus|is-quiet|quiet|setActive/)
+    expect(css).not.toMatch(/:hover|:focus|is-quiet|--hosts-quiet|--hosts-lift|@keyframes/)
   })
 })
 
@@ -93,18 +139,21 @@ describe('Where it works: the words', () => {
       /yolo/i,
       /\b(built|tested|proposed)\b/i,
       /coming soon|in development|soon\b|beta\b/i,
-      /sketchup|archicad/i,
+      /sketchup|archicad|touchdesigner/i,
+      // no partnership or endorsement
+      /official|certified|partner|endorse/i,
     ]) {
       expect(all).not.toMatch(w)
     }
   })
 
-  it('keep each card to one short line', () => {
-    for (const h of hosts) {
-      expect(h.name.length, h.id).toBeLessThanOrEqual(16)
-      expect(h.note.length, h.id).toBeLessThanOrEqual(90)
-      expect(h.note.endsWith('.'), h.id).toBe(true)
-    }
+  it('keep the names short and the trademark line to one quiet sentence', () => {
+    for (const h of hosts) expect(h.name.length, h.id).toBeLessThanOrEqual(16)
     expect(HOSTS_COPY.lead.length).toBeLessThanOrEqual(160)
+    expect(HOSTS_COPY.trademarks).toBe('Rhinoceros, Grasshopper and Revit are trademarks of their respective owners.')
+  })
+
+  it('stand on their own, wherever the section is: no word leaning on The system, which may come after', () => {
+    expect(words.join(' ')).not.toMatch(/\bthe system\b|\bloops?\b/i)
   })
 })

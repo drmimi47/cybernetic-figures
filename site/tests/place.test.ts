@@ -537,7 +537,7 @@ describe('the Place chapter', () => {
 
   it('says nothing the drawing does not support', () => {
     const story = readFileSync(new URL('../src/story/Story.tsx', import.meta.url), 'utf8')
-    const chapter = /<Chapter i=\{10\} id="place">([\s\S]*?)<\/Chapter>/.exec(story)?.[1]
+    const chapter = /<Chapter id="place">([\s\S]*?)<\/Chapter>/.exec(story)?.[1]
     expect(chapter).toBeTruthy()
     const text = chapter!.toLowerCase()
     for (const w of FORBIDDEN) expect(text).not.toContain(w)

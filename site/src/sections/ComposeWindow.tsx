@@ -14,8 +14,8 @@ interface Props {
   active: boolean
   /** the reader asks for less motion: nothing moves */
   reduced: boolean
-  /** the picture is built and drawn, so the window shows it over the story's stage */
-  onReady: () => void
+  /** the picture is built and drawn */
+  onReady?: () => void
 }
 
 /** the outlines in the order they are picked out: the ground first, then the far, the middle and the near (masks.ts's
@@ -128,7 +128,7 @@ export default function ComposeWindow({ active, reduced, onReady }: Props) {
         if (first) {
           first = false
           setReady(true)
-          L.onReady()
+          L.onReady?.()
         }
       })
     }

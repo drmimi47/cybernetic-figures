@@ -45,7 +45,7 @@ import type { LibraryData } from '../src/library/data'
 import { pathOf, shiftOf } from '../src/library/data'
 import { dressOrder, flatten, hem, jointReach, parts, reachesOut, shinEnd, type Flat, type Part } from '../src/library/paint'
 import { HUSH_BOXES, HUSH_TO, NEAR_FADE, NEAR_KEEP, fitFrame, sheetAt } from '../src/library/scene'
-import { LIBRARY_VH, NIGHT_OFF, SCENES, START_SPAN, TURN, TURNS, liftAt, libraryAt, libraryStill } from '../src/library/timeline'
+import { LIBRARY_VH, NIGHT_OFF, SCENES, START_SPAN, TURN, TURNS, liftAt, libraryAt } from '../src/library/timeline'
 import { outOfLimits } from '../src/three/poses'
 
 /** The library section (sections/Library.tsx): its atlas and poster (library/cells.ts), its scroll (timeline.ts), its
@@ -818,17 +818,6 @@ describe('the scroll', () => {
     const first = at.find((s) => s.answer > 0)!
     expect(first.pose).toEqual({ from: 'stair', to: 'stair', k: 0 })
     expect(libraryAt(TURNS[0].at).answer).toBe(1)
-  })
-
-  it('holds one composed still for less motion', () => {
-    const s = libraryStill()
-    expect(s.pose).toEqual({ from: 'stair', to: 'stair', k: 0 })
-    expect(s.draw.stair).toBe(1)
-    expect(s.library).toBe(1)
-    expect(s.rest).toBe(1)
-    expect(s.sheet).toBe(1)
-    expect(s.problem).toEqual([1, 1])
-    expect(s.answer).toBe(1)
   })
 })
 

@@ -1,18 +1,18 @@
-import { NAME } from '../brand'
 import { LOOPS, NODES, loopsOf, type Loop } from '../flow/graph'
 
 /** Where it works (sections/Hosts.tsx): the tools Figurant runs inside, and its own app in the browser. In one place
  *  so tests/hosts.test.ts can hold them to the System diagram (flow/graph.ts) and to what the page may say.
  *
- *  Nothing here is new: every host is a box of the author's System diagram. The four tools are its four white boxes
- *  (category `tool`: Rhinoceros, Revit, TouchDesigner, Grasshopper), and the app in the browser is its STATIC loop's
- *  Web-based environment (_website_). Each host names the boxes it stands for (`nodes`), and the loops it runs come
- *  from those boxes' lines (`hostLoops`), so the cards cannot drift from the diagram: Grasshopper is both the LIVE
- *  loop's plugin environment and the tool the INTERACTIVE loop streams into, so it carries both. Each note says, in
- *  one line, what the product does there, as its loop draws it. */
-
-/** a host's small drawing (Hosts.tsx `Glyph`): an original line drawing of its role, never the tool's logo */
-export type Glyph = 'curve' | 'graph' | 'sheet' | 'sensor' | 'browser'
+ *  Nothing here is new: every host is a box of the author's System diagram. The tools are its white boxes (category
+ *  `tool`) but one, TouchDesigner, which the author left off this row on 2026-12-07 (`LEFT_OFF`); the app in the
+ *  browser is its STATIC loop's Web-based environment (_website_). Each host names the boxes it stands for (`nodes`),
+ *  and the loops it runs come from those boxes' lines (`hostLoops`), so the row cannot drift from the diagram.
+ *
+ *  Each tool shows its real product logo (the author's decision, 2026-12-07; until then an original line drawing of
+ *  its role, never the logo), a file the author supplies in site/public/logos/. Until a tool's file is there and its
+ *  `logoReady` is set, its card sets the tool's name in the page's type at the logo's size instead, so nothing is
+ *  requested and nothing shows broken (site/README.md, Where it works). The app in the browser has no third-party
+ *  logo: it shows the product's own mark (components/Mark.tsx). */
 
 export interface Host {
   /** the card's id */
@@ -20,8 +20,14 @@ export interface Host {
   /** the System diagram's boxes it stands for: a tool's own box first (its name is that box's words) */
   nodes: string[]
   name: string
-  note: string
-  glyph: Glyph
+  /** a tool's logo file, served from site/public/logos/ */
+  logo?: string
+  /** true once the logo file is in site/public/logos/ (tests/hosts.test.ts holds the two together) */
+  logoReady?: boolean
+  /** the logo file is a wordmark that already reads the name: the name under it is left off */
+  wordmark?: true
+  /** the logo file is light (white on clear) and would vanish on the paper: drawn as a dark silhouette */
+  light?: true
   /** the product's own home: set apart, not shouted */
   home?: true
 }
@@ -29,51 +35,27 @@ export interface Host {
 export const HOSTS_COPY = {
   title: 'Inside the tools you use.',
   soft: 'And on its own.',
-  lead: 'In the model while you draw, on the finished set, in a room with people in it: each loop of the system meets you in its own tool.',
+  lead: 'In the model while you draw, on the finished set, in a room with people in it: the figures meet you where the work is.',
+  /** under the row, small and quiet */
+  trademarks: 'Rhinoceros, Grasshopper and Revit are trademarks of their respective owners.',
   hosts: [
-    {
-      // LIVE: Rhinoceros, its working plan or section, back by Dynamic viewport feedback
-      id: 'rhino',
-      nodes: ['rhino'],
-      name: 'Rhinoceros',
-      note: 'Your drawing in progress, peopled in the viewport as it changes.',
-      glyph: 'curve',
-    },
-    {
-      // LIVE: the Grasshopper environment (plugin); INTERACTIVE: OSC / UDP streaming into Grasshopper, to the solver
-      id: 'grasshopper',
-      nodes: ['gh', 'ghEnv'],
-      name: 'Grasshopper',
-      note: 'A plugin on the canvas: the figures follow the geometry as you edit it.',
-      glyph: 'graph',
-    },
-    {
-      // STATIC: Revit, its completed plan and section drawings, into the Web-based environment (website)
-      id: 'revit',
-      nodes: ['revit'],
-      name: 'Revit',
-      note: 'A finished plan or section, brought out and populated in the browser.',
-      glyph: 'sheet',
-    },
-    {
-      // INTERACTIVE: the room, cameras and depth sensors, OSC / UDP streaming into TouchDesigner, and back to the
-      // person by Spatial projection & Architectural feedback
-      id: 'touchdesigner',
-      nodes: ['touch'],
-      name: 'TouchDesigner',
-      note: 'People in the room, streamed in live, the space projected back.',
-      glyph: 'sensor',
-    },
-    {
-      // STATIC: the Web-based environment (website), the product's own
-      id: 'browser',
-      nodes: ['webEnv'],
-      name: 'In the browser',
-      note: `${NAME}’s own app. Open a tab, bring a drawing, nothing to install.`,
-      glyph: 'browser',
-      home: true,
-    },
+    // LIVE: Rhinoceros, its working plan or section, back by Dynamic viewport feedback
+    // logo: McNeel's own, rhino3d.com/images/rhino-logo.png (a white rhino, so drawn as a silhouette)
+    { id: 'rhino', nodes: ['rhino'], name: 'Rhinoceros', logo: '/logos/rhinoceros.png', logoReady: true, light: true },
+    // LIVE: the Grasshopper environment (plugin); INTERACTIVE: OSC / UDP streaming into Grasshopper, to the solver
+    // logo: the author's file (grasshopper1-1200x1200.jpg), cropped to the insect, its white made clear
+    { id: 'grasshopper', nodes: ['gh', 'ghEnv'], name: 'Grasshopper', logo: '/logos/grasshopper.png', logoReady: true },
+    // STATIC: Revit, its completed plan and section drawings, into the Web-based environment (website)
+    // logo: Wikimedia Commons, "Autodesk Revit Logo.svg" (the R mark and the words Autodesk Revit)
+    { id: 'revit', nodes: ['revit'], name: 'Revit', logo: '/logos/revit.svg', logoReady: true, wordmark: true },
+    // STATIC: the Web-based environment (website), the product's own
+    { id: 'browser', nodes: ['webEnv'], name: 'In the browser', home: true },
   ] satisfies Host[] as Host[],
+}
+
+/** The diagram's tools deliberately not on this row, and why: every other tool of the diagram is a host. */
+export const LEFT_OFF: Record<string, string> = {
+  touch: 'TouchDesigner: the room, left off Where it works by the author (2026-12-07); still in the System diagram',
 }
 
 /** The loops a host runs, in the diagram's order: those of every line touching the boxes it stands for. */
@@ -82,8 +64,5 @@ export function hostLoops(h: Host): Loop[] {
   return LOOPS.filter((l) => set.has(l))
 }
 
-/** A loop's name as its chevron starts: LIVE, STATIC, INTERACTIVE. */
-export const loopName = (l: Loop): string => l.toUpperCase()
-
-/** The tools of the System diagram (its white boxes), in its order: every one is a host. */
+/** The tools of the System diagram (its white boxes), in its order: every one is a host but those `LEFT_OFF`. */
 export const TOOL_NODES: string[] = NODES.filter((n) => n.category === 'tool').map((n) => n.id)

@@ -1,8 +1,8 @@
 import type { Polygon } from '../data'
 
-/** The access plan's drawing helpers (Every body, `AccessPlan.tsx` and `AccessPlanPrevious.tsx`): the floor each body
- *  covers, grown from v1's centre masks, and the plan's shapes. Moved here unchanged from AccessPlan.tsx on
- *  2026-12-04, so both versions draw the same floor. */
+/** The access plan's drawing helpers (the library reel's access plan, `AccessPlan.tsx`): the floor each body covers,
+ *  grown from v1's centre masks, and the plan's shapes. Moved here unchanged from AccessPlan.tsx on 2026-12-04, when
+ *  two versions of Every body drew the same floor (the previous one, `AccessPlanPrevious.tsx`, retired 2026-12-07). */
 
 /** The floor each body covers, from v1's centre masks (grey 255 = the wheelchair's centre fits, alpha = the adult's
  *  centre fits): each centre region grown by its body's radius (px). `all` is the adult's floor, `only` the part of

@@ -14,11 +14,51 @@ export const LIBRARY_COPY = {
   answer: 'Or one figure, posed by your drawing.',
 } as const
 
+/** The reel's other scenes' words (library/reel.ts), on the frame as captions: each a line and its softer second
+ *  clause, as Every body's heading and its access plan's line read when it was a section of its own (until
+ *  2026-12-07), and the access plan's share in the words its caption had. */
+export const REEL_COPY = {
+  bodies: ['Every body, at its real size.', 'Not one default adult.'],
+  access: ["Where a wheelchair can't go.", "Each figure tries your plan with its own body, and shows you what it can't reach."],
+  /** under the share, for each body */
+  share: {
+    adult: 'of the floor a walking adult reaches.',
+    wheelchair: 'of the floor a walking adult reaches is within reach in a wheelchair.',
+  },
+  who: { adult: 'Walking adult', wheelchair: 'Wheelchair user' },
+  key: 'Out of reach in a wheelchair',
+  /** the apartment's source (Swiss Dwellings asks for it) */
+  credit: 'Apartment from Swiss Dwellings (Archilyse, CC BY 4.0)',
+  /** The survey's number, under the library's problem (since 2026-12-07 evening): the story's Problem chapter's stat
+   *  (story/Story.tsx: "65% of 20 people we surveyed spend more than 30 minutes populating each drawing"), its number
+   *  apart so it can be set in the line's full ink. */
+  survey: ['65%', 'of 20 people we surveyed spend more than 30 minutes populating each drawing.'],
+  /** The clinic's two scenes (sections/ReelClinic.tsx), from the story's Perceive and Revise chapters (story/Story.tsx):
+   *  each its line and its softer clause, and the share it ends on, as the chapter's stat reads it. The numbers are the
+   *  clinic's (public/data/clinic.json example.routes_seen: desk 0.0, counter 0.446; tests/reel.test.ts holds them
+   *  to it). */
+  sight: {
+    line: ['Then they look back.', "Can the nurse at the front desk see the patient's routes?"],
+    who: 'Nurse at the front desk',
+    pct: 0,
+    cap: "of the patient's routes fall in the nurse's view: a wall stands between them.",
+  },
+  revise: {
+    line: ['Open the wall. Ask again.', 'Take out the wall between reception and the waiting room, and put a counter in the opening.'],
+    who: 'Nurse at the counter',
+    pct: 45,
+    cap: 'of the same routes seen from the counter.',
+  },
+  /** the routes' two inks, as the story's legend names them */
+  routes: { seen: "In the nurse's view", unseen: 'Out of it' },
+} as const
+
 /** px: the stage's parts at its size: the drawing's sheet docked beside the library and over the whole stage, and the
  *  part beside the docked sheet the library is looked at in. A narrow stage stacks them, the sheet below. Over the
  *  whole stage the drawing is large, its figure a little right of the middle under the answer's line, its slabs run
- *  off the stage's sides and its tall parts off its top. */
-export function layoutAt(w: number, h: number): Layout {
+ *  off the stage's sides and its tall parts off its top. `foot` px at the stage's foot are kept clear of the whole
+ *  stage's drawing (the reel's controls lie there). */
+export function layoutAt(w: number, h: number, foot = 0): Layout {
   const narrow = w < 820
   if (narrow) {
     const top = Math.round(h * 0.46)
@@ -30,7 +70,7 @@ export function layoutAt(w: number, h: number): Layout {
       full: { x: 0, y: 0, w, h },
       padDocked: [20, 16, 24, 16],
       // the frame's sides run off the stage: the figure as large as the stage's width allows, the drawing cropped
-      padFull: [Math.round(h * 0.3), -Math.round(w * 0.15), Math.round(h * 0.1), -Math.round(w * 0.15)],
+      padFull: [Math.round(h * 0.3), -Math.round(w * 0.15), Math.round(h * 0.1) + foot, -Math.round(w * 0.15)],
       // between the lines and the sheet
       free: { x: 0, y: Math.round(h * 0.2), w, h: top - Math.round(h * 0.2) },
     }
@@ -43,7 +83,7 @@ export function layoutAt(w: number, h: number): Layout {
     docked,
     full: { x: 0, y: 0, w, h },
     padDocked: [36, 32, 40, 32],
-    padFull: [Math.round(h * 0.07), Math.round(w * 0.04), Math.round(h * 0.1), Math.round(w * 0.04)],
+    padFull: [Math.round(h * 0.07), Math.round(w * 0.04), Math.round(h * 0.1) + foot, Math.round(w * 0.04)],
     // below the lines: the library looked at here in the still
     free: { x: 0, y: Math.round(h * 0.3), w: left, h: h - Math.round(h * 0.3) },
   }

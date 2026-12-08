@@ -1,82 +1,47 @@
 import { useEffect, useRef, useState } from 'react'
-import { useReducedMotion } from '../components/useReducedMotion'
 import { loadAccess, mainAngle, multi, type Access } from '../data'
+import { REEL_COPY } from '../library/copy'
+import { accessK, accessShare, type ReelHandle } from '../library/reel'
 import { PALETTE } from '../palette'
-import { loopWhileVisible } from '../three/studio'
 import { floorMasks, shape, tinted } from './accessFloor'
-import { withCommand } from '../zoom'
 import './everybody.css'
-
-type Who = 'adult' | 'wheelchair'
-const WHO: Who[] = ['adult', 'wheelchair']
 
 const FLOOR = '#e6e0d4'
 const INK = PALETTE.ink
 
-/** One apartment from the Swiss Dwellings set, its floor coloured by who can reach it: a walking adult reaches all
- *  of it; a wheelchair user (the aid's 30" clear width) only part. Measured by v1's fit test (ADR 0035, 0043).
+/** The reel's access plan (library/reel.ts, sections/Library.tsx): one apartment from the Swiss Dwellings set, its
+ *  floor coloured by who can reach it. A walking adult reaches all of it; then the floor a wheelchair user (the aid's
+ *  30" clear width) never reaches fades in, and the share counts down with it to the wheelchair's, 46%. Measured by
+ *  v1's fit test (ADR 0035, 0043). How far it has gone is the reel's time's (`accessK`), so it can be scrubbed.
  *
- *  The two buttons are a radio group the arrow keys move along; the share counts from one body's to the other's as
- *  the floor out of reach fades in or out, so the number and the plan change together; the caption keeps its two
- *  lines, so nothing under it moves. It shows the difference by itself the first time it comes into view, unless the
- *  reader has picked first. Asking for less motion, the plan and the number change at once. (Until 2026-12-04:
- *  `AccessPlanPrevious.tsx`.) */
-export default function AccessPlan() {
+ *  Until 2026-12-07 this was Every body's access plan, a section of its own, with two buttons to pick the body. */
+export default function AccessPlan({ reel }: { reel: ReelHandle }) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const wrap = useRef<HTMLDivElement>(null)
   const num = useRef<HTMLSpanElement>(null)
-  const radios = useRef<(HTMLButtonElement | null)[]>([])
-  const [who, setWho] = useState<Who>('adult')
+  const cap = useRef<HTMLParagraphElement>(null)
+  const root = useRef<HTMLDivElement>(null)
   const [data, setData] = useState<Access | null>(null)
-  const reduced = useReducedMotion()
-  const touched = useRef(false)
-  const live = useRef({ who, reduced })
-  live.current = { who, reduced }
 
   useEffect(() => {
-    loadAccess().then(setData)
-  }, [])
-
-  // show the difference by itself the first time it comes into view
-  useEffect(() => {
-    const el = wrap.current
-    if (!el) return
-    let timer = 0
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (e.isIntersecting && !touched.current) {
-          timer = window.setTimeout(() => !touched.current && setWho('wheelchair'), 1100)
-          io.disconnect()
-        }
-      },
-      { threshold: 0.6 },
-    )
-    io.observe(el)
+    let alive = true
+    loadAccess().then((d) => alive && setData(d))
     return () => {
-      io.disconnect()
-      window.clearTimeout(timer)
+      alive = false
     }
   }, [])
 
   useEffect(() => {
     if (!data || !canvas.current) return
     const cv = canvas.current
+    const box = root.current!
     const ctx = cv.getContext('2d')!
     const img = new Image()
-    const share = (k: number) => Math.round((data.reached.adult + (data.reached.wheelchair - data.reached.adult) * k) * 100)
-    let k = live.current.who === 'wheelchair' ? 1 : 0
     let drawnK = -1
     let drawnW = 0
     let shownPct = -1
+    let wheel: boolean | null = null
     let floor: { all: HTMLCanvasElement; only: HTMLCanvasElement } | null = null
-    // the number is written here alone, frame by frame, so React never puts the end value up ahead of the floor
-    const write = () => {
-      const pct = share(k)
-      if (pct !== shownPct && num.current) num.current.textContent = String(pct)
-      shownPct = pct
-    }
-    write()
-    // the floor only a walking adult reaches, in the ink of the section it sits in (Every body: rose, tokens.css)
+    // the floor only a walking adult reaches, in the bodies' ink (rose, tokens.css; the page's grey layer greys it)
     const accent = getComputedStyle(cv).getPropertyValue('--hue').trim() || PALETTE.rose
     // turn the plan square to the page: the walls' main direction, folded to a quarter turn
     const theta = mainAngle(data.plan.walls)
@@ -86,14 +51,19 @@ export default function AccessPlan() {
     const rx = pts.map(([x, y]) => x * cos - y * sin)
     const ry = pts.map(([x, y]) => x * sin + y * cos)
     const [minX, maxX, minY, maxY] = [Math.min(...rx), Math.max(...rx), Math.min(...ry), Math.max(...ry)]
-    let last = -1
-    const draw = (now: number) => {
-      const real = last < 0 ? 0 : Math.min(0.5, now - last)
-      last = now
-      const target = live.current.who === 'wheelchair' ? 1 : 0
-      k = live.current.reduced ? target : k + (target - k) * (1 - Math.exp(-real * 6))
-      if (Math.abs(k - target) < 0.002) k = target
-      write()
+
+    const draw = (local: number) => {
+      const k = accessK(local)
+      // the share and the words under it, as far as the floor has gone (written here alone, frame by frame)
+      const pct = accessShare(k, data.reached.adult, data.reached.wheelchair)
+      if (pct !== shownPct && num.current) num.current.textContent = String(pct)
+      shownPct = pct
+      const w2 = k > 0.5
+      if (w2 !== wheel) {
+        wheel = w2
+        box.classList.toggle('is-wheelchair', w2)
+        if (cap.current) cap.current.textContent = w2 ? REEL_COPY.share.wheelchair : REEL_COPY.share.adult
+      }
       const dpr = Math.min(2, window.devicePixelRatio || 1)
       const w = cv.clientWidth
       const h = cv.clientHeight
@@ -108,7 +78,7 @@ export default function AccessPlan() {
       drawnW = w
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.clearRect(0, 0, cv.width, cv.height)
-      const pad = 14
+      const pad = 6
       const s = Math.min((w - 2 * pad) / (maxX - minX), (h - 2 * pad) / (maxY - minY))
       // plan metres -> canvas: centre, scale with y up, turn square
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -150,78 +120,46 @@ export default function AccessPlan() {
       ctx.fillStyle = INK
       for (const wall of data.plan.walls) shape(ctx, wall, true)
     }
-    // drawn only while on screen (the old loop ran on every frame of the page)
-    let stop: (() => void) | null = null
+    let off: (() => void) | null = null
     let alive = true
     img.onload = () => {
       if (!alive) return
       floor = floorMasks(img, data.radius.adult / data.grid.res, data.radius.wheelchair / data.grid.res)
-      stop = loopWhileVisible(cv, (_dt, now) => draw(now))
+      off = reel.on('access', draw)
     }
     img.src = '/data/access.png'
     return () => {
       alive = false
-      stop?.()
+      off?.()
     }
-  }, [data])
+  }, [data, reel])
 
-  const pick = (w: Who, focus = false) => {
-    touched.current = true
-    setWho(w)
-    if (focus) radios.current[WHO.indexOf(w)]?.focus()
-  }
-  // a radio group's keys: the arrows move to the other body (round the ends), Home and End to the first and last
-  const onKey = (e: React.KeyboardEvent) => {
-    if (withCommand(e)) return // Ctrl/Cmd chords (the page zoom among them) are the browser's
-    const at = WHO.indexOf(who)
-    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
-    const to = d ? (at + d + WHO.length) % WHO.length : e.key === 'Home' ? 0 : e.key === 'End' ? WHO.length - 1 : -1
-    if (to < 0) return
-    e.preventDefault()
-    pick(WHO[to], true)
-  }
-
-  const pct = data ? Math.round((who === 'wheelchair' ? data.reached.wheelchair : data.reached.adult) * 100) : 100
-  const cap = `of the floor a walking adult reaches${who === 'wheelchair' ? ' is within reach in a wheelchair.' : '.'}`
   return (
-    <div className="access access--next" ref={wrap}>
-      <div className="access__plan">
-        <canvas ref={canvas} aria-label="An apartment plan with the floor each body can reach" role="img" />
-      </div>
-      <div className="access__side">
-        <div className="seg" role="radiogroup" aria-label="Who moves through the apartment" onKeyDown={onKey}>
-          {WHO.map((w, i) => (
-            <button
-              key={w}
-              type="button"
-              role="radio"
-              aria-checked={who === w}
-              tabIndex={who === w ? 0 : -1}
-              className={who === w ? 'is-on' : ''}
-              ref={(b) => {
-                radios.current[i] = b
-              }}
-              onClick={() => pick(w)}
-            >
-              {w === 'adult' ? 'Walking adult' : 'Wheelchair user'}
-            </button>
-          ))}
+    <div className="plan" ref={root}>
+      <div className="plan__words">
+        <p className="reel__caption">
+          {REEL_COPY.access[0]} <span className="soft">{REEL_COPY.access[1]}</span>
+        </p>
+        <div className="plan__share">
+          <p className="plan__who label">
+            <span className="plan__who-a">{REEL_COPY.who.adult}</span>
+            <span className="plan__who-b">{REEL_COPY.who.wheelchair}</span>
+          </p>
+          <p className="plan__num">
+            <span ref={num}>100</span>%
+          </p>
+          <p className="plan__cap" ref={cap}>
+            {REEL_COPY.share.adult}
+          </p>
+          <p className="plan__key">
+            <i /> {REEL_COPY.key}
+          </p>
         </div>
-        <p className="access__num" aria-hidden="true">
-          <span ref={num} />%
-        </p>
-        <p className="access__cap" aria-hidden="true">
-          {cap}
-        </p>
-        {/* read out once it has changed: the end value, not the count */}
-        <p className="visually-hidden" aria-live="polite">
-          {pct}% {cap}
-        </p>
-        <p className={`access__key${who === 'wheelchair' ? ' is-on' : ''}`}>
-          <i /> Out of reach in a wheelchair
-        </p>
-        <p className="access__note label">Apartment from Swiss Dwellings (Archilyse, CC BY 4.0)</p>
       </div>
+      <div className="plan__plan">
+        <canvas ref={canvas} aria-hidden="true" />
+      </div>
+      <p className="plan__credit label">{REEL_COPY.credit}</p>
     </div>
   )
 }

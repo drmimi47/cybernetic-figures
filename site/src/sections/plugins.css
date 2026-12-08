@@ -1,0 +1,651 @@
+/* ---- plugins: six tiled cards, each with its own live window (Plugins.tsx) ------------------------------------------
+   After motif.io's "It's time for AI to do the heavy lifting." (2026-12-07): a grid of cards a shade darker than the
+   page, no edge and no shadow, a generous radius, the name and one line at the top and the picture inset under them in
+   a radius of its own, the card darkening a shade under the pointer. Motif's grid is two equal columns of four; six
+   plugins of different shapes take three columns here, bento-style: Populate, Compose and Animate one each, Render the
+   whole row (it carries what reaches the image model), Perceive two (the drawing and its log) and Pose one. On a tablet
+   two columns, on a phone one. Each card takes the ink its stage owns (styles/tokens.css, by `data-at`) for its dot. */
+
+.plugins__head {
+  max-width: none;
+}
+
+.plugins__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--plugins-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* a card's two faces share one cell, so the card is as tall as its front (the back is written to fit inside it) and
+   does not change size when it turns */
+.plugin-card {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-width: 0;
+}
+
+.plugin-card__face {
+  grid-area: 1 / 1;
+}
+
+.plugin-card--wide {
+  grid-column: span 2;
+}
+
+.plugin-card--large {
+  grid-column: 1 / -1;
+}
+
+.plugin-card__in {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--plugins-card-gap);
+  min-width: 0;
+  padding: var(--plugins-card-pad);
+  border-radius: var(--plugins-card-radius);
+  background: var(--plugins-card-fill);
+  cursor: pointer;
+}
+
+/* what takes input of its own keeps its own pointer, and its clicks (Plugins.tsx `OWN_INPUT`) */
+.plugin-card__in [data-own-input] {
+  cursor: auto;
+}
+
+.plugin-card__in:hover,
+.plugin-card__in:focus-within {
+  background: var(--plugins-card-fill-hover);
+}
+
+/* keyboard focus anywhere in a card rings the card too, so the reader sees which plugin they are in */
+.plugin-card__face:has(:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.plugin-card__head {
+  display: grid;
+  gap: 6px;
+  /* clear of the corner button */
+  padding-right: calc(var(--plugins-turn-size) + 8px);
+}
+
+/* ---- turning over: the front turns away about its upright axis as the back turns up, each hidden past half way; the
+   front untransformed at rest (so nothing in it is placed against a transform). Asking for less motion, the faces
+   cross-fade instead (below). The time is pluginsCopy.ts FLIP_MS's. --------------------------------------------------- */
+
+.plugin-card__face {
+  backface-visibility: hidden;
+  transition:
+    transform var(--plugins-flip-time) var(--plugins-flip-ease),
+    visibility 0s linear calc(var(--plugins-flip-time) / 2),
+    background-color 0.3s;
+}
+
+.plugin-card.is-turned .plugin-card__in {
+  transform: perspective(var(--plugins-flip-depth)) rotateY(-180deg);
+  visibility: hidden;
+}
+
+.plugin-back {
+  transform: perspective(var(--plugins-flip-depth)) rotateY(180deg);
+  visibility: hidden;
+}
+
+.plugin-card.is-turned .plugin-back {
+  transform: perspective(var(--plugins-flip-depth)) rotateY(0deg);
+  visibility: visible;
+}
+
+/* the face turning up is visible (so its button can take the focus) at once, its far side hidden until it passes half
+   way; the face turning away goes hidden only at half way */
+.plugin-card:not(.is-turned) .plugin-card__in,
+.plugin-card.is-turned .plugin-back {
+  transition-delay: 0s, 0s, 0s;
+}
+
+/* ---- the corner button: a "+" on the front (its words, "What powers it", slide out beside it under a pointer), a "×"
+   on the back --------------------------------------------------------------------------------------------------------- */
+
+.plugin-turn {
+  position: absolute;
+  top: calc(var(--plugins-card-pad) - 6px);
+  right: calc(var(--plugins-card-pad) - 6px);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  height: var(--plugins-turn-size);
+  min-width: var(--plugins-turn-size);
+  padding: 0;
+  border: var(--btn-edge) solid var(--plugins-turn-line);
+  border-radius: var(--radius-pill);
+  background: var(--plugins-turn-fill);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.25s,
+    border-color 0.25s;
+}
+
+.plugin-turn:hover {
+  border-color: var(--plugins-turn-line-hover);
+}
+
+.plugin-turn:focus-visible {
+  border-radius: var(--radius-pill);
+}
+
+/* the + (a × on the back): the round icon button's glyph (--icon, --icon-stroke), in the middle of the ring */
+.plugin-turn__icon {
+  flex: none;
+  width: var(--icon);
+  height: var(--icon);
+  margin-inline: calc((var(--plugins-turn-size) - 2 * var(--btn-edge) - var(--icon)) / 2);
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--icon-stroke);
+  stroke-linecap: round;
+  transition: transform 0.35s var(--ease-out);
+}
+
+.plugin-turn--back .plugin-turn__icon {
+  transform: rotate(45deg);
+}
+
+.plugin-turn__label {
+  max-width: 0;
+  overflow: hidden;
+  padding-left: 0;
+  font-family: var(--mono);
+  font-size: var(--label);
+  font-weight: 500;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink-2);
+  opacity: 0;
+  transition:
+    max-width 0.35s var(--ease-out),
+    padding 0.35s var(--ease-out),
+    opacity 0.25s;
+}
+
+/* under a pointer, the words come out of the button as the card is pointed at; on a touch screen, the "+" alone */
+@media (hover: hover) {
+  .plugin-card__face:hover .plugin-turn__label,
+  .plugin-turn:focus-visible .plugin-turn__label {
+    max-width: 12em;
+    padding-left: 12px;
+    opacity: 1;
+  }
+}
+
+/* ---- the back: the name where the front has it, one plain line on how it works, and what it runs on, each a mono tag
+   over a few soft words, between hairlines at the foot of the card --------------------------------------------------- */
+
+.plugin-back {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--plugins-card-gap);
+  min-width: 0;
+  padding: var(--plugins-card-pad);
+  border-radius: var(--plugins-card-radius);
+  background: var(--plugins-back-fill);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.plugin-back__name {
+  padding-right: calc(var(--plugins-turn-size) + 8px);
+}
+
+.plugin-back__how {
+  max-width: 34ch;
+  margin: 0;
+  font-size: var(--plugins-back-how);
+  font-weight: 400;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+
+.plugin-back__tech {
+  display: grid;
+  margin: auto 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--plugins-back-line);
+}
+
+.plugin-back__item {
+  display: grid;
+  gap: 3px;
+  padding: clamp(7px, 0.75vw, 13px) 0;
+  border-bottom: 1px solid var(--plugins-back-line);
+}
+
+.plugin-back__tag {
+  font-family: var(--mono);
+  font-size: var(--plugins-back-tag);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--label-ink);
+}
+
+.plugin-back__gloss {
+  font-size: var(--small);
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+
+/* the Render card's back, the large card: its line set large, its tags a size up */
+.plugin-card--render .plugin-back__how {
+  max-width: 24ch;
+  font-size: var(--plugins-back-how-large);
+  font-weight: 350;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+.plugin-card--render .plugin-back__item {
+  padding: clamp(12px, 1.4vw, 20px) 0;
+}
+
+.plugin-card--render .plugin-back__gloss {
+  font-size: var(--body);
+}
+
+/* in one column the Render card is far taller than its back's words (its window over its pane): they stay at the top,
+   where the reader turned it, rather than spread down the card */
+@media (max-width: 1080px) {
+  .plugin-card--render .plugin-back__tech {
+    margin-top: clamp(12px, 3vw, 28px);
+  }
+}
+
+/* the whole row wide: the name and the line at the left, what it runs on at the right */
+@media (min-width: 1081px) {
+  .plugin-card--render .plugin-back {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: clamp(28px, 5vw, 80px);
+  }
+
+  .plugin-card--render .plugin-back__how {
+    grid-column: 1;
+    align-self: end;
+  }
+
+  .plugin-card--render .plugin-back__tech {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-self: end;
+  }
+}
+
+/* ---- what every plugin runs on: one quiet line under the cards ------------------------------------------------ */
+
+.plugins__run {
+  margin: clamp(18px, 2.4vw, 30px) 0 0;
+  font-size: var(--small);
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.plugins__run-tech {
+  font-family: var(--mono);
+  font-size: var(--label);
+  font-weight: 500;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--label-ink);
+}
+
+/* a part stays whole, its dot after it */
+.plugins__run-part {
+  white-space: nowrap;
+}
+
+.plugin-card__name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: var(--plugins-name);
+  font-weight: var(--head-weight);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+/* the ink its stage owns */
+.plugin-card__name::before {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--hue, var(--ink));
+}
+
+.plugin-card__line {
+  max-width: 40ch;
+  margin: 0;
+  font-size: var(--small);
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+/* the window: the plugin's own scene, inset in the card, square unless the card says otherwise; a container, so what
+   lays itself out inside (Perceive's log) goes by the window's width rather than the screen's */
+.plugin-card__window {
+  position: relative;
+  margin-top: auto;
+  aspect-ratio: var(--plugins-window-aspect, 1);
+  width: 100%;
+  border-radius: var(--plugins-window-radius);
+  background: var(--plugins-window-fill);
+  overflow: hidden;
+  isolation: isolate;
+  container: plugin-window / inline-size;
+}
+
+/* its still, under the live scene until that is drawn over it (the scenes' own grounds are opaque) */
+.plugin-card__poster {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* until it is exported (scripts/export_plugin_posters.mjs), a missing poster shows nothing */
+.plugin-card__poster.is-missing {
+  display: none;
+}
+
+/* Perceive's window fills the height its row gives it (Pose's square sets it), with a floor */
+.plugin-card--perceive .plugin-card__window {
+  flex: 1;
+  aspect-ratio: auto;
+  min-height: var(--plugins-perceive-min);
+}
+
+/* ---- the Render card: the household's live window beside what reaches the image model -------------------------- */
+
+.plugin-card__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
+  gap: var(--plugins-gap);
+  flex: 1;
+}
+
+.plugin-card--render .plugin-card__window {
+  aspect-ratio: auto;
+  height: 100%;
+  min-height: var(--plugins-render-min);
+}
+
+.plugin-card__sent {
+  display: grid;
+  align-content: start;
+  gap: clamp(14px, 1.6vw, 22px);
+  min-width: 0;
+  padding: var(--plugins-sent-pad);
+  border-radius: var(--plugins-window-radius);
+  background: var(--plugins-window-fill);
+}
+
+/* the Render section's headline, as the pane's own: the first clause in ink, the rest soft */
+.plugin-card__sub {
+  margin: 0;
+  font-size: var(--plugins-sub);
+  font-weight: 450;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* what reaches the image model, set a size smaller than it was as a section of its own: the picture and its style
+   slider (a row under it) beside the figures to pick and the words; the picks as faces over their names, the words in
+   body type, the parts placed as small chips. Two columns down to a tablet (the section went to one under 900 px,
+   render-prompt.css, which in the card's full width made the picture as wide as the screen); one on a phone */
+@media (min-width: 721px) {
+  .plugin-card__sent .rp-stagegrid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(18px, 2vw, 28px);
+  }
+
+  .plugin-card__sent .rp-told {
+    display: grid;
+  }
+
+  .plugin-card__sent .rp-pick {
+    order: 0;
+  }
+}
+
+.plugin-card__sent .rp-told {
+  gap: 14px;
+}
+
+.plugin-card__sent .rp-pick__btn {
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 4px;
+  border-radius: var(--radius-md);
+  text-align: center;
+}
+
+.plugin-card__sent .rp-pick__who {
+  justify-items: center;
+  font-size: 0.74rem;
+}
+
+.plugin-card__sent .rp-word {
+  grid-template-columns: 4.6rem minmax(0, 1fr);
+  gap: 10px;
+  padding: 9px 0;
+}
+
+.plugin-card__sent .rp-word__q {
+  font-size: 0.98rem;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+.plugin-card__sent .rp-place {
+  height: 24px;
+  padding: 0 8px;
+}
+
+/* ---- a stage's window (PluginsStage.tsx): Populate's and Animate's ------------------------------------------------ */
+
+.plugin-stage,
+.plugin-stage__host,
+.plugin-stage__overlay,
+.plugin-stage__curtain {
+  position: absolute;
+  inset: 0;
+}
+
+.plugin-stage__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.8s var(--ease-out);
+}
+
+.plugin-stage.is-ready .plugin-stage__canvas {
+  opacity: 1;
+}
+
+.plugin-stage__overlay {
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* the picture's own ground, drawn over a loop's jump back to its start */
+.plugin-stage__curtain {
+  z-index: 3;
+  pointer-events: none;
+  background: var(--plugins-window-fill);
+  opacity: 0;
+}
+
+/* Animate's hour: an analog clock in the window's lower right, its hands sweeping with the afternoon */
+.plugin-stage__clock {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 4;
+  width: clamp(48px, 18cqi, 76px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--card) 90%, transparent);
+  box-shadow: 0 6px 20px rgba(20, 18, 14, 0.12);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.plugin-stage__clock svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.plugin-stage__tick {
+  stroke: var(--ink-3);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.plugin-stage__tick.is-quarter {
+  stroke: var(--ink-2);
+  stroke-width: 2.6;
+}
+
+.plugin-stage__hand {
+  stroke-linecap: round;
+}
+
+.plugin-stage__hand--hour {
+  stroke: var(--ink);
+  stroke-width: 6;
+}
+
+/* the minute hand in the card's own ink */
+.plugin-stage__hand--minute {
+  stroke: var(--hue-deep, var(--ink));
+  stroke-width: 3.2;
+}
+
+.plugin-stage__pin {
+  fill: var(--card);
+  stroke: var(--hue-deep, var(--ink));
+  stroke-width: 2.4;
+}
+
+/* ---- a tablet: two columns; Animate and Render take the row, Perceive and Pose share one ------------------------- */
+
+@media (max-width: 1080px) {
+  .plugins__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .plugin-card--wide {
+    grid-column: span 1;
+  }
+
+  .plugin-card--animate {
+    grid-column: 1 / -1;
+  }
+
+  .plugin-card--animate .plugin-card__window {
+    --plugins-window-aspect: 16 / 9;
+  }
+
+  /* Perceive in one column: the drawing above, the log under it, in a taller window */
+  .plugin-card--perceive .plugin-card__window {
+    flex: none;
+    aspect-ratio: 4 / 5;
+  }
+
+  .plugin-card__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plugin-card--render .plugin-card__window {
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+  }
+}
+
+/* ---- a phone: one column, every card the width of the screen ------------------------------------------------------ */
+
+@media (max-width: 720px) {
+  .plugins__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plugin-card--wide,
+  .plugin-card--animate {
+    grid-column: auto;
+  }
+
+  .plugin-card--animate .plugin-card__window {
+    --plugins-window-aspect: 1;
+  }
+
+  .plugin-card--render .plugin-card__window {
+    aspect-ratio: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plugin-stage__canvas,
+  .plugin-turn,
+  .plugin-turn__icon,
+  .plugin-turn__label {
+    transition: none;
+  }
+
+  /* asking for less motion, a card does not turn: its faces cross-fade, the one going hidden once it has faded */
+  .plugin-card .plugin-card__face,
+  .plugin-card.is-turned .plugin-card__face {
+    transform: none;
+    transition:
+      opacity 0.25s,
+      visibility 0.25s;
+  }
+
+  .plugin-card.is-turned .plugin-card__in,
+  .plugin-back {
+    opacity: 0;
+  }
+
+  .plugin-card.is-turned .plugin-back {
+    opacity: 1;
+  }
+}

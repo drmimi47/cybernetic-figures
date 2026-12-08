@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { loadClinic } from '../data'
-import { PROMISE, PROMISE_2, PROMISE_2_SOFT } from '../brand'
-import { link } from '../components/Nav'
+import { PROMISE, PROMISE_2 } from '../brand'
 import { bodiesReady } from '../three/crowd'
 import { loopWhileVisible, mountCanvas } from '../three/studio'
 import type { HouseScene, HouseState } from '../opening/house'
@@ -27,17 +26,17 @@ import {
 } from './script'
 import { RENDERS, Stage } from './stage'
 import { settleOpening } from './progress'
-import { arrowTo } from '../pages/order'
 import { WARM_MARGIN } from '../components/useNear'
 import { watchSize } from '../zoom'
 import './story.css'
 
 /** The head of the home page, as Cascadeur's and Snaptrude's are: one picture across the whole screen that plays like
- *  a video on a loop, a little short of the screen so the band below shows at its foot (no arrow down since
- *  2026-12-03: the band is the cue). Three
+ *  a video on a loop, a little short of the screen so what follows it shows at its foot (no arrow down since
+ *  2026-12-03: that is the cue). Three
  *  drawings in turn, from large and crowded to close: the clinic's plan, a riverfront's master plan, a loft's
  *  section (opening/). Each types its own brief over the empty drawing, presses, fills with figures, holds, and fades
- *  out as it stands into the next (never rewound; decided 2026-12-02). It scrolls away like any block of the page. The title follows it on a band of its own. The
+ *  out as it stands into the next (never rewound; decided 2026-12-02). It scrolls away like any block of the page. The
+ *  title, both its lines, stands on it (the second on a band of its own under it until 2026-12-07). The
  *  picture has its own stage, so the story's can be somewhere else meanwhile; the park and the loft are drawn with
  *  its renderer, each built only when the opening first comes to it.
  *
@@ -87,6 +86,12 @@ const UNSENT_S = 6
 /** s into a drawing's hold before the next drawing is built (the clinic's first hold is when the story's own stage
  *  is built: progress.ts) */
 const BUILD_AFTER_S = 2
+/** px kept between the title's foot and the loft's frame on a screen taller than it is wide (`titleFoot`): a little,
+ *  since the title stands in the middle of the picture (2026-12-07; 96 px under a title at the top until then) */
+const TITLE_GAP = 28
+/** the most of the picture's height the loft's frame may start below its top (`titleFoot`): under the centred title,
+ *  which ends a little past the middle (0.5 while the title stood at the top) */
+const TITLE_FOOT_MAX = 0.7
 
 /** Who has the box. The opening types its own brief until the reader clicks in; the reader's, once sent, plays as the
  *  opening's would, and when it has played and rewound, the box is the opening's again. */
@@ -108,11 +113,6 @@ interface Box {
 /** a brief as one line */
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim()
 
-/** the title band's line in two tones: its words before `PROMISE_2_SOFT` in the ink, the rest in the inks */
-const cut = PROMISE_2.lastIndexOf(PROMISE_2_SOFT)
-const lead = cut > 0 ? PROMISE_2.slice(0, cut) : PROMISE_2
-const soft = cut > 0 ? PROMISE_2.slice(cut) : ''
-
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 const smooth = (t: number) => {
   const c = clamp01(t)
@@ -127,6 +127,7 @@ export default function Opening() {
   const veil = useRef<HTMLDivElement>(null)
   const overlay = useRef<HTMLDivElement>(null)
   const prompt = useRef<HTMLDivElement>(null)
+  const title = useRef<HTMLHeadingElement>(null)
   const typed = useRef<HTMLSpanElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
   const owner = useRef<Box>({ brief: DRAWN.clinic.brief, mine: false, writing: false, unsent: false, sending: false, takeBack: false })
@@ -172,7 +173,19 @@ export default function Opening() {
       stage.dock = dock
       park?.resize(w, h, dock)
       const side = Math.max(16, Math.min(64, w * 0.05))
-      house?.resize(w, h, { top: Math.max(16, h * 0.05), right: side, bottom: dock, left: side })
+      house?.resize(w, h, { top: Math.max(16, h * 0.05, titleFoot(h)), right: side, bottom: dock, left: side })
+    }
+    /** On a screen taller than it is wide, px from the picture's top to just under the title: the loft, as wide as the
+     *  screen lets it be, is framed below the centred title there, between it and the brief's box, rather than behind it
+     *  (its slabs ran through the title's soft line once the title had two lines, 2026-12-07); on a wide screen it keeps
+     *  its whole height, the title over its middle, the figures on its floors reading round it. */
+    const titleFoot = (h: number) => {
+      const box = host.current
+      const t = title.current
+      if (!box || !t || box.clientHeight <= box.clientWidth) return 0
+      // and a margin, so the close shot's slab above the mezzanine (cut just above its frame) clears the title too
+      const foot = t.getBoundingClientRect().bottom - box.getBoundingClientRect().top + TITLE_GAP
+      return Math.min(TITLE_FOOT_MAX * h, Math.max(0, foot))
     }
 
     const buildPark = async () => {
@@ -447,57 +460,41 @@ export default function Opening() {
   }
 
   return (
-    <>
-      <section className="opening" ref={head} id="top" aria-label={DRAWN.clinic.name}>
-        <div className="opening__svg opening__svg--back" ref={back} aria-hidden="true" />
-        <div className="opening__host" ref={host} />
-        <div className="opening__svg opening__svg--front" ref={front} aria-hidden="true" />
-        <div className="opening__veil" ref={veil} aria-hidden="true" />
-        <div className="opening__overlay" ref={overlay} aria-hidden="true" />
-        {/* the promise on the first screen, over the picture (2026-12-06, the author's ask): the page's one h1 */}
-        <h1 className="opening__title">{PROMISE}</h1>
-        <div className="prompt" ref={prompt} onMouseDown={onBoxDown}>
-          <div className="prompt__field">
-            <textarea
-              className="prompt__input"
-              ref={field}
-              rows={2}
-              maxLength={160}
-              spellCheck={false}
-              placeholder={DRAWN.clinic.placeholder}
-              aria-label={DRAWN.clinic.label}
-              onFocus={onFocus}
-              onBlur={onBlur}
-              onKeyDown={onKeyDown}
-            />
-            <span className="prompt__show" aria-hidden="true">
-              <span className="prompt__text" ref={typed} />
-              <span className="prompt__caret" />
-            </span>
-          </div>
-          <button type="button" className="prompt__go" onClick={send}>
-            Populate
-          </button>
+    <section className="opening" ref={head} id="top" aria-label={DRAWN.clinic.name}>
+      <div className="opening__svg opening__svg--back" ref={back} aria-hidden="true" />
+      <div className="opening__host" ref={host} />
+      <div className="opening__svg opening__svg--front" ref={front} aria-hidden="true" />
+      <div className="opening__veil" ref={veil} aria-hidden="true" />
+      <div className="opening__overlay" ref={overlay} aria-hidden="true" />
+      {/* the promise on the first screen, over the picture (2026-12-06, the author's ask): the page's one h1, its
+          second line the soft one (the title band's under the picture until 2026-12-07) */}
+      <h1 className="opening__title" ref={title}>
+        {PROMISE}
+        <span className="soft"> {PROMISE_2}</span>
+      </h1>
+      <div className="prompt" ref={prompt} onMouseDown={onBoxDown}>
+        <div className="prompt__field">
+          <textarea
+            className="prompt__input"
+            ref={field}
+            rows={2}
+            maxLength={160}
+            spellCheck={false}
+            placeholder={DRAWN.clinic.placeholder}
+            aria-label={DRAWN.clinic.label}
+            onFocus={onFocus}
+            onBlur={onBlur}
+            onKeyDown={onKeyDown}
+          />
+          <span className="prompt__show" aria-hidden="true">
+            <span className="prompt__text" ref={typed} />
+            <span className="prompt__caret" />
+          </span>
         </div>
-      </section>
-
-      <section className="promise" id="promise" aria-labelledby="promise-title">
-        {/* the line after the promise, which the picture's h1 has said (until 2026-12-06 both lines were the h1, here) */}
-        <h2 className="promise__title" id="promise-title">
-          {lead}
-          <span className="soft">{soft}</span>
-        </h2>
-        <div className="promise__actions">
-          <a className="btn btn--accent" href="/#pose" onClick={link('/#pose')}>
-            See it work
-            {/* the way the story's Pose chapter lies from here, in the page's order */}
-            <span aria-hidden="true">{arrowTo('opening', 'story')}</span>
-          </a>
-          <a className="btn btn--ghost" href="/manifesto" onClick={link('/manifesto')}>
-            Read the manifesto
-          </a>
-        </div>
-      </section>
-    </>
+        <button type="button" className="prompt__go" onClick={send}>
+          Populate
+        </button>
+      </div>
+    </section>
   )
 }

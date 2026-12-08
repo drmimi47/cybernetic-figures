@@ -9,12 +9,9 @@
   transition: color 0.6s var(--ease-out);
 }
 
-/* a hairline where the story's stage begins: at the foot of whatever stands before it on the paper (How it works, as
-   the page stands; the title band draws its own), so it is there in any order of the page (pages/order.ts). Not under
-   a night, whose edge is the change of ground itself. */
-main > :has(+ .story):not([data-theme='dark']) {
-  border-bottom: 1px solid var(--line);
-}
+/* (the hairline where the stage begins is the section rule at the foot of whatever stands before it, and the one where
+   it ends the story's own, at its true end under the last chapter: sections.css. The stage is sticky inside the story's
+   box, so it never crosses either while it is pinned.) */
 
 .story__stage {
   position: sticky;
@@ -127,10 +124,10 @@ main > :has(+ .story):not([data-theme='dark']) {
 }
 
 .stat__num {
-  font-size: clamp(2.6rem, 1.6rem + 3vw, 4.6rem);
-  font-weight: 400;
+  font-size: var(--stat);
+  font-weight: var(--stat-weight);
   line-height: 0.95;
-  letter-spacing: -0.045em;
+  letter-spacing: var(--track-stat);
   font-variant-numeric: tabular-nums;
   /* counted in the chapter's ink, its deep shade on the paper */
   color: var(--hue-deep, var(--story-ink));
@@ -156,11 +153,18 @@ main > :has(+ .story):not([data-theme='dark']) {
 
 /* ---- the opening (Opening.tsx) ---------------------------------------------------------------------------------
    One picture across the whole screen that plays on a loop, as Cascadeur's and Snaptrude's heads do, and scrolls away
-   like any block: a little short of the screen, so the white band after it shows at its foot and the reader knows
+   like any block: a little short of the screen, so what follows it (Where it works, as the page stands since the
+   evening of 2026-12-07; the question's band that afternoon; the story's stage that morning, and a white title band before) shows at its foot and the reader knows
    there is more. */
 
 .opening {
   --peek: clamp(48px, 7vh, 80px);
+  /* the title's field: under the nav's pill (its 10 px inset and 52 px height), over the brief's box (its dock from the
+     picture's foot, its two lines and its padding: .prompt) */
+  --nav-clear: 62px;
+  --dock: clamp(20px, 4vh, 40px);
+  --brief-type: clamp(1rem, 0.86rem + 0.5vw, 1.28rem);
+  --brief-h: calc(3 * var(--brief-type) + 30px);
   position: relative;
   height: calc(100vh - var(--peek));
   height: calc(100svh - var(--peek));
@@ -168,6 +172,9 @@ main > :has(+ .story):not([data-theme='dark']) {
   overflow: hidden;
   isolation: isolate;
 }
+
+/* (its foot is the section rule, as every section's: sections.css. The drawing is on the paper too, so without it the
+   picture's edge would not read and what peeks under it would be only space.) */
 
 .opening__host,
 .opening__overlay {
@@ -222,20 +229,26 @@ main > :has(+ .story):not([data-theme='dark']) {
   opacity: 0;
 }
 
-/* the promise, the page's h1, on the picture's first screen (2026-12-06, the author's ask): at its top left, in line
-   with the nav's name above it, quiet beside the drawing but read first. It stays still while the drawings change
-   under it; a wash of the paper round its words keeps them clear of the linework, and it ends well above the brief's
-   box at the foot. */
+/* the promise, the page's h1, on the picture's first screen (2026-12-06, the author's ask): in the middle of it, centred
+   across and centred down the field the screen leaves it, between the nav's pill and the brief's box (the author's ask,
+   2026-12-07: until then at its top left, in line with the nav's name). It stays still while the drawings change under
+   it; a soft wash of the paper round its words keeps them clear of the linework, thin enough that the drawing still
+   reads through its edge, and it never reaches the brief's box at the foot. Two lines since 2026-12-07, the promise and
+   its soft line (the title band's until then). */
 .opening__title {
   position: absolute;
   z-index: 4;
-  top: clamp(88px, 15vh, 148px);
-  left: calc(max(var(--gutter), (100% - 1120px) / 2) + 18px);
-  max-width: min(11ch, calc(100% - 2 * var(--gutter)));
-  margin: 0;
-  font-size: clamp(2.1rem, 1.2rem + 3vw, 4rem);
-  font-weight: 450;
+  left: 0;
+  right: 0;
+  top: calc((var(--nav-clear) + 100% - var(--dock) - var(--brief-h)) / 2);
+  width: fit-content;
+  max-width: min(15ch, calc(100% - 2 * var(--gutter)));
+  margin: 0 auto;
+  transform: translateY(-50%);
+  font-size: var(--display-sm);
+  font-weight: var(--head-weight);
   line-height: 1;
+  text-align: center;
   letter-spacing: var(--track-display);
   text-wrap: balance;
   color: var(--ink);
@@ -252,53 +265,29 @@ main > :has(+ .story):not([data-theme='dark']) {
   inset: -0.3em -0.45em -0.4em;
   z-index: -1;
   border-radius: 0.6em;
-  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  background: color-mix(in srgb, var(--paper) 84%, transparent);
   filter: blur(18px);
 }
 
-/* ---- the title band, on a white band between the opening and the story -------------------------------------- */
-
-.promise {
-  position: relative;
-  padding: clamp(84px, 13vh, 152px) var(--gutter) clamp(76px, 12vh, 136px);
-  background: var(--card);
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  text-align: center;
-}
-
-.promise__title {
-  max-width: 22ch;
-  margin: 0 auto;
-  font-size: var(--display);
-  font-weight: 430;
-  line-height: 1;
-  letter-spacing: var(--track-display);
-  text-wrap: balance;
-}
-
-.promise__title .soft {
+/* its second line, the soft one, as every headline's on the page (until 2026-12-07 it was a band of its own under the
+   picture, "See it work" and "Read the manifesto" under it): on a line of its own, in the soft ink */
+.opening__title .soft {
   display: block;
+  margin-top: 0.1em;
   color: var(--ink-2);
 }
 
-/* the figures that see: the clause runs through the inks (their deep shades, 5:1 and up on the paper); the closing
-   question answers it the same way (sections.css) */
+/* the figures that see: the line runs through the inks (their deep shades, 5:1 and up on the paper), as the closing
+   question's soft line does (sections.css), the two answering each other */
 @supports (background-clip: text) or (-webkit-background-clip: text) {
-  .promise__title .soft {
+  .opening__title .soft {
     background: var(--ink-sweep);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
+    /* the wash round the words is the title's (::before): a paper shadow would cover the clipped ink */
+    text-shadow: none;
   }
-}
-
-.promise__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-  margin-top: clamp(28px, 4.5vh, 44px);
 }
 
 /* ---- the opening: a brief typed in the middle of the screen, or written by the reader ---------------------- */
@@ -316,7 +305,6 @@ main > :has(+ .story):not([data-theme='dark']) {
    middle (`--dock`, from the box's foot to the picture's; where the arrow down was until 2026-12-03), and never moves:
    it types there, is sent from there and can always be written in there. It scrolls away with the opening. */
 .prompt {
-  --dock: clamp(20px, 4vh, 40px);
   position: absolute;
   left: 50%;
   bottom: var(--dock);
@@ -327,7 +315,7 @@ main > :has(+ .story):not([data-theme='dark']) {
   gap: 14px;
   width: min(720px, calc(100vw - 2 * var(--gutter)));
   padding: 14px 14px 14px 22px;
-  border-radius: 22px;
+  border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--card) 94%, transparent);
   border: 1px solid var(--line);
   box-shadow:
@@ -343,20 +331,21 @@ main > :has(+ .story):not([data-theme='dark']) {
     box-shadow 0.2s var(--ease-out);
 }
 
-/* written in: a ring round the whole box, not the field */
+/* written in: the page's focus ring round the whole box, not the field */
 .prompt:focus-within {
   border-color: var(--line-2);
-  box-shadow:
-    0 24px 60px rgba(20, 20, 22, 0.14),
-    0 2px 6px rgba(20, 20, 22, 0.06),
-    0 0 0 3px color-mix(in srgb, var(--ink) 14%, transparent);
+}
+
+.prompt:has(.prompt__input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .prompt__field {
   position: relative;
   flex: 1;
   min-height: 3em;
-  font-size: clamp(1rem, 0.86rem + 0.5vw, 1.28rem);
+  font-size: var(--brief-type);
   line-height: 1.5;
   letter-spacing: -0.01em;
   color: var(--ink);
@@ -416,16 +405,19 @@ main > :has(+ .story):not([data-theme='dark']) {
   animation: caret 1s steps(1) infinite;
 }
 
-/* the button the brief is sent with: Populate's marigold, pressed as the figures come */
+/* the button the brief is sent with: Populate's marigold, pressed as the figures come; the page's pill (base.css .btn's
+   measures, the --btn-* tokens) */
 .prompt__go {
   flex: none;
   align-self: flex-end;
-  padding: 12px 18px;
+  height: var(--btn-h);
+  padding: 0 var(--btn-pad);
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-pill);
   cursor: pointer;
-  font-size: 0.95rem;
-  font-weight: 500;
+  font-size: var(--btn-font);
+  font-weight: var(--btn-weight);
+  letter-spacing: var(--btn-track);
   color: var(--ink);
   background: var(--marigold);
   transition:
@@ -458,7 +450,7 @@ main > :has(+ .story):not([data-theme='dark']) {
 .statement {
   margin: 0;
   font-size: var(--display);
-  font-weight: 430;
+  font-weight: var(--head-weight);
   line-height: 0.98;
   letter-spacing: var(--track-display);
   text-wrap: balance;
@@ -606,7 +598,7 @@ main > :has(+ .story):not([data-theme='dark']) {
   display: grid;
   gap: 3px;
   padding: 8px 11px 9px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   text-transform: none;
   letter-spacing: 0;
   background: var(--card);
@@ -690,7 +682,7 @@ main > :has(+ .story):not([data-theme='dark']) {
   pointer-events: none;
   /* a soft panel of the page's ground, so the plan's walls do not run through the type */
   padding: 14px 16px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--scrim) 84%, transparent);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
@@ -706,8 +698,8 @@ main > :has(+ .story):not([data-theme='dark']) {
 .clock__time {
   font-family: var(--mono);
   font-size: clamp(2.6rem, 1.6rem + 3vw, 4.4rem);
-  font-weight: 400;
-  letter-spacing: -0.04em;
+  font-weight: var(--stat-weight);
+  letter-spacing: var(--track-stat);
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }

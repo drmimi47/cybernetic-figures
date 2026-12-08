@@ -14,8 +14,8 @@ interface Props {
   active: boolean
   /** the reader asks for less motion: nothing moves */
   reduced: boolean
-  /** the picture is built and drawn, so the window shows it over the story's stage */
-  onReady: () => void
+  /** the picture is built and drawn */
+  onReady?: () => void
 }
 
 /** The Render tab's window: v1's demo flat straight down and the household its brief names, standing where the demo
@@ -94,7 +94,7 @@ export default function RenderWindow({ active, reduced, onReady }: Props) {
         if (first) {
           first = false
           setReady(true)
-          L.onReady()
+          L.onReady?.()
         }
       })
     }

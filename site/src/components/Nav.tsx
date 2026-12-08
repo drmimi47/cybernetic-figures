@@ -33,7 +33,7 @@ export default function Nav({ solid = false }: { solid?: boolean }) {
             </a>
           ))}
           {/* the one call to action (brand.ts: a placeholder until the author has the real one) */}
-          <a className="btn btn--accent nav__cta" {...to(PILOT_HREF)}>
+          <a className="btn btn--accent btn--sm nav__cta" {...to(PILOT_HREF)}>
             {PILOT}
           </a>
         </nav>

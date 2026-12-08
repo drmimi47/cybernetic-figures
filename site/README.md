@@ -78,9 +78,23 @@ still on screen rather than at its end.
 
 ## Pages
 
-- `/`: the opening, the title, How it works (`src/sections/HowItWorks.tsx`) and the story (`src/story/`), then the library (`src/library/`), Every body, Plugins,
-  Render, The system, Where it works, Where it stands, Values, the FAQ and the closing question (`src/sections/`), in the order
-  `src/pages/order.ts` sets (How it is built, Re-ordering the page). The opening fills the head of the page edge to edge (`Opening.tsx`, its
+- `/`: the opening, its title on it, then Where it works, the question on a thin band of its own, the library
+  (`src/library/`, Every body a part of its sequence), Plugins (the Render section folded into its Render card, Under
+  the hood into the cards' backs), the showcase, How it works (`src/sections/HowItWorks.tsx`), the story (`src/story/`:
+  Read, Populate and Place only), Posable, the walk-through, Values, Where it stands, The system, the FAQ and the
+  closing question, last before the footer (`src/sections/`), in the order `src/pages/order.ts` sets (How it is built,
+  Re-ordering the page). The ruler reads, as the page stands: Opening, Where it works, The question, Library, Plugins,
+  Showcase, How it works, then the story's Read, Populate and Place, Posable, Walk-through, Values, Where it stands,
+  The system, FAQ, The close, Footer; the footer links Where it works, Library, Plugins, Showcase, How it works,
+  Posable, The system and FAQ. This order is the author's running order of the evening of 2026-12-07 ("Claude's
+  suggestion 2": the showcase up after Plugins, Values down before Where it stands, Under the hood off the page). At
+  4 pm that day it was the opening, the question, the library, Plugins, the showcase, Posable, How it works, Where it
+  works, Values, the story, the walk-through, The system, Where it stands, Under the hood, the FAQ and the close; that
+  morning the story followed the opening whole, then Every body,
+  the library, Posable, How it works, Plugins, the walk-through, Render, the showcase, Where it works, Where it stands,
+  Values and the close, with the FAQ, The system and Under the hood after it as an appendix (and before that How it
+  works came between the title band and the story, The system before Where it works, and the FAQ before the close,
+  which was last). The opening fills the head of the page edge to edge (`Opening.tsx`, its
   own stage) and plays like a looping video, scrolled away like any block, as Cascadeur's and Snaptrude's heads are.
   Three drawings take turns (`DRAWINGS` and `TIMING` in `script.ts`), 15 s each and 45 s round: the clinic's plan, a
   loft's section and a riverfront's master plan (the loft second since 2026-12-03; until then the riverfront was).
@@ -150,19 +164,56 @@ still on screen rather than at its end.
   went down once sent), so it can always be written in. It docks where the arrow down was: the arrow was taken off on
   2026-12-03, and the drawings keep clear of the box by measuring it (`dockPx`). Asking for less motion, each drawing is shown
   populated and still for 8 s, then fades to the next (`nextStill`). It stops a little short of the
-  screen, so the white band after it shows at its foot and says there is more (the progress pill at the
-  foot of the screen was removed 2026-12-04; the nav's Manifesto link stays). The promise, "Let us populate your
-  drawings." (`PROMISE` in `brand.ts`, the page's one h1), stands on the picture's first screen at its top left, in line
-  with the nav's name, still while the drawings change under it, a blurred wash of the paper behind its words keeping
-  them clear of the linework (`.opening__title`, decided 2026-12-06, the author's ask: until then the title sat only on
-  the band below the fold; tried against shortening the picture so the band's title showed at its foot, which shrank
-  the drawings to two thirds of the screen). The band after the picture now leads with the next line, "Figures that
-  see the drawing they stand in." (an h2, `PROMISE_2`), and keeps its two buttons. Then the story: Central Waiting close and
-  flat, full of people, which tilts to show the bodies, porcelain and then their skeletons (Pose); a question is set
-  in big type; then Perceive, Revise, Animate, Render, the problem, Read, Populate and Place, where Populate's figures
-  fall onto the spots it placed them on, arms up, and land in their own poses. The story's stage is built
-  once the opening has played through or the reader scrolls, so the opening plays without a stall. (The order before
-  2026-12-02, opening on the problem, is in commit `9c46d07`.)
+  screen, so what follows it (Where it works since the evening of 2026-12-07, under the section rule at the picture's foot; until then
+  the story's stage, its close-up of the same clinic) shows at its foot and says there is more (the progress pill at the
+  foot of the screen was removed 2026-12-04; the nav's Manifesto link stays). The title, "Let us populate your
+  drawings. Figures that see the drawing they stand in." (`PROMISE` and its soft second line `PROMISE_2` in
+  `brand.ts`, the page's one h1), stands on the picture's first screen in the middle of it (the author's ask,
+  2026-12-07): centred across, its lines centred, and centred down the field the screen leaves it, between the nav's
+  pill and the brief's box (`.opening__title`: `top` half way between `--nav-clear` and the box's top, `--dock` +
+  `--brief-h`, the same measures the box docks by, so the title never reaches the box at any width), at `--display-sm`.
+  It stays still while the drawings change under it; a blurred wash of the paper behind its words (84%, thinner than
+  the 90% it had at the top left, so the linework still reads through its edge) keeps it clear of the drawing. The
+  clinic and the riverfront lie whole behind it; the loft, on a screen taller than it is wide, is framed under it,
+  between its foot (plus `TITLE_GAP`, 28 px) and the box (`titleFoot` in `Opening.tsx`, at most `TITLE_FOOT_MAX`, 0.7 of
+  the picture's height), and on a wide screen keeps its whole height, the title over its middle and the figures on its
+  floors reading round it. With less motion it is the same (it never moved). From 2026-12-06 until then it stood at
+  the picture's top left, in line with the nav's name (decided 2026-12-06, the author's ask: until then the title sat
+  only on the band below the fold; tried against shortening the picture so the band's title showed at its foot, which
+  shrank the drawings to two thirds of the screen). Its soft line runs through the inks, as the closing question's does
+  (`.opening__title .soft`). Merged 2026-12-07: until then the second line was an h2 on a white band of its own under
+  the picture (`#promise`, a ruler mark "Title"), with "See it work" (to the story's Pose chapter) and "Read the
+  manifesto" under it; both buttons went with it (the manifesto stays in the nav, Values and the closing).
+  - **The question** (`sections/QuestionBanner.tsx`, `question.css`, `#question`, ruler "The question", no footer
+    link; 2026-12-07, the author's ask: "dont have a background image here. just text in a thin banner like how
+    motif.io has the 'Designing a building shouldn't feel like being crushed by one.' formatted"). After Where it
+    works (under the opening until the evening of 2026-12-07), the story's question as a band of text: "What if your entourage could help you make better decisions?" (the
+    story's words, unchanged: `QUESTION` in `script.ts`). Taken from motif.io's band (studied the same day): the
+    page's own ground, no picture, panel or rule of its own, one headline at a section title's size (motif's 56 px,
+    weight 400, line height 1; here `--h1`, the headlines' weight `--head-weight`, 450, since the UI pass of 2026-12-07;
+    420 until then) set left on the page's measure, a strip of space above and below (motif's 128 px each way; here a
+    section's `--section-top` and `--section-foot` scaled to about three quarters, 44 to 96 px), and nothing moving. Motif's
+    line is one ink and sits beside a paragraph; this one stands alone and keeps the story's two tones, the answer
+    ("you make better decisions?", from `QUESTION_INK_FROM`) on a line of its own through the inks, as the opening's
+    soft line and the closing question's run. It ends on the section rule, as every section does. With less
+    motion it is the same: it never moves.
+  - **The story** (after How it works since the evening of 2026-12-07; after Values that afternoon): Read, Populate and Place, where Populate's figures fall onto the
+    spots it placed them on, arms up, and land in their own poses. Its stage is built once it comes near (8 screens
+    ahead, `STORY_WARM_SCREENS`) and the opening allows. Until 2026-12-07 it came straight after the opening: Central
+    Waiting close and flat, full of people, tilting to show the bodies, porcelain and then their skeletons (Pose); the
+    question in big type; then Perceive, Revise, Animate, Render, the problem, Read, Populate and Place. (The order
+    before 2026-12-02, opening on the problem, is in commit `9c46d07`.)
+  - **Left out for now** (2026-12-07, the author's board; they may come back): the story's chapters Figurant (open),
+    Pose, The question (as a chapter: the banner has its words), Perceive, Revise, Animate, Render and The problem.
+    Nothing of them is deleted: their copy stays in `Story.tsx` (a chapter the story does not play renders nothing),
+    their tracks, shots and timings in `script.ts`, and the Plugins' loops still play their states. Perceive and
+    Revise play inside the library's reel since that evening (below, The library's reel: Sight and Revise), their
+    states drawn by its clock on a stage of the reel's own; the scroll story still plays only Read, Populate and Place
+    (`tests/story.test.ts` holds it to them). The Problem chapter's survey number is a line in the reel's first scene. The chapters the
+    story plays are one list, `STORY_CHAPTERS` in `script.ts`; to bring one back, add its id there in the script's
+    order. Its tracks need no re-keying (below, The story); where it follows a chapter left out it starts on its own
+    first shot, and the rest it inherits is worth a look on the page. The question's chapter would need an id other
+    than the banner's `question` (`tests/order.test.ts` checks that no played chapter takes a section's id).
 - `/manifesto`: the essay and its plates (`src/pages/Manifesto.tsx`).
 - `/lab`: every body and pose side by side, for tuning the mannequins; not linked. `/lab?pair` sets the classic
   body beside the lay figure (below, The mannequins).
@@ -172,11 +223,19 @@ still on screen rather than at its end.
 
 ## How it is built
 
-- **The story.** `script.ts` maps the scroll position P (chapter index + progress through it) to one state, purely
-  (`stateAt`): camera shot and every value the stage shows, as keyed tracks; and the opening's progress (0..1, played
-  by time, `OPEN`) to the opening's (`openingAt`). `stage.ts` draws a state; `Story.tsx` reads the scroll, eases
-  toward it and fades the chapter copy; `Opening.tsx` plays the loop on a stage of its own. To change what happens
-  when, edit the tracks in `script.ts`.
+- **The story.** `script.ts` maps a script position p (chapter index in `CHAPTERS` + progress through it) to one
+  state, purely (`stateAt`): camera shot and every value the stage shows, as keyed tracks; and the opening's progress
+  (0..1, played by time, `OPEN`) to the opening's (`openingAt`). The page's story plays only the chapters in
+  `STORY_CHAPTERS` (Read, Populate, Place since 2026-12-07): its scroll P runs 0 to their count, and `scriptAt` maps
+  it to the same share through the same chapter in the script, so every track, shot, `PLACE` timing and the copy's
+  `data-at` / `data-reveal` keep the script's own positions (Read is p 8 to 9 whichever place it plays in). `playedAt`
+  is the state at P: the script's, except that a chapter the script reaches from one left out starts on its own first
+  shot (the first of `SHOTS` at or after its start) and holds it until the script's camera gets there, so Read opens
+  on Populate's whole floor tilted, still from its first moment, the walls standing, no one on it and nothing over
+  it, rather than swinging in from the problem's close-up. `stage.ts` draws a state; `Story.tsx` reads the scroll,
+  eases toward it and fades the chapter copy; `Opening.tsx` plays the loop on a stage of its own (the story's `Stage`
+  class with `opening: true`). To change what happens when, edit the tracks in `script.ts`. The debug ruler numbers
+  the played chapters 0, 1, 2 and adds the script's p to its readout ("1.27 Populate P 9.27").
 - **The drawing's own conventions, over v1's geometry.** The walls are drawn as poché: v1 reads a double or furred
   wall as its leaves with the cavity between them left out, and `poche.ts` fills each closed void between wall pieces
   no wider than 0.5 m that no room claims (100 in the clinic, 38.7 m² in all). The clinic's mechanical yard, outside
@@ -238,8 +297,88 @@ still on screen rather than at its end.
 - **What a figure sees.** The nurse's views are drawn as v1 draws a field of view (`web/src/components/PeopleLayer.tsx`):
   a flat fill, the part both eyes see over it, a thin edge and a dashed line of sight, with the walls over it; the
   patient's routes are v1's dotted routes, solid where the view takes them in.
-- **The library.** Between the story and Every body, pinned for 5.6 screens of scroll (`sections/Library.tsx`, its
-  scroll one pure function, `libraryAt` in `library/timeline.ts`). The problem in one line, "Large firms keep over
+- **The library's reel (2026-12-07).** `sections/Library.tsx` (`#library`, styles in `sections/library.css` and
+  `sections/everybody.css`, its time in `library/reel.ts`, its words in `library/copy.ts`, measures and colours in the
+  `--library-*` tokens): at the author's ask ("a video/animation sequence like an embedded video ... like motif.io's
+  section where it says 'watch more videos'"), the library, Every body and the story's Perceive and Revise are one
+  sequence in one rounded frame,
+  played by time as an embedded video is, not by the scroll. From motif.io's frame (studied 2026-12-07): a 16:9 box
+  (theirs 1154 x 650) with 24 px corners (16 on a phone), no edge or shadow, as wide as the page's column, its video
+  autoplaying muted and looping with no poster shown, round see-through ink buttons at its foot (48 px, 32 on a
+  phone) that darken under the pointer, and no heading of its own (the words before it are the section before's).
+  Here the frame takes the page's `.wrap` width, a hairline edge (the scenes on the paper would otherwise lose the
+  frame's shape against the page) and, on a phone (under 640 px), a 4:5 shape so its captions read; its aspect ratio
+  is set in CSS, so nothing moves as its scenes are built. Its heading is a hidden one (the library's line), and a
+  hidden list says the whole sequence for a screen reader; the picture itself is hidden from it.
+  - **The sequence**, 82 s a loop (`REEL`; 56 s and three scenes until the evening of 2026-12-07): the library, 0 to
+    32 s (below: the pull out over the 25,000 and its line, from 1 s; "Not one in the pose you need." from about
+    10.5 s; under them, from 13.5 s, the survey's line, "65% of 20 people we surveyed spend more than 30 minutes
+    populating each drawing.", the Problem chapter's stat as `Story.tsx` words it, its number in the line's full ink,
+    all three held till 19 s (`REEL_COPY.survey`, the timeline's `survey`); the night up at 19.8 to 21.1 s; "Or one
+    figure, posed by your drawing." by 22.1 s; the drawing turning to a bench, a desk, a rail and a doorway at 24,
+    25.8, 27.6 and 29.4 s, each turn 1.3 s; its vh keys against the seconds in `LIBRARY_KEYS`); the bodies, 32 to
+    45.5 s ("Every body, at its real size. Not one default adult.", the five at their real sizes, the eye line going
+    from the adult to the child, the teenager, the older person and the wheelchair user, 2.4 s each, 0.5 s over;
+    `LOOKS`, `bodiesAt`); the access plan, 45.5 to 57.5 s ("Where a wheelchair can't go. Each figure tries your plan
+    with its own body, and shows you what it can't reach.", the walking adult's 100% for 3.5 s, then the floor out of
+    reach fading in over 1.5 s as the share counts down to the wheelchair's 46%, held 7 s; `accessK`); then the
+    clinic, Sight and Revise (below), 57.5 to 82 s. Each scene comes in over the one before in 0.6 s (`FADE`,
+    `layersAt`), Revise going on from Sight on the same stage without a cut, and the last goes down to the night the
+    library opens on, so the loop joins as a video's does.
+  - **Sight and Revise** (`sections/ReelClinic.tsx`, `sections/clinic.css`; added the evening of 2026-12-07): the
+    story's Perceive and Revise chapters, drawn on the story's own stage (`story/stage.ts` `Stage`, the clinic's) from
+    the script's own states (`stateAt`), played by the reel's clock instead of the scroll: `CLINIC_KEYS` keys the
+    clinic layer's seconds to script positions, 3.0 to 4.8, never reaching Animate's. Sight, 57.5 to 69.5 s: the
+    camera coming in on the front desk, the nurse lit, her view opening, the patient's routes drawn and shown solid
+    where she sees them; "Then they look back. Can the nurse at the front desk see the patient's routes?", then the
+    share as the access plan sets its own, "Nurse at the front desk 0% of the patient's routes fall in the nurse's
+    view: a wall stands between them.", on the frame from about 63.5 s to the cut, with the routes' two inks named
+    under it. Revise, 69.5 to 82 s: "Open the wall. Ask again. Take out the wall between reception and the waiting
+    room, and put a counter in the opening.", the wall coming out and the counter going in as the share counts from 0
+    to the counter's 45%, held from about 75.5 s to the loop's end. The words are the chapters' own (`Story.tsx`), in
+    `REEL_COPY.sight` and `.revise`; the numbers are the clinic's (`clinic.json` `example.routes_seen`, 0.0 and 0.446;
+    the tests hold the copy to them), the moments they come in the story's own (`CLINIC_SEEN`, `CLINIC_COUNT`). On a
+    wide frame the stage is the whole frame, the picture framed right of the words' column (`SHOT`: the story's own
+    shift, 0.27 of the width) and faded out under it by a mask on the stage, its foot clear of the controls (the
+    stage's `dock`); on a phone (a frame under 560 px) the line, the stage and the share one under another. The
+    stage's tags (the nurse, the patient, where the routes lead) are the story's.
+  - **Its stage, and what shows until it is built**: the stage is built only once the reel has played on to
+    `CLINIC_WARM_T` (41.5 s, the bodies' last look) or been sought past it, never during the page's opening
+    (`openingAllows`), in the page's build queue (`Stage.create`, `three/build.ts` `queued`), and kept from then on. It
+    is drawn by the reel's one loop only while its layer shows on the frame on the screen; paused, only for 1.2 s
+    after the time last moved (its figures settle), then not at all. Until it is drawn, each scene shows its still
+    under the same words: `public/posters/reel/sight.webp`, `revise.webp` and their `-phone` versions, taken from the
+    page itself by `scripts/export_reel_posters.mjs` (as the Plugins cards' are; run it again when the stage or its
+    framing changes). It is one more WebGL context on the page: 13 before it (the opening, the library, the bodies,
+    the story, the Plugins' two stages and four windows, Posable, the walk-through and the looking group), 14 with it,
+    under Chrome's 16 (measured 2026-12-07 in a headless Chrome scrolled through the whole page). Re-using another
+    stage was weighed: the story's and the Plugins' are far down the page and drawn on their own shots and loops at
+    the same time, so none could be lent without fighting over it.
+  - **The controls**: one pill along the frame's foot, a play and pause button, a thin progress bar in five parts (one
+    a scene, each as long as its scene), each scene's name over its part (Library, Bodies, Reach, Sight, Revise; the
+    playing one in white, a click on one going to its scene's start; on a phone only the playing one is named, the
+    others as the pointer or the keys come to them) and the time ("0:15 / 1:22"). The bar is a slider: a click or a
+    drag puts the reel at that moment (it plays on from there if it was playing), the arrow keys step 5 s, Page Up and
+    Down a scene, Home and End its ends. A click on the picture plays or pauses it, as on a video; a big play button
+    shows in the middle while it is paused.
+  - **When it plays**: by itself once 40% of the frame is on the screen, pausing as it leaves; paused by the reader,
+    it stays paused when it comes back. Asking for less motion, it waits on 0:16, the library pulled all the way out
+    with both its lines and the survey's (`POSTER_T`), until played. One loop draws it (`loopWhileVisible`), only
+    while the frame is on the screen, and only the scenes showing; each scene is built as it comes near (the library's
+    stage eight screens ahead, `library/warm.ts`; the bodies three, `useNear`; the clinic as the reel nears it, above),
+    and until the library's is built its night, lines and drawing play alone.
+  - Until 2026-12-07 the library was a section pinned for 5.6 screens of scroll (its own still for less motion, the
+    library beside the stair), and Every body a section of its own after it (below). The tests check the scenes'
+    order, the loop's length, each line held long enough to read, the fades, the clinic's one layer, the bodies'
+    order, the 46%, the survey's line, the clinic's script positions, its 0% and 45% against the clinic's data and
+    held long enough to read, the words (none of the site's banned words, the real numbers, the chapters' own), the
+    controls' keys, the marks and the bar, and that it plays by time in a frame of fixed shape
+    (`tests/reel.test.ts`).
+- **The library (the reel's first scene).** Since 2026-12-07 in the reel, above, its timeline played by the clock
+  (`libraryAt` in `library/timeline.ts`, still written in vh of the scroll it was pinned for; `libraryP` in
+  `library/reel.ts` maps the reel's seconds onto them). What follows tells it as it was built for the scroll; the
+  drawing, the stage and the words are unchanged, the drawing kept clear of the reel's controls (`layoutAt`'s
+  `foot`). The problem in one line, "Large firms keep over
   25,000 assets in house. Not one in the pose you need.", alone over an entourage library on the night. Its number's
   source is kept on record, not on the page: Amelyn Ng, '7D Vision', e-flux Architecture, 2020, which tells of Arup's
   in-house inventory of over 25,000 BIM objects (noted where the number is set, `LIBRARY_COPY` in `library/copy.ts`
@@ -333,8 +472,8 @@ still on screen rather than at its end.
   larger. The five drawings are drawn for this
   page, and the figure's pose for each is solved offline by `scripts/pose_solve.mjs` against the drawing's surfaces
   (`node site/scripts/export_library.mjs` writes `public/data/library.json`); like the loft, each drawing is two SVG
-  layers either side of a see-through canvas. Asking for less motion, it is one still: the library beside the stair,
-  the figure seated on it, the problem's line and the answer's under it. The tests check the atlas and the sheets, the scroll, the night
+  layers either side of a see-through canvas. (Asking for less motion, it was one still until 2026-12-07: the library
+  beside the stair; the reel now waits on one moment.) The tests check the atlas and the sheets, the timeline, the night
   going off (whole, even, between the lines and the answer), that no gradient, soft clearing or plate is left in the
   section, the hush behind the words (whole where a line is, fading over `HUSH_FADE` so no figure jumps as it moves),
   the 25,000 and the wall's edge kept off the stage, the stair whole and the figure seated under the night from the
@@ -343,36 +482,22 @@ still on screen rather than at its end.
   texel a device px, the close stretch covered, packed apart in 2048 px, cut alike where they would not fit, laid in the
   same place as the atlas cell), the painters' dressing order, hem, shoes, joints and plan arms, and the poses'
   contacts and limits (`tests/library.test.ts`).
-- **Every body.** `sections/EveryBody.tsx`: the five bodies at their real sizes, side by side in an
-  orthographic camera (v1's statures, the chair's 30" clear width, each eye height standing or seated), then the
-  access plan. The figures are drawn as before; what changed on 2026-12-04 is how the reader works them. The lineup
-  (`sections/Lineup.tsx`) is one row of five columns, each the figure and its caption under it: pointing at a column
-  shows that body (its visor lit, the dashed line across the others at its eye height, its skeleton through the
-  porcelain, the column lit from the caption up); a click or tap keeps it; a drag along the row, a finger's too,
-  shows each body it crosses, while up and down still scroll the page (`touch-action: pan-y`; a tap picks on its
-  click, so a scroll that starts on the figures picks nobody). The captions are a radio group: Tab comes to the one
-  shown, the arrows move along the row and wrap, Home and End go to its ends, with a visible focus ring. Each caption
-  is only the body's name and its eye level, "Eye level 1.17 m", the words naming the dashed line drawn at it (on a
-  phone "Eye level" over "1.17 m"); a screen reader hears the same ("Child, eye level 1.17 m"). The statures, the
-  chair's clear width and the short dash that stood for the words came off the captions on 2026-12-04 (the previous
-  version keeps them). Left alone, it moves on by itself every 2.6 s from the adult, only
-  while it is well in view and the pointer or the keyboard's focus is not on it, a line filling over the caption
-  shown (as the Plugins row's and the Perceive log's do); a pick keeps its body with the line full until the lineup
-  has left the screen and come back, then it moves on again from there (`sections/lineupCycle.ts`). Asking for less
-  motion, it holds the adult and every change is at once, the figures' slow sway stilled. The captions' two lines
-  line up across the row however a name wraps (a subgrid). The access plan (`sections/AccessPlan.tsx`) keeps its look:
-  its two buttons answer the arrow keys as a radio group, its share counts from one body's to the other's as the
-  floor out of reach fades, its caption keeps two lines so nothing under it moves, and it draws only while on screen.
-  Styles in `sections/everybody.css`. The version before, where the captions answered the pointer only while it was
-  over them and the lineup moved on again as soon as it left, is kept whole as `sections/LineupPrevious.tsx` and
-  `sections/AccessPlanPrevious.tsx` (their styles still `.lineup*`, `.access*` and `.seg` in `sections.css`; the
-  plan's drawing helpers shared in `sections/accessFloor.ts`). **To go back**, set `EVERY_BODY` to `'previous'` in
-  `sections/everyBodyVariant.ts`; to compare without changing it, open the page with `?everybody=previous` (or
-  `?everybody=new`). The tests check the switch, that the previous version and its styles are still there, the cycle,
-  the keys, the columns, a drag told from a tap and a scroll, and the captions against the body data, the name and
-  the eye level only (`tests/everybody.test.ts`).
+- **Every body (the reel's second and third scenes).** Since 2026-12-07 in the reel, above, its own section gone. The
+  lineup (`sections/Lineup.tsx`) draws the five bodies as before, side by side in an orthographic camera (v1's
+  statures, each eye height standing or seated), the one looked at with its visor lit, the dashed line across the
+  others at its eye height and its skeleton through the porcelain; which body is looked at is the reel's time's now,
+  not the reader's, and the camera widens in a wide, short frame so the tallest stands whole. Under the figures, each
+  body's name and "Eye level 1.17 m" (`lineupCycle.ts`, now only the bodies and their captions), the one looked at
+  lit. The access plan (`sections/AccessPlan.tsx`, its drawing helpers in `sections/accessFloor.ts`) draws the same
+  floor as before, its share counting with it, beside the caption (over it, on a phone), with the apartment's credit.
+  Retired with the section: the reader's controls (a row of five columns to point at, click, drag along and step
+  through with the arrow keys, moving on by itself every 2.6 s; the plan's two buttons), the version before
+  2026-12-04 and its switch (`EveryBody.tsx`, `LineupPrevious.tsx`, `AccessPlanPrevious.tsx`, `everyBodyVariant.ts`,
+  `?everybody=previous`; their styles `.lineup*`, `.access*`, `.seg` and `.split` are left in `sections.css`). The
+  tests check the captions against the body data, the name and the eye level only, and that both are drawn by the
+  reel with nothing to click (`tests/everybody.test.ts`).
 - **Posable (added 2026-12-04).** `sections/Posable.tsx` (`#posable`, styles in `sections/posable.css`,
-  words in `sections/posableCopy.ts`), after Every body and before Plugins: a framed window on the left, "Yes, each
+  words in `sections/posableCopy.ts`), after the library and before How it works (since 2026-12-07; after Every body and before Plugins until then): a framed window on the left, "Yes, each
   figure is fully posable." and a short paragraph on the right (stacked, the window first, under 860 px), after the
   layout of a BIM product page the user shared. No button: nothing on the site yet is its target. In the window, the
   site's glazed lay figure (the Pose window's light and glaze, `ragdoll/scene.ts`) stands three-quarters on to the
@@ -497,15 +622,85 @@ still on screen rather than at its end.
     and, over the last half second before the fade, under 1 mm of point motion in all and under 0.1° of drawn turn a
     frame; and the stone fading in at the foot, every return rolling in from the exit side to the foot, slowing,
     turned as far as it rolled and clear of the sad figure all the way, and the perk from fading in and from rolling.
-- **Plugins: the row.** Six plugins since 2026-12-05, in the author's order: Populate, Compose, Animate, Render, Perceive, Pose. Their names, taglines and the
-  headline ("One figure. Six plugins.", the number written from the list) are in `sections/pluginsCopy.ts`, so the
-  count cannot drift from the row. The row of tabs (`sections/Plugins.tsx`) moves on by itself while it is in view,
-  each tab shown for one pass of its loop (Populate 9 s, Compose 24.7 s, Animate 18 s, Render 15 s, Perceive 15.8 s,
-  Pose 18 s). A click, tap
-  or key in the section makes it wait; once it has been left alone for 8 s it moves on again (`sections/rowTimer.ts`,
-  decided 2026-12-02; until then the first touch stopped it for good). Asking for less motion, it never moves on by
-  itself.
-- **Plugins: Pose.** The Pose tab's window (`sections/PoseWindow.tsx`, `src/pose/`) shows one porcelain mannequin
+- **Plugins: the cards.** Six plugins since 2026-12-05, in the author's order: Populate, Compose, Animate, Render,
+  Perceive, Pose. Their names, lines, card sizes and the headline ("One figure. Six plugins.", the number written from
+  the list) are in `sections/pluginsCopy.ts`, so the count cannot drift from the cards. Since 2026-12-07 (the author's
+  board: "cards tiled like motif.io's 'It's time for AI to do the heavy lifting'") they are tiled cards, all playing at
+  once, rather than a row of tabs over one window that showed one at a time (that row moved on by itself, one pass of
+  each tab's loop, and waited 8 s after a touch: `sections/rowTimer.ts`, now deleted).
+  - **After motif.** Motif's grid is two equal columns of four cards, 390 px tall: a card a shade darker than the
+    page, no edge or shadow, a 20 px radius, 40 px padding, the title and a line at its top left and a square visual
+    inset on its right in a 16 px radius, the card darkening a shade and its video playing under the pointer; under
+    992 px one column, the cards stacking as they scroll. Taken here (`sections/plugins.css`, the `--plugins-*` tokens):
+    the card a shade darker than the paper (`--paper-2`, `--paper-3` under the pointer or the focus), no edge, the
+    frame's radius, the name and its line at the top, the window inset under them on the paper in a radius of its own,
+    and a gap of 12 to 18 px. Not taken: the hover-to-play (every card plays while on screen), the line hidden until
+    hovered (it is one line), and the stacking on a phone (a covered card would still draw).
+  - **The grid, bento-style.** Three columns: Populate, Compose and Animate one each (square windows); Render the whole
+    row; Perceive two (its drawing and agent log side by side, the window filling the height Pose's square gives the
+    row) and Pose one. On a tablet (up to 1080 px) two columns: Populate and Compose, Animate the row (16:9), Render the
+    row, Perceive and Pose (Perceive's window 4:5, its log under the drawing). On a phone (up to 720 px) one column. Each
+    card's dot takes its stage's ink (`data-at`). Perceive lays itself out by its window's width, not the screen's: the
+    window is a CSS container (`plugin-window`) and `perceive.css` stacks the log under 560 px of it.
+  - **The windows** are the tabs' own, unchanged but always shown: `PluginsStage.tsx` gives Populate and Animate a
+    stage of the story's each, playing `story/loops.ts`'s loops by time (Animate's clock in its corner), and Compose,
+    Perceive, Pose and Render keep their windows (`ComposeWindow`, `PerceiveWindow`, `PoseWindow`, `RenderWindow`).
+    Perceive still takes clicks, keys and pointing (its "!"s, its log, its remarks); the others play by themselves.
+    Asking for less motion, each rests on its still. A screen reader hears each window by its card's line.
+  - **Loading and cost.** Each scene is built once the section is three screens away (`useNear`, the build queue) and
+    drawn only while its card is on screen (`loopWhileVisible` and a check of its box each frame). Until its scene is
+    drawn a card shows its poster, the still it rests on when the reader asks for less motion, taken from the page
+    itself (`public/posters/plugins/<id>.webp`, about 10 to 40 kB each; `node site/scripts/export_plugin_posters.mjs`
+    with the dev server on 5190, headless Chrome); Compose needs none, its photo being there from the start. Six live
+    scenes at once is heavy, so the two stages take turns when both are on screen, each drawing every other frame with
+    its time carried over (`takesTurn`): measured on the dev server (CPU per frame, the tab throttled, so read as
+    relative), a stage's frame is 4 to 8 ms, Compose's, Perceive's, Pose's and Render's 1 to 2.5 ms each; the first row
+    took about 18 ms a frame with both stages drawing every frame.
+  - **Turning over** (2026-12-07). Each card turns over, in 3D about its upright axis (0.7 s, `--plugins-flip-time`
+    = `FLIP_MS`), to what powers it, so Under the hood can go. The rule: a click anywhere on a card's front turns it,
+    except on a part that takes input of its own (Perceive's window; the Render card's whole body, its live window and
+    the pane with the wipe, the style slider, the figures, the words and "Read the whole prompt", so a click that just
+    misses one of its controls does not turn the card; any button, link or field: `OWN_INPUT` and `data-own-input` in
+    `Plugins.tsx`). The way to it everywhere, and from the keyboard, is the small round "+" in the card's corner, a
+    real button (`aria-expanded`, `aria-controls`; Enter or Space): under a pointer its words, "What powers it", slide
+    out beside it as the card is pointed at; on a touch screen the "+" alone. On the back the same corner holds a "×"
+    ("Back"); a click anywhere on the back, the "×" or Escape turns it back. One card is turned at a time (turning one
+    turns the other back). The face turned away is `inert` and `aria-hidden`; if the focus was in the card it follows
+    to the "+" or "×" of the face turned up (a click elsewhere on a card leaves it, so no ring shows where nobody used
+    a key); the card's ring shows keyboard focus on either face. The two faces share one grid cell, so the card keeps
+    its height (each back is written to fit inside its front, checked from 360 px to 1700 px). While the back is up
+    the card's live window rests (`active` false, after the turn; `PluginsStage` took an `active` too) and it plays
+    again as soon as the card turns back. Asking for less motion, the faces cross-fade (0.25 s), no turn.
+    - **The back** (`pluginsCopy.ts`, each card's `back`, next to its front): the name where the front has it, one
+      plain line on how it works (not the front's line again, 120 characters at most), and two to four things it runs
+      on, each a mono tag over a few soft words, between hairlines at the foot of the card. The Render card sets its
+      line large, the tags at its right on a wide screen. The tags are Under the hood's, each on its own plugin's card;
+      Read's (IFC from Revit, IfcOpenShell, Shapely) folded into Populate's back as its first tag (Shapely in
+      Perceive's "Plan visibility on Shapely"); Pose says "A jointed figure on three.js" for Under the hood's
+      "mannequin.js on three.js", the site's figure being its own rig (`src/three/rig.ts`; v1's workbench used
+      mannequin.js). Run, which belongs to no one card, is one quiet line under the grid (`PLUGINS_RUN`): "One plan
+      model behind every plugin, served to the browser." and, in small mono capitals, Python + FastAPI · React +
+      TypeScript · three.js · Vite.
+    - **Under the hood is off the page** (the evening of 2026-12-07, with the author's running order "Claude's
+      suggestion 2"). What it said now lives on the cards' backs and in the line under the grid (`PLUGINS_RUN`).
+      Retired as Every body and the Render section were: its line is out of `ORDER` (its footer link "Under the hood"
+      and its ruler mark went with it) and `'stack'` is a `RetiredKey` in `src/pages/order.ts`; `stack: Stack` and its
+      import are out of `src/pages/Home.tsx`. Its files stay (`src/sections/Stack.tsx`, `stackCopy.ts`, `stack.css`,
+      `tests/stack.test.ts`) and its `--stack-*` tokens; `tests/order.test.ts` checks it is off the page and its words
+      still there. **To bring it back:** take `| 'stack'` out of `RetiredKey` and put it back in `SectionKey`, put
+      `{ key: 'stack', marks: [mark('stack', 'Under the hood')], footer: 'Under the hood', theme: 'paper' }` in `ORDER`
+      where it should stand, `import Stack from '../sections/Stack'` and `stack: Stack,` in Home.tsx, and drop the
+      "takes Under the hood off the page" test in `tests/order.test.ts`.
+    - **Deleting Under the hood for good.** Nothing of it is lost (`tests/plugins.test.ts`, "the backs carry Under the
+      hood", checks every tag of Read and Run is said somewhere). To remove it: in `src/pages/order.ts` delete
+      `| 'stack'` from `RetiredKey` (and its mention in that type's comment); delete `src/sections/Stack.tsx`,
+      `stackCopy.ts` and `stack.css`; delete `tests/stack.test.ts`; in `tests/plugins.test.ts` delete the
+      `describe('the backs carry Under the hood', …)` block and its `STACK_COPY` import; in `tests/order.test.ts`
+      delete the "takes Under the hood off the page" test and its `STACK_COPY` import; in `src/styles/tokens.css`
+      delete the "Under the hood" block (the `--stack-*` tokens); in this README delete the Under the hood entry, this
+      bullet and the one above, and its name in the page's order (Pages). Then `npx tsc -b`, `npx oxlint src`,
+      `npx vitest run`.
+- **Plugins: Pose.** The Pose card's window (`sections/PoseWindow.tsx`, `src/pose/`) shows one porcelain mannequin
   with two plain plaster plinth blocks, after the user's reference of glazed mannequins posed on blocks: a seat block
   behind where it stands and a low step in front, to its left (`pose/scene.ts`). Its glaze, glossier than the satin
   porcelain (a clear coat, a studio of softboxes for it to reflect, so its highlights are crisp streaks), was this
@@ -536,7 +731,7 @@ still on screen rather than at its end.
   Until 2026-12-02 the Pose tab played the close, tilted view over Central Waiting that Animate now shows.
 - **Plugins: Compose.** The sixth plugin, a proposal drawn as one (the author's decision, 2026-12-05; brief §0b):
   figures set into a photo, a render or a sketch at their real depth, behind whatever stands in front of them. The
-  tab's window (`sections/ComposeWindow.tsx`, `src/compose/`) is a photo of the Temple of Apollo at Side, its own
+  card's window (`sections/ComposeWindow.tsx`, `src/compose/`) is a photo of the Temple of Apollo at Side, its own
   portrait shape (819 x 1024) laid in the window's middle on the paper like a mounted print, and one porcelain
   mannequin walking into it (`three/lay.ts`'s glazed parts, toned a little warmer and darker than the studio's, so it
   sits in the evening light).
@@ -584,7 +779,7 @@ still on screen rather than at its end.
     order, a seamless wrap (off the picture, no frames, no outlines and the same pose at both ends), smoothness at
     60 frames/s, the rig's joint limits, the seat, the figure hidden behind the broken column and never behind a far
     thing, the plugins' order and count and the headline, and the words.
-- **Plugins: Perceive.** The Perceive tab's window (`sections/PerceiveWindow.tsx`, `src/perceive/`) draws Central
+- **Plugins: Perceive.** The Perceive card's window (`sections/PerceiveWindow.tsx`, `src/perceive/`) draws Central
   Waiting by the front desk as an axonometric, with five perceptants, a "!" over each head, each placed for what its
   view says that the plan alone does not (decided 2026-12-03; until then seven of the story's cast, most of them
   facing the same way): the nurse behind the front desk faces its wall 1.1 m away; an older person with a cane 2.5 m
@@ -601,15 +796,14 @@ still on screen rather than at its end.
   draws what its number counts: the line of sight, the bearings that reach outside, the
   walls within 2.0 m, the room's floor and the part of it seen; pressing it keeps that drawn. Left alone it moves on
   to the next every 3.2 s (`perceive/cycle.ts`), a line under the open one and a ring round its "!" filling as it
-  goes, and waits while the pointer is over it; the first click, tap or key stops it, and the row of plugins waits
-  with it; shown again by the row moving on by itself, it plays from the first, and the row moves on once all five
-  have been shown. `scripts/export_perceptants.py` runs v1's Sense step in-process (what the workbench's `/api/view`
+  goes, and waits while the pointer is over it; the first click, tap or key stops it (until 2026-12-07 the row of tabs
+  waited with it, and moved on once all five had been shown). `scripts/export_perceptants.py` runs v1's Sense step in-process (what the workbench's `/api/view`
   and `/api/reports` run) from each one's posed head, the nurse from the story's example eyes, into
   `public/data/perceptants.json`, with each reading's `detail` and the remark each one leads with; the tests check
   each body's clearance of the walls and the furniture, its eyes against the rig, that they face four ways, and the
   log's marks (`tests/perceive.test.ts`). The scene is its own (`perceive/scene.ts`), built with the story's plan,
   crowd and field-of-view builders.
-- **Plugins: Animate.** The Animate tab (`story/loops.ts`) shows the close, tilted view over Central Waiting, the
+- **Plugins: Animate.** The Animate card (`story/loops.ts`, `sections/PluginsStage.tsx`) shows the close, tilted view over Central Waiting, the
   walls up and the bodies in porcelain, the camera swaying slowly round them, with the clinic's afternoon played out
   in it: people arrive and leave by the hour as the story's Animate chapter has them, and the walkers keep to v1's
   routes at their own pace. The clock in the corner shows 13:30 to 16:30, the busiest three hours in this view (27 to
@@ -618,7 +812,7 @@ still on screen rather than at its end.
   the Pose tab's until then (with the bodies x-rayed to their skeletons, dropped here), and the top-down day loop
   Animate played before it (06:40 to midnight in 14 s, wrapping under a night curtain) is retired. The tests check the
   hours, the rate, the hold and that it repeats (`tests/loops.test.ts`).
-- **Plugins: Render.** The Render tab's window (`sections/RenderWindow.tsx`, `src/render/`) is v1's live demo again:
+- **Plugins: Render.** The Render card's live window (`sections/RenderWindow.tsx`, `src/render/`) is v1's live demo again:
   its Swiss flat seen straight down (an orthographic camera), drawn as the site draws a plan, and the household its
   brief names, standing where the demo places them (`HOUSEHOLD_AT`) as porcelain mannequins, each in the pose v1's
   brief reader gives it, posed to lie on its render (`poseAs`, `standOf`): v1's joint directions carried over to the
@@ -648,8 +842,17 @@ still on screen rather than at its end.
   cache key, and writes `public/data/household.json`. The tests work the keys out again and check the placements,
   notes and poses against v1's source, and the timeline, the close frames and the hops (`tests/render.test.ts`). The
   story's Render chapter is unchanged.
-- **The Render section.** `sections/RenderPrompt.tsx` (`#render-prompt`) shows what v1's Render stage told the image
-  model about three of the household's figures: the posed mannequin from straight above wiped across to the person
+- **The Render card** (the Render section until 2026-12-07, folded into the Plugins' Render card at the author's
+  board: "remove this card and integrate what it shows into the Render plugin part"). The card is the large tile, the
+  grid's whole row: under its name and line, the household's live window (`RenderWindow`) on the left and, on the
+  right, the section's headline as the pane's own ("Two pictures and a few words. Nothing else reaches the image
+  model.", `RENDER_SENT` in `pluginsCopy.ts`) over its panel, `RenderSent` in `sections/RenderPrompt.tsx`: the wipe and
+  the style slider (a row under the picture in the card, `row`), the three figures as faces over their names, the
+  words, and the whole prompt behind its button, all a size smaller than the section set them. A larger tile was
+  chosen over a card that opens or a row of details under it: the point (only the posed figure's two pictures and a few
+  words reach the image model, never the drawing) stays in view beside the plugin at work, with nothing to open. Under
+  900 px the panel is one column, the figures first; on a phone the card runs long (about 1500 px at 390). The panel
+  shows what v1's Render stage told the image model about three of the household's figures: the posed mannequin from straight above wiped across to the person
   that came back, the parts the prompt places as dots, and the words written for the figure, the whole prompt behind
   a button (`scripts/export_render_prompts.py`, `public/data/render_prompts.json`). The mannequin is the site's lay
   figure, not the picture v1 sent (v1's own mannequin on green, `<key>.ref1.png`, shown until 2026-12-03): posed as
@@ -666,12 +869,14 @@ still on screen rather than at its end.
   them from each render by a fixed filter, the same images every run (the poché is the render's silhouette filled with
   ink; the outline is its edge, with thinner lines where its few colour regions meet; the sketch is the pencil filter,
   with hatching over the darker tones and edge strokes jittered from a fixed seed), each the render's own size, into
-  `public/renders/styles/`, for these figures and for the household of the Plugins row's Render window:
+  `public/renders/styles/`, for these figures and for the household of the Plugins' Render card's live window:
   `python -m uv run python site/scripts/export_render_styles.py` from the repo root. The tests check every figure has
   all three (`tests/render_styles.test.ts`).
 - **The walk-through** (added 2026-12-06; revised the same day: Rhino's Gumball, no cane, prints without outline,
-  the large view from the eyes and its look round). `sections/WalkThrough.tsx` (`#walk`, ruler 16 "Walk-through", no
-  footer link, as Render has none), right after the Render section and before the showcase: "Send it somewhere." with
+  the large view from the eyes and its look round). `sections/WalkThrough.tsx` (`#walk`, ruler "Walk-through", no
+  footer link, as Render has none), after Posable and before Values (since the evening of 2026-12-07; that afternoon
+  after the story; before that after Plugins and before the Render section, and until then right after Render and
+  before the showcase): "Send it somewhere." with
   "It walks there, and tells you what it saw." soft, a lead line, the plugins it draws on as quiet labels (Pose · the
   drag, Animate · the walk, Perceive · what it sees), one framed window and three lines under it (`walkCopy.ts`). It
   is a feature, not a seventh plugin: the Plugins row stays at six and its words are unchanged (`tests/walk.test.ts`
@@ -775,18 +980,18 @@ still on screen rather than at its end.
 - **How it works** (added 2026-12-05). `sections/HowItWorks.tsx` (`#how`), after Snaptrude's "How it works": the
   heading and a subtitle, "From a brief to a populated drawing.", a button at the right, then three equal cards, each a
   picture over its numbered step (words in `howCopy.ts`, held to what the page may say by `tests/how.test.ts`). It sits
-  between the title band and the story, the page's short answer before the long one; the debug ruler and the footer
-  list it. 1, Describe the brief: the opening's brief box drawn still, with the clinic's brief in it. 2, Populate: a
+  after the showcase and just before the story, the short answer before the long one (since the evening of
+  2026-12-07; that afternoon after Posable, its three steps put together once each had been seen; before that between
+  the title band and the story); the debug ruler and the footer list it. 1, Describe the brief: the opening's brief box drawn still, with the clinic's brief in it. 2, Populate: a
   piece of the clinic's plan (Central Waiting and Reception) drawn as SVG from `public/data/clinic.json`, v1's
   suitability field (`field.png`) faintly under it and the figures Populate placed there (`cast.placed`, the export's
   staging of its body centres) seen from above at their size, landing likeliest first as the cards come in. 3, Choose
   a style: one of v1's renders (the parent cooking) beside its sketch and poché (`public/renders/styles/`, the fixed
   filter of `renderStyles.ts`), the sketch marked as chosen. The button, "Write a brief", scrolls back to the opening
   and puts the reader in its brief box, the one thing on the page they can try (there is no product to sign up for).
-  Light, as the title band above and the story below are: the poché is ink and the renders are cut out for paper, and a
-  dark block would part the opening's clinic from the story's. Its colours are the `--how-*` tokens in
+  Light, on the paper: the poché is ink and the renders are cut out for paper. Its colours are the `--how-*` tokens in
   `styles/tokens.css`; the cards take the `--frame-*` tokens; on a narrow screen the cards stack.
-- **Questions, answered** (added 2026-12-05). `sections/Faq.tsx` (`#faq`, ruler 22 since the walk-through, footer "FAQ"): ten questions (ten at first,
+- **Questions, answered** (added 2026-12-05). `sections/Faq.tsx` (`#faq`, footer "FAQ"): ten questions (ten at first,
   six once the author cut four the same day: activity, bodies, sight, how good the placements are; then the picture
   question, and three more added 2026-12-06, the author's ask: "Who is it for?" first, "How do you know it's right?" after where people go, "What happens to my
   drawings?" after the AI question) a funding panel, a jury, a practitioner and a sceptic ask first, each answered in one to three sentences that say only
@@ -798,9 +1003,10 @@ still on screen rather than at its end.
   Snaptrude its four under a two-line heading at the left, a + at each question's start turning to a ×. An answer
   opens to its own height (a grid row from 0fr to 1fr, 0.45 s; at once when less motion is asked for) and is hidden
   from a screen reader while shut; each question is a button in a heading (`aria-expanded`, `aria-controls`), so Tab
-  and Enter or Space work it. It comes after Values and before the closing question: by then the case is made, and the
-  doubts it leaves are answered before the page asks its last question. Its colours are the `--faq-*` tokens.
-- **Populated with Figurant, the showcase** (added 2026-12-05 as "Drawn with Figurant.", retitled 2026-12-06). `sections/Showcase.tsx` (`#showcase`, ruler 17 since the walk-through, footer
+  and Enter or Space work it. It comes after The system and before the closing question (since the evening of 2026-12-07;
+  that morning after the closing question, with The system, as an appendix; until then after Values and before the
+  closing question). Its colours are the `--faq-*` tokens.
+- **Populated with Figurant, the showcase** (added 2026-12-05 as "Drawn with Figurant.", retitled 2026-12-06). `sections/Showcase.tsx` (`#showcase`, footer
   "Showcase"), after Rayon's "Made by interior designers with Rayon.": a centred heading and one line, no button
   (there is no gallery page yet), over one row of drawings at one height that runs off both edges of the window and
   drifts leftwards at 24 px/s, forever. Its eight drawings are all real (below): the four black placeholders it
@@ -813,7 +1019,7 @@ still on screen rather than at its end.
   eases back into the drift (`showcaseDrift.ts`, the pure maths, held by `tests/showcase.test.ts`); a drag never
   fires a click. A touch swipes it sideways and still scrolls the page (`touch-action: pan-y`). It rests while a
   mouse is over it, while the keyboard is on it (the left and right arrows move it 280 px) and while it is off the
-  screen; with less motion asked for it never drifts but still drags. Placed after Render and before The system:
+  screen; with less motion asked for it never drifts but still drags. Placed after Render and before Where it works (before The system until 2026-12-07):
   by then a figure has been placed, posed and drawn, and the row shows how many more there are. Its colours and
   sizes are the `--showcase-*` tokens (340 px tall on a wide screen, 210 on a phone; corners 4 px, crisp sheets
   rather than the frames' radius).
@@ -873,9 +1079,9 @@ still on screen rather than at its end.
   diagrams,
   in the same frame as the Plugins window and the Render panel (since 2026-12-04: the `--frame-radius / -edge / -fill
   / -pad` tokens in `styles/tokens.css`, which Render's panel and the frame here take whole and Plugins' window takes
-  the edge and corners of). It comes after the plugins and the Render section, once each part has been seen, and
-  before Where it works, which names the tools each loop runs in, and Where it stands, which places the whole among
-  the alternatives; the pill, the debug ruler and the footer list it. The graph is data
+  the edge and corners of). It comes after Where it stands and before the FAQ since the evening of 2026-12-07 (that afternoon
+  after the walk-through, before Where it stands; that morning after the FAQ, an appendix after the closing question for the reader who wants the whole system drawn; until then after the plugins and the
+  Render section, before Where it works and Where it stands); the pill, the debug ruler and the footer list it. The graph is data
   (`flow/graph.ts`): the 26 boxes in the author's words and categories, the two dashed groups (Data ingestion,
   Kinematic adaptation), the three loops' chevrons (LIVE, STATIC, INTERACTIVE) and the 33 lines, each with the end
   its arrowhead is at; five lines merge at a junction into the one to the heatmap, and Grasshopper's joins
@@ -941,38 +1147,59 @@ and STATIC's lines run down together is shared too (`hitSegments`). The arrowhea
   boxes overlap, that each group holds its members, that each loop's pieces and the shared ones are as above and a
   line can be pointed at only where no other loop's line runs along it, that inside the frame the phone's text is 11 px or more at 390 px
   and the wide one's 10 px or more from a 1280 px screen up, and that none of the site's banned words appear (`tests/flow.test.ts`).
-- **Where it works** (added 2026-12-06, the author's ask). `sections/Hosts.tsx` (`#hosts`, ruler 19 since the walk-through, footer "Where
+- **Under the hood** (added 2026-12-07). `sections/Stack.tsx` (`#stack`, footer "Under the hood", "Under the hood.
+  Each step, and what it runs on."), after Elephant's stack table: a plain list of rows between hairlines, full width,
+  no card, one row per stage of the pipeline (Read, Populate, Pose, Perceive, Animate, Render, Compose, and Run, what
+  it all runs on). Each row: a small mono number and the step's name, large and light; one soft sentence; and at the
+  right, in small mono capitals, what it runs on. Narrower than 900 px the line and the tech share the right column;
+  from 640 px down all three stack, left-aligned, the tech wrapping. Every technology named is one the project uses or
+  documents for that stage (`stackCopy.ts` notes the file or ADR behind each row, for the talk): the image model is
+  `GEMINI_MODEL` in the backend's `render/providers.py`; Animate and Compose, still spikes, name the approach the brief
+  and `src/compose/` give (keyframes to motion along `walk.py`'s routes; a pinhole camera read off the horizon, near,
+  middle and far), not a library. Its colours are the `--stack-*` tokens; `tests/stack.test.ts` holds its words to
+  the banned list and each row to a number, name, one short sentence and its tech. **Off the page since the evening
+  of 2026-12-07**: the Plugins cards' backs and the line under their grid say all of it (Plugins, Turning over), so
+  its line left `ORDER` and it is a `RetiredKey`; its files and tokens are kept. How to bring it back, or delete it
+  for good, is there too. (That afternoon it stood after Where it stands and before the FAQ.)
+- **Where it works** (added 2026-12-06, the author's ask). `sections/Hosts.tsx` (`#hosts`, footer "Where
   it works", styles in `sections/hosts.css`), "Inside the tools you use. And on its own.": where the product runs,
   after mnml.ai's "Works inside Rhino, Grasshopper, SketchUp, Revit and Archicad" (looked at 2026-12-06: a two-column
   heading and a line, then large cards, 540 x 585 px at a 1900 px screen, each a screenshot of the plugin at work, the
-  tool's logo, a version line, a sentence and a download button; no hover). Ours keeps the idea and not the size: one
-  row of five small cards, about 230 x 154 px at 1440, each a line drawing of the host's role, its name, the loops it
-  runs and one line of what the product does there. The hosts are the System diagram's and no other (`hostsCopy.ts`,
-  each naming the boxes of `flow/graph.ts` it stands for): its four tools, Rhinoceros (LIVE: the drawing in progress,
-  peopled in the viewport), Grasshopper (the LIVE loop's plugin environment, and the tool the INTERACTIVE loop streams
-  into, so both), Revit (STATIC: a finished plan or section, populated in the browser) and TouchDesigner
-  (INTERACTIVE: people in the room, streamed in live, the space projected back), then the product's own app, the
-  STATIC loop's Web-based environment (_website_), "In the browser". No SketchUp or Archicad: the diagram has none.
-  The loops on each card are read from its boxes' lines (`hostLoops`), so they cannot drift. The browser's card is
-  the product's own home, last, set apart by a deeper ground, a firmer edge and the product's mark (the System's
-  Kinematic adaptation mark, `--flow-product-mark`); its words say it as a fact, no "coming soon" (no status labels on
-  the page). No logos: each glyph is drawn here in SVG (a curve and its control points, two components wired into one,
-  a sheet with its plan and title block on a stack, a depth sensor's bar and its waves, a browser window with a
-  figure in it); the tools' own logos are the author's decision. Each loop's name is set in a small chevron, after the
-  System's. Pointing at a card lifts it 3 px with a soft shadow and plays its glyph's one motion (the curve draws
-  itself, the wires flow, the sheet lifts off its stack, the waves go out, the figure steps into the window), and the
-  cards sharing none of its loops go quiet (opacity 0.42), as the System quiets the loops not lit; only for a pointer
-  that hovers (`@media (hover: hover)`), so a tap leaves nothing lifted. Nothing to click, so no tab stops. The cards
-  come in one after another as the row scrolls in (70 ms apart). Asking for less motion: no lift, no glyph motion, the
-  quieting at once. SVG and CSS only, no canvas, so it is ready as soon as it is near. Five across from 1200 px; three
-  across below (the browser's card spanning the last two, so the grid closes square), two below 600 px (the browser's
-  card the whole width). Placed straight after The system, which draws the three loops these cards name, and before
-  Where it stands. Its colours and measures are the `--hosts-*` tokens, and each loop's tag colour `--loop-live`,
-  `--loop-static`, `--loop-interactive` (`styles/tokens.css`, greys for now, for the System to share when colour comes
-  back). `tests/hosts.test.ts` checks the hosts against the graph (every tool box is a card, named as its box, the
-  browser is the website environment, each card's loops are its boxes' loops and all three are covered), the place in
-  the order, that no image or logo file is drawn, the banned words (and "coming soon", SketchUp, Archicad) and the
-  cards' length.
+  tool's logo, a version line, a sentence and a download button; no hover). Ours keeps the idea and not the size: since
+  the author's rework of 2026-12-07, a still "works with" row after the logo strips of product sites (Linear, Rayon,
+  Snaptrude), four small cards, about 293 x 128 px at 1900, each a tool's real product logo and its name under it, and
+  nothing else (no descriptions, no loop tags). The hosts are the System diagram's (`hostsCopy.ts`, each naming the
+  boxes of `flow/graph.ts` it stands for): Rhinoceros, Grasshopper and Revit, then the product's own app, the STATIC
+  loop's Web-based environment (_website_), "In the browser", last, on a deeper ground and a firmer edge, with the
+  product's own mark (`components/Mark.tsx`, the nav's) for it has no third-party logo. TouchDesigner, a tool of the
+  diagram, is left off this row on purpose (`LEFT_OFF`, the author's ask); it stays in the System diagram. No SketchUp
+  or Archicad: the diagram has none. Each host's loops are still read from its boxes' lines (`hostLoops`, held by the
+  test, not shown). **The logos** are files in `site/public/logos/`, all in (2026-12-07): `rhinoceros.png` (McNeel's
+  own, rhino3d.com/images/rhino-logo.png; a white rhino, so `light: true` draws it as a grey silhouette),
+  `grasshopper.png` (the author's file, cropped to the insect, its white made clear) and `revit.svg` (Wikimedia
+  Commons, "Autodesk Revit Logo.svg", a wordmark, so `wordmark: true`). A line under the row says they are trademarks
+  of their respective owners; check each owner's brand guidelines before the page goes public. Until a tool's file is there its card sets the
+  tool's name in the page's type at the logo's size (`--hosts-word`), and the logo is not asked for at all, so no 404
+  and nothing shows broken. **To add one**: drop the file in `site/public/logos/` under that name and set the tool's
+  `logoReady: true` in `hostsCopy.ts` (the test fails until the two agree, so neither is forgotten); for a wordmark
+  that already reads the name, also set `wordmark: true` and the name under it is left off. A file that will not load
+  falls back to the name too (`onError`). Each logo sits in one box (`--hosts-logo-h` 44 px tall, at most
+  `--hosts-logo-w` 128 px wide, `object-fit: contain`, never stretched), its alt text the product's name (the name under
+  it hidden from screen readers so it is not read twice). They are drawn in greys, `--hosts-logo-filter:
+  grayscale(1) opacity(0.82)`; set it to `none` for their own colours when the page takes colour. Under the row, small
+  and quiet (0.72 rem, `--hosts-marks`): "Rhinoceros, Grasshopper and Revit are trademarks of their respective
+  owners." (the footer's Data column would be another home for it). Still: no lift, no dimming, nothing on a pointer,
+  nothing to click (until 2026-12-07 a card pointed at lifted and played its line-drawn glyph, and the cards sharing
+  none of its loops went quiet). The cards come in one after another as the row scrolls in (70 ms apart; with less
+  motion asked for, a plain fade). Four across; two by two below 600 px. Placed straight under the opening, before the question's band (since the evening of 2026-12-07;
+  that afternoon after How it works and before Values; earlier after the showcase and before Where it stands, and
+  until then straight after The system, which draws the three loops these cards name and now comes much later). Its colours and measures are the `--hosts-*` tokens (`styles/tokens.css`, greys for now).
+  `tests/hosts.test.ts` checks the hosts are exactly Rhinoceros, Grasshopper, Revit and In the browser, against the
+  graph (every tool box is a card but those in `LEFT_OFF`, TouchDesigner, named as its box; the browser is the website
+  environment; each host's loops are its boxes' and all three are covered), that no description is left, that each
+  logo is a file of `/logos/` and `logoReady` says whether it is there, the fallback and the grey filter token, the
+  place in the order, that nothing answers a pointer, and the banned words (and "coming soon", SketchUp, Archicad,
+  TouchDesigner, and "official", "certified", "partner").
 - **Where it stands** (a plain 2D chart on two fixed axes since 2026-12-04; earlier the same day a cube to turn, with a
   chosen depth, and before it a plane on any two of nine criteria picked from two dropdowns; before that four cards
   on two axes). `sections/Positioning.tsx` (`#compare`, "Easy to start, yours to change. No one else does both.", since 2026-12-06,
@@ -1096,6 +1323,32 @@ and STATIC's lines run down together is shared too (`hitSegments`). The arrowhea
   narrow waist where no body covers them, go and come with the rest (until 2026-12-04 it showed whole until the
   body was solid, and they lingered). The skeleton is drawn from the joints the figure is posed by; nothing is estimated.
 - **Design tokens** live in `src/styles/tokens.css`; names and lines in `src/brand.ts`.
+- **UI tokens** (the UI pass of 2026-12-07: one of each kind of element, every stylesheet reading the tokens; held by
+  `tests/ui.test.ts`):
+  - **radii**: `--radius-xs` 4 px (crisp sheets, tags: the showcase, Compose's picture, the walk-through's tags),
+    `--radius-sm` 10 (chips, tooltips, small tiles), `--radius-md` 16 (a window inset in a card, Where it works' cards,
+    the reel on a phone, the view from the eyes), `--radius-lg` 24 (frames and cards: `--frame-radius`, the Plugins
+    cards, the reel, the brief's box), `--radius-pill`;
+  - **buttons**: one pill (`base.css` `.btn`: 46 px, padding 22, 0.95rem, 500, a 1 px edge; `--btn-*` hold the same
+    numbers), its small size `.btn--sm` (`--btn-h-sm` 38 px: the nav's call to action, the Render card's "Read the
+    whole prompt", a ghost pill since the pass), the brief's Populate on the pill's measures in its marigold; one round
+    icon button (`--icon-btn` 32 px, a `--line-2` ring going to ink under the pointer, its glyph `--icon` 12 px at
+    `--icon-stroke` 1.5: the Plugins' + and ×, the FAQ's +; the showcase's close keeps 40 px over its scrim);
+  - **focus**: one ring, `base.css` `:focus-visible` (2 px, the action's cobalt, 3 px out), its numbers in
+    `--focus-width`, `--focus-color`, `--focus-offset`; drawn inside (`--focus-offset-in`) where a box clips it, flush in
+    Perceive's log, in `--focus-color-dark` on the reel's controls; elsewhere only `outline: var(--focus-ring)`, and a
+    ring drawn as a shadow or stroke (a dot, the style slider's thumb, a System chip) takes the same colour and width;
+  - **mono labels**: `--label` (0.72rem), `--label-sm` (0.62rem) inside a small frame, `--track-label`, weight 500,
+    `--label-ink` (the ink-2): the plugin backs' tags, the line under the cards, the reel's scene names, the Render
+    card's rows, the walk-through's numbers and view caption, the hosts' and How it works' style names; figures and
+    times in the mono track `--track-data`;
+  - **type**: `--head-weight` 450 for every headline and display line (the closing question and the story's statement
+    were 430, the band 420); card names `--card-title` (the Plugins cards' and How it works' steps); a stat
+    `--stat`, `--stat-weight`, `--track-stat` (the story's counts and the reel's shares, sized by their frame);
+  - **space**: `--section-top`, `--section-foot`, `--head-gap` (a heading to what it shows), `--lead-gap` (a heading to
+    its lead), `--card-pad` (inside a card); the rule `--rule`, `--rule-night`, `--rule-width`;
+  - **fills**: frames `--frame-fill` with `--frame-edge`, a picture's ground in a frame `--frame-ground` (How it works,
+    Posable, the walk-through, Compose); the Plugins cards stay motif's paper-2 with no edge.
 - **The debug ruler** (`src/components/DebugRuler.tsx`, home page, dev server only or `?ruler`): down the right
   edge, each section's start in green with its number, a tick at every tenth lettered a (.1) to i (.9), and the exact
   position read at the middle of the screen. Its numbers and names come from the page's order (`src/pages/order.ts`,
@@ -1108,39 +1361,70 @@ and STATIC's lines run down together is shared too (`hitSegments`). The arrowhea
   its ruler marks (an id on the page and the ruler's name for it), its footer link's words if it has one, and its
   ground (paper, night, or the library's night then paper). From it follow the page itself (`pages/Home.tsx` renders
   `ORDER`), the debug ruler's numbers and names, the footer's links, each section's `id` and `data-label` (spread on
-  its `<section>` by `anchorOf`), and the arrows of the in-page links (`arrowTo`: the title band's "See it work" and
-  How it works' "Write a brief" point up or down by where their target lies). Nothing else is keyed to a place:
-  - **spacing**: a `.section` has no space at its foot and lives on the top space of what follows; where what follows
-    brings none (the story's and the library's stages, the opening's picture) or nothing follows (the last before the
-    footer), it keeps the same space at its own foot (`sections.css`, `:has()`);
-  - **the hairline where the story's stage begins** is drawn at the foot of whatever stands before the story on the
-    paper (`story.css`; How it works, as the page stands; the title band draws its own), not by How it works for it;
+  its `<section>` by `anchorOf`), and the arrows of the in-page links (`arrowTo`: How it works' "Write a brief" points
+  up or down by where the opening lies; the title band's "See it work" did too until the band went, 2026-12-07).
+  Nothing else is keyed to a place:
+  - **the joins: one section rule** (since the UI pass of 2026-12-07, the author's ask: "a thin horizontal line after
+    every section like how linear.app has it"). Every section of the home page ends on one hairline, 1 px, `--rule`
+    (the page's `--line`, low on the paper), edge to edge across the window: it is the section's own bottom edge
+    (`.home > :not(:last-child)` in `sections.css`, `.home` the class on Home's `<main>`), so it goes with the section
+    wherever `ORDER` puts it and names no neighbour; the last section's is the footer's top (`.footer`'s
+    `border-top`, on every page, the manifesto's too). The space either side of it is two tokens, `--section-top`
+    (under a rule, a section's top) and `--section-foot` (over a rule, its foot), the same for every `.section` (How it
+    works, Values and the close are `.section`s too since then; the question's band scales both down); the full-bleed
+    pictures have none: the opening's picture ends on the rule, and the story's stage, sticky inside the story's box,
+    never crosses a rule while it is pinned, the story's own lying at its true end under its last chapter. On the night
+    (Values) the rule takes its own tone, `--rule-night`; where the ground changes (paper to night, night to paper) it
+    lies along the change, so the change of ground is the edge you see, as before. The close has no space at its foot:
+    its five bodies stand on the rule under it (the footer's top as the page stands). This replaced the joins worked
+    out from each section's neighbours (`:has(+ ...)`: a foot space where the next brought none, hairlines at the
+    opening's foot and either side of the story's stage, none by a night, the close's floor where more followed it, the
+    footer's six-ink band where it was last) and the dead `.library` selectors (the library's root is `section reel`
+    since 2026-12-07). `tests/order.test.ts` holds it: the one rule by place alone, every section in `ORDER` a
+    `<section>` straight in `main.home`, no neighbour rule or section root that sets or unsets its foot edge anywhere,
+    no `.library`, the same space on every section but the two pictures, and no band in the footer;
   - **loading** goes by distance from the screen, not by the page's order: each scene is built as it comes near
     (`useNear`, three screens; the story and the library eight), never before the opening's first play allows
     (`story/progress.ts` `openingAllows`, at once where the opening is not on the screen), and the builds run one at a
     time, the nearest the screen first (`three/build.ts` `queued`). The library paints its atlas in the page's idle
     moments from 2.5 s on wherever it stands;
-  - **links** go by id (`#pose`, `#problem`, `#top`, the footer's), and How it works' "Write a brief" scrolls to the
-    opening wherever it is.
+  - **links** go by id (`#read`, `#library`, `#top`, the footer's), and How it works' "Write a brief" scrolls to the
+    opening wherever it is. Since 2026-12-07 the manifesto's "See it work" goes to `#read` (the story's first chapter
+    it plays; `#problem` until then) and its "Every body" to `#library` (Every body's own section is gone); the
+    footer's "Every body" became "Library". `tests/order.test.ts` fails on a link to a chapter left out or a section
+    merged away;
+  - **sections merged away** (2026-12-07): Every body (into the library's sequence), the Render section (into the
+    Plugins' Render card) and, that evening, Under the hood (into the Plugins cards' backs and the line under their
+    grid) are no longer in `ORDER`; their keys stay in `SectionKey` as `RetiredKey`, so their components still
+    type-check while their parts are reused, and `anchorOf` throws for them as for any key not in the order (Plugins,
+    Turning over, has how to bring Under the hood back or delete it for good);
   `tests/order.test.ts` runs the numbering, the footer, the anchors and the arrows on the page as it stands, reversed,
   60 shuffles, every section first and last and every pair of neighbours swapped; holds the list to the sections (each
   id on the page once, no `data-label` written by hand, its theme); checks every in-page link has its target; and
-  fails if a section's number is written into its words or beside its name anywhere in `src/`. No other test holds a
-  section to a place. Tried 2026-12-06 on the dev server with the walk-through just under the opening, the library and
+  fails if a section's number is written into its words or beside its name anywhere in `src/`. One check there holds a
+  place, the question's band right after Where it works (the author's running order); no other test holds a section
+  to a place. Tried 2026-12-06 on the dev server with the walk-through just under the opening, the library and
   the showcase at the end, Every body just before the story, the opening third, the story last: every section rendered
   and every scene was ready on arrival at a 3000 to 6000 px/s scroll, but the library put just under the opening,
   reached in the page's first seconds, whose crowd fades in two or three seconds after its night and words.
   Still by hand, and worth a look before moving a section:
   - a **new** section: its component in `SECTIONS` (`Home.tsx`; the type checker asks for it), its key in `SectionKey`,
     and `{...anchorOf('key')}` on its `<section>`;
-  - the **opening and the title band** are one component (`Opening.tsx`) and move together; the **story** is one block;
+  - the **story's chapters**: the ruler numbers those it plays (`STORY_CHAPTERS` in `script.ts`, 0 to 2 as the page
+    stands), and the story's height is theirs; a chapter brought back needs only that list (How it is built, The
+    story);
+  - the **opening** carries its title on its picture (one component, `Opening.tsx`; the title band under it was merged
+    in 2026-12-07); the **story** is one block;
   - **words that lean on what came before** (listed for the author on 2026-12-06): the closing's "Watch it again" (to
     `#top`, the opening, since 2026-12-06; it went to the story's problem until then), the
-    story's first chapter coming "up under the opening card" on its drawing, Posable's "Yes, each figure is fully
-    posable." answering the library's line, Where it works' "each loop of the system" (The system's term), the
-    walk-through's "Send it somewhere." (its "it" a figure met before); and the doc comments and this README's prose
-    that place a section ("between the title band and the story");
-  - **two nights side by side** (Values before the library, whose stage starts on the night) read as one dark block.
+    story's first chapter coming "up under the opening card" on its drawing (while it played, until 2026-12-07),
+    Posable's "Yes, each figure is fully
+    posable." answering the library's line (since the evening of 2026-12-07 the story, not the library, stands just
+    before it; left for the author's rewrite), the walk-through's "Send it somewhere." (its "it" a figure met before);
+    and the doc comments and this README's prose that place a section. Where it works' lead named "each loop of the
+    system" until 2026-12-07, when The system moved after it; it now stands on its own ("the figures meet you where
+    the work is"), and its cards' LIVE, STATIC and INTERACTIVE are met there before The system's diagram explains them;
+  - **two nights side by side** would show the night's rule between them, as Linear's dark pages do.
 - **Black and white** (decided 2026-12-02): one grey backdrop-filter layer over every page (`styles/base.css`), under
   the debug ruler. The tokens keep the palette's colours under it.
 
@@ -1158,7 +1442,8 @@ Added 2026-12-06 (the author's ask): one call to action, "Join the pilot", and a
 
 The button stands in three places: the nav, at its right (a size down from the page's accent button, `.nav__cta` in
 `components/chrome.css`); the closing, as its accent button, with "Watch it again ↺" and "Read the manifesto" beside it
-as ghosts; and the footer's Contact column, under the address (there, while `PILOT_HREF` is the footer itself, it asks
+as ghosts; and
+the footer's Contact column, under the address (there, while `PILOT_HREF` is the footer itself, it asks
 by mail, `PILOT_MAIL`).
 
 ## Data and credit
@@ -1194,4 +1479,6 @@ python -m uv run python site/scripts/export_render_prompts.py  # render_prompts.
 python -m uv run python site/scripts/export_render_styles.py   # renders/styles/, the sketch, outline and poche looks
 node site/scripts/export_prompt_mannequins.mjs                  # renders/lay/, the Render section's mannequins (dev server on 5190, Chrome)
 node site/scripts/export_library.mjs                            # library.json, the library's five drawings and poses
+node site/scripts/export_plugin_posters.mjs                     # posters/plugins/, the Plugins cards' stills (dev server on 5190, Chrome)
+node site/scripts/export_reel_posters.mjs                       # posters/reel/, the reel's Sight and Revise stills (dev server on 5190, Chrome)
 ```

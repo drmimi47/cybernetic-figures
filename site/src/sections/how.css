@@ -1,25 +1,18 @@
 /* ---- How it works (HowItWorks.tsx) -----------------------------------------------------------------------------
    After Snaptrude's: a heading with its button at the right, then three equal cards, each a picture over its numbered
-   step. Light, as the title band above it and the story below it are; its colours come from the --how-* tokens
-   (styles/tokens.css). */
+   step. Light, on the paper; its colours come from the --how-* tokens (styles/tokens.css). */
 
-.how {
-  position: relative;
-  padding-block: clamp(88px, 14vh, 168px);
-  /* (the hairline at its foot, where the story's stage begins under it, is drawn by whatever stands before the story:
-     story.css) */
-}
+/* (a .section, sections.css: its space and the rule at its foot are every section's) */
 
 .how__head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 24px 40px;
-  margin-bottom: clamp(36px, 5.5vh, 64px);
+  margin-bottom: var(--head-gap);
 }
 
 .how__title {
-  font-size: var(--h1);
   max-width: 24ch;
 }
 
@@ -59,21 +52,22 @@
   place-items: center;
   aspect-ratio: 5 / 4;
   margin: 10px 10px 0;
-  border-radius: calc(var(--frame-radius) - 8px);
+  border-radius: var(--radius-md);
   background: var(--how-ground);
   overflow: hidden;
 }
 
 .how__text {
-  padding: clamp(20px, 2vw, 28px) clamp(20px, 2vw, 28px) clamp(22px, 2.4vw, 32px);
+  padding: var(--card-pad);
 }
 
+/* a card's name: the Plugins cards' size and weight (--card-title) */
 .how__step {
   margin: 0;
-  font-size: clamp(1.15rem, 1rem + 0.45vw, 1.4rem);
-  font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  font-size: var(--card-title);
+  font-weight: var(--head-weight);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
 }
 
 .how__n {
@@ -83,7 +77,7 @@
 .how__body {
   margin: 10px 0 0;
   max-width: 34ch;
-  font-size: 0.98rem;
+  font-size: var(--body);
   line-height: 1.5;
   color: var(--how-body);
   text-wrap: pretty;
@@ -97,7 +91,7 @@
   gap: 12px;
   width: 86%;
   padding: 14px 12px 12px 18px;
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   background: var(--how-prompt-fill);
   border: 1px solid var(--line);
   box-shadow:
@@ -125,10 +119,11 @@
   animation: caret 1s steps(1) infinite;
 }
 
+/* the opening's pill, drawn smaller */
 .how__go {
   flex: none;
-  padding: 9px 14px;
-  border-radius: 12px;
+  padding: 9px 16px;
+  border-radius: var(--radius-pill);
   font-size: 0.88rem;
   font-weight: 500;
   color: var(--how-go-ink);
@@ -225,7 +220,7 @@
   position: relative;
   display: block;
   width: 100%;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   background: var(--how-tile);
   box-shadow: inset 0 0 0 1px var(--line);
   overflow: hidden;
@@ -246,7 +241,7 @@
   font-weight: 500;
   letter-spacing: var(--track-label);
   text-transform: uppercase;
-  color: var(--ink-2);
+  color: var(--label-ink);
 }
 
 .how__style.is-on .how__style-name {

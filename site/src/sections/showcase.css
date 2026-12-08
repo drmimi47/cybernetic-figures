@@ -9,18 +9,13 @@
 
 .showcase__head {
   max-width: 44rem;
-  margin: 0 auto clamp(40px, 6vh, 72px);
+  margin: 0 auto var(--head-gap);
   text-align: center;
-}
-
-.showcase__title {
-  font-size: var(--h1);
-  text-wrap: balance;
 }
 
 .showcase__sub {
   max-width: 36rem;
-  margin: clamp(16px, 2.2vh, 24px) auto 0;
+  margin: var(--lead-gap) auto 0;
   text-wrap: balance;
 }
 
@@ -51,7 +46,7 @@
 
 /* the strip runs to the window's edges, so its focus ring is drawn inside it */
 .showcase__viewport:focus-visible {
-  outline-offset: -2px;
+  outline-offset: var(--focus-offset-in);
   border-radius: 0;
 }
 
@@ -95,7 +90,7 @@
 
 /* the item clips, so the ring is drawn inside the drawing */
 .showcase__open:focus-visible {
-  outline-offset: -3px;
+  outline-offset: var(--focus-offset-in);
 }
 
 .showcase__img {
@@ -169,7 +164,7 @@
   width: 40px;
   height: 40px;
   padding: 0;
-  border: 1px solid var(--showcase-lb-close-ring);
+  border: var(--btn-edge) solid var(--showcase-lb-close-ring);
   border-radius: 50%;
   background: var(--showcase-lb-close-fill);
   color: var(--showcase-lb-close);
@@ -184,13 +179,9 @@
   border-color: var(--showcase-lb-close);
 }
 
-.showcase-lb__close:focus-visible {
-  outline-color: var(--showcase-lb-close);
-}
-
 .showcase-lb__close svg {
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: var(--icon-stroke);
   stroke-linecap: round;
 }

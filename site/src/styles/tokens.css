@@ -12,6 +12,8 @@
   --ink-3: #9a968e;
   --line: rgba(20, 20, 22, 0.12);
   --line-2: rgba(20, 20, 22, 0.22);
+  /* the hairline's tone on the night (Values' list, the nav's frosted pill over it, the section rule there) */
+  --line-night: rgba(242, 240, 234, 0.14);
 
   /* six inks (src/palette.ts holds the same values for three.js). Each: the strong colour for fills, marks and lines;
      -deep, text on the paper and its tints (4.5:1); -soft and -tint, blocks of colour under ink text; -light, text and
@@ -76,10 +78,11 @@
   --serif: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
 
   /* the big type, sized as mnml.ai's (measured 2026-12-05): --display its hero (38 px on a phone, 80 px from 1418 px
-     wide), the opening's title, the story's statement, the Values quote and the closing questions; --h1 its section
-     headlines (32 to 54 px, full from 1400 px), every section's heading; --h2 its next step down (32 to 48 px), the
-     story's chapter lines */
+     wide), the story's statement, the Values quote and the closing question (the opening's title a step under it,
+     --display-sm, so the drawing reads round it); --h1 its section headlines (32 to 54 px, full from 1400 px), every
+     section's heading and the question's band; --h2 its next step down (32 to 48 px), the story's chapter lines */
   --display: clamp(2.375rem, 1.1rem + 4.4vw, 5rem);
+  --display-sm: clamp(2.1rem, 1.2rem + 3vw, 4rem);
   --h1: clamp(2rem, 1.1rem + 2.6vw, 3.375rem);
   --h2: clamp(2rem, 1.5rem + 1.9vw, 3rem);
   --h3: clamp(1.35rem, 1.05rem + 1vw, 1.85rem);
@@ -87,23 +90,91 @@
   --body: 1rem;
   --small: 0.875rem;
   --label: 0.72rem;
+  /* a label inside a small frame (the reel's scene names, the Render card's chips and row names, a tooltip's kind) */
+  --label-sm: 0.62rem;
 
+  /* one weight for every headline and the display lines (base.css .h1-.h3 are 450 too) */
+  --head-weight: 450;
   --track-display: -0.03em;
   --track-head: -0.035em;
   --track-label: 0.08em;
+  /* figures and times set in the mono (the reel's clock, the lineup's heights) */
+  --track-data: 0.04em;
+
+  /* the small mono capitals (base.css .label: --label, 500, --track-label, uppercase): their one ink */
+  --label-ink: var(--ink-2);
+
+  /* a number shown as a stat (the story's counts, the reel's shares): its size, weight and tracking */
+  --stat: clamp(2.6rem, 1.6rem + 3vw, 4.6rem);
+  --stat-weight: 400;
+  --track-stat: -0.045em;
 
   /* space */
   --gutter: clamp(16px, 4vw, 56px);
   --max: 1320px;
-  --radius: 18px;
+  /* the corners, one scale: crisp sheets and tags (xs), chips, tooltips and small tiles (sm), a window inset in a card
+     and a small card (md), a frame or a card (lg), a pill or a round button (pill) */
+  --radius-xs: 4px;
   --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+  /* (the manifesto's card still reads it) */
+  --radius: 18px;
 
-  /* the framed canvas a section's piece sits in: Plugins' window (its edge), Render's panel and the System
-     diagram's frame (all of it) */
-  --frame-radius: calc(var(--radius) + 6px);
+  /* a section's space (sections.css): --section-top under the rule above it, --section-foot over the rule under it, so
+     the rule always sits in the middle of the space between two sections; --head-gap from a section's heading to what
+     it shows, --lead-gap from a heading to its lead */
+  --section-top: clamp(56px, 4vw + 5vh, 128px);
+  --section-foot: clamp(56px, 4vw + 5vh, 128px);
+  --head-gap: clamp(36px, 5.5vh, 64px);
+  --lead-gap: clamp(18px, 2.4vh, 24px);
+
+  /* the section rule (after linear.app's): one hairline, 1 px, edge to edge, after every section of the home page and
+     before the footer; low on the paper, and its own tone on the night (Values) */
+  --rule: var(--line);
+  --rule-night: var(--line-night);
+  --rule-width: 1px;
+
+  /* the framed canvas a section's piece sits in: How it works' cards, Posable's and the walk-through's windows, Where
+     it stands' chart and the System diagram's frame (all of it); and the ground a picture lies on inside one */
+  --frame-radius: var(--radius-lg);
   --frame-edge: 1px solid var(--line);
   --frame-fill: var(--card);
   --frame-pad: clamp(14px, 2.4vw, 36px);
+  --frame-ground: color-mix(in srgb, var(--ink) 4%, var(--frame-fill));
+  /* the padding inside a card (the Plugins cards, How it works' words, Where it works' cards), and a card's name (the
+     Plugins cards', How it works' steps') */
+  --card-pad: clamp(16px, 1.9vw, 28px);
+  --card-title: clamp(1.25rem, 1.05rem + 0.6vw, 1.6rem);
+
+  /* buttons: the one pill (base.css .btn holds these same numbers: height 46, padding 22, 0.95rem, 500, -0.01em, a
+     1 px edge), a small one (.btn--sm, sections.css: the nav's call to action, the Render card's "Read the whole
+     prompt"), and the round icon button (the Plugins' + and ×, the FAQ's +, the showcase's close): its size, the
+     glyph's size and stroke */
+  --btn-h: 46px;
+  --btn-pad: 22px;
+  --btn-font: 0.95rem;
+  --btn-weight: 500;
+  --btn-track: -0.01em;
+  --btn-edge: 1px;
+  --btn-h-sm: 38px;
+  --btn-pad-sm: 16px;
+  --btn-font-sm: var(--small);
+  --icon-btn: 32px;
+  --icon: 12px;
+  --icon-stroke: 1.5px;
+
+  /* the keyboard's focus: one ring (base.css :focus-visible holds these same numbers), drawn inside where a box clips
+     it, and in the light cobalt on a dark ground (the night, the reel's controls, an enlarged drawing's close) */
+  --focus-width: 2px;
+  --focus-color: var(--action);
+  --focus-color-dark: var(--cobalt-light);
+  --focus-offset: 3px;
+  --focus-offset-in: -3px;
+  /* (a row in a list that clips both ways: Perceive's log) */
+  --focus-offset-flush: 0px;
+  --focus-ring: var(--focus-width) solid var(--focus-color);
 
   /* motion */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -163,7 +234,7 @@
   --pos-word: var(--ink);
   --pos-name: var(--ink-2);
   --pos-halo: var(--frame-fill);
-  --pos-focus: var(--ink);
+  --pos-focus: var(--focus-color);
 }
 
 /* ---- Posable's window (sections/Posable.tsx, ragdoll/scene.ts) -------------------------------------------------
@@ -172,7 +243,7 @@
    is left alone (read once too, drawn matte: a pale grey, near the porcelain but still read against the ground). No
    hint in the window (the author, 2026-12-06). Greys for now. */
 :root {
-  --posable-ground: color-mix(in srgb, var(--ink) 4%, var(--frame-fill));
+  --posable-ground: var(--frame-ground);
   --posable-grid: var(--ink);
   --posable-rock: color-mix(in srgb, var(--ink) 26%, var(--card));
 }
@@ -185,7 +256,7 @@
    grey layer greys them). To colour the step numbers, set --how-number to the step's ink (Populate marigold, the
    picture violet). */
 :root {
-  --how-ground: color-mix(in srgb, var(--ink) 4%, var(--frame-fill));
+  --how-ground: var(--frame-ground);
   --how-number: var(--ink-3);
   --how-body: var(--ink-2);
   --how-prompt-fill: var(--card);
@@ -220,6 +291,18 @@
   --faq-icon-hover: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 
+/* ---- Under the hood (sections/Stack.tsx, stack.css) -------------------------------------------------------------
+   One place to put the colour back: the hairlines between the rows, a step's number and name, its line and what it
+   runs on. Greys for now. To colour it, set each row's --stack-number to its stage's ink (the drawing cobalt, people
+   marigold, bodies rose, sight signal, time jade, the picture violet). */
+:root {
+  --stack-line: var(--line);
+  --stack-number: var(--ink-3);
+  --stack-name: var(--ink);
+  --stack-desc: var(--ink-2);
+  --stack-tech: var(--ink-2);
+}
+
 /* ---- Drawn with Figurant, the showcase (sections/Showcase.tsx, showcase.css) -----------------------------------
    One place to put the colour back, and the strip's measures: the drawings' one height (smaller on a phone), the gap
    between them and their corners (crisp sheets, not the frames' radius); behind a drawing while it loads, a placeholder
@@ -229,7 +312,7 @@
 :root {
   --showcase-h: clamp(210px, 18vw + 80px, 340px);
   --showcase-gap: clamp(8px, 0.9vw, 14px);
-  --showcase-radius: 4px;
+  --showcase-radius: var(--radius-xs);
   --showcase-fill: var(--paper-2);
   --showcase-placeholder: var(--ink);
   --showcase-kind: color-mix(in srgb, var(--card) 42%, var(--ink));
@@ -250,9 +333,9 @@
    now (the photo itself is greyed by the page's grey layer). To colour it, set --compose-line to the drawing's
    cobalt-light. */
 :root {
-  --compose-ground: color-mix(in srgb, var(--ink) 4%, var(--frame-fill));
+  --compose-ground: var(--frame-ground);
   --compose-margin: clamp(12px, 2.2vw, 28px);
-  --compose-radius: 4px;
+  --compose-radius: var(--radius-xs);
   --compose-shadow: 0 10px 30px -14px rgb(20 18 14 / 0.35);
   --compose-line: var(--card);
   --compose-line-under: rgb(20 20 22 / 0.65);
@@ -260,6 +343,41 @@
   --compose-ground-wash: color-mix(in srgb, var(--card) 7%, transparent);
   --compose-tag-fill: color-mix(in srgb, var(--card) 86%, transparent);
   --compose-tag-ink: var(--ink);
+}
+
+/* ---- the Plugins cards (sections/Plugins.tsx, plugins.css) --------------------------------------------------------
+   The cards' measures, after motif.io's: a card a shade darker than the page and a shade darker again under the
+   pointer, no edge; its padding and corners; the window inset in it, on the paper, its own corners; the gap between
+   cards; the name's size, and the Render card's second headline; the least heights of Perceive's and Render's windows,
+   which fill their rows. Greys for now; each card's dot takes its stage's ink (`data-at`). */
+:root {
+  --plugins-gap: clamp(12px, 1.3vw, 18px);
+  --plugins-card-fill: var(--paper-2);
+  --plugins-card-fill-hover: var(--paper-3);
+  --plugins-card-pad: var(--card-pad);
+  --plugins-card-gap: clamp(14px, 1.6vw, 22px);
+  --plugins-card-radius: var(--frame-radius);
+  --plugins-window-fill: var(--paper);
+  --plugins-window-radius: var(--radius-md);
+  --plugins-sent-pad: clamp(14px, 1.8vw, 26px);
+  --plugins-name: var(--card-title);
+  --plugins-sub: clamp(1.1rem, 0.95rem + 0.5vw, 1.4rem);
+  --plugins-perceive-min: 340px;
+  --plugins-render-min: 320px;
+  /* turning a card over to what powers it (2026-12-07): its time (pluginsCopy.ts FLIP_MS), its easing and depth; the
+     corner button; the back's fill, its how-line, its tags and the hairlines between them */
+  --plugins-flip-time: 0.7s;
+  --plugins-flip-ease: cubic-bezier(0.6, 0, 0.25, 1);
+  --plugins-flip-depth: 2200px;
+  --plugins-turn-size: var(--icon-btn);
+  --plugins-turn-fill: var(--paper);
+  --plugins-turn-line: var(--line-2);
+  --plugins-turn-line-hover: var(--ink);
+  --plugins-back-fill: var(--paper-2);
+  --plugins-back-how: clamp(1.02rem, 0.94rem + 0.3vw, 1.2rem);
+  --plugins-back-how-large: clamp(1.5rem, 0.9rem + 1.3vw, 2.25rem);
+  --plugins-back-tag: var(--label);
+  --plugins-back-line: var(--line);
 }
 
 /* ---- the System's three loops, wherever they are named ---------------------------------------------------------
@@ -273,26 +391,24 @@
 }
 
 /* ---- Where it works (sections/Hosts.tsx, hosts.css) -----------------------------------------------------------
-   One place to put the colour back, and the cards' measures: a card's ground, edge (at rest and pointed at) and the
-   shadow it lifts on; its glyph, name and note; the loop tags' edge; a quiet card's opacity. The product's own card,
-   the app in the browser, takes a deeper ground and the product's mark (the System's, marigold, greyed by the page's
-   grey layer). Greys for now. */
+   One place to put the colour back, and the cards' measures: a card's ground and edge; the logos' filter (greys for
+   now: set --hosts-logo-filter to `none` and they show in their own colours) and the one box every logo sits in; the
+   ink of a name set in a logo's place, and of the product's mark; the name under a logo; the trademark line. The
+   product's own card, the app in the browser, takes a deeper ground. */
 :root {
   --hosts-fill: var(--card);
   --hosts-edge: var(--line);
-  --hosts-edge-on: var(--line-2);
-  --hosts-lift: 0 14px 30px -18px rgb(20 18 14 / 0.35);
-  --hosts-glyph: var(--ink);
-  --hosts-glyph-faint: color-mix(in srgb, var(--ink) 28%, transparent);
-  --hosts-name: var(--ink);
-  --hosts-note: var(--ink-2);
-  --hosts-tag-edge: var(--line-2);
-  --hosts-quiet: 0.42;
+  --hosts-logo-filter: grayscale(1) opacity(0.82);
+  --hosts-logo-h: 44px;
+  --hosts-logo-w: 128px;
+  --hosts-logo-ink: var(--ink);
+  --hosts-word: clamp(1.1rem, 0.95rem + 0.6vw, 1.45rem);
+  --hosts-name: var(--ink-2);
+  --hosts-marks: var(--ink-2);
   --hosts-home-fill: color-mix(in srgb, var(--ink) 6%, var(--card));
   --hosts-home-edge: color-mix(in srgb, var(--ink) 26%, transparent);
-  --hosts-home-mark: var(--flow-product-mark);
   --hosts-gap: clamp(8px, 0.9vw, 12px);
-  --hosts-min-h: 140px;
+  --hosts-min-h: 128px;
 }
 
 /* ---- who owns which ink ---------------------------------------------------------------------------------------
@@ -400,7 +516,7 @@
    round it; its edge, radius, caption and the look round's hints) and the curtain over the loop's wrap. Greys but for
    the gumball. To colour it, set --walk-print to the people's marigold-deep. */
 :root {
-  --walk-ground: color-mix(in srgb, var(--ink) 4%, var(--frame-fill));
+  --walk-ground: var(--frame-ground);
   --walk-paper: var(--paper);
   --walk-print: #6f6a61;
   --walk-gumball-x: #e0262b;
@@ -423,7 +539,7 @@
   --walk-eye-sky: #f2f0eb;
   --walk-eye-scrim: #f3f1ec;
   --walk-eye-edge: color-mix(in srgb, var(--ink) 22%, transparent);
-  --walk-eye-radius: 14px;
+  --walk-eye-radius: var(--radius-md);
   --walk-eye-shadow: 0 18px 40px -18px rgb(20 18 14 / 0.5);
   --walk-eye-caption: var(--ink);
   --walk-eye-caption-fill: color-mix(in srgb, var(--card) 90%, transparent);
@@ -432,4 +548,31 @@
   --walk-uses: var(--ink-3);
   --walk-line: var(--ink-2);
   --walk-curtain: var(--paper);
+}
+
+/* ---- the library's reel (sections/Library.tsx, library.css, library/reel.ts) -------------------------------------
+   One place to put the colour back, and the frame's measures (after motif.io's video frame: 16:9, 24 px corners, no
+   edge or shadow, round see-through ink buttons; 16 px corners on a phone, where it stands 4:5 so its captions read):
+   the frame's ground (the night the library opens on and the loop goes down to), the paper of its scenes, its
+   hairline edge, the controls' pill and its glyphs, the progress bar's track and fill, the big play button's
+   disc. Greys for now. To colour it, set --library-fill to the action's cobalt-light. */
+:root {
+  --library-aspect: 16 / 9;
+  --library-aspect-phone: 4 / 5;
+  --library-radius: var(--radius-lg);
+  --library-radius-phone: var(--radius-md);
+  --library-ground: var(--night);
+  --library-paper: var(--card);
+  --library-edge: var(--line);
+  --library-controls: color-mix(in srgb, var(--ink) 86%, transparent);
+  --library-controls-on: color-mix(in srgb, var(--ink) 94%, transparent);
+  --library-glyph: #ffffff;
+  --library-track: rgb(255 255 255 / 0.32);
+  --library-fill: #ffffff;
+  /* the scenes' names over the bar: the playing one in the glyph's white */
+  --library-mark: rgb(255 255 255 / 0.62);
+  --library-big: color-mix(in srgb, var(--ink) 60%, transparent);
+  --library-big-ring: rgb(255 255 255 / 0.4);
+  /* the bodies' ink, for the floor out of reach (Every body's, rose, before it joined the reel) */
+  --bodies-hue: var(--rose);
 }

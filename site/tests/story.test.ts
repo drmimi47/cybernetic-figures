@@ -13,7 +13,12 @@ import {
   fillFit,
   hourOf,
   openingAt,
+  PLAYED,
+  playedAt,
+  scriptAt,
+  scriptIndex,
   stateAt,
+  STORY_CHAPTERS,
   type StoryState,
 } from '../src/story/script'
 import { POSES } from '../src/three/poses'
@@ -292,6 +297,85 @@ describe('the story script', () => {
   it('names each chapter once', () => {
     const ids = CHAPTERS.map((c) => c.id)
     expect(new Set(ids).size).toBe(ids.length)
+  })
+})
+
+describe('the chapters the story plays', () => {
+  const LEFT_OUT = ['open', 'pose', 'question', 'perceive', 'revise', 'animate', 'render', 'problem']
+  const played = Array.from({ length: Math.round(PLAYED.length / STEP) }, (_, i) => i * STEP)
+  const story = readFileSync(new URL('../src/story/Story.tsx', import.meta.url), 'utf8')
+
+  it('are Read, Populate and Place, in the script’s order, from one list', () => {
+    expect(STORY_CHAPTERS).toEqual(['read', 'populate', 'place'])
+    expect(PLAYED.map((c) => c.label)).toEqual(['Read', 'Populate', 'Place'])
+    const at = STORY_CHAPTERS.map(scriptIndex)
+    for (const i of at) expect(i).toBeGreaterThanOrEqual(0)
+    for (let k = 1; k < at.length; k++) expect(at[k]).toBeGreaterThan(at[k - 1])
+    // the story's scroll is as long as the chapters it plays
+    expect(story).toMatch(/height: `\$\{PLAYED\.length \* CH\}vh`/)
+  })
+
+  it('keep those left out defined, their copy kept, and unplayed', () => {
+    const ids = CHAPTERS.map((c) => c.id as string)
+    for (const id of LEFT_OUT) {
+      expect(ids, id).toContain(id)
+      expect(STORY_CHAPTERS as readonly string[]).not.toContain(id)
+      // its copy still in Story.tsx, rendering nothing while the story does not play it
+      expect(story, id).toMatch(new RegExp(`<Chapter id="${id}"`))
+    }
+    expect(story).toMatch(/const i = STORY_CHAPTERS\.indexOf\(props\.id\)\s*if \(i < 0\) return null/)
+    expect(CHAPTERS).toHaveLength(LEFT_OUT.length + STORY_CHAPTERS.length)
+  })
+
+  it('still plays only Read, Populate and Place: Perceive and Revise play inside the library reel instead', () => {
+    // the library reel's clinic (sections/ReelClinic.tsx) draws their states by its clock; the scroll story never does
+    expect([...STORY_CHAPTERS]).toEqual(['read', 'populate', 'place'])
+    expect(PLAYED.map((c) => c.id)).toEqual(['read', 'populate', 'place'])
+    for (const id of ['perceive', 'revise'] as const) expect(STORY_CHAPTERS as readonly string[]).not.toContain(id)
+    const script = readFileSync(new URL('../src/story/script.ts', import.meta.url), 'utf8')
+    expect(script).toMatch(/export const STORY_CHAPTERS: readonly ChapterId\[\] = \['read', 'populate', 'place'\]/)
+    const clinic = readFileSync(new URL('../src/sections/ReelClinic.tsx', import.meta.url), 'utf8')
+    expect(clinic).toMatch(/stateAt\(c\.p\)/)
+    expect(clinic).not.toMatch(/STORY_CHAPTERS|playedAt/)
+  })
+
+  it('maps the scroll onto each chapter’s own stretch of the script', () => {
+    expect(scriptAt(0)).toBe(scriptIndex('read'))
+    expect(scriptAt(1.25)).toBeCloseTo(scriptIndex('populate') + 0.25, 9)
+    expect(scriptAt(PLAYED.length - 0.001)).toBeCloseTo(CHAPTERS.length - 0.001, 9)
+    // any list: a chapter's share through it is the same in the script
+    expect(scriptAt(1.5, ['pose', 'perceive'])).toBeCloseTo(3.5, 9)
+    for (const P of played) {
+      const s = playedAt(P)
+      const p = scriptAt(P)
+      expect({ ...s, cam: null }).toEqual({ ...stateAt(p), cam: null })
+    }
+  })
+
+  it('opens Read on its own state, not the end of the problem: the whole floor tilted and still, walls up, no one, nothing over it', () => {
+    const populate = stateAt(9.5).cam
+    const first = playedAt(0)
+    expect(first.cam).toEqual(populate)
+    expect(first.wallH).toBeGreaterThan(1)
+    for (const k of ['placed', 'walkers', 'beds', 'example', 'rain', 'xray', 'poseTags', 'tags', 'glow', 'fov', 'routes', 'render', 'revise', 'marks'] as const) {
+      expect(first[k], k).toBe(0)
+    }
+    // the problem's cut-outs: all gone by then
+    expect(first.cutGone).toBe(1)
+    expect(first.day).toBe(-1)
+    for (const k of ['graphOn', 'flows', 'trips', 'pathLayer', 'viewLayer', 'field', 'windows', 'parse'] as const) expect(first[k], k).toBe(0)
+    // and the camera holds still through every chapter it plays, never jumping
+    for (const P of played) expect(playedAt(P).cam).toEqual(populate)
+  })
+
+  it('starts a chapter after one left out on its own first shot, wherever it is', () => {
+    // Perceive after Pose, Revise left out before Animate: each holds its own shot until the script's camera is on it
+    const perceive = playedAt(1, ['pose', 'perceive', 'animate'])
+    expect(perceive.cam).toEqual(stateAt(3.2).cam)
+    const animate = playedAt(2, ['pose', 'perceive', 'animate'])
+    expect(animate.cam).toEqual(stateAt(5.25).cam)
+    // a chapter after the one before it in the script moves as the script does
+    expect(playedAt(1, ['read', 'populate']).cam).toEqual(stateAt(9).cam)
   })
 })
 

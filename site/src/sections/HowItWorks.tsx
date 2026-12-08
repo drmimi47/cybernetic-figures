@@ -7,8 +7,9 @@ import { HOW_COPY } from './howCopy'
 import './how.css'
 
 /** How it works (added 2026-12-05), after Snaptrude's: a heading with a button at its right, then three cards, each a
- *  picture over its numbered step. It sits between the title band and the story, as the page's short answer before the
- *  long one.
+ *  picture over its numbered step. Where it stands is the page's order's (pages/order.ts): after the showcase and
+ *  just before the story since the evening of 2026-12-07 (that afternoon after Posable, the three steps put together
+ *  once the reader had seen each; until then the short answer between the title band and the story).
  *  1. the brief: the opening's own box, drawn still, with the clinic's brief in it;
  *  2. Populate: a piece of the clinic's plan (Central Waiting and Reception) drawn from public/data/clinic.json, the
  *     suitability field under it (field.png, v1's) and the figures Populate placed there (the export's staging of its
@@ -16,7 +17,7 @@ import './how.css'
  *  3. a style: one of v1's renders (the parent cooking, public/renders/) and two of the styles drawn from it by a fixed
  *     filter (renderStyles.ts, public/renders/styles/).
  *  The button takes the reader back to the opening and puts them in its brief box, the one thing on the page they can
- *  try. A plain light section, as the title band above and the story below are. */
+ *  try. A plain light section. */
 
 /** the plan's piece shown in card 2, in plan metres (y up): Central Waiting, Reception and the desk */
 const CROP = { x0: -19, x1: -3, y0: 25.4, y1: 38.2 }
@@ -171,7 +172,7 @@ function toBrief(e: React.MouseEvent) {
 
 export default function HowItWorks() {
   return (
-    <section className="how" {...anchorOf('how')} aria-labelledby="how-title">
+    <section className="section how" {...anchorOf('how')} aria-labelledby="how-title">
       <div className="wrap">
         <Reveal className="how__head">
           <h2 className="h1 how__title" id="how-title">

@@ -8,7 +8,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px 18px;
-  margin: 22px 0 0;
+  margin: var(--lead-gap) 0 0;
   padding: 0;
   list-style: none;
   font-family: var(--mono);
@@ -84,7 +84,7 @@
   z-index: 1;
   padding: 4px 8px 5px;
   border: 1px solid var(--walk-tag-edge);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   background: var(--walk-tag-fill);
   color: var(--walk-tag-ink);
   font-size: var(--label);
@@ -117,7 +117,7 @@
   max-width: min(30em, calc(50% - 44px));
   margin: 0;
   padding: 8px 12px 9px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--walk-eye-caption-fill);
   color: var(--walk-eye-caption);
   font-size: var(--small);
@@ -129,9 +129,10 @@
   margin-bottom: 3px;
   font-family: var(--mono);
   font-size: var(--label);
+  font-weight: 500;
   letter-spacing: var(--track-label);
   text-transform: uppercase;
-  color: var(--walk-uses);
+  color: var(--label-ink);
 }
 
 /* the look round's hints: an arrow at each edge, lit as the view turns that way */
@@ -195,8 +196,9 @@
   margin-bottom: 2px;
   font-family: var(--mono);
   font-size: var(--label);
+  font-weight: 500;
   letter-spacing: var(--track-label);
-  color: var(--walk-uses);
+  color: var(--label-ink);
 }
 
 @media (max-width: 640px) {
@@ -215,7 +217,7 @@
   }
 
   .walk__eye-k {
-    font-size: 0.6rem;
+    font-size: var(--label-sm);
   }
 
   .walk__hint {

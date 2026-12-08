@@ -1,5 +1,7 @@
-/** The library section's scroll (sections/Library.tsx), as one pure function of the scroll's progress through it, p
- *  0..1 (`libraryAt`). It is pinned for its whole length, as Elephant's chapters are:
+/** The library's scene (sections/Library.tsx), as one pure function of its progress, p 0..1 (`libraryAt`). Since
+ *  2026-12-07 the reel's clock plays it (library/reel.ts `libraryP`, its seconds against the vh below); until then it
+ *  was the section's scroll, pinned for its whole length, as Elephant's chapters are, and its keys are still written in
+ *  vh of that scroll:
  *
  *  1. the library: close on the middle of the library, empty; the figure at the middle comes in first, alone a moment
  *     (cells.ts middleFigure, ALONE); then people come into it one by one, then more and more of
@@ -20,7 +22,8 @@
  *  (Until 2026-12-03 a hunt came between 1 and 2: the stair docked beside the library and four figures pulled out and
  *  tried on it. Taken out at the author's ask.)
  *
- *  Asking for less motion, the section shows one composed still instead (`libraryStill`). */
+ *  Asking for less motion, the reel waits on one moment of it until played (reel.ts POSTER_T); until 2026-12-07 the
+ *  section showed one composed still instead, the library beside the stair. */
 
 /** the drawings, in the order the figure takes them */
 export const SCENES = ['stair', 'bench', 'desk', 'rail', 'door'] as const
@@ -96,6 +99,8 @@ export interface LibState {
   /** the two lines: the problem's two clauses and the answer */
   problem: [number, number]
   answer: number
+  /** 0..1: the survey's line under the problem's (library/copy.ts REEL_COPY.survey; since 2026-12-07 evening) */
+  survey: number
 }
 
 /** vh: the night going up off the stage, from the moment its lines are all but gone (at the stage's top, the last it
@@ -117,6 +122,13 @@ const problemA = track([
 const problemB = track([
   [v(168), 0],
   [v(198), 1],
+  [v(250), 1],
+  [v(268), 0],
+])
+/** the survey's line, under the problem's once its second clause is read, going with them */
+const survey = track([
+  [v(212), 0],
+  [v(222), 1],
   [v(250), 1],
   [v(268), 0],
 ])
@@ -174,23 +186,6 @@ export function libraryAt(p: number): LibState {
     pose: { from, to, k },
     problem: [problemA(p), problemB(p)],
     answer: answer(p),
-  }
-}
-
-/** Asking for less motion: one composed still, the whole library beside the drawing, the figure on the stair, both
- *  lines. */
-export function libraryStill(): LibState {
-  return {
-    cam: { zoom: 0.72, free: 1 },
-    rest: 1,
-    library: 1,
-    clear: 0,
-    dark: 1,
-    sheet: 1,
-    draw: { stair: 1, bench: 0, desk: 0, rail: 0, door: 0 },
-    cut: { stair: 1, bench: 0, desk: 0, rail: 0, door: 0 },
-    pose: { from: 'stair', to: 'stair', k: 0 },
-    problem: [1, 1],
-    answer: 1,
+    survey: survey(p),
   }
 }

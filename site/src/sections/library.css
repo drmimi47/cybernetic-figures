@@ -1,25 +1,88 @@
-/* The library (sections/Library.tsx): pinned for its whole scroll, the library on the night, then the drawing on the
-   paper the night goes up off. Library.tsx sets where the night is, the sheet's box and every layer's opacity from its
-   timeline. Every edge here is hard: no gradient anywhere (tests/library.test.ts). */
+/* The library's reel (sections/Library.tsx, library/reel.ts): one rounded frame playing five scenes by time, as an
+   embedded video plays (after motif.io's video frame). The frame keeps its shape at every width (16:9; 4:5 on a
+   phone), so nothing moves as its scenes are built; its scenes lie one over another and Library.tsx sets how far each
+   shows. Every edge in the library's own scene is hard: no gradient anywhere (tests/library.test.ts). Measures and
+   colours: the --library-* tokens (tokens.css). */
 
-.library {
+.reel__frame {
   position: relative;
+  aspect-ratio: var(--library-aspect);
+  border-radius: var(--library-radius);
+  overflow: hidden;
+  background: var(--library-ground);
+  isolation: isolate;
+  container-type: inline-size;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.library__stage {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  height: 100svh;
-  overflow: hidden;
+/* its edge, over every scene: a hairline, so the frame holds its shape on the paper scenes (a 1 px line, not a shadow) */
+.reel__frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border: 1px solid var(--library-edge);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* the scenes, one over another, the one playing on top */
+.reel__layer {
+  --reel-pad: clamp(16px, 3.6cqi, 48px);
+  /* room at the foot for the controls */
+  --reel-foot: calc(clamp(44px, 5.2cqi, 64px) + 2 * clamp(10px, 1.4cqi, 18px));
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.reel__layer.is-top {
+  z-index: 2;
+}
+
+.reel__layer--library {
+  opacity: 1;
+  visibility: visible;
+}
+
+.reel__layer--bodies,
+.reel__layer--access {
+  background: var(--library-paper);
+  color: var(--ink);
+}
+
+/* the clinic's two scenes on the story's stage: the stage's own paper (clinic.css) */
+.reel__layer--clinic {
   background: var(--paper);
   color: var(--ink);
-  transition: color 0.5s var(--ease-out);
 }
 
-/* the night: the whole stage, going up off it in one piece with the scroll, its foot one straight edge (Library.tsx
-   moves it; the canvas cuts the library at the same line). It carries the dark theme, so the nav and the pill take
-   the night or the paper by what lies under each. */
+/* the captions, on the frame: one size in every scene, set by the frame's width */
+.reel__caption {
+  margin: 0;
+  max-width: min(36ch, 100%);
+  font-size: clamp(1.15rem, 0.55rem + 3.1cqi, 2.6rem);
+  font-weight: 450;
+  line-height: 1.06;
+  letter-spacing: var(--track-head);
+  text-wrap: balance;
+}
+
+/* ---- the library ------------------------------------------------------------------------------------------------ */
+
+.library__stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--library-paper);
+  color: var(--ink);
+}
+
+/* the night: the whole stage, going up off it in one piece, its foot one straight edge (Library.tsx moves it; the
+   canvas cuts the library at the same line) */
 .library__night {
   position: absolute;
   inset: 0;
@@ -56,7 +119,7 @@
   top: 0;
   width: 0;
   height: 0;
-  background: var(--paper);
+  background: var(--library-paper);
   opacity: 0;
 }
 
@@ -95,15 +158,14 @@
 
 .library__copy {
   position: absolute;
-  left: var(--gutter);
-  top: clamp(72px, 12vh, 120px);
-  max-width: min(44rem, 46vw);
+  left: var(--reel-pad);
+  top: var(--reel-pad);
+  right: var(--reel-pad);
   pointer-events: none;
 }
 
 /* the night's lines sit over the library with nothing behind them: the figures they touch go quiet, whole, as far as
-   the lines are shown (scene.ts `hush`). Until 2026-12-03 they sat on a square-cut plate of the night, and before that
-   on a soft radial shade. */
+   the lines are shown (scene.ts `hush`) */
 .library__lines span {
   display: inline;
   opacity: 0;
@@ -113,33 +175,229 @@
   color: var(--night-ink-2);
 }
 
+.library__survey {
+  margin-top: 0.55em;
+  opacity: 0;
+}
+
+.library__stage.is-night .library__survey .soft {
+  color: var(--night-ink-2);
+}
+
 .library__answer {
   position: absolute;
   left: 0;
   top: 0;
-  margin: 0;
   opacity: 0;
 }
 
-/* the still (less motion): the problem and the answer together, one under the other */
-.library.is-still .library__answer {
-  position: static;
-  margin-top: 0.5em;
+/* ---- the controls ----------------------------------------------------------------------------------------------- */
+
+/* one pill along the frame's foot: play or pause, the progress bar in five parts (one a scene, its name over it), the
+   time */
+.reel__controls {
+  --reel-inset: clamp(10px, 1.4cqi, 18px);
+  --reel-btn: clamp(32px, 3.6cqi, 44px);
+  position: absolute;
+  left: var(--reel-inset);
+  right: var(--reel-inset);
+  bottom: var(--reel-inset);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1.2cqi, 14px);
+  padding: 4px clamp(10px, 1.4cqi, 16px) 4px 4px;
+  border-radius: 999px;
+  background: var(--library-controls);
+  color: var(--library-glyph);
+  cursor: default;
+  transition: background-color 0.3s;
 }
 
-/* Nothing else on the stage: the problem's line alone over the library (until 2026-12-04 a rolling count of its
-   figures and the number's source sat small at the stage's foot; the source is kept in library/copy.ts and the README) */
+.reel__frame:hover .reel__controls {
+  background: var(--library-controls-on);
+}
 
-@media (max-width: 819px) {
-  /* the lines run the stage's width */
-  .library__copy {
-    top: 76px;
-    right: var(--gutter);
-    max-width: none;
+.reel__play {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--reel-btn);
+  height: var(--reel-btn);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.reel__play svg {
+  width: 58%;
+  height: 58%;
+}
+
+.reel__play:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+
+/* the page's focus ring, in its light tone on the controls' dark pill */
+.reel__controls :focus-visible {
+  outline-color: var(--focus-color-dark);
+}
+
+/* the scenes' names over the bar, each over its part (the same gaps, the same shares of the width) */
+.reel__bar {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.reel__marks {
+  display: flex;
+  gap: 4px;
+}
+
+.reel__mark {
+  flex-basis: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 2px 0 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--library-mark);
+  font-family: var(--mono);
+  font-size: var(--label-sm);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.reel__mark:hover,
+.reel__mark.is-on {
+  color: var(--library-glyph);
+}
+
+/* the bar: thin, in a taller strip a finger can take hold of */
+.reel__track {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.reel__part {
+  position: relative;
+  flex-basis: 0;
+  height: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--library-track);
+  transition: height 0.2s var(--ease-out);
+}
+
+.reel__track:hover .reel__part {
+  height: 5px;
+}
+
+.reel__part i {
+  position: absolute;
+  inset: 0;
+  background: var(--library-fill);
+  transform-origin: left;
+  transform: scaleX(var(--p, 0));
+}
+
+.reel__time {
+  flex: none;
+  font-family: var(--mono);
+  font-size: var(--label);
+  letter-spacing: var(--track-data);
+  font-variant-numeric: tabular-nums;
+}
+
+/* the big play button in the middle, while it waits (asking for less motion, until played) or is paused */
+.reel__big {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: clamp(56px, 7cqi, 84px);
+  height: clamp(56px, 7cqi, 84px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border: 1px solid var(--library-big-ring);
+  border-radius: 50%;
+  background: var(--library-big);
+  color: var(--library-glyph);
+  transform: translate(-50%, -50%) scale(0.9);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.3s var(--ease-out),
+    transform 0.3s var(--ease-out);
+}
+
+.reel__big svg {
+  width: 44%;
+  height: 44%;
+}
+
+.reel__frame.is-paused .reel__big {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+
+@media (max-width: 640px) {
+  .reel__frame {
+    aspect-ratio: var(--library-aspect-phone);
+    border-radius: var(--library-radius-phone);
   }
 
-  .library__lines,
-  .library__answer {
-    font-size: clamp(1.5rem, 1rem + 2.6vw, 2.2rem);
+  .reel__time {
+    font-size: var(--label-sm);
+  }
+
+  /* a phone: only the scene playing named, the others as the pointer or the keys come to them */
+  .reel__mark {
+    font-size: 0.56rem;
+    letter-spacing: 0.02em;
+    color: transparent;
+  }
+
+  .reel__mark.is-on,
+  .reel__mark:hover,
+  .reel__mark:focus-visible {
+    color: var(--library-glyph);
+  }
+
+  /* the name of a short scene may run on over the next part's (unnamed) */
+  .reel__mark.is-on {
+    overflow: visible;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .library__canvas,
+  .reel__big,
+  .reel__part,
+  .reel__mark,
+  .reel__controls {
+    transition: none;
   }
 }

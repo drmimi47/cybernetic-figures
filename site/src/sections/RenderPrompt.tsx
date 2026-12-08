@@ -10,8 +10,6 @@ import {
   type PointerEvent,
   type SetStateAction,
 } from 'react'
-import Reveal from '../components/Reveal'
-import { anchorOf } from '../pages/order'
 import { WARM_MARGIN } from '../components/useNear'
 import { LOOKS, lookSrc, nearestStop, stepLook } from './renderStyles'
 import { withCommand } from '../zoom'
@@ -139,7 +137,12 @@ function poseLine(fig: Figure): string {
     .join(' · ')
 }
 
-export default function RenderPrompt() {
+/** What reaches the image model, for three of the household's figures: the wipe from the posed mannequin to the person
+ *  returned, the style slider beside it, the three figures to pick, and the few words written for the one picked, the
+ *  whole prompt behind a button. In the Plugins section's Render card since 2026-12-07 (Plugins.tsx); `idBase`
+ *  keeps its ids its own, and `row` lays the style slider as a row under the picture at any width (as a phone has it),
+ *  so the picture keeps the card's width. */
+export function RenderSent({ idBase = 'rp', row = false }: { idBase?: string; row?: boolean }) {
   const [figures, setFigures] = useState<Figure[] | null>(null)
   // each figure's parts on the posed mannequin, by its key
   const [lays, setLays] = useState<Record<string, LayFigure>>({})
@@ -150,7 +153,7 @@ export default function RenderPrompt() {
   const [cut, setCut] = useState(100)
   // the style the returned person is shown in (LOOKS' index); kept when another figure is picked
   const [look, setLook] = useState(0)
-  const root = useRef<HTMLElement>(null)
+  const root = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const touched = useRef(false)
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
@@ -281,206 +284,196 @@ export default function RenderPrompt() {
   const returned = fig ? `The person that came back for ${fig.who.toLowerCase()} ${fig.short}, from straight above` : ''
   const posed = fig ? `The mannequin posed as ${fig.who.toLowerCase()} ${fig.short}, from straight above` : ''
 
+  const id = (k: string) => `${idBase}-${k}`
   return (
-    <section className="section rp" {...anchorOf('render-prompt')} aria-labelledby="rp-title" ref={root}>
-      <div className="wrap">
-        <Reveal className="section__head">
-          <h2 className="h1" id="rp-title">
-            Two pictures and a few words.
-            <span className="soft"> Nothing else reaches the image model.</span>
-          </h2>
-        </Reveal>
-
-        <Reveal className="rp__panel">
-          {figures && fig ? (
-            <div className="rp-stagegrid">
-              <figure className="rp-stagecol">
-                <div className="rp-stagerow">
-                  <div
-                    ref={stage}
-                    className="rp-wipe"
-                    role="tabpanel"
-                    id="rp-stage"
-                    aria-labelledby={`rp-tab-${active}`}
-                    onPointerDown={onDown}
-                    onPointerMove={onMove}
-                  >
-                    <div className="rp-wipe__fade" key={fig.key}>
+    <div className={`rp-sent${row ? ' rp-sent--row' : ''}`} ref={root}>
+      {figures && fig ? (
+        <div className="rp-stagegrid">
+          <figure className="rp-stagecol">
+            <div className="rp-stagerow">
+              <div
+                ref={stage}
+                className="rp-wipe"
+                role="tabpanel"
+                id={id('stage')}
+                aria-labelledby={id(`tab-${active}`)}
+                onPointerDown={onDown}
+                onPointerMove={onMove}
+              >
+                <div className="rp-wipe__fade" key={fig.key}>
+                  <img
+                    className="rp-wipe__posed"
+                    src={laySrc(fig.key)}
+                    width={1024}
+                    height={1024}
+                    decoding="async"
+                    draggable={false}
+                    alt={posed}
+                  />
+                  {/* the person in each style, stacked; the one chosen shows (a short crossfade between) */}
+                  <div className="rp-wipe__back" style={{ clipPath: `inset(0 0 0 ${cut}%)` }}>
+                    {LOOKS.map((l, i) => (
                       <img
-                        className="rp-wipe__posed"
-                        src={laySrc(fig.key)}
-                        width={1024}
-                        height={1024}
+                        key={l.id}
+                        className={`rp-wipe__look${i === look ? ' is-on' : ''}`}
+                        src={lookSrc(fig.key, l.id)}
+                        width={768}
+                        height={768}
                         decoding="async"
+                        loading={i === look ? undefined : 'lazy'}
                         draggable={false}
-                        alt={posed}
+                        aria-hidden={i === look ? undefined : true}
+                        alt={i === look ? `${returned}${l.drawn ? `, ${l.drawn} from the render` : ''}` : ''}
                       />
-                      {/* the person in each style, stacked; the one chosen shows (a short crossfade between) */}
-                      <div className="rp-wipe__back" style={{ clipPath: `inset(0 0 0 ${cut}%)` }}>
-                        {LOOKS.map((l, i) => (
-                          <img
-                            key={l.id}
-                            className={`rp-wipe__look${i === look ? ' is-on' : ''}`}
-                            src={lookSrc(fig.key, l.id)}
-                            width={768}
-                            height={768}
-                            decoding="async"
-                            loading={i === look ? undefined : 'lazy'}
-                            draggable={false}
-                            aria-hidden={i === look ? undefined : true}
-                            alt={i === look ? `${returned}${l.drawn ? `, ${l.drawn} from the render` : ''}` : ''}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                    <div className="rp-wipe__bar" style={{ left: `${cut}%` }}>
-                      <div
-                        className="rp-wipe__knob"
-                        role="slider"
-                        tabIndex={0}
-                        aria-label="Posed mannequin, or person returned"
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={Math.round(cut)}
-                        aria-valuetext={`${Math.round(100 - cut)}% person`}
-                        onKeyDown={onSliderKey}
-                      >
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M9 7l-5 5 5 5M15 7l5 5-5 5" />
-                        </svg>
-                      </div>
-                    </div>
-                    <Dots fig={fig} at={lays[fig.key]?.dots ?? {}} lit={litParts} handlers={(k) => when({ dot: k })} />
+                    ))}
                   </div>
-                  <LookSlider at={look} onPick={setLook} />
                 </div>
-              </figure>
-
-              <div className="rp-told">
-                <div className="rp-pick" role="tablist" aria-label="Figures from one household">
-                  {figures.map((f, i) => (
-                    <button
-                      key={f.key}
-                      ref={(el) => {
-                        tabs.current[i] = el
-                      }}
-                      type="button"
-                      role="tab"
-                      id={`rp-tab-${i}`}
-                      aria-selected={i === active}
-                      aria-controls="rp-stage"
-                      tabIndex={i === active ? 0 : -1}
-                      className={`rp-pick__btn${i === active ? ' is-on' : ''}`}
-                      onClick={() => pick(i)}
-                      onKeyDown={onTabKey}
-                    >
-                      <span className="rp-pick__face" aria-hidden="true">
-                        <img src={`/renders/${f.key}.png`} alt="" width={768} height={768} decoding="async" />
-                      </span>
-                      <span className="rp-pick__who">
-                        {f.who}
-                        <small>{f.short}</small>
-                      </span>
-                    </button>
-                  ))}
+                <div className="rp-wipe__bar" style={{ left: `${cut}%` }}>
+                  <div
+                    className="rp-wipe__knob"
+                    role="slider"
+                    tabIndex={0}
+                    aria-label="Posed mannequin, or person returned"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(cut)}
+                    aria-valuetext={`${Math.round(100 - cut)}% person`}
+                    onKeyDown={onSliderKey}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M9 7l-5 5 5 5M15 7l5 5-5 5" />
+                    </svg>
+                  </div>
                 </div>
-
-                <dl className="rp-words" key={fig.key}>
-                  <div className="rp-word rp-word--type" style={{ '--i': 0 } as CSSProperties}>
-                    <dt>Who</dt>
-                    <dd>
-                      <span className="rp-word__q">{fig.segments.find((s) => s.kind === 'type')?.text}</span>
-                    </dd>
-                  </div>
-                  <div className="rp-word rp-word--pose" style={{ '--i': 1 } as CSSProperties}>
-                    <dt>Pose</dt>
-                    <dd>
-                      <span className="rp-word__q">{poseLine(fig)}</span>
-                    </dd>
-                  </div>
-                  <div className="rp-word rp-word--marks" style={{ '--i': 2 } as CSSProperties}>
-                    <dt>Where</dt>
-                    <dd>
-                      <ul className="rp-places">
-                        {placed.map((k) => {
-                          const m = fig.marks[k]!
-                          return (
-                            <li key={k}>
-                              <button
-                                type="button"
-                                className={`rp-place${litParts.has(k) ? ' is-hot' : ''}`}
-                                style={{ '--part': partColor(k) } as CSSProperties}
-                                aria-label={`${PART_NAME[k]} at ${m.u}% across, ${m.v}% down`}
-                                {...when({ dot: k })}
-                              >
-                                <i aria-hidden="true" />
-                                {PART_NAME[k]} <b>{m.u}, {m.v}</b>
-                              </button>
-                            </li>
-                          )
-                        })}
-                      </ul>
-                      <small>
-                        % across, % down.
-                        {hidden.length > 0 && <> Hidden: {hidden.map((k) => PART_NAME[k]).join(', ')}.</>}
-                      </small>
-                    </dd>
-                  </div>
-                  <div className="rp-word rp-word--style" style={{ '--i': 3 } as CSSProperties}>
-                    <dt>Wearing</dt>
-                    <dd>
-                      <span className="rp-word__q">{fig.style}</span>
-                    </dd>
-                  </div>
-                  {fig.note && !NOTE_HIDDEN.has(fig.key) && (
-                    <div className="rp-word rp-word--note" style={{ '--i': 4 } as CSSProperties}>
-                      <dt>Look</dt>
-                      <dd>
-                        <span className="rp-word__q">{fig.note}</span>
-                      </dd>
-                    </div>
-                  )}
-                </dl>
-
-                <p className="rp-rest">
-                  <button type="button" className="rp-rest__btn" aria-expanded={full} aria-controls="rp-full" onClick={() => setFull((v) => !v)}>
-                    {full ? 'Hide the whole prompt' : 'Read the whole prompt'}
-                  </button>
-                </p>
+                <Dots fig={fig} at={lays[fig.key]?.dots ?? {}} lit={litParts} handlers={(k) => when({ dot: k })} />
               </div>
+              <LookSlider at={look} onPick={setLook} row={row} />
+            </div>
+          </figure>
 
-              {full && (
-                <div className="rp-full" id="rp-full">
-                  <p className="rp-prompt__text">
-                    {fig.segments.map((s, i) => (
-                      <Seg key={`${fig.key}-${i}`} s={s} lit={litSegs.has(i)} handlers={when({ seg: i })} />
-                    ))}
-                  </p>
-                  <ul className="rp-key" aria-label="Where the words come from">
-                    {(['type', 'pose', 'marks', 'hidden', 'style', 'note', 'fixed'] as const).map((k) => (
-                      <li key={k}>
-                        <i className={`rp-key__sw rp-key__sw--${k}`} aria-hidden="true" />
-                        {SOURCE[k]}
-                      </li>
-                    ))}
+          <div className="rp-told">
+            <div className="rp-pick" role="tablist" aria-label="Figures from one household">
+              {figures.map((f, i) => (
+                <button
+                  key={f.key}
+                  ref={(el) => {
+                    tabs.current[i] = el
+                  }}
+                  type="button"
+                  role="tab"
+                  id={id(`tab-${i}`)}
+                  aria-selected={i === active}
+                  aria-controls={id('stage')}
+                  tabIndex={i === active ? 0 : -1}
+                  className={`rp-pick__btn${i === active ? ' is-on' : ''}`}
+                  onClick={() => pick(i)}
+                  onKeyDown={onTabKey}
+                >
+                  <span className="rp-pick__face" aria-hidden="true">
+                    <img src={`/renders/${f.key}.png`} alt="" width={768} height={768} decoding="async" />
+                  </span>
+                  <span className="rp-pick__who">
+                    {f.who}
+                    <small>{f.short}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <dl className="rp-words" key={fig.key}>
+              <div className="rp-word rp-word--type" style={{ '--i': 0 } as CSSProperties}>
+                <dt>Who</dt>
+                <dd>
+                  <span className="rp-word__q">{fig.segments.find((s) => s.kind === 'type')?.text}</span>
+                </dd>
+              </div>
+              <div className="rp-word rp-word--pose" style={{ '--i': 1 } as CSSProperties}>
+                <dt>Pose</dt>
+                <dd>
+                  <span className="rp-word__q">{poseLine(fig)}</span>
+                </dd>
+              </div>
+              <div className="rp-word rp-word--marks" style={{ '--i': 2 } as CSSProperties}>
+                <dt>Where</dt>
+                <dd>
+                  <ul className="rp-places">
+                    {placed.map((k) => {
+                      const m = fig.marks[k]!
+                      return (
+                        <li key={k}>
+                          <button
+                            type="button"
+                            className={`rp-place${litParts.has(k) ? ' is-hot' : ''}`}
+                            style={{ '--part': partColor(k) } as CSSProperties}
+                            aria-label={`${PART_NAME[k]} at ${m.u}% across, ${m.v}% down`}
+                            {...when({ dot: k })}
+                          >
+                            <i aria-hidden="true" />
+                            {PART_NAME[k]} <b>{m.u}, {m.v}</b>
+                          </button>
+                        </li>
+                      )
+                    })}
                   </ul>
+                  <small>
+                    % across, % down.
+                    {hidden.length > 0 && <> Hidden: {hidden.map((k) => PART_NAME[k]).join(', ')}.</>}
+                  </small>
+                </dd>
+              </div>
+              <div className="rp-word rp-word--style" style={{ '--i': 3 } as CSSProperties}>
+                <dt>Wearing</dt>
+                <dd>
+                  <span className="rp-word__q">{fig.style}</span>
+                </dd>
+              </div>
+              {fig.note && !NOTE_HIDDEN.has(fig.key) && (
+                <div className="rp-word rp-word--note" style={{ '--i': 4 } as CSSProperties}>
+                  <dt>Look</dt>
+                  <dd>
+                    <span className="rp-word__q">{fig.note}</span>
+                  </dd>
                 </div>
               )}
+            </dl>
+
+            <p className="rp-rest">
+              <button type="button" className="btn btn--ghost btn--sm rp-rest__btn" aria-expanded={full} aria-controls={id('full')} onClick={() => setFull((v) => !v)}>
+                {full ? 'Hide the whole prompt' : 'Read the whole prompt'}
+              </button>
+            </p>
+          </div>
+
+          {full && (
+            <div className="rp-full" id={id('full')}>
+              <p className="rp-prompt__text">
+                {fig.segments.map((s, i) => (
+                  <Seg key={`${fig.key}-${i}`} s={s} lit={litSegs.has(i)} handlers={when({ seg: i })} />
+                ))}
+              </p>
+              <ul className="rp-key" aria-label="Where the words come from">
+                {(['type', 'pose', 'marks', 'hidden', 'style', 'note', 'fixed'] as const).map((k) => (
+                  <li key={k}>
+                    <i className={`rp-key__sw rp-key__sw--${k}`} aria-hidden="true" />
+                    {SOURCE[k]}
+                  </li>
+                ))}
+              </ul>
             </div>
-          ) : (
-            <p className="rp-meta">Loading the three figures…</p>
           )}
-        </Reveal>
-      </div>
-    </section>
+        </div>
+      ) : (
+        <p className="rp-meta">Loading the three figures…</p>
+      )}
+    </div>
   )
 }
 
 /** The style slider beside the picture: one stop per style, top to bottom (a row under the picture on a phone). Its
  *  stops' names are part of it: a click on one picks it, a drag along it snaps to the nearest, and the arrow keys,
  *  Home and End step it. */
-function LookSlider({ at, onPick }: { at: number; onPick: Dispatch<SetStateAction<number>> }) {
-  const row = useRow()
+function LookSlider({ at, onPick, row: asRow = false }: { at: number; onPick: Dispatch<SetStateAction<number>>; row?: boolean }) {
+  const row = useRow() || asRow
   const ticks = useRef<(HTMLSpanElement | null)[]>([])
   const pickAt = (x: number, y: number) => {
     const centres = ticks.current.map((el) => {

@@ -4,8 +4,9 @@
  *  order (pages/Home.tsx maps each key to its component), the debug ruler numbers and names them
  *  (components/DebugRuler.tsx), the footer lists its links in it (components/Footer.tsx), each section takes its id
  *  and `data-label` from it (`anchorOf`), and an in-page link's arrow points the way its target lies (`arrowTo`). The
- *  story stays one block; its chapters keep the script's numbers, 0 to n-1 (story/script.ts CHAPTERS), what comes
- *  before it counts back from it (the section just before is -1) and what comes after counts on from the chapter count.
+ *  story stays one block; its chapters are numbered 0 to n-1 among those it plays (story/script.ts STORY_CHAPTERS), what
+ *  comes before it counts back from it (the section just before is -1) and what comes after counts on from the chapter
+ *  count.
  *  Nothing else on the page is keyed to a place in this list: the spacing and the hairline between sections are
  *  worked out from the neighbours each actually has (sections.css, story.css), and the scenes are built by their
  *  distance from the screen, the nearest first (components/useNear.ts, story/progress.ts `openingAllows`,
@@ -15,21 +16,31 @@
 
 export type SectionKey =
   | 'opening'
-  | 'how'
-  | 'story'
+  | 'question'
   | 'library'
-  | 'every-body'
-  | 'posable'
   | 'plugins'
-  | 'render-prompt'
-  | 'walk'
   | 'showcase'
-  | 'system'
+  | 'posable'
+  | 'how'
   | 'hosts'
-  | 'compare'
   | 'values'
+  | 'story'
+  | 'walk'
+  | 'system'
+  | 'compare'
   | 'faq'
   | 'closing'
+  | RetiredKey
+
+/** Sections merged into others on 2026-12-07 (the author's board): Every body into the library's sequence, the Render
+ *  section into the Plugins' Render card, and (that evening) Under the hood into the Plugins cards' backs and the line
+ *  under their grid (pluginsCopy.ts). Not in ORDER, so not on the page as sections of their own; kept as keys only so
+ *  their components still type-check while their parts are reused (Under the hood's words, stackCopy.ts, are what
+ *  tests/plugins.test.ts holds the backs to). `anchorOf` throws for them, as for any key not in the order. */
+export type RetiredKey = 'every-body' | 'render-prompt' | 'stack'
+
+/** A key the page can show: one ORDER may list. */
+export type PageKey = Exclude<SectionKey, RetiredKey>
 
 /** One mark on the ruler: an element's id on the page (its anchor) and the name the ruler gives it, the same as its
  *  `data-label` where it has one. */
@@ -43,9 +54,9 @@ export interface RulerMark {
 export type Theme = 'paper' | 'night' | 'night-then-paper'
 
 export interface Section {
-  key: SectionKey
-  /** its marks on the ruler, in page order: the opening has two (its drawing, then the title band under it); the
-   *  story has none, its chapters coming from the script */
+  key: PageKey
+  /** its marks on the ruler, in page order: one each (the opening's title is on its picture since 2026-12-07, not a
+   *  band of its own); the story has none, its chapters coming from the script */
   marks: readonly RulerMark[]
   /** the footer link's words, if the footer links to it (to its first mark) */
   footer?: string
@@ -56,23 +67,32 @@ export interface Section {
 
 const mark = (id: string, label: string): RulerMark => ({ id, label })
 
+/* The author's running order of the evening of 2026-12-07 ("Claude's suggestion 2"): the showcase up after the
+   Plugins, Values down before Where it stands, Under the hood off the page (`RetiredKey`). */
 export const ORDER: readonly Section[] = [
-  { key: 'opening', marks: [mark('top', 'Opening'), mark('promise', 'Title')], theme: 'paper' },
-  { key: 'how', marks: [mark('how', 'How it works')], footer: 'How it works', theme: 'paper' },
-  { key: 'story', marks: [], theme: 'paper', story: true },
-  { key: 'library', marks: [mark('library', 'Library')], theme: 'night-then-paper' },
-  { key: 'every-body', marks: [mark('every-body', 'Every body')], footer: 'Every body', theme: 'paper' },
-  { key: 'posable', marks: [mark('posable', 'Posable')], footer: 'Posable', theme: 'paper' },
-  { key: 'plugins', marks: [mark('plugins', 'Plugins')], footer: 'Plugins', theme: 'paper' },
-  { key: 'render-prompt', marks: [mark('render-prompt', 'Render')], theme: 'paper' },
-  { key: 'walk', marks: [mark('walk', 'Walk-through')], theme: 'paper' },
-  { key: 'showcase', marks: [mark('showcase', 'Showcase')], footer: 'Showcase', theme: 'paper' },
-  { key: 'system', marks: [mark('system', 'The system')], footer: 'The system', theme: 'paper' },
+  { key: 'opening', marks: [mark('top', 'Opening')], theme: 'paper' },
   { key: 'hosts', marks: [mark('hosts', 'Where it works')], footer: 'Where it works', theme: 'paper' },
-  { key: 'compare', marks: [mark('compare', 'Where it stands')], theme: 'paper' },
+  // the story's question as a thin band of text (2026-12-07; a chapter of the story until then): a line, not a place
+  // to go, so no footer link
+  { key: 'question', marks: [mark('question', 'The question')], theme: 'paper' },
+  // Every body is a part of its sequence since 2026-12-07, and its footer link with it; its night is inside its
+  // rounded frame on the paper since then, not a ground the section stands on ('night-then-paper' until then)
+  { key: 'library', marks: [mark('library', 'Library')], footer: 'Library', theme: 'paper' },
+  // the Render section is the Render card's since 2026-12-07, and Under the hood the cards' backs'
+  { key: 'plugins', marks: [mark('plugins', 'Plugins')], footer: 'Plugins', theme: 'paper' },
+  { key: 'showcase', marks: [mark('showcase', 'Showcase')], footer: 'Showcase', theme: 'paper' },
+  { key: 'how', marks: [mark('how', 'How it works')], footer: 'How it works', theme: 'paper' },
+  // Read, Populate and Place (story/script.ts STORY_CHAPTERS)
+  { key: 'story', marks: [], theme: 'paper', story: true },
+  { key: 'posable', marks: [mark('posable', 'Posable')], footer: 'Posable', theme: 'paper' },
+  { key: 'walk', marks: [mark('walk', 'Walk-through')], theme: 'paper' },
   { key: 'values', marks: [mark('values', 'Values')], theme: 'night' },
+  { key: 'compare', marks: [mark('compare', 'Where it stands')], theme: 'paper' },
+  { key: 'system', marks: [mark('system', 'The system')], footer: 'The system', theme: 'paper' },
   { key: 'faq', marks: [mark('faq', 'FAQ')], footer: 'FAQ', theme: 'paper' },
-  { key: 'closing', marks: [mark('closing', 'The question')], theme: 'paper' },
+  // the page's last word before the footer again (2026-12-07; the FAQ and the rest followed it as an appendix that
+  // morning); "The close", as the banner is the question now
+  { key: 'closing', marks: [mark('closing', 'The close')], theme: 'paper' },
 ]
 
 /** the footer, after main: always the ruler's last mark */
@@ -110,7 +130,7 @@ export function anchorOf(key: SectionKey, order: readonly Section[] = ORDER): { 
 
 /** The arrow an in-page link shows for the way it goes on the page, from the section it sits in to the one it goes to:
  *  down if that one comes later in the order (or is the same), up if earlier. So a link reads right in any order. */
-export function arrowTo(from: SectionKey, to: SectionKey, order: readonly Section[] = ORDER): '↓' | '↑' {
+export function arrowTo(from: PageKey, to: PageKey, order: readonly Section[] = ORDER): '↓' | '↑' {
   const i = order.findIndex((s) => s.key === from)
   const j = order.findIndex((s) => s.key === to)
   return j < i ? '↑' : '↓'

@@ -1,4 +1,4 @@
-/* ---- the Perceive tab's window (PerceiveWindow.tsx): the drawing with a "!" over each head, the agent log beside it - */
+/* ---- the Perceive card's window (PerceiveWindow.tsx): the drawing with a "!" over each head, the agent log beside it - */
 
 /* over the story's stage in the same window, shown once its picture is drawn */
 .perceive {
@@ -135,8 +135,8 @@
 }
 
 .perceive__pin:focus-visible .perceive__badge {
-  outline: 2px solid var(--action);
-  outline-offset: 3px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 /* the agent log */
@@ -166,7 +166,7 @@
 
 .perceive__title span {
   color: var(--ink-3);
-  font-size: 0.64rem;
+  font-size: var(--label-sm);
 }
 
 .perceive__log {
@@ -238,8 +238,8 @@
 }
 
 .plog__pick:focus-visible {
-  outline: 2px solid var(--action);
-  outline-offset: -3px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset-in);
   border-radius: 4px;
 }
 
@@ -429,8 +429,8 @@ button.plog__remark[aria-pressed='true'] {
 }
 
 button.plog__remark:focus-visible {
-  outline: 2px solid var(--action);
-  outline-offset: 0;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset-flush);
 }
 
 /* a meter of the number (display only: the phrase states it) */
@@ -454,8 +454,9 @@ button.plog__remark:focus-visible {
   visibility: hidden;
 }
 
-/* a phone: the window is square, the drawing above and the log under it */
-@media (max-width: 720px) {
+/* a narrow window (a phone, or the card in one column of a tablet's grid): the drawing above and the log under it; by
+   the window's own width (Plugins' cards are containers, plugins.css), not the screen's */
+@container plugin-window (max-width: 560px) {
   .perceive {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr);

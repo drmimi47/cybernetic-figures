@@ -24,7 +24,6 @@ import {
   type View,
 } from '../src/render/household'
 import { COVER, GROUP, GROUP_STOP, lineAt, ORDER, RENDER_HOLD, RENDER_S, renderAt, STEPS, stepsAt, STILL, WHOLE } from '../src/render/wipe'
-import { IDLE_S, rowMovesOn, rowPlays } from '../src/sections/rowTimer'
 import { BODIES } from '../src/three/body'
 import { kitAt, placePart } from '../src/three/kit'
 import { applyPose } from '../src/three/poses'
@@ -256,30 +255,6 @@ describe('the Render window: its timeline', () => {
     expect(STILL.look.wipe).toBeLessThan(0.8)
     expect(STILL.line).toBe(1)
     expect(STILL.veil).toBe(0)
-  })
-})
-
-describe('the row of plugins moves on by itself, waits after a touch, and moves on again when left alone', () => {
-  it('plays from the start, nobody having touched it', () => {
-    expect(rowPlays(Infinity, false)).toBe(true)
-    expect(rowMovesOn(RENDER_HOLD - 0.01, RENDER_HOLD, Infinity, false)).toBe(false)
-    expect(rowMovesOn(RENDER_HOLD, RENDER_HOLD, Infinity, false)).toBe(true)
-  })
-
-  it('waits IDLE_S after a touch, then moves on once the tab has played its pass', () => {
-    expect(rowPlays(0, false)).toBe(false)
-    expect(rowPlays(IDLE_S - 0.01, false)).toBe(false)
-    expect(rowPlays(IDLE_S, false)).toBe(true)
-    // a tab watched long past its pass moves on as soon as the reader has been away IDLE_S
-    expect(rowMovesOn(40, RENDER_HOLD, IDLE_S - 0.01, false)).toBe(false)
-    expect(rowMovesOn(40, RENDER_HOLD, IDLE_S, false)).toBe(true)
-    // a tab just picked plays its whole pass first
-    expect(rowMovesOn(IDLE_S, RENDER_HOLD, IDLE_S, false)).toBe(false)
-  })
-
-  it('never moves on by itself when the reader asks for less motion', () => {
-    expect(rowPlays(Infinity, true)).toBe(false)
-    expect(rowMovesOn(1000, RENDER_HOLD, Infinity, true)).toBe(false)
   })
 })
 

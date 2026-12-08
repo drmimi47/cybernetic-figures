@@ -183,10 +183,12 @@ export default function Manifesto() {
             <LookingFigure className="mf__close-fig" type="child" glow={1} heading={0} />
             <h2 className="mf__question">Who is this space for, and what can they see?</h2>
             <div className="mf__actions">
-              <a className="btn btn--accent" href="/#problem" onClick={link('/#problem')}>
+              {/* the story's first chapter it plays, and the library, where Every body is since 2026-12-07 (until then the
+                  story's problem and Every body's own section) */}
+              <a className="btn btn--accent" href="/#read" onClick={link('/#read')}>
                 See it work <span aria-hidden="true">→</span>
               </a>
-              <a className="btn btn--ghost" href="/#every-body" onClick={link('/#every-body')}>
+              <a className="btn btn--ghost" href="/#library" onClick={link('/#library')}>
                 Every body
               </a>
             </div>

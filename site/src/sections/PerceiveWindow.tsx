@@ -17,17 +17,19 @@ import { loopWhileVisible, mountCanvas } from '../three/studio'
 import { watchSize, withCommand } from '../zoom'
 import './perceive.css'
 
+const noop = () => {}
+
 interface Props {
   /** the Perceive tab is the one shown */
   active: boolean
   /** the reader asks for less motion: nothing moves on by itself */
   reduced: boolean
-  /** the row of plugins is moving on by itself (nobody has touched it lately): shown again, it plays from the first */
-  rowPlays: boolean
-  /** a click, tap or key in the window (the row of plugins waits too) */
-  onInteract: () => void
-  /** the picture is built and drawn, so the window shows it over the story's stage */
-  onReady: () => void
+  /** shown again, it plays from the first (as the row of tabs did when it moved on by itself, until 2026-12-07) */
+  rowPlays?: boolean
+  /** a click, tap or key in the window */
+  onInteract?: () => void
+  /** the picture is built and drawn */
+  onReady?: () => void
 }
 
 /** The Perceive tab's window: a part of the clinic drawn as an axonometric, five perceptants in it, a "!" over each
@@ -38,7 +40,7 @@ interface Props {
  *  view and opens their entry, the others receding; pointing at one of their remarks draws what its number counts.
  *  Left alone, it moves on to the next every few seconds (perceive/cycle.ts) until the reader touches it; shown again
  *  by the row moving on by itself, it plays from the first again. */
-export default function PerceiveWindow({ active, reduced, rowPlays, onInteract, onReady }: Props) {
+export default function PerceiveWindow({ active, reduced, rowPlays = false, onInteract = noop, onReady }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const host = useRef<HTMLDivElement>(null)
   const log = useRef<HTMLOListElement>(null)
@@ -142,7 +144,7 @@ export default function PerceiveWindow({ active, reduced, rowPlays, onInteract, 
         if (first) {
           first = false
           setReady(true)
-          L.onReady()
+          L.onReady?.()
         }
       })
     }

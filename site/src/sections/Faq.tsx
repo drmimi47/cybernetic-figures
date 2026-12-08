@@ -6,8 +6,9 @@ import './faq.css'
 
 /** Questions, answered (added 2026-12-05), after Snaptrude's FAQ: the heading in a column at the left, the questions
  *  in a list at the right between hairlines, each opened by its +, as many open at once as the reader likes (Motif's
- *  and Snaptrude's both stay open). Placed after Values and before the closing question: the case is made by then,
- *  and the doubts it leaves are answered before the page asks its last question (pages/order.ts).
+ *  and Snaptrude's both stay open). Where it stands is the page's order's (pages/order.ts): after The system and before
+ *  the close, as the page stands since the evening of 2026-12-07 (that morning, after the closing question with The
+ *  system, an appendix for the doubts the case leaves; until then between Values and the close).
  *
  *  Each question is a button in a heading (aria-expanded, aria-controls), so Tab reaches it and Enter or Space opens
  *  it; its answer opens to its height (faq.css: a grid row from 0fr to 1fr), at once when less motion is asked for.

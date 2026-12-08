@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CHAPTERS } from '../story/script'
+import { PLAYED, scriptIndex } from '../story/script'
 import { ORDER, rulerSegments } from '../pages/order'
 import { withCommand } from '../zoom'
 import './debug-ruler.css'
@@ -9,14 +9,15 @@ import './debug-ruler.css'
  *  exact position, read where the story reads it, at the middle of the screen.
  *
  *  The numbers and names come from the page's order (pages/order.ts, `rulerSegments`), and from nowhere else: move a
- *  section there and its number here follows. The story's chapters keep the script's numbers, so "3.27" is P 3.27 in
- *  script.ts. What comes before the story counts back from it (the mark just before it is -1); what comes after it goes
- *  on from the story's chapter count; the footer is last.
+ *  section there and its number here follows. The story's chapters are numbered 0 on among those it plays
+ *  (script.ts `STORY_CHAPTERS`), so "1.27" is 0.27 through its second; the readout adds the script's own position
+ *  there ("P 9.27": the tracks' and SHOTS' keys). What comes before the story counts back from it (the mark just before
+ *  it is -1); what comes after it goes on from the story's chapter count; the footer is last.
  *
  *  Shown on the dev server (or with ?ruler in the address); the ` key hides and shows it, remembered. Clicking a
  *  number or a letter scrolls there. */
 
-const SEGMENTS = rulerSegments(ORDER, CHAPTERS)
+const SEGMENTS = rulerSegments(ORDER, PLAYED)
 const LETTERS = 'abcdefghi'
 const STORE = 'figurant.ruler'
 /** px kept clear at the rail's ends */
@@ -30,6 +31,8 @@ interface Segment {
   /** document px */
   top: number
   height: number
+  /** a story chapter's index in the script (its tracks' and shots' whole number) */
+  script?: number
 }
 
 interface Mark {
@@ -51,8 +54,9 @@ function measure(): Segment[] {
     if ('chapter' in s) {
       // the story's chapters share its height alike
       if (!story) continue
-      const h = story.height / CHAPTERS.length
-      segs.push({ n: s.n, name: s.label, top: story.top + sy + s.chapter * h, height: h })
+      const h = story.height / PLAYED.length
+      const script = scriptIndex(PLAYED[s.chapter].id)
+      segs.push({ n: s.n, name: s.label, top: story.top + sy + s.chapter * h, height: h, script })
       continue
     }
     const r = document.getElementById(s.id)?.getBoundingClientRect()
@@ -160,7 +164,8 @@ export default function DebugRuler() {
       const w = where(segs, window.scrollY + vh / 2)
       if (!w) return
       const letter = w.k >= 0.1 ? LETTERS[Math.min(8, Math.floor(w.k * 10) - 1)] : ''
-      const txt = `${fmt(w.seg.n, w.k)}  ${w.seg.n}${letter}  ${w.seg.name}`
+      const at = w.seg.script === undefined ? '' : `  P ${(w.seg.script + w.k).toFixed(2)}`
+      const txt = `${fmt(w.seg.n, w.k)}  ${w.seg.n}${letter}  ${w.seg.name}${at}`
       if (readout.current.textContent !== txt) readout.current.textContent = txt
     }
     layout()

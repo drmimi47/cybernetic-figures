@@ -55,7 +55,7 @@
 
 .nav.is-dark.is-scrolled .nav__inner {
   background: color-mix(in srgb, var(--night-2) 72%, transparent);
-  border-color: rgba(242, 240, 234, 0.12);
+  border-color: var(--line-night);
   box-shadow:
     0 10px 30px rgba(0, 0, 0, 0.35),
     0 1px 0 rgba(255, 255, 255, 0.04) inset;
@@ -123,11 +123,12 @@
   align-items: center;
 }
 
+/* (.btn--sm, sections.css: the small pill's height, padding and size) */
 .nav__links a.nav__cta {
-  height: 40px;
+  height: var(--btn-h-sm);
   margin-left: 4px;
-  padding: 0 16px;
-  font-size: 0.88rem;
+  padding: 0 var(--btn-pad-sm);
+  font-size: var(--btn-font-sm);
   color: var(--action-ink);
   opacity: 1;
 }
@@ -140,12 +141,4 @@
 .nav.is-dark .nav__links a.nav__cta:hover {
   background: var(--action-deep);
   color: var(--action-ink);
-}
-
-@media (max-width: 640px) {
-  .nav__links a.nav__cta {
-    height: 36px;
-    padding: 0 14px;
-    font-size: 0.84rem;
-  }
 }

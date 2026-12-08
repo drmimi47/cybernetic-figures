@@ -2,25 +2,24 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { mountCanvas } from '../three/studio'
 import { loadClinic, type Clinic } from '../data'
-import { CHAPTERS, DAY_MOMENTS, hourOf, stateAt, track } from './script'
+import { DAY_MOMENTS, hourOf, PLAYED, playedAt, QUESTION, QUESTION_INK_FROM, scriptAt, STORY_CHAPTERS, track, type ChapterId } from './script'
 import { RENDERS, Stage } from './stage'
 import { openingAllows, story } from './progress'
 import { nearMargin } from '../components/useNear'
 import { watchSize } from '../zoom'
 import './story.css'
 
-/** The home page's story (script.ts), scrolled chapter by chapter on one stage. It comes up under the opening card
- *  (Opening.tsx) on the drawing the card filled with people, and tilts it to show they are bodies. One chapter is set
- *  in big type. */
+/** The home page's story (script.ts), scrolled chapter by chapter on one stage: the chapters it plays
+ *  (`STORY_CHAPTERS`: Read, Populate and Place since 2026-12-07), each on the script's own stretch of the timeline
+ *  (`playedAt`, `scriptAt`). Every chapter's copy is kept below in the script's order; a chapter the story does not
+ *  play renders nothing (`Chapter`), so bringing it back is one line in script.ts. Until 2026-12-07 it came up under
+ *  the opening on the drawing the opening filled with people and tilted it to show they are bodies, and set the
+ *  question in big type (now a banner of its own: sections/QuestionBanner.tsx). */
 
 /** vh of scroll per chapter */
 const CH = 130
 
-const QUESTION = 'What if your entourage could help you make better decisions?'
-/** the question's words in the inks, from this one on */
-const QUESTION_INK_FROM = 6
-
-/** the veil over the stage while a chapter is set in big type: the question */
+/** the veil over the stage while a chapter is set in big type: the question (script positions) */
 const veil = track([
   [1.95, 0],
   [2.15, 0.9],
@@ -46,8 +45,9 @@ const smooth = (t: number) => {
 }
 
 /** Screens ahead of the reader the story's stage is built: its build is one of the page's longest (the stage's
- *  constructor and its environment), so as far ahead as the library's (library/warm.ts). Where the story stands just
- *  under the opening, as it does, it is within this from the start, and is built once the opening allows. */
+ *  constructor and its environment), so as far ahead as the library's (library/warm.ts). Wherever the page's order
+ *  puts it (after How it works since the evening of 2026-12-07, after Values that afternoon; until then just under the
+ *  opening, within this from the start), it is built once it comes this near and the opening allows. */
 export const STORY_WARM_SCREENS = 8
 
 /** Settled once the story is within STORY_WARM_SCREENS of the screen (`io` set to the observer, to be let go). */
@@ -149,9 +149,12 @@ export default function Story() {
           return
         }
         asleep = false
-        const P = Math.max(0, Math.min(CHAPTERS.length - 0.001, (-rect.top + vh / 2) / ((CH / 100) * vh)))
+        // P: through the chapters the story plays (0 to their count); sp: the script's position there, which the
+        // copy's data-at and data-reveal and the veil are keyed to
+        const P = Math.max(0, Math.min(PLAYED.length - 0.001, (-rect.top + vh / 2) / ((CH / 100) * vh)))
         shown = shown < 0 || reduced.matches ? P : shown + (P - shown) * (1 - Math.exp(-real * 7.5))
-        const s = stateAt(shown)
+        const s = playedAt(shown)
+        const sp = scriptAt(shown)
         // drawn only while some of it is on the screen (and once as soon as it is built, so its first frame on screen
         // finds everything compiled): just below the opening it drew every frame behind it, a fifth of the opening's
         // frame rate on an integrated GPU
@@ -160,7 +163,7 @@ export default function Story() {
           warm = true
         }
 
-        if (veilEl.current) veilEl.current.style.opacity = veil(shown).toFixed(3)
+        if (veilEl.current) veilEl.current.style.opacity = veil(sp).toFixed(3)
 
         for (const el of cards) {
           const i = Number(el.dataset.chapter)
@@ -171,7 +174,7 @@ export default function Story() {
         }
         // big type, a word at a time as the reader scrolls through it
         for (const st of statements) {
-          const k = clamp01((shown - st.range[0]) / (st.range[1] - st.range[0]))
+          const k = clamp01((sp - st.range[0]) / (st.range[1] - st.range[0]))
           const n = st.words.length
           st.words.forEach((w, i) => {
             const o = (0.14 + 0.86 * smooth((k - (i / n) * 0.8) / 0.2)).toFixed(3)
@@ -183,7 +186,7 @@ export default function Story() {
           const dur = Number(el.dataset.dur ?? 0.35)
           const from = Number(el.dataset.from ?? 0)
           const to = Number(el.dataset.count)
-          const k = smooth((shown - at) / dur)
+          const k = smooth((sp - at) / dur)
           const v = from + (to - from) * k
           const txt = el.dataset.fixed ? v.toFixed(Number(el.dataset.fixed)) : Math.round(v).toString()
           if (el.textContent !== txt) el.textContent = txt
@@ -208,14 +211,14 @@ export default function Story() {
         if (legend.current) legend.current.style.opacity = (s.routes * (1 - s.render)).toFixed(3)
         const scrim = window.innerWidth < 900 ? 1 : Math.min(1, s.cam.shift / 0.12)
         root.current!.style.setProperty('--scrim-k', scrim.toFixed(3))
-        const idx = Math.min(CHAPTERS.length - 1, Math.floor(P))
+        const idx = Math.min(PLAYED.length - 1, Math.floor(P))
         const inStory = rect.bottom > vh * 0.5
         const cur = story.get()
         if (idx !== active || cur.inStory !== inStory) {
           active = idx
           story.set({ chapter: idx, inStory })
         }
-        story.progress = P / CHAPTERS.length
+        story.progress = P / PLAYED.length
       }
       raf = requestAnimationFrame(tick)
       requestAnimationFrame(() => {
@@ -239,7 +242,7 @@ export default function Story() {
   }, [])
 
   return (
-    <section className="story" ref={root} style={{ height: `${CHAPTERS.length * CH}vh` }} aria-label="How it works">
+    <section className="story" ref={root} style={{ height: `${PLAYED.length * CH}vh` }} aria-label="How it works">
       <div className="story__stage">
         <div className="story__host" ref={host} />
         <div className="story__veil" ref={veilEl} aria-hidden="true" />
@@ -262,10 +265,11 @@ export default function Story() {
       </div>
 
       <div className="story__chapters" ref={chapters}>
-        {/* no copy: the drawing the opening card filled, seen close, tilting up */}
-        <article className="chapter" id="open" style={{ height: `${CH}vh` }} aria-hidden="true" />
+        {/* each chapter's copy in the script's order; only those the story plays are on the page (STORY_CHAPTERS) */}
+        {/* no copy: the drawing the opening filled, seen close, tilting up */}
+        <Chapter id="open" bare />
 
-        <Chapter i={1} id="pose">
+        <Chapter id="pose">
           <h2 className="h2">
             Poses come from the space.
             <span className="soft">
@@ -276,7 +280,7 @@ export default function Story() {
           </h2>
         </Chapter>
 
-        <Chapter i={2} id="question" statement>
+        <Chapter id="question" statement>
           <h2 className="statement" data-reveal="2.08,2.52">
             {QUESTION.split(' ').map((w, i) => (
               <span key={i} className={`word${i >= QUESTION_INK_FROM ? ' word--ink' : ''}`}>
@@ -286,7 +290,7 @@ export default function Story() {
           </h2>
         </Chapter>
 
-        <Chapter i={3} id="perceive">
+        <Chapter id="perceive">
           <h2 className="h2">
             Then they look back.
             <span className="soft"> Each figure reports what it can see from where it stands.</span>
@@ -308,7 +312,7 @@ export default function Story() {
           </div>
         </Chapter>
 
-        <Chapter i={4} id="revise">
+        <Chapter id="revise">
           <h2 className="h2">
             Open the wall. Ask again.
             <span className="soft">
@@ -330,14 +334,14 @@ export default function Story() {
           </div>
         </Chapter>
 
-        <Chapter i={5} id="animate">
+        <Chapter id="animate">
           <h2 className="h2">
             A day, not a snapshot.
             <span className="soft"> Staff arrive, morning clinic, after hours. The same figures, posed for every moment.</span>
           </h2>
         </Chapter>
 
-        <Chapter i={6} id="render">
+        <Chapter id="render">
           <h2 className="h2">
             Drawn as your people.
             <span className="soft"> A photoreal person seen from straight above, dressed as you describe, laid on the plan.</span>
@@ -353,7 +357,7 @@ export default function Story() {
           </div>
         </Chapter>
 
-        <Chapter i={7} id="problem">
+        <Chapter id="problem">
           <h2 className="h2 h2--big">
             Every other drawing gets the same people.
             <span className="soft"> Cut-outs: one body, one pose, placed by hand, blind to the space they stand in.</span>
@@ -371,7 +375,7 @@ export default function Story() {
           </div>
         </Chapter>
 
-        <Chapter i={8} id="read">
+        <Chapter id="read">
           <h2 className="h2">
             It reads the drawing.
             <span className="soft">
@@ -388,14 +392,14 @@ export default function Story() {
           </div>
         </Chapter>
 
-        <Chapter i={9} id="populate">
+        <Chapter id="populate">
           <h2 className="h2">
             It finds each a place.
             <span className="soft"> Figures arrive where the drawing supports a body: near movement, with a view out.</span>
           </h2>
         </Chapter>
 
-        <Chapter i={10} id="place">
+        <Chapter id="place">
           <h2 className="h2">
             Then they fall into place.
             <span className="soft"> The likeliest floor first, every body on a spot the drawing gave it. None placed by hand.</span>
@@ -416,10 +420,15 @@ export default function Story() {
   )
 }
 
-function Chapter(props: { i: number; id: string; children: React.ReactNode; statement?: boolean }) {
+/** A chapter of the story: on the page only if the story plays it (`STORY_CHAPTERS`), numbered by its place among
+ *  those it plays (the cards fade by it); `bare`, a stretch of scroll with no copy. */
+function Chapter(props: { id: ChapterId; children?: React.ReactNode; statement?: boolean; bare?: boolean }) {
+  const i = STORY_CHAPTERS.indexOf(props.id)
+  if (i < 0) return null
+  if (props.bare) return <article className="chapter" id={props.id} style={{ height: `${CH}vh` }} aria-hidden="true" />
   return (
     <article className={`chapter${props.statement ? ' chapter--statement' : ''}`} id={props.id} style={{ height: `${CH}vh` }}>
-      <div className={`card${props.statement ? ' card--statement' : ''}`} data-chapter={props.i}>
+      <div className={`card${props.statement ? ' card--statement' : ''}`} data-chapter={i}>
         {props.children}
       </div>
     </article>

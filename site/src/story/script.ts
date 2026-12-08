@@ -1,5 +1,6 @@
 /** The home page's opening and its story: the chapters in order, and what the stage shows at every point. It opens on
- *  the product's biggest promise and works back to how it is done.
+ *  the product's biggest promise and works back to how it is done. The script keeps every chapter below; the page's
+ *  story plays only those in `STORY_CHAPTERS` (Read, Populate and Place since 2026-12-07), the rest left out for now.
  *
  *  The opening fills the head of the page on its own stage (Opening.tsx, `openingAt`), looped like a video and
  *  scrolled away like one: the clinic as a flat drawing, straight down on its middle; a brief is typed at the foot of
@@ -41,6 +42,39 @@ export const CHAPTERS = [
 ] as const
 
 export type ChapterId = (typeof CHAPTERS)[number]['id']
+
+/** The chapters the home page's story plays, in the script's order: the one list to change to bring one back or leave
+ *  one out. Since 2026-12-07 (the author's board) the story is only how it is done (after How it works since that
+ *  evening, after Values until then): Read, Populate, Place. Left out for now, and kept whole (their copy in
+ *  Story.tsx, their tracks and shots here, their loops): Figurant (open), Pose, The question (a stand-alone banner since: sections/QuestionBanner.tsx), Perceive, Revise,
+ *  Animate, Render, The problem.
+ *
+ *  Every chapter keeps its place in CHAPTERS, so its tracks, shots, `PLACE` and the copy's `data-at` stay keyed to
+ *  the script's own positions; the story maps its scroll onto them (`scriptAt`). To bring a chapter back, add its id
+ *  here (tests/story.test.ts holds the list to the script's order). Where that leaves a played chapter after one left
+ *  out, it starts on its own first shot (`playedAt`); anything else it would inherit from the chapter left out before
+ *  it is the script's state there, worth a look on the page. */
+export const STORY_CHAPTERS: readonly ChapterId[] = ['read', 'populate', 'place']
+
+/** The story's chapters as it plays them, with their ids and labels (the ruler's, Story.tsx's). */
+export const PLAYED = STORY_CHAPTERS.map((id) => CHAPTERS.find((c) => c.id === id)!)
+
+/** Where a chapter stands in the script (its index in CHAPTERS). */
+export const scriptIndex = (id: ChapterId): number => CHAPTERS.findIndex((c) => c.id === id)
+
+/** The script's position for a position P through the played chapters (0 to their count): the chapter P is in, at
+ *  the same share through it. Pure. */
+export function scriptAt(P: number, played: readonly ChapterId[] = STORY_CHAPTERS): number {
+  const n = played.length
+  const i = Math.max(0, Math.min(n - 1, Math.floor(P)))
+  const f = Math.max(0, Math.min(1, P - i))
+  return scriptIndex(played[i]) + f
+}
+
+/** The question the story once set in big type, now a banner of its own (sections/QuestionBanner.tsx), and the word
+ *  its answer starts on: from there on, its words run through the inks. */
+export const QUESTION = 'What if your entourage could help you make better decisions?'
+export const QUESTION_INK_FROM = 6
 
 export interface Shot {
   /** plan point looked at (m) */
@@ -711,7 +745,7 @@ export function openingAt(intro: number): StoryState {
 
 export function stateAt(p: number): StoryState {
   return {
-    cam: { x: cam.x(p), y: cam.y(p), dist: cam.dist(p), az: cam.az(p), el: cam.el(p), shift: cam.shift(p), lift: cam.lift(p) },
+    cam: camAt(p),
     wallH: T.wallH(p),
     rooms: T.rooms(p),
     sweep: T.sweep(p),
@@ -750,6 +784,29 @@ export function stateAt(p: number): StoryState {
     // even through the chapter's start: above 0, the drop's cascade runs on its own clock (rain.ts `stepCascade`)
     rain: clamp01((p - PLACE.rain[0]) / (PLACE.rain[1] - PLACE.rain[0])),
   }
+}
+
+/** The story's state at P through the chapters it plays (`STORY_CHAPTERS`): the script's at the same point
+ *  (`scriptAt`). A chapter the script reaches from one the story leaves out (the first played, Read, as the page
+ *  stands) starts on its own first shot, the first of SHOTS at or after its start, and holds it until the script's
+ *  camera gets there: it never comes in half way through a move from a chapter the reader has not seen (Read would
+ *  swing in from the problem's close-up). Everything else is the script's at that point: as the page stands, Read
+ *  opens on the whole floor tilted, the walls standing, no one on it (the problem cleared it), no overlay. Pure. */
+export function playedAt(P: number, played: readonly ChapterId[] = STORY_CHAPTERS): StoryState {
+  const p = scriptAt(P, played)
+  const s = stateAt(p)
+  const i = Math.max(0, Math.min(played.length - 1, Math.floor(P)))
+  const c = scriptIndex(played[i])
+  const afterCut = i === 0 ? c > 0 : scriptIndex(played[i - 1]) !== c - 1
+  if (!afterCut) return s
+  const settle = SHOTS.find(([k]) => k >= c)?.[0]
+  if (settle === undefined || p >= settle) return s
+  return { ...s, cam: camAt(settle) }
+}
+
+/** The script's camera at p. */
+function camAt(p: number): Shot {
+  return { x: cam.x(p), y: cam.y(p), dist: cam.dist(p), az: cam.az(p), el: cam.el(p), shift: cam.shift(p), lift: cam.lift(p) }
 }
 
 /** The hour shown for a day position (0..1): 06:00 to midnight. */

@@ -19,10 +19,6 @@
   margin: 0 0 18px;
 }
 
-.faq__title {
-  font-size: var(--h1);
-}
-
 .faq__list {
   list-style: none;
   margin: 0;
@@ -78,14 +74,15 @@
   cursor: pointer;
 }
 
-/* the + in a ring: two bars, the upright one laid flat as the answer opens */
+/* the + in a ring (the round icon button's measures: --icon-btn, --icon, --icon-stroke): two bars, the upright one
+   laid flat as the answer opens */
 .faq__icon {
   position: relative;
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: var(--icon-btn);
+  height: var(--icon-btn);
   border-radius: 50%;
-  border: 1px solid var(--faq-icon-ring);
+  border: var(--btn-edge) solid var(--faq-icon-ring);
   color: var(--faq-icon);
   transition:
     border-color 0.25s var(--ease-out),
@@ -98,9 +95,9 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 12px;
-  height: 1.5px;
-  margin: -0.75px 0 0 -6px;
+  width: var(--icon);
+  height: var(--icon-stroke);
+  margin: calc(var(--icon-stroke) / -2) 0 0 calc(var(--icon) / -2);
   border-radius: 1px;
   background: currentColor;
   transition: transform 0.35s var(--ease-out);
@@ -150,8 +147,8 @@
   margin: 0;
   padding: 0 56px clamp(20px, 2.6vh, 28px) 0;
   max-width: 62ch;
-  font-size: 1rem;
-  line-height: 1.55;
+  font-size: var(--body);
+  line-height: 1.5;
   color: var(--faq-answer);
   text-wrap: pretty;
 }

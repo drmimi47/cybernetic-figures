@@ -35,453 +35,52 @@
 
 /* ---- sections --------------------------------------------------------------------------------------------- */
 
+/* Every section of the home page but the two full-bleed pictures (the opening and the story's stage) is a .section: the
+   same space at its top and its foot, whatever stands next to it (the question's band a thinner one, question.css). */
 .section {
-  --section-space: clamp(96px, 16vh, 184px);
   position: relative;
-  padding-block: var(--section-space) 0;
+  padding-block: var(--section-top) var(--section-foot);
 }
 
-/* A section has no space at its foot: the space between two is the top of the one after (every .section's, How it
-   works', Values' margin, the closing's). Where what comes next brings none of its own (the story's and the library's
-   stages, the opening's picture) or nothing comes next on the page, it keeps the same space at its own foot, so it
-   never sits against its neighbour in any order of the page (pages/order.ts). */
-main > .section:is(:has(+ :is(.story, .library, .opening)), :last-child) {
-  padding-bottom: var(--section-space);
+/* ---- the section rule ---------------------------------------------------------------------------------------
+   After linear.app's: one hairline, 1 px and low on the paper, after every section of the home page and before the
+   footer, edge to edge (each section spans the window, so its own edge is the rule, never .wrap's measure). It is the
+   section's bottom edge, so it goes with the section wherever the page's order puts it (pages/order.ts) and depends on
+   no neighbour; the last section's is the footer's top (.footer below), which every page draws. The opening's picture
+   ends on it; the story's ends on it at its true end, under its last chapter, its stage never crossed while pinned;
+   the night (Values) ends on it in its own tone, and where the ground changes (paper to night, night to paper) the
+   rule lies along the change, which is the edge you see. */
+.home > :not(:last-child) {
+  border-bottom: var(--rule-width) solid var(--rule);
+}
+
+.home > [data-theme='dark']:not(:last-child) {
+  border-bottom-color: var(--rule-night);
 }
 
 .section__head {
   max-width: 50rem;
-  margin-bottom: clamp(40px, 6vh, 72px);
-}
-
-.section__head .h1 {
-  font-size: var(--h1);
+  margin-bottom: var(--head-gap);
 }
 
 .section__lead {
-  margin: 22px 0 0;
+  margin: var(--lead-gap) 0 0;
   max-width: 40rem;
 }
 
-/* a block of the section's ink, pale at the top and deepening to the floor the figures stand on */
-.panel {
-  border-radius: calc(var(--radius) + 6px);
-  background: linear-gradient(
-    180deg,
-    var(--hue-tint, var(--card)) 0%,
-    color-mix(in srgb, var(--hue-soft, var(--paper-2)) 70%, var(--paper)) 100%
-  );
-  border: 1px solid var(--line);
-  overflow: hidden;
-}
-
-/* ---- lineup ----------------------------------------------------------------------------------------------- */
-
-.lineup {
-  position: relative;
-}
-
-/* the host holds the height, so the page does not move when the canvas is built (as it comes near, Lineup.tsx) */
-.lineup__host {
-  height: clamp(300px, 46vh, 480px);
-}
-
-.lineup__canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.lineup__captions {
-  list-style: none;
-  margin: 0;
-  padding: 0 0 6px;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  border-top: 1px solid var(--line);
-}
-
-.lineup__captions li {
-  display: grid;
-  gap: 2px;
-  justify-items: center;
-  padding: 16px 8px 18px;
-  text-align: center;
-  cursor: default;
-  outline: none;
-  transition: background-color 0.3s;
-}
-
-.lineup__captions li + li {
-  border-left: 1px solid var(--line);
-}
-
-.lineup__captions li.is-on {
-  background: color-mix(in srgb, var(--card) 70%, transparent);
-}
-
-.lineup__name {
-  font-weight: 500;
-  letter-spacing: -0.01em;
-}
-
-.lineup__data {
-  font-family: var(--mono);
-  font-size: var(--label);
-  letter-spacing: 0.04em;
-  color: var(--ink-2);
-}
-
-/* the eye height, in the ink of the eye line drawn across the figures (sight) */
-.lineup__captions li.is-on .lineup__data:last-child {
-  color: var(--accent-deep);
-}
-
-/* ---- access ----------------------------------------------------------------------------------------------- */
-
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr);
-  gap: clamp(24px, 4vw, 64px);
-  align-items: center;
-  margin-top: clamp(72px, 10vh, 120px);
-}
-
-.split__copy .h3 {
-  font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.2rem);
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-}
-
-.access {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 24px;
-  align-items: center;
-  padding: clamp(16px, 2vw, 28px);
-  border-radius: calc(var(--radius) + 6px);
-  background: var(--card);
-  border: 1px solid var(--line);
-}
-
-.access__plan canvas {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1.2;
-}
-
-.seg {
-  display: inline-flex;
-  padding: 4px;
-  border-radius: 999px;
-  background: var(--paper-2);
-  border: 1px solid var(--line);
-}
-
-.seg button {
-  height: 34px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  font-size: 0.84rem;
-  font-weight: 500;
-  cursor: pointer;
-  color: var(--ink-2);
-  transition:
-    background-color 0.25s,
-    color 0.25s;
-}
-
-/* the chosen body, in the deep shade of the section's ink (3:1 against the track, white on it 6:1) */
-.seg button.is-on {
-  background: var(--hue-deep, var(--ink));
-  color: #ffffff;
-}
-
-.access__num {
-  margin: 24px 0 0;
-  font-size: clamp(3.4rem, 2rem + 4vw, 5.6rem);
-  font-weight: 400;
-  letter-spacing: -0.05em;
-  line-height: 0.95;
-  font-variant-numeric: tabular-nums;
-  color: var(--hue-deep, var(--ink));
-}
-
-.access__cap {
-  margin: 10px 0 0;
-  color: var(--ink-2);
-  font-size: var(--small);
-  max-width: 30ch;
-}
-
-.access__key {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 16px 0 0;
-  font-family: var(--mono);
-  font-size: var(--label);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  opacity: 0;
-  transform: translateY(4px);
-  transition:
-    opacity 0.5s var(--ease-out),
-    transform 0.5s var(--ease-out);
-}
-
-.access__key.is-on {
-  opacity: 1;
-  transform: none;
-}
-
-.access__key i {
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-  background: var(--hue, var(--ink));
-  opacity: 0.9;
-}
-
-.access__note {
-  margin: 22px 0 0;
-  font-size: 0.62rem;
-}
-
-/* ---- plugins: a row of tabs over one window onto the product (Cascadeur's solutions, on the paper) ----------- */
-
-.plugins__head {
-  max-width: none;
-  margin-inline: auto;
-  margin-bottom: clamp(26px, 4vh, 44px);
-  text-align: center;
-}
-
-.plugins__head .h1 {
-  font-size: var(--h1);
-}
-
-/* the row: centred while it fits; on a narrow screen it runs off both edges and scrolls sideways, each end fading
-   where more tabs lie beyond it */
-.plugins__tabs {
-  --fade: 48px;
-  display: flex;
-  gap: clamp(22px, 3.2vw, 52px);
-  padding: 4px var(--gutter) 6px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
-}
-
-.plugins__tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.plugins__tabs.is-at-start {
-  mask-image: linear-gradient(90deg, #000 calc(100% - var(--fade)), transparent);
-}
-
-.plugins__tabs.is-at-end {
-  mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade));
-}
-
-.plugins__tabs.is-at-start.is-at-end {
-  mask-image: none;
-}
-
-/* centred when the row fits, from its start when it does not (so no tab is cut off before the scroll's start) */
-.plugins__tab:first-child {
-  margin-left: auto;
-}
-
-.plugins__tab:last-child {
-  margin-right: auto;
-}
-
-.plugins__tab {
-  position: relative;
-  flex: none;
-  padding: 6px 0 14px;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: clamp(1.4rem, 1rem + 1.4vw, 2.3rem);
-  font-weight: 450;
-  line-height: 1.1;
-  letter-spacing: -0.035em;
-  color: var(--ink-2);
-  cursor: pointer;
-  transition: color 0.25s;
-}
-
-.plugins__tab:hover {
-  color: var(--ink);
-}
-
-/* the chosen one in the ink its stage owns (styles/tokens.css, by data-at), in the shade text takes */
-.plugins__tab.is-active {
-  color: var(--hue-deep, var(--ink));
-}
-
-/* the line under the chosen tab: filling while the row moves on by itself, full while it waits after a touch */
-.plugins__progress {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 4px;
-  height: 2px;
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.plugins__tab.is-active .plugins__progress {
-  background: color-mix(in srgb, var(--hue, var(--ink)) 22%, transparent);
-}
-
-.plugins__tabs:not(.is-auto) .plugins__tab.is-active .plugins__progress {
-  background: var(--hue, var(--ink));
-}
-
-.plugins__bar {
-  display: block;
-  height: 100%;
-  background: var(--hue, var(--ink));
-  transform-origin: left;
-  transform: scaleX(0);
-}
-
-/* the window: the story's stage again, playing the chosen plugin's loop */
-.plugins__frame {
-  position: relative;
-  margin-top: clamp(16px, 2.4vh, 28px);
-}
-
-.plugins__frame:focus-visible {
-  outline-offset: 6px;
-  border-radius: calc(var(--radius) + 10px);
-}
-
-.plugins__window {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  max-height: 74vh;
-  width: 100%;
-  border-radius: var(--frame-radius);
-  border: var(--frame-edge);
-  background: var(--paper);
-  overflow: hidden;
-  isolation: isolate;
-}
-
-.plugins__host,
-.plugins__overlay,
-.plugins__curtain {
-  position: absolute;
-  inset: 0;
-}
-
-.plugins__canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  transition: opacity 1.2s var(--ease-out);
-}
-
-.plugins__canvas.is-ready {
-  opacity: 1;
-}
-
-.plugins__overlay {
-  z-index: 2;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-/* the picture's own ground, drawn over the cut between two loops and over a loop's jump back to its start */
-.plugins__curtain {
-  z-index: 3;
-  pointer-events: none;
-  background: var(--paper);
-  opacity: 0;
-}
-
-.plugins__curtain[data-ink='night'] {
-  background: var(--night);
-}
-
-/* Animate's hour: an analog clock in the window's lower right, its hands sweeping with the day (Plugins.tsx) */
-.plugins__clock {
-  position: absolute;
-  right: clamp(12px, 1.8vw, 22px);
-  bottom: clamp(12px, 1.8vw, 22px);
-  z-index: 4;
-  width: clamp(58px, 5.4vw, 88px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--card) 90%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 6px 20px rgba(20, 18, 14, 0.12);
-  opacity: 0;
-  pointer-events: none;
-}
-
-.plugins__clock svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.plugins__tick {
-  stroke: var(--ink-3);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-}
-
-.plugins__tick.is-quarter {
-  stroke: var(--ink-2);
-  stroke-width: 2.6;
-}
-
-.plugins__hand {
-  stroke-linecap: round;
-}
-
-.plugins__hand--hour {
-  stroke: var(--ink);
-  stroke-width: 6;
-}
-
-/* the minute hand in the tab's own ink */
-.plugins__hand--minute {
-  stroke: var(--hue-deep, var(--ink));
-  stroke-width: 3.2;
-}
-
-.plugins__pin {
-  fill: var(--card);
-  stroke: var(--hue-deep, var(--ink));
-  stroke-width: 2.4;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .plugins__tab,
-  .plugins__canvas {
-    transition: none;
-  }
+/* ---- shared controls ------------------------------------------------------------------------------------------
+   The small pill (base.css .btn, a size down: the nav's call to action, the Render card's "Read the whole prompt"),
+   and the round icon button's look (the Plugins' + and ×, the FAQ's + share it: --icon-btn, a --line-2 ring that goes
+   to ink under the pointer). */
+.btn.btn--sm {
+  height: var(--btn-h-sm);
+  padding: 0 var(--btn-pad-sm);
+  font-size: var(--btn-font-sm);
 }
 
 /* ---- values ----------------------------------------------------------------------------------------------- */
 
 .values {
-  margin-top: clamp(96px, 16vh, 184px);
-  padding-block: clamp(96px, 16vh, 180px);
   background: var(--night);
   color: var(--night-ink);
 }
@@ -500,14 +99,14 @@ main > .section:is(:has(+ :is(.story, .library, .opening)), :last-child) {
   list-style: none;
   margin: clamp(56px, 9vh, 96px) 0 0;
   padding: 0;
-  border-top: 1px solid rgba(242, 240, 234, 0.14);
+  border-top: 1px solid var(--line-night);
 }
 
 .values__list li {
   padding: 18px 0;
-  border-bottom: 1px solid rgba(242, 240, 234, 0.14);
+  border-bottom: 1px solid var(--line-night);
   font-size: var(--h2);
-  letter-spacing: -0.03em;
+  letter-spacing: var(--track-display);
   line-height: 1.1;
 }
 
@@ -526,13 +125,15 @@ main > .section:is(:has(+ :is(.story, .library, .opening)), :last-child) {
 }
 
 .values__cta {
-  margin-top: 48px;
+  margin-top: var(--head-gap);
 }
 
 /* ---- closing ---------------------------------------------------------------------------------------------- */
 
-.closing {
-  padding-block: clamp(120px, 22vh, 240px);
+/* a .section, but with no space at its foot: its five bodies stand on the rule under it (the footer's top, where it is
+   the last section; its own, wherever the page's order puts it) */
+.section.closing {
+  padding-bottom: 0;
   text-align: center;
 }
 
@@ -540,7 +141,7 @@ main > .section:is(:has(+ :is(.story, .library, .opening)), :last-child) {
   margin: 0 auto;
   max-width: 16ch;
   font-size: var(--display);
-  font-weight: 430;
+  font-weight: var(--head-weight);
   line-height: 0.98;
   letter-spacing: var(--track-display);
   text-wrap: balance;
@@ -561,14 +162,14 @@ main > .section:is(:has(+ :is(.story, .library, .opening)), :last-child) {
   justify-content: center;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 40px;
+  margin-top: var(--head-gap);
 }
 
-/* the five bodies under the question, looking back at the reader */
+/* the five bodies under the question, looking back at the reader, standing on the rule */
 .closing__group {
   width: min(100%, 860px);
   height: clamp(220px, 34vh, 360px);
-  margin: clamp(40px, 7vh, 72px) auto calc(-1 * clamp(60px, 10vh, 120px));
+  margin: clamp(40px, 7vh, 72px) auto 0;
 }
 
 .closing__group .looking {
@@ -578,19 +179,11 @@ main > .section:is(:has(+ :is(.story, .library, .opening)), :last-child) {
 
 /* ---- footer ----------------------------------------------------------------------------------------------- */
 
-/* the six inks as one band across the top of the footer */
+/* The footer opens on the section rule (the last section's, sections above): a hairline, no band (the six inks' 6 px
+   band across its top was taken off on 2026-12-07, the author's ask), and the space a section has under its rule. */
 .footer {
-  padding: 56px 0 110px;
-  background: linear-gradient(
-      90deg,
-      var(--cobalt) 0 16.66%,
-      var(--signal) 0 33.33%,
-      var(--marigold) 0 50%,
-      var(--jade) 0 66.66%,
-      var(--violet) 0 83.33%,
-      var(--rose) 0
-    )
-    top / 100% 6px no-repeat;
+  padding: var(--section-top) 0 var(--section-foot);
+  border-top: var(--rule-width) solid var(--rule);
   font-size: var(--small);
   color: var(--ink-2);
 }
@@ -643,57 +236,19 @@ main > .section:is(:has(+ :is(.story, .library, .opening)), :last-child) {
 .footer__base {
   display: flex;
   justify-content: space-between;
-  margin-top: 48px;
-  font-size: 0.62rem;
+  margin-top: var(--head-gap);
+  font-size: var(--label-sm);
 }
 
 /* ---- narrow screens --------------------------------------------------------------------------------------- */
 
 @media (max-width: 1080px) {
-  .split {
-    grid-template-columns: 1fr;
-  }
-
   .footer__grid {
     grid-template-columns: 1fr 1fr;
   }
 }
 
 @media (max-width: 720px) {
-  .access {
-    grid-template-columns: 1fr;
-  }
-
-  /* a phone: a squarer window */
-  .plugins__window {
-    aspect-ratio: 1 / 1;
-  }
-
-  .plugins__clock {
-    right: 10px;
-    bottom: 10px;
-    width: 52px;
-  }
-
-  /* the camera fits the lineup's width: a phone gets a canvas shaped to it, not a tall empty one */
-  .lineup__host {
-    height: auto;
-    aspect-ratio: 16 / 9;
-  }
-
-  .lineup__captions li {
-    padding: 12px 2px 14px;
-  }
-
-  .lineup__name {
-    font-size: 0.8rem;
-  }
-
-  .lineup__data {
-    font-size: 0.6rem;
-    letter-spacing: 0;
-  }
-
   .footer__grid {
     grid-template-columns: 1fr;
   }

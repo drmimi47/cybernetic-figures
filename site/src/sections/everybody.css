@@ -1,28 +1,34 @@
-/* ---- Every body, the version since 2026-12-04: Lineup.tsx and AccessPlan.tsx --------------------------------------
-   The version before keeps its own styles in sections.css (.lineup*, .access*, .seg), untouched; everything here is
-   either a class of its own (.bodies*) or under .access--next, so both versions can be on the page's styles at once. */
+/* ---- the reel's bodies and access plan (Lineup.tsx, AccessPlan.tsx; library.css holds the frame) -------------------
+   Until 2026-12-07 these were Every body, a section of its own; the version before 2026-12-04 kept its styles in
+   sections.css (.lineup*, .access*, .seg). Each scene fills the frame, clear of the controls at its foot
+   (--reel-foot); the frame is their container, so their sizes follow its width (cqi). */
 
-/* the lineup: one row of five columns, each the figure and its caption under it, all one control */
-.bodies {
-  position: relative;
-  cursor: pointer;
-  /* a finger dragged along the row picks as it goes; up and down still scroll the page */
-  touch-action: pan-y;
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
+/* ---- the bodies: the caption, the five figures, their names and eye levels under them ---------------------------- */
+
+.reel__layer--bodies {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.6cqi, 20px);
+  padding: var(--reel-pad) var(--reel-pad) var(--reel-foot);
 }
 
-/* the stage holds its height, so the page does not move when the canvas is built (as it comes near, Lineup.tsx) */
+.bodies {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* the stage takes what the frame leaves, so nothing moves when the canvas is built (as it comes near) */
 .bodies__stage {
   position: relative;
-  height: clamp(300px, 46vh, 480px);
+  flex: 1;
+  min-height: 0;
 }
 
 .bodies__host {
   position: absolute;
   inset: 0;
-  z-index: 1;
 }
 
 .bodies__canvas {
@@ -31,51 +37,21 @@
   height: 100%;
 }
 
-/* behind the figures (the canvas is clear): the column looked at, lit from its caption up and fading out above the
-   heads, so the figure and its numbers read as one */
-.bodies__bands {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  pointer-events: none;
-}
-
-.bodies__band {
-  background: linear-gradient(180deg, transparent 22%, color-mix(in srgb, var(--card) 62%, transparent));
-  opacity: 0;
-  transition: opacity 0.35s var(--ease-out);
-}
-
-.bodies.is-ready .bodies__band.is-on {
-  opacity: 1;
-}
-
-/* the captions: a radio group, five buttons; their two lines, the name and the eye level, line up across the row
-   (subgrid), however a name or the eye level wraps */
+/* the captions: five columns, the name over the eye level, the one looked at lit */
 .bodies__row {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  grid-template-rows: auto auto;
   border-top: 1px solid var(--line);
 }
 
 .bodies__pick {
-  position: relative;
-  grid-row: span 2;
   display: grid;
-  grid-template-rows: subgrid;
   row-gap: 2px;
   justify-items: center;
-  align-items: start;
-  margin: 0;
-  padding: 16px 8px 18px;
-  border: 0;
-  background: transparent;
-  font: inherit;
+  align-content: start;
+  padding: clamp(8px, 1.2cqi, 14px) 4px;
   text-align: center;
   color: var(--ink-2);
-  cursor: pointer;
   transition:
     background-color 0.3s,
     color 0.3s;
@@ -85,40 +61,13 @@
   border-left: 1px solid var(--line);
 }
 
-/* the one looked at (the one shown, or the one under the pointer): lit, as the band above it is */
-.bodies__pick.is-look {
-  background: color-mix(in srgb, var(--card) 62%, transparent);
+.bodies.is-ready .bodies__pick.is-look {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
   color: var(--ink);
 }
 
-.bodies__pick:focus-visible {
-  outline: 2px solid var(--action);
-  outline-offset: -4px;
-  border-radius: 10px;
-}
-
-/* the line over the caption shown, on the row's rule: filling through its turn while the lineup moves on by itself,
-   full once the reader has picked it (the Plugins row's line, the Perceive log's) */
-.bodies__bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -1px;
-  height: 2px;
-  background: var(--ink);
-  transform-origin: left;
-  transform: scaleX(0);
-}
-
-.bodies__pick.is-on .bodies__bar {
-  transform: scaleX(var(--p, 1));
-}
-
-.bodies.is-auto .bodies__pick.is-on .bodies__bar {
-  transform: scaleX(var(--p, 0));
-}
-
 .bodies__name {
+  font-size: clamp(0.78rem, 0.6rem + 0.6cqi, 1rem);
   font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1.25;
@@ -127,67 +76,179 @@
 
 .bodies__data {
   font-family: var(--mono);
-  font-size: var(--label);
-  letter-spacing: 0.04em;
+  font-size: clamp(0.6rem, 0.5rem + 0.3cqi, var(--label));
+  letter-spacing: var(--track-data);
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
 
 /* the eye height, under the words that name the dashed line drawn across the figures at it: one line where the column
-   has room, else the words over the number, alike in all five (the same words, the same width of number) */
+   has room, else the words over the number, alike in all five */
 .bodies__eye-k,
 .bodies__eye-v {
   white-space: nowrap;
 }
 
-@media (hover: hover) {
-  .bodies__pick:hover .bodies__name {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 3px;
-  }
+/* ---- the access plan: the caption and the share beside the plan (over it, on a phone) --------------------------- */
+
+.plan {
+  --hue: var(--bodies-hue);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'words plan'
+    'words credit';
+  column-gap: clamp(16px, 3cqi, 48px);
+  row-gap: 6px;
+  padding: var(--reel-pad) var(--reel-pad) var(--reel-foot);
 }
 
-/* the access plan: its radio's focus ring follows the pill; the caption keeps two lines for both bodies, so the key
-   and the credit under it never move */
-.access--next .seg button:focus-visible {
-  outline-offset: 2px;
-  border-radius: 999px;
+.plan__words {
+  grid-area: words;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 0;
 }
 
-.access--next .access__cap {
-  min-height: calc(2 * 1.5em);
+.plan__share p {
+  margin: 0;
 }
 
-/* a phone: the camera fits the lineup's width, so the canvas is shaped to it, not tall and empty; the captions are
-   smaller, and the eye level takes two lines ("Eye level" over "1.17 m") */
-@media (max-width: 720px) {
-  .bodies__stage {
-    height: auto;
-    aspect-ratio: 16 / 9;
+.plan__who {
+  color: var(--ink-2);
+}
+
+.plan__who-b,
+.plan.is-wheelchair .plan__who-a {
+  display: none;
+}
+
+.plan.is-wheelchair .plan__who-b {
+  display: inline;
+}
+
+/* a stat (the story's counts' weight and tracking: --stat-weight, --track-stat), sized by the frame */
+.plan__num {
+  font-size: clamp(2.6rem, 1rem + 7cqi, 6rem);
+  font-weight: var(--stat-weight);
+  line-height: 1;
+  letter-spacing: var(--track-stat);
+  font-variant-numeric: tabular-nums;
+}
+
+.plan__cap {
+  max-width: 30ch;
+  min-height: calc(2 * 1.4em);
+  font-size: clamp(0.8rem, 0.65rem + 0.5cqi, 1rem);
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+.plan__key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px !important;
+  font-size: clamp(0.72rem, 0.6rem + 0.4cqi, 0.9rem);
+  color: var(--ink-2);
+  opacity: 0;
+  transition: opacity 0.4s var(--ease-out);
+}
+
+.plan__key i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--hue);
+}
+
+.plan.is-wheelchair .plan__key {
+  opacity: 1;
+}
+
+.plan__plan {
+  grid-area: plan;
+  position: relative;
+  min-height: 0;
+}
+
+.plan__plan canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.plan__credit {
+  grid-area: credit;
+  justify-self: end;
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 0.6rem;
+  letter-spacing: var(--track-data);
+  text-transform: none;
+}
+
+/* a narrow frame (a phone): the caption, the plan, then the share in one row and the credit */
+@container (max-width: 560px) {
+  .plan {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: 'caption' 'plan' 'share' 'credit';
   }
 
-  .bodies__pick {
-    padding: 12px 2px 14px;
+  .plan__words {
+    display: contents;
   }
 
-  .bodies__name {
-    font-size: 0.8rem;
+  .plan__words > .reel__caption {
+    grid-area: caption;
   }
 
-  .bodies__data {
-    font-size: 0.62rem;
-    letter-spacing: 0;
+  .plan__share {
+    grid-area: share;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: 'num who' 'num cap';
+    column-gap: 10px;
+    align-items: end;
+  }
+
+  .plan__num {
+    grid-area: num;
+    font-size: 2.6rem;
+  }
+
+  .plan__who {
+    grid-area: who;
+  }
+
+  .plan__cap {
+    grid-area: cap;
+    min-height: 0;
+  }
+
+  .plan__key {
+    display: none;
   }
 
   .bodies__eye-k {
     display: block;
   }
+
+  .bodies__pick {
+    padding-inline: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bodies__band,
-  .bodies__pick {
+  .bodies__pick,
+  .plan__key {
     transition: none;
   }
 }

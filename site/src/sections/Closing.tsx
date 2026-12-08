@@ -15,7 +15,7 @@ const GROUP: Looker[] = [
 
 export default function Closing() {
   return (
-    <section className="closing" {...anchorOf('closing')} aria-labelledby="closing-title">
+    <section className="section closing" {...anchorOf('closing')} aria-labelledby="closing-title">
       <div className="wrap">
         <Reveal>
           <h2 className="closing__q" id="closing-title">
@@ -24,7 +24,8 @@ export default function Closing() {
           </h2>
           <div className="closing__actions">
             {/* the one call to action (brand.ts: a placeholder until the author has the real one), then the page again
-                from its top, wherever the opening stands (2026-12-06; it went to the story's problem until then) */}
+                from its top, wherever the opening stands (2026-12-06; it went to the story's problem until then), and
+                the manifesto */}
             <a className="btn btn--accent" {...to(PILOT_HREF)}>
               {PILOT}
             </a>

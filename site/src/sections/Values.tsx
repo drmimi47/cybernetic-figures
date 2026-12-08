@@ -10,10 +10,10 @@ export const VALUES: [string, string][] = [
   ['Drawing', 'picture'],
 ]
 
-/** The manifesto's values, as a dark interlude before the close. */
+/** The manifesto's values, as a dark interlude (where it stands is the page's order's, pages/order.ts). */
 export default function Values() {
   return (
-    <section className="values" {...anchorOf('values')} data-theme="dark" aria-labelledby="values-title">
+    <section className="section values" {...anchorOf('values')} data-theme="dark" aria-labelledby="values-title">
       <div className="wrap">
         <Reveal className="values__head">
           <blockquote className="values__quote" id="values-title">
