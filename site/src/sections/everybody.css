@@ -3,29 +3,21 @@
    sections.css (.lineup*, .access*, .seg). Each scene fills the frame, clear of the controls at its foot
    (--reel-foot); the frame is their container, so their sizes follow its width (cqi). */
 
-/* ---- the bodies: the caption, the five figures, their names and eye levels under them ---------------------------- */
+/* ---- the bodies: the five figures over the whole frame, their names and eye levels under them ----------------------
+   The film's camera places each body (Lineup.tsx): the names stand under the floor, each under its body (its left set
+   there), drawn in the Perceive log's mono as the film's other labels are; the one the eye line is at, in full ink. */
 
 .reel__layer--bodies {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(8px, 1.6cqi, 20px);
-  padding: var(--reel-pad) var(--reel-pad) var(--reel-foot);
+  padding: 0;
 }
 
 .bodies {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
+  position: absolute;
+  inset: 0;
 }
 
-/* the stage takes what the frame leaves, so nothing moves when the canvas is built (as it comes near) */
-.bodies__stage {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-}
-
+/* the stage takes the whole frame, so nothing moves when the canvas is built (as it comes near) */
+.bodies__stage,
 .bodies__host {
   position: absolute;
   inset: 0;
@@ -37,53 +29,40 @@
   height: 100%;
 }
 
-/* the captions: five columns, the name over the eye level, the one looked at lit */
 .bodies__row {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  border-top: 1px solid var(--line);
+  position: absolute;
+  inset: 70% 0 auto;
+  margin-top: clamp(0.5rem, 1.4cqi, 1rem);
+  opacity: 0;
 }
 
 .bodies__pick {
+  position: absolute;
+  top: 0;
   display: grid;
   row-gap: 2px;
   justify-items: center;
-  align-content: start;
-  padding: clamp(8px, 1.2cqi, 14px) 4px;
+  transform: translateX(-50%);
   text-align: center;
-  color: var(--ink-2);
-  transition:
-    background-color 0.3s,
-    color 0.3s;
+  color: var(--ink-3);
+  transition: color 0.3s;
 }
 
-.bodies__pick + .bodies__pick {
-  border-left: 1px solid var(--line);
-}
-
-.bodies.is-ready .bodies__pick.is-look {
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
+.bodies__pick.is-look {
   color: var(--ink);
 }
 
-.bodies__name {
-  font-size: clamp(0.78rem, 0.6rem + 0.6cqi, 1rem);
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  line-height: 1.25;
-  color: var(--ink);
-}
-
+.bodies__name,
 .bodies__data {
   font-family: var(--mono);
-  font-size: clamp(0.6rem, 0.5rem + 0.3cqi, var(--label));
-  letter-spacing: var(--track-data);
+  font-size: var(--label-sm);
+  letter-spacing: var(--track-label);
   line-height: 1.5;
+  text-transform: uppercase;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
-/* the eye height, under the words that name the dashed line drawn across the figures at it: one line where the column
-   has room, else the words over the number, alike in all five */
 .bodies__eye-k,
 .bodies__eye-v {
   white-space: nowrap;
@@ -97,12 +76,8 @@
   inset: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  grid-template-areas:
-    'words plan'
-    'words credit';
-  column-gap: clamp(16px, 3cqi, 48px);
-  row-gap: 6px;
+  grid-template-areas: 'words plan';
+  column-gap: clamp(1rem, 3cqi, 3rem);
   padding: var(--reel-pad) var(--reel-pad) var(--reel-foot);
 }
 
@@ -111,7 +86,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 16px;
+  gap: 1rem;
   min-height: 0;
 }
 
@@ -152,8 +127,8 @@
 .plan__key {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 8px !important;
+  gap: 0.5rem;
+  margin-top: 0.5rem !important;
   font-size: clamp(0.72rem, 0.6rem + 0.4cqi, 0.9rem);
   color: var(--ink-2);
   opacity: 0;
@@ -161,8 +136,8 @@
 }
 
 .plan__key i {
-  width: 12px;
-  height: 12px;
+  width: 0.75rem;
+  height: 0.75rem;
   border-radius: 3px;
   background: var(--hue);
 }
@@ -184,22 +159,14 @@
   height: 100%;
 }
 
-.plan__credit {
-  grid-area: credit;
-  justify-self: end;
-  margin: 0;
-  color: var(--ink-3);
-  font-size: 0.6rem;
-  letter-spacing: var(--track-data);
-  text-transform: none;
-}
-
-/* a narrow frame (a phone): the caption, the plan, then the share in one row and the credit */
+/* a narrow frame (a phone): the caption, the plan, then the share in one row (the apartment's credit under it until
+   2026-12-07: the footer's Data column carries it) */
 @container (max-width: 560px) {
   .plan {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
-    grid-template-areas: 'caption' 'plan' 'share' 'credit';
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'caption' 'plan' 'share';
+    row-gap: 0.375rem;
   }
 
   .plan__words {
@@ -215,7 +182,7 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas: 'num who' 'num cap';
-    column-gap: 10px;
+    column-gap: 0.625rem;
     align-items: end;
   }
 
@@ -238,11 +205,7 @@
   }
 
   .bodies__eye-k {
-    display: block;
-  }
-
-  .bodies__pick {
-    padding-inline: 2px;
+    display: none;
   }
 }
 

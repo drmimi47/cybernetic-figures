@@ -151,6 +151,10 @@ export class PoseScene {
       const scene = new PoseScene(canvas, { renderer, env })
       await warm(renderer, scene.scene, scene.camera)
       await renderer.compileAsync(scene.overlay, scene.camera)
+      // the blocks' depth and the skeleton, drawn over the figure each frame: made here too, not on the first frame
+      // (40 ms held there as the Plugins came on screen, measured 2026-12-08)
+      await renderer.compileAsync(scene.blockDepth, scene.camera)
+      await renderer.compileAsync(scene.joints.scene, scene.camera)
       return scene
     }, canvas)
   }

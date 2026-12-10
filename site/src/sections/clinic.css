@@ -1,68 +1,36 @@
-/* The reel's clinic (sections/ReelClinic.tsx): its last two scenes, sight and revise, on one stage. The line at the
-   top left, the share at the foot of the same column; the stage over the whole frame behind them, its picture to the
-   right (ReelClinic.tsx frames it there) and faded out under the words (its paper the frame's own); on a phone (a
-   frame under 560 px) the line, the stage, the share, one under another.
-   The share takes the access plan's look (everybody.css .plan__share, .plan__num, .plan__cap). Each scene's line and
-   share lie one over the other; ReelClinic.tsx sets how far each shows. */
+/* The film's clinic (sections/ReelClinic.tsx, library/clinicFilm.ts): one stage over the whole frame, the film's words
+   over it at the top left (Library.tsx .reel__titles), the brief's box at its foot while it is typed, and the share at
+   the foot of the words' column. While the camera moves the picture right of the words (its `shift`), the picture fades
+   out across the words' column (--clinic-mask, 0..1, ReelClinic.tsx), so the words and the share stand on the frame's
+   own paper; otherwise only the corner under the words fades, and the plan stays crisp round it. The shares take the access plan's look
+   (everybody.css .plan__share, .plan__num, .plan__cap). On a phone (a frame under 560 px) the picture fills the frame
+   under the words, the share at its foot. */
 
 .clinic {
+  --clinic-mask: 0;
   position: absolute;
   inset: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
-  grid-template-areas:
-    'line stage'
-    '. stage'
-    'share stage'
-    'key stage';
-  column-gap: clamp(16px, 3cqi, 48px);
-  padding: var(--reel-pad) var(--reel-pad) var(--reel-foot);
   background: var(--paper);
   color: var(--ink);
 }
 
-.clinic__line {
-  grid-area: line;
-  align-self: start;
-}
-
-.clinic__share {
-  grid-area: share;
-  align-self: end;
-}
-
-.clinic__share p {
-  margin: 0;
-}
-
-.clinic__share .plan__who {
-  color: var(--ink-2);
-}
-
-.clinic__line,
-.clinic__share,
-.clinic__key {
-  position: relative;
-  z-index: 1;
-  opacity: 0;
-  visibility: hidden;
-}
-
-/* the stage: the whole frame, its picture faded out toward the words' column (a mask on the canvas, not a veil over
-   it, so the words stand on the frame's own paper) */
+/* two fades, multiplied: the corner the words take, always (an ellipse from the top left, clear past them), and the
+   words' whole column as far as --clinic-mask says (the shots held right of the words, with a share at its foot) */
 .clinic__stage {
   position: absolute;
   inset: 0;
-  min-height: 0;
-  -webkit-mask-image: linear-gradient(90deg, transparent 38%, #000 56%);
-  mask-image: linear-gradient(90deg, transparent 38%, #000 56%);
+  -webkit-mask-image:
+    radial-gradient(72% 58% at 0 0, rgb(0 0 0 / 0.08) 62%, #000 100%),
+    linear-gradient(90deg, rgb(0 0 0 / calc(1 - var(--clinic-mask))) 34%, #000 56%);
+  mask-image:
+    radial-gradient(72% 58% at 0 0, rgb(0 0 0 / 0.08) 62%, #000 100%),
+    linear-gradient(90deg, rgb(0 0 0 / calc(1 - var(--clinic-mask))) 34%, #000 56%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 
 .clinic__host,
-.clinic__overlay,
-.clinic__poster,
-.clinic__poster img {
+.clinic__overlay {
   position: absolute;
   inset: 0;
 }
@@ -87,81 +55,124 @@
   pointer-events: none;
 }
 
-/* each scene's still until the stage is drawn: Sight's, then Revise's */
-.clinic__poster img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+/* the share, at the foot of the words' column */
+.clinic__share {
+  position: absolute;
+  left: var(--reel-pad);
+  bottom: var(--reel-pad);
+  z-index: 3;
+  max-width: min(34%, 30ch);
+  opacity: 0;
+  visibility: hidden;
 }
 
-.clinic__poster--revise,
-.clinic.is-revise .clinic__poster--sight,
-.clinic.is-ready .clinic__poster {
-  display: none;
+.clinic__share p {
+  margin: 0;
 }
 
-.clinic.is-revise:not(.is-ready) .clinic__poster--revise {
-  display: block;
-}
-
-/* the routes' two inks, as the story's legend names them: solid in the nurse's view, v1's dots out of it */
-.clinic__key {
-  grid-area: key;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  margin: 12px 0 0;
-  font-size: clamp(0.72rem, 0.6rem + 0.4cqi, 0.9rem);
+.clinic__share .plan__who {
   color: var(--ink-2);
 }
 
-.clinic__key span {
-  display: inline-flex;
+/* the brief's box: a prompt at the foot of the picture, its words typed, its send button lit once they are in */
+.clinic__box {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(1rem, 4.5cqi, 3.5rem);
+  z-index: 3;
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.75rem;
+  width: min(78%, 35rem);
+  margin-left: max(-39%, -17.5rem);
+  padding: clamp(0.375rem, 0.8cqi, 0.5625rem) clamp(0.375rem, 0.8cqi, 0.5625rem) clamp(0.375rem, 0.8cqi, 0.5625rem) clamp(0.875rem, 1.8cqi, 1.375rem);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: 0 0.625rem 1.875rem -0.75rem rgb(20 20 22 / 0.28);
+  font-size: clamp(0.82rem, 0.55rem + 1.1cqi, 1.15rem);
+  letter-spacing: -0.01em;
+  opacity: 0;
+  visibility: hidden;
 }
 
-.clinic__key i {
+.clinic__typed {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.clinic__caret {
   display: inline-block;
-  width: 22px;
+  width: 1.5px;
+  height: 1.05em;
+  margin-left: 1px;
+  vertical-align: -0.15em;
+  background: var(--ink);
+  animation: clinic-caret 1s steps(2, start) infinite;
 }
 
-.clinic__seen {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--accent);
+@keyframes clinic-caret {
+  to {
+    visibility: hidden;
+  }
 }
 
-.clinic__unseen {
-  height: 0;
-  border-top: 4px dotted #5d5f63;
+.clinic__send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(1.875rem, 3.4cqi, 2.5rem);
+  height: clamp(1.875rem, 3.4cqi, 2.5rem);
+  border-radius: 50%;
+  background: var(--paper-3);
+  color: var(--ink-2);
+  transition:
+    background-color 0.25s,
+    color 0.25s,
+    transform 0.2s var(--ease-out);
 }
 
-/* a phone: the line, the stage, the share */
+.clinic__send.is-ready,
+.clinic__send.is-pressed {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.clinic__send.is-pressed {
+  transform: scale(0.9);
+}
+
+/* a phone: the picture under the words, the share at its foot, the box across it */
 @container (max-width: 560px) {
-  .clinic {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    grid-template-areas: 'line' 'stage' 'share';
-    row-gap: 4px;
-  }
-
+  /* the picture faded out under the words at the top (they can take four lines on a phone), whole from a third down */
   .clinic__stage {
-    grid-area: stage;
-    position: relative;
-    inset: auto;
-    margin: 0 calc(-1 * var(--reel-pad));
-    -webkit-mask-image: none;
-    mask-image: none;
+    -webkit-mask-image: linear-gradient(180deg, transparent 14%, #000 36%);
+    mask-image: linear-gradient(180deg, transparent 14%, #000 36%);
   }
 
-  .clinic__key {
-    display: none;
+  .clinic__share {
+    max-width: calc(100% - 2 * var(--reel-pad));
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
+  }
+
+  .clinic__box {
+    width: calc(100% - 2 * var(--reel-pad));
+    margin-left: calc(-50% + var(--reel-pad));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .clinic__canvas {
+  .clinic__canvas,
+  .clinic__send {
     transition: none;
+  }
+
+  .clinic__caret {
+    animation: none;
   }
 }

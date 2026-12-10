@@ -33,9 +33,28 @@ import {
   releaseTimes,
   shadowAt,
   stepCascade,
+  catchUp,
+  LANDED_CLOCK,
   type Cascade,
 } from '../src/story/rain'
-import { CHAPTERS, PLACE, stateAt, type StoryState } from '../src/story/script'
+import {
+  CHAPTER_VH,
+  chapterSpan,
+  CHAPTERS,
+  landAt,
+  PLACE,
+  placeShot,
+  playedAt,
+  pushAt,
+  scriptAt,
+  scriptIndex,
+  stateAt,
+  STORY_CHAPTERS,
+  storySpan,
+  unpinnedAt,
+  type StoryState,
+} from '../src/story/script'
+import { withoutOutside } from '../src/data'
 import { BODIES, type BodyType } from '../src/three/body'
 import { applyPose, evalPose, outOfLimits, POSES, type PoseName, type PoseSpec } from '../src/three/poses'
 import { Rig } from '../src/three/rig'
@@ -338,13 +357,10 @@ describe('the Place chapter', () => {
     }
   })
 
-  it('moves every track of the chapter one way only, on a camera that holds still', () => {
+  it('moves every track of the chapter one way only', () => {
     const steps = Array.from({ length: 400 }, (_, i) => CHAPTERS.length - 1 + i / 400)
     expect(CHAPTERS[CHAPTERS.length - 1].id).toBe('place')
     const states = steps.map((p) => stateAt(p))
-    const cam = states[0].cam
-    for (const s of states) expect(s.cam).toEqual(cam)
-    expect(stateAt(9.9).cam).toEqual(cam)
     for (const k of Object.keys(states[0]) as (keyof StoryState)[]) {
       if (k === 'cam') continue
       const vs = states.map((s) => s[k] as number)
@@ -355,9 +371,136 @@ describe('the Place chapter', () => {
     }
     expect(stateAt(PLACE.rain[0]).rain).toBe(0)
     expect(stateAt(PLACE.rain[1]).rain).toBe(1)
-    // the field stays full while the first figures land on its strongest floor, then fades to a trace under them
-    expect(stateAt(PLACE.fade[0]).field).toBe(1)
-    expect(stateAt(PLACE.fade[1]).field).toBeCloseTo(PLACE.trace, 9)
+    // Populate's trips and Exterior Visibility's heatmap full as the first figures are let go, then gone together
+    for (const k of ['flows', 'viewLayer'] as const) {
+      expect(stateAt(PLACE.fade[0])[k], k).toBe(1)
+      expect(stateAt(PLACE.fade[1])[k], k).toBe(0)
+    }
+  })
+
+  it('moves the camera in from the whole floor to Central Waiting, one way, and creeps on to the chapter’s end', () => {
+    const place = scriptIndex('place')
+    const whole = stateAt(place - 0.5).cam
+    const close = placeShot(1)
+    const narrowOf = (c: StoryState['cam']) => c.narrow ?? whole
+    // Populate's whole floor, held up to the chapter, where the move starts from on any screen
+    expect(stateAt(PLACE.push[0]).cam).toEqual(whole)
+    const start = placeShot(0)
+    for (const k of ['x', 'y', 'dist', 'az', 'el'] as const) {
+      expect(start[k], k).toBeCloseTo(whole[k], 9)
+      expect(start.narrow![k], k).toBeCloseTo(whole[k], 9)
+    }
+    expect(pushAt(place)).toBe(0)
+    // one way in, never back and never past the close shot, on a wide screen and a narrow one, and no jump from one
+    // thousandth of the chapter (its held close-up included: chapterSpan) to the next
+    const span = chapterSpan('place')
+    let last = stateAt(place).cam
+    for (let i = 1; i <= 1000; i++) {
+      const c = stateAt(place + (i / 1000) * span).cam
+      const [n, ln] = [narrowOf(c), narrowOf(last)]
+      for (const v of [c.x, c.y, c.dist, c.az, c.el, c.shift, c.lift, n.x, n.y, n.dist, n.az, n.el]) expect(Number.isFinite(v)).toBe(true)
+      expect(c.dist).toBeLessThanOrEqual(last.dist + 1e-9)
+      expect(n.dist).toBeLessThanOrEqual(ln.dist + 1e-9)
+      expect(c.dist).toBeGreaterThanOrEqual(close.dist - 1e-9)
+      expect(n.dist).toBeGreaterThanOrEqual(close.narrow!.dist - 1e-9)
+      for (const [a, b] of [
+        [c, last],
+        [n, ln],
+      ] as const) {
+        expect(Math.abs(a.dist - b.dist)).toBeLessThan(1.5)
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(0.25)
+        expect(Math.abs(a.az - b.az)).toBeLessThan(0.75)
+        expect(Math.abs(a.el - b.el)).toBeLessThan(0.25)
+      }
+      last = c
+    }
+    // most of the way in by the end of the move, the close shot by the chapter's end; still creeping on through the
+    // held close-up, never frozen (each tenth of the hold moves it on)
+    expect(pushAt(PLACE.push[1])).toBeGreaterThan(0.85)
+    const unpin = scriptAt(unpinnedAt())
+    for (let k = 0; k < 10; k++) {
+      const a = PLACE.land[1] + ((unpin - PLACE.land[1]) * k) / 10
+      const b = PLACE.land[1] + ((unpin - PLACE.land[1]) * (k + 1)) / 10
+      expect(pushAt(b) - pushAt(a), String(a)).toBeGreaterThan(1e-3)
+    }
+    const end = stateAt(place + span).cam
+    for (const k of ['x', 'y', 'dist', 'az', 'el'] as const) {
+      expect(end[k], k).toBeCloseTo(close[k], 9)
+      expect(end.narrow![k], k).toBeCloseTo(close.narrow![k], 9)
+    }
+    // the drop let go a moment into the move, and the trips and the heatmap fading with it
+    expect(PLACE.rain[0]).toBeGreaterThan(PLACE.push[0])
+    expect(PLACE.rain[0]).toBeLessThan(PLACE.push[1])
+  })
+
+  it('frames the close shot on Central Waiting, where the first figures land, at real size and legible', () => {
+    // the figures the stage drops (the clinic as loaded: data.ts loadClinic)
+    const dropped = buildCast(withoutOutside(clinic)).placed
+    const close = placeShot(1)
+    const whole = stateAt(scriptIndex('place') - 0.5).cam
+    const room = clinic.graph.nodes.find((n) => n.name === 'CENTRAL WAITING')!
+    expect(Math.hypot(close.x - room.x, close.y - room.y)).toBeLessThan(8)
+    expect(Math.hypot(close.narrow!.x - room.x, close.narrow!.y - room.y)).toBeLessThan(8)
+    // most of the first quarter let go stand around it, among them a wheelchair user and a child
+    const at = releaseTimes(dropped.map((p) => p.value))
+    const first = dropped
+      .map((p, i) => ({ p, t: at[i] }))
+      .sort((a, b) => a.t - b.t)
+      .slice(0, Math.round(dropped.length / 4))
+      .map(({ p }) => p)
+    const near = first.filter((p) => Math.hypot(p.x - close.x, p.y - close.y) < 13)
+    expect(near.length / first.length).toBeGreaterThan(0.75)
+    const types = new Set(near.map((p) => p.type))
+    for (const t of ['wheelchair', 'child', 'elderly', 'adult'] as const) expect(types, t).toContain(t)
+    // px per m at the point looked at on a 1440 x 900 screen (the stage's 20 degrees top to bottom, fitted as is):
+    // about three times Populate's, an adult standing (1.7 m, seen at the shot's tilt) over 40 px tall
+    const HALF = Math.tan((10 * Math.PI) / 180)
+    const pxPerM = (c: { dist: number }) => 900 / (2 * HALF * c.dist)
+    const tall = (c: { dist: number; el: number }) => 1.7 * Math.cos((c.el * Math.PI) / 180) * pxPerM(c)
+    expect(pxPerM(close) / pxPerM(whole)).toBeGreaterThan(2.8)
+    expect(tall(whole)).toBeLessThan(20)
+    expect(tall(close)).toBeGreaterThan(40)
+    // a phone (390 x 844), stood back as the stage stands every narrow screen back (stage.ts placeCamera), alike
+    const fit = Math.pow(1.5 / (390 / 844), 0.82)
+    expect(tall({ dist: close.narrow!.dist * fit, el: close.narrow!.el }) * (844 / 900)).toBeGreaterThan(35)
+    // real size: nothing here scales a figure (a landed figure is its own size: rain.ts `dropAt`)
+    expect(dropAt(DROP.end).size).toBe(1)
+  })
+
+  it('cuts, with less motion, from the whole floor to the close shot as the figures appear, and holds it', () => {
+    const P0 = STORY_CHAPTERS.indexOf('place')
+    expect(P0).toBe(STORY_CHAPTERS.length - 1)
+    const whole = stateAt(scriptIndex('place') - 0.5).cam
+    const close = placeShot(1)
+    for (let i = 0; i <= 400; i++) {
+      const P = P0 + (i / 400) * 0.999
+      const p = scriptAt(P)
+      const s = playedAt(P, STORY_CHAPTERS, true)
+      if (p < PLACE.rain[0]) {
+        expect(s.rain).toBe(0)
+        for (const k of ['x', 'y', 'dist', 'az', 'el'] as const) expect(s.cam[k], k).toBeCloseTo(whole[k], 9)
+      } else {
+        expect(s.cam, String(P)).toEqual(close)
+        // the drop's clock straight to its end (rain.ts stepCascade, reduced): every figure landed as the cut comes
+        expect(s.rain).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('counts every figure landed, on the whole floor, not only those in the close shot', () => {
+    const dropped = buildCast(withoutOutside(clinic)).placed
+    const at = releaseTimes(dropped.map((p) => p.value))
+    const c = stepCascade(cascadeStart(), true, CASCADE_END + 1)
+    expect(at.filter((t) => figureClock(c, t) >= DROP.fall)).toHaveLength(dropped.length)
+    // so the stage counts them (stage.ts `rainClocks`: each of its placed figures, nothing about the camera), and the
+    // chapter's stat shows that count
+    const stage = readFileSync(new URL('../src/story/stage.ts', import.meta.url), 'utf8')
+    const body = stage.slice(stage.indexOf('private rainClocks('), stage.indexOf('private rainFigures('))
+    expect(body).toMatch(/for \(let i = 0; i < this\.placed\.length; i\+\+\)/)
+    expect(body).toMatch(/this\.landed = landed/)
+    expect(body).not.toMatch(/camera|frustum|project/)
+    const story = readFileSync(new URL('../src/story/Story.tsx', import.meta.url), 'utf8')
+    expect(story).toMatch(/String\(stage!\.landed\)/)
   })
 
   it('plays each drop forward to rest, never below the floor, with no jump anywhere', () => {
@@ -535,6 +678,123 @@ describe('the Place chapter', () => {
     expect(mirror(mirror(FLAIL))).toEqual(FLAIL)
   })
 
+  /** A reader scrolling through the chapter at `v` script positions a second from `from` to `to` (60 frames a second;
+   *  `v` below 0 scrolls back up), the stage's cascade stepped as stage.ts `rainClocks` steps it: going while the
+   *  scroll is past the drop's start, held to the scroll's catch-up. Each frame's position, clock and landed count. */
+  function scrollThrough(at: number[], from: number, to: number, v: number, c = cascadeStart(), dt = 1 / 60) {
+    const log: { p: number; clock: number; landed: number; leave: number; u: number[] }[] = []
+    let p = from
+    for (let k = 0; k < 100000; k++) {
+      const s = stateAt(p)
+      stepCascade(c, s.rain > 0, dt, false, c, catchUp(s.land ?? 0))
+      const u = at.map((t) => figureClock(c, t))
+      log.push({ p, clock: c.clock, landed: u.filter((x) => x >= DROP.fall).length, leave: c.leave, u })
+      if ((v > 0 && p >= to) || (v < 0 && p <= to)) break
+      p = v > 0 ? Math.min(to, p + v * dt) : Math.max(to, p + v * dt)
+    }
+    return { c, log }
+  }
+
+  it('catches up with a fast reader: every figure landed by the catch-up’s end, however little time has passed', () => {
+    const dropped = buildCast(withoutOutside(clinic)).placed
+    const at = releaseTimes(dropped.map((p) => p.value))
+    const n = at.length
+    // the scroll's own share: none at the drop's start, all landed at the catch-up's end, eased in between
+    expect(PLACE.land[0]).toBe(PLACE.rain[0])
+    expect(catchUp(landAt(PLACE.land[0]))).toBe(0)
+    expect(catchUp(landAt(PLACE.land[1]))).toBe(LANDED_CLOCK)
+    expect(LANDED_CLOCK).toBeCloseTo(CASCADE.window + DROP.fall, 9)
+    for (const t of at) expect(LANDED_CLOCK - t).toBeGreaterThanOrEqual(DROP.fall)
+    // straight there in one frame (a jump down the page) or flicked through at 3, 10 and 40 chapters a second (about
+    // 3000, 10000 and 40000 px a second on a 960 px screen): at the catch-up's end, every figure on the floor
+    for (const c of [stepCascade(cascadeStart(), true, 1 / 60, false, undefined, catchUp(landAt(PLACE.land[1])))]) {
+      for (const t of at) expect(figureClock(c, t)).toBeGreaterThanOrEqual(DROP.fall)
+    }
+    for (const v of [3, 10, 40]) {
+      const { log } = scrollThrough(at, PLACE.push[0], PLACE.land[1], v)
+      const end = log[log.length - 1]
+      expect(end.p).toBe(PLACE.land[1])
+      expect(end.landed, `${v}/s`).toBe(n)
+      // the count only ever goes up on the way, and the clock never back
+      for (let k = 1; k < log.length; k++) {
+        expect(log[k].landed).toBeGreaterThanOrEqual(log[k - 1].landed)
+        expect(log[k].clock).toBeGreaterThanOrEqual(log[k - 1].clock)
+      }
+    }
+  })
+
+  it('leaves a slow reader the cascade on its own clock, and lands it all before the hold', () => {
+    const at = releaseTimes(cast.placed.map((p) => p.value))
+    const n = at.length
+    // 0.15 positions a second (about 160 px a second on a 960 px screen): the scroll never runs ahead of the clock,
+    // which counts the time since the drop's start, frame for frame, to the cascade's end
+    const dt = 1 / 60
+    const { log } = scrollThrough(at, PLACE.push[0], PLACE.push[0] + 0.15 * (CASCADE_END + 1), 0.15)
+    const started = log.findIndex((f) => f.clock > 0)
+    expect(started).toBeGreaterThan(0)
+    for (let k = started; k < log.length; k++) {
+      expect(log[k].clock, String(log[k].p)).toBeCloseTo(Math.min(CASCADE_END, (k - started + 1) * dt), 9)
+    }
+    expect(log[log.length - 1].landed).toBe(n)
+    // a reader at any steady pace has every figure landed by the catch-up's end, before the hold
+    for (const v of [0.05, 0.15, 0.4, 1, 2.84]) {
+      const { log: l } = scrollThrough(at, PLACE.push[0], PLACE.land[1], v)
+      expect(l[l.length - 1].landed, `${v}/s`).toBe(n)
+    }
+  })
+
+  it('holds the landed close-up pinned at least 50 vh, with the count done before it', () => {
+    // the stage leaves with the story's end: its box past the screen's middle by half the stage (Story.tsx)
+    const unpin = scriptAt(unpinnedAt())
+    expect(unpinnedAt()).toBeCloseTo(storySpan() - 50 / CHAPTER_VH, 9)
+    const hold = (unpin - PLACE.land[1]) * CHAPTER_VH
+    expect(hold).toBeGreaterThanOrEqual(50)
+    expect(hold).toBeLessThanOrEqual(80)
+    // the camera's move over well before, the catch-up's end inside the chapter and before the stage leaves
+    expect(PLACE.push[1]).toBeLessThan(PLACE.land[1])
+    expect(PLACE.land[1]).toBeLessThan(unpin)
+    expect(chapterSpan('place')).toBeCloseTo(1 + PLACE.hold, 9)
+    // the "5 body types" counted up and done before the hold (Story.tsx: its at + its 0.3 dur)
+    const story = readFileSync(new URL('../src/story/Story.tsx', import.meta.url), 'utf8')
+    const chapter = /<Chapter id="place">([\s\S]*?)<\/Chapter>/.exec(story)![1]
+    for (const m of chapter.matchAll(/<Stat [^>]*at=\{([\d.]+)\}/g)) expect(Number(m[1]) + 0.3).toBeLessThanOrEqual(PLACE.land[1])
+    // the stage reads the catch-up from the scroll itself, not the eased position that trails a fast reader
+    expect(story).toMatch(/s\.land = Math\.max\(s\.land \?\? 0, landAt\(scriptAt\(P\)\)\)/)
+    const stage = readFileSync(new URL('../src/story/stage.ts', import.meta.url), 'utf8')
+    expect(stage).toMatch(/stepCascade\(C, go, dt, snap \|\| this\.reducedMotion, C, catchUp\(s\.land \?\? 0\)\)/)
+  })
+
+  it('scrolled back up, keeps every figure where it is through the chapter, then goes cleanly and replays fresh', () => {
+    const at = releaseTimes(cast.placed.map((p) => p.value))
+    const n = at.length
+    // in fast to the hold (all landed, caught up), then back up at a steady pace past the drop's start
+    const down = scrollThrough(at, PLACE.push[0], scriptAt(unpinnedAt()), 3)
+    expect(down.log[down.log.length - 1].landed).toBe(n)
+    const up = scrollThrough(at, scriptAt(unpinnedAt()), PLACE.push[0] - 0.05, -0.6, down.c)
+    let leaving = false
+    for (let k = 1; k < up.log.length; k++) {
+      const [a, b] = [up.log[k - 1], up.log[k]]
+      if (b.p >= PLACE.rain[0] + 1e-9) {
+        // inside the chapter the catch-up falls back as the scroll does, and nothing moves back with it: no figure's
+        // clock goes down, none lifts off its spot
+        expect(b.leave).toBe(-1)
+        for (let i = 0; i < n; i++) expect(b.u[i]).toBeGreaterThanOrEqual(a.u[i])
+        expect(b.landed).toBe(n)
+      } else if (b.leave >= 0) leaving = true
+    }
+    // above the drop's start the figures go where they stand and the cascade is back at its start, none stuck
+    expect(leaving).toBe(true)
+    const rest = scrollThrough(at, PLACE.push[0] - 0.05, PLACE.push[0] - 0.05 + 1e-9, 1, up.c)
+    for (let k = 0; k < 60; k++) stepCascade(rest.c, false, 1 / 60, false, rest.c, 0)
+    expect(rest.c).toEqual(cascadeStart())
+    // and back in at a reading pace the drop replays as one who never left sees it, from its first figure
+    const again = scrollThrough(at, PLACE.push[0], PLACE.push[0] + 0.3, 0.15, rest.c)
+    const fresh = scrollThrough(at, PLACE.push[0], PLACE.push[0] + 0.3, 0.15)
+    expect(again.c).toEqual(fresh.c)
+    // with no jump: from one frame to the next, the clock moves on by at most a few frames' time
+    for (let k = 1; k < again.log.length; k++) expect(again.log[k].clock - again.log[k - 1].clock).toBeLessThan(0.05)
+  })
+
   it('says nothing the drawing does not support', () => {
     const story = readFileSync(new URL('../src/story/Story.tsx', import.meta.url), 'utf8')
     const chapter = /<Chapter id="place">([\s\S]*?)<\/Chapter>/.exec(story)?.[1]
@@ -543,6 +803,7 @@ describe('the Place chapter', () => {
     for (const w of FORBIDDEN) expect(text).not.toContain(w)
     // and never calls the drop rain (the author's ask, 2026-12-03), here or anywhere in the story's copy
     expect(story.toLowerCase()).not.toMatch(/\brain/)
-    expect(text).toContain('fall into place')
+    // the author's caption since 2026-12-09 ("Then they fall into place." until then)
+    expect(text).toContain('describe your entourage in a prompt.')
   })
 })

@@ -7,8 +7,8 @@ import './stack.css'
 /** Under the hood (added 2026-12-07), after Elephant's stack table: a plain list of the pipeline's steps between
  *  hairlines, full width, no card. Each row: a small mono number and the step's name, large and light; one soft line;
  *  and at the right, in small mono capitals, what it runs on. On a phone the three stack, left-aligned. Off the page
- *  since the evening of 2026-12-07 (pages/order.ts `RetiredKey`): the Plugins cards' backs and the line under their grid
- *  say what it said. To bring it back, put its line in ORDER and `stack: Stack` in Home.tsx's SECTIONS. Its words are
+ *  since the evening of 2026-12-07 (pages/order.ts `RetiredKey`): the Plugins cards' open views say what it said, but its
+ *  Run row, which the author took off the page with the line under the cards' grid. To bring it back, put its line in ORDER and `stack: Stack` in Home.tsx's SECTIONS. Its words are
  *  stackCopy.ts's. */
 export default function Stack() {
   return (

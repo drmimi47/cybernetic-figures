@@ -42,8 +42,8 @@ describe("Read's kinds of room, under the page's grey layer", () => {
   })
 
   it('shows the kinds at full strength while the plan is read, and faint before and after', () => {
-    expect(stateAt(8.6).rooms).toBe(1)
-    for (const p of [1.5, 5.5, 9.8]) {
+    expect(stateAt(9.6).rooms).toBe(1)
+    for (const p of [1.5, 5.5, 10.8]) {
       expect(stateAt(p).rooms).toBeGreaterThan(0)
       expect(stateAt(p).rooms).toBeLessThan(0.2)
     }

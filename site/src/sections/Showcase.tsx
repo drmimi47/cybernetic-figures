@@ -47,7 +47,7 @@ import './showcase.css'
  *  with less motion asked for it never drifts, but still drags.
  *
  *  A click on a drawing (or Enter on it) opens it large over the page: it grows out of its place in the strip, over a
- *  scrim, and shrinks back into its place on a click, Esc or the close button; the left and right arrows cross to the
+ *  scrim, and shrinks back into its place on a click or Esc; the left and right arrows cross to the
  *  drawing before or after (ShowcaseLightbox). Its drawings and words are showcaseCopy.ts's. */
 export default function Showcase() {
   const reduced = useReducedMotion()
@@ -308,7 +308,6 @@ export default function Showcase() {
           <h2 className="h1 showcase__title" id="showcase-title">
             {SHOWCASE_COPY.title}
           </h2>
-          <p className="lead showcase__sub">{SHOWCASE_COPY.sub}</p>
         </Reveal>
       </div>
       <Reveal className="showcase__strip" threshold={0.1}>
@@ -423,7 +422,7 @@ const asRect = (r: DOMRect): Rect => ({ left: r.left, top: r.top, width: r.width
 /** A drawing open large over the page (a dialog, in a portal at the body so the strip's transform and clip leave it
  *  whole). It grows out of its place in the strip (a FLIP on transform alone, LIGHTBOX_MS on LIGHTBOX_EASE) over a
  *  scrim that fades in, at its own proportions within 62 x 64% of the window and never past its natural size; it
- *  shrinks back into its copy in the strip (measured as it closes) on a click anywhere, Esc or the close button. The
+ *  shrinks back into its copy in the strip (measured as it closes) on a click anywhere or Esc. The
  *  left and right arrows cross to the drawing before or after, sliding a little the way they go. With less motion
  *  asked for, it only fades. The page under it does not scroll (its scrollbar's room is kept, so nothing shifts), and
  *  the keyboard stays inside. No caption: a credit stays the picture's hover title and the end of its alt. */
@@ -446,7 +445,6 @@ function ShowcaseLightbox({
   const scrim = useRef<HTMLDivElement>(null)
   const img = useRef<HTMLImageElement>(null)
   const ghosts = useRef<HTMLDivElement>(null)
-  const closeBtn = useRef<HTMLButtonElement>(null)
   const closing = useRef(false)
   const lifted = useRef<HTMLElement | null>(null) // the strip's copy of the drawing, hidden while it is out
   const swapDir = useRef(0)
@@ -470,10 +468,9 @@ function ShowcaseLightbox({
 
     const el = img.current
     const bg = scrim.current
-    const btn = closeBtn.current
     const box = root.current
     const anims: Animation[] = []
-    if (el && bg && btn && box) {
+    if (el && bg && box) {
       const it = SHOWCASE_ITEMS[start]
       const { vw, vh } = windowSize(box)
       const to = fitLightbox(it.w, it.h, vw, vh)
@@ -488,15 +485,10 @@ function ShowcaseLightbox({
             easing: LIGHTBOX_EASE,
           }),
           bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: LIGHTBOX_MS * 0.8, easing: 'ease-out' }),
-          btn.animate([{ opacity: 0 }, { opacity: 1 }], {
-            duration: LIGHTBOX_MS * 0.6,
-            delay: LIGHTBOX_MS * 0.4,
-            easing: 'ease-out',
-            fill: 'backwards',
-          }),
         )
       }
-      btn.focus({ preventScroll: true })
+      // no close button (the author, 2026-12-08): the dialog itself holds the keyboard
+      box.focus({ preventScroll: true })
     }
     // the drawings either side, ready for the arrows
     for (const d of [-1, 1]) {
@@ -535,9 +527,8 @@ function ShowcaseLightbox({
   const close = () => {
     const el = img.current
     const bg = scrim.current
-    const btn = closeBtn.current
     const box = root.current
-    if (closing.current || !el || !bg || !btn || !box) return
+    if (closing.current || !el || !bg || !box) return
     closing.current = true
     const now = indexRef.current
     const li = inSight(viewport, now)
@@ -565,7 +556,6 @@ function ShowcaseLightbox({
       anims.push(
         el.animate([{ transform: at === 'none' ? 'none' : at }, { transform: flipFrom(to, from) }], opts),
         bg.animate([{ opacity: fade }, { opacity: 0 }], { ...opts, duration: LIGHTBOX_CLOSE_MS * 0.9 }),
-        btn.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: 'ease-out', fill: 'forwards' }),
       )
     }
     void Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(() => {
@@ -604,7 +594,7 @@ function ShowcaseLightbox({
     setIndex(next)
   }
 
-  // the keys while it is open: Esc closes, the arrows cross, Tab stays on the close button (the one stop inside)
+  // the keys while it is open: Esc closes, the arrows cross, Tab stays on the dialog (the one stop inside)
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {})
   useEffect(() => {
     keyRef.current = (e: KeyboardEvent) => {
@@ -617,7 +607,7 @@ function ShowcaseLightbox({
         go(e.key === 'ArrowRight' ? 1 : -1)
       } else if (e.key === 'Tab') {
         e.preventDefault()
-        closeBtn.current?.focus()
+        root.current?.focus()
       }
     }
   })
@@ -641,7 +631,7 @@ function ShowcaseLightbox({
 
   const label = altOf(item)
   return (
-    <div className="showcase-lb" ref={root} role="dialog" aria-modal="true" aria-label={label} onClick={close}>
+    <div className="showcase-lb" ref={root} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} onClick={close}>
       <div className="showcase-lb__scrim" ref={scrim} />
       <div className="showcase-lb__ghosts" ref={ghosts} />
       <img
@@ -655,20 +645,6 @@ function ShowcaseLightbox({
         draggable={false}
         style={rectStyle(rect)}
       />
-      <button
-        type="button"
-        className="showcase-lb__close"
-        ref={closeBtn}
-        aria-label="Close"
-        onClick={(e) => {
-          e.stopPropagation()
-          close()
-        }}
-      >
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <path d="M3 3l10 10M13 3L3 13" />
-        </svg>
-      </button>
     </div>
   )
 }

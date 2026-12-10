@@ -1,23 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNear } from '../components/useNear'
 import { loadClinic } from '../data'
 import { advance, choose, hold, progress, startCycle, step, type Cycle } from '../perceive/cycle'
-import {
-  loadPerceptants,
-  meterOf,
-  nameOf,
-  remarksOf,
-  type MeasureName,
-  type Perceptant,
-  type Perceptants,
-} from '../perceive/perceptants'
+import { loadPerceptants, nameOf, type Perceptants } from '../perceive/perceptants'
+import { FEED_KEEP, LENS_DEFAULT, LENSES, reportOf, tagOf, type LensId } from '../perceive/reports'
+import { pinBox, placeTags, TAG_CHAR, TAG_PAD, type Box } from '../perceive/tags'
 import { PerceiveScene } from '../perceive/scene'
-import { sightMark } from '../perceive/sight'
-import { loopWhileVisible, mountCanvas } from '../three/studio'
+import { loopWhileVisible, mountCanvas, watchView } from '../three/studio'
 import { watchSize, withCommand } from '../zoom'
+import ReportTree from './ReportTree'
 import './perceive.css'
 
 const noop = () => {}
+
+/** the most sightline tags a window draws (a perceptant has four to six sightlines) */
+const TAGS = 6
 
 interface Props {
   /** the Perceive tab is the one shown */
@@ -32,32 +29,63 @@ interface Props {
   onReady?: () => void
 }
 
-/** The Perceive tab's window: a part of the clinic drawn as an axonometric, five perceptants in it, a "!" over each
- *  head, and beside it the agent log, each perceptant's Umwelt report as v1's Sense step gives it (ADR 0087; web/src/
- *  components/ReportsPanel.tsx). The log gives each one a line: a small mark of what it sees (perceive/sight.ts), who
- *  and where it is, its eye height, and the one remark it was placed for; the entry shown opens to its other remarks,
- *  each with a small meter of its number. Choosing someone, by their "!" or their line in the log, draws their field of
- *  view and opens their entry, the others receding; pointing at one of their remarks draws what its number counts.
- *  Left alone, it moves on to the next every few seconds (perceive/cycle.ts) until the reader touches it; shown again
- *  by the row moving on by itself, it plays from the first again. */
+/** The feed: the perceptants in the order their messages came in, newest first, and how many times each has come in
+ *  (a message coming in again is a new one, and comes in as one) */
+interface Feed {
+  order: number[]
+  n: number[]
+}
+
+const firstFeed = (count: number, reduced: boolean): Feed => ({
+  // asking for less motion, every message is there from the start, the first on top
+  order: reduced ? Array.from({ length: count }, (_, i) => i) : count ? [0] : [],
+  n: Array.from({ length: count }, () => 0),
+})
+
+/** `at` comes in at the top of the feed (if it is not there already) */
+function arrive(f: Feed, at: number): Feed {
+  if (f.order[0] === at) return f
+  const n = f.n.slice()
+  n[at] += 1
+  return { order: [at, ...f.order.filter((i) => i !== at)], n }
+}
+
+/** The Perceive card's window: the east of the clinic's Central Waiting as an axonometric, five perceptants in it, its
+ *  number over each head (a "!" until the author's ask of 2026-12-08: "so that the messages on the right side are
+ *  correlated to each agent easier"), and the agent feed (the author's ask, 2026-12-08: "think of it more like messages
+ *  that get reported"; until then an agent log of v1's four measures per perceptant). The one shown draws its
+ *  sightlines on from its face to what it takes in (perceive/scene.ts, three/sightlines.ts), a small tag over each
+ *  marker saying what it is and how far, and reports in: a message at the top of the feed, its sender (the same number,
+ *  who, the eye height) over its log entry's tree: the lens, its readings, a check, where it stands against a code and
+ *  a suggestion (perceive/reports.ts, sections/ReportTree.tsx), the older messages moving down under it, their
+ *  suggestion only. A small lens switch at the feed's head picks what every message looks for (General first); it
+ *  changes the words only, never the sightlines, and does not stop the window moving on. Choosing someone, by their number or their message, draws their sightlines;
+ *  pointing at one brings theirs up a little. Left alone, it moves on to
+ *  the next every few seconds (perceive/cycle.ts) until the reader touches it; shown again by the row moving on by
+ *  itself, it plays from the first again. On a wide window the feed lies over the drawing's right side, the drawing
+ *  fitted beside it; on a narrow one it is under the drawing. */
 export default function PerceiveWindow({ active, reduced, rowPlays = false, onInteract = noop, onReady }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const host = useRef<HTMLDivElement>(null)
-  const log = useRef<HTMLOListElement>(null)
+  const side = useRef<HTMLElement>(null)
+  const feedList = useRef<HTMLOListElement>(null)
   const pins = useRef<(HTMLButtonElement | null)[]>([])
-  const entries = useRef<(HTMLLIElement | null)[]>([])
+  const tags = useRef<(HTMLSpanElement | null)[]>([])
+  /** px: the chosen one's tags' widths, estimated from their words */
+  const tagW = useRef<number[]>([])
   const [data, setData] = useState<Perceptants | null>(null)
   const [ready, setReady] = useState(false)
   // the cycle runs in a ref, frame by frame; React hears of it when the one shown, or whether it moves on, changes
   const cyc = useRef<Cycle>(startCycle(reduced))
   const [shown, setShown] = useState({ at: 0, auto: !reduced })
   const [hover, setHover] = useState<number | null>(null)
-  /** the remark pointed at (hovered or focused) and the one tapped, held */
-  const [pointed, setPointed] = useState<MeasureName | null>(null)
-  const [held, setHeld] = useState<MeasureName | null>(null)
-  const measure = pointed ?? held
-  const live = useRef({ active, reduced, rowPlays, measure, onInteract, onReady })
-  live.current = { active, reduced, rowPlays, measure, onInteract, onReady }
+  const [feed, setFeed] = useState<Feed>(() => firstFeed(0, reduced))
+  /** what every message looks for (perceive/reports.ts LENSES) */
+  const [lens, setLens] = useState<LensId>(LENS_DEFAULT)
+  /** the one shown was picked from the feed: its message stays where it is */
+  const fromFeed = useRef(false)
+  const live = useRef({ active, reduced, rowPlays, hover, onInteract, onReady })
+  live.current = { active, reduced, rowPlays, hover, onInteract, onReady }
   const near = useNear(root)
   /** the pointer is over the window, or the focus in it: it waits where it is (and moves on again after) */
   const resting = useRef({ pointer: false, focus: false })
@@ -72,28 +100,34 @@ export default function PerceiveWindow({ active, reduced, rowPlays = false, onIn
     set(hold(cyc.current))
     live.current.onInteract()
   }
-  const pick = (i: number) => {
+  const pick = (i: number, inFeed = false) => {
+    fromFeed.current = inFeed
     set(choose(cyc.current, i))
     live.current.onInteract()
   }
 
-  // a new one shown: its remark's marks go, and its entry is scrolled to in the log (the log's own scroll, never the
-  // page's)
+  // a new one shown reports in at the top of the feed (one picked in the feed stays where it is)
+  const count = data?.perceptants.length ?? 0
   useEffect(() => {
-    setHeld(null)
-    setPointed(null)
-    const box = log.current
-    const el = entries.current[shown.at]
-    if (!active || !box || !el) return
-    box.scrollTo({ top: Math.max(0, el.offsetTop - 6), behavior: reduced ? 'auto' : 'smooth' })
-  }, [shown.at, active, reduced])
+    if (!count) return
+    if (fromFeed.current) {
+      fromFeed.current = false
+      setFeed((f) => (f.order.includes(shown.at) ? f : arrive(f, shown.at)))
+      return
+    }
+    setFeed((f) => arrive(f, shown.at))
+  }, [shown.at, count])
 
-  // shown again while nobody has touched it, or by the row moving on by itself: it plays from the first again
+  // shown again while nobody has touched it, or by the row moving on by itself: it plays from the first again, the
+  // feed starting over
   useEffect(() => {
-    if (active && (cyc.current.auto || live.current.rowPlays)) set(startCycle(reduced))
+    if (active && (cyc.current.auto || live.current.rowPlays)) {
+      set(startCycle(reduced))
+      setFeed(firstFeed(count, reduced))
+    }
     // asking for less motion: stopped on the one shown
     if (reduced && cyc.current.auto) set(hold(cyc.current))
-  }, [active, reduced])
+  }, [active, reduced, count])
 
   // the picture: built once the section comes near, drawn only while the tab is shown and the window on screen
   useEffect(() => {
@@ -107,6 +141,7 @@ export default function PerceiveWindow({ active, reduced, rowPlays = false, onIn
       const [clinic, d] = await Promise.all([loadClinic(), loadPerceptants()])
       if (!alive || !host.current || !root.current) return
       setData(d)
+      setFeed(firstFeed(d.perceptants.length, live.current.reduced))
       mount = mountCanvas(host.current, 'perceive__canvas')
       const built = await PerceiveScene.create(mount.canvas, clinic, d)
       if (!alive || !host.current || !root.current) {
@@ -116,37 +151,74 @@ export default function PerceiveWindow({ active, reduced, rowPlays = false, onIn
       }
       scene = built
       const box = host.current
-      const fit = () => scene!.resize(box.clientWidth, box.clientHeight)
-      unfit = watchSize(box, fit)
+      // the feed lies over the drawing's right side on a wide window (its box is placed over it, plugins' container
+      // query): the drawing is fitted beside it, and the tags kept off the messages. Read as the window takes its size
+      // and as a message comes in, never in the loop.
+      const within: Box = { x: 0, y: 0, w: 1, h: 1 }
+      const feedBox: Box = { x: 0, y: 0, w: 0, h: 0 }
+      const fit = () => {
+        const s = side.current
+        const over = s && getComputedStyle(s).position === 'absolute' ? box.clientWidth - s.offsetLeft : 0
+        scene!.resize(box.clientWidth, box.clientHeight, over)
+        Object.assign(within, { x: 4, y: 4, w: box.clientWidth - 8, h: box.clientHeight - 8 })
+        const list = feedList.current
+        const tall = over && s && list ? Math.min(box.clientHeight, s.offsetTop + list.offsetTop + list.offsetHeight) : 0
+        Object.assign(feedBox, { x: box.clientWidth - over, y: 0, w: over, h: tall })
+      }
+      const unbox = watchSize(box, fit)
+      const unlist = feedList.current ? watchSize(feedList.current, fit, { now: false }) : noop
+      unfit = () => {
+        unbox()
+        unlist()
+      }
       const at: { x: number; y: number }[] = []
+      const ends: { x: number; y: number; k: number }[] = []
+      const boxes: Box[] = []
+      const avoid: Box[] = d.perceptants.map(() => ({ x: 0, y: 0, w: 0, h: 0 }))
+      const keepOff = [feedBox]
       const el = root.current
+      const view = watchView(el)
       let first = true
-      stop = loopWhileVisible(el, (dt) => {
+      const loop = loopWhileVisible(el, (dt) => {
         const L = live.current
         if (!L.active) return
-        const r = el.getBoundingClientRect()
-        if (r.bottom <= 0 || r.top >= window.innerHeight) return
+        if (!view.on) return
         // it moves on only while it is well in view
-        const inView = r.top < window.innerHeight * 0.85 && r.bottom > window.innerHeight * 0.15
         const rest = resting.current.pointer || resting.current.focus
-        if (inView && !L.reduced && !rest) set(advance(cyc.current, dt, d.perceptants.length))
+        if (view.inView && !L.reduced && !rest) set(advance(cyc.current, dt, d.perceptants.length))
         const c = cyc.current
-        scene!.frame(dt, c.at, L.measure, L.reduced)
+        scene!.frame(dt, c.at, L.hover, L.reduced)
         scene!.pins(at)
+        // the ring round the shown one's number fills as it goes (the only cue that it moves on by itself)
         const p = progress(c).toFixed(3)
         pins.current.forEach((b, i) => {
           if (!b || !at[i]) return
           b.style.transform = `translate3d(${at[i].x.toFixed(1)}px, ${at[i].y.toFixed(1)}px, 0) translate(-50%, -100%)`
           if (i === c.at) b.style.setProperty('--p', p)
         })
-        // the open entry's line fills as its pin's ring does
-        entries.current[c.at]?.style.setProperty('--p', p)
+        // a tag over each of the chosen one's markers, shown as its line lands
+        const n = scene!.ends(c.at, ends)
+        at.forEach((q, i) => pinBox(q.x, q.y, avoid[i]))
+        placeTags(ends.slice(0, n), tagW.current.slice(0, n), boxes, avoid, within, keepOff)
+        tags.current.forEach((t, i) => {
+          if (!t) return
+          if (i >= n || !boxes[i]) {
+            t.style.opacity = '0'
+            return
+          }
+          t.style.transform = `translate3d(${boxes[i].x.toFixed(1)}px, ${boxes[i].y.toFixed(1)}px, 0)`
+          t.style.opacity = ends[i].k.toFixed(3)
+        })
         if (first) {
           first = false
           setReady(true)
           L.onReady?.()
         }
       })
+      stop = () => {
+        loop()
+        view.stop()
+      }
     }
     void build()
     return () => {
@@ -164,7 +236,7 @@ export default function PerceiveWindow({ active, reduced, rowPlays = false, onIn
     if (withCommand(e)) return // Ctrl/Cmd chords (the page zoom among them) are the browser's
     const n = data?.perceptants.length ?? 0
     const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
-    // arrows move along the "!"s; any other key only stops the window moving on
+    // arrows move along the numbers; any other key only stops the window moving on
     if (d && n && (e.target as HTMLElement).classList.contains('perceive__pin')) {
       e.preventDefault()
       const next = step(cyc.current, d, n)
@@ -178,6 +250,8 @@ export default function PerceiveWindow({ active, reduced, rowPlays = false, onIn
 
   const list = data?.perceptants ?? []
   const on = active && ready
+  const chosen = list[shown.at]
+  tagW.current = (chosen?.sights ?? []).map((x) => tagOf(x).length * TAG_CHAR + TAG_PAD)
   return (
     <div
       className={`perceive${on ? ' is-on' : ''}${shown.auto ? ' is-auto' : ''}`}
@@ -201,6 +275,23 @@ export default function PerceiveWindow({ active, reduced, rowPlays = false, onIn
     >
       <div className="perceive__view">
         <div className="perceive__host" ref={host} />
+        {/* what the chosen one's sightlines land on, a tag over each marker (its message says it in words) */}
+        <div className="perceive__tags" aria-hidden="true">
+          {Array.from({ length: TAGS }, (_, i) => {
+            const s = chosen?.sights[i]
+            return (
+              <span
+                key={i}
+                className={`perceive__tag${s?.kind === 'figure' ? ' is-figure' : ''}`}
+                ref={(t) => {
+                  tags.current[i] = t
+                }}
+              >
+                {s ? <span className="perceive__tag-in">{tagOf(s)}</span> : null}
+              </span>
+            )
+          })}
+        </div>
         <div className="perceive__pins">
           {list.map((p, i) => (
             <button
@@ -210,178 +301,77 @@ export default function PerceiveWindow({ active, reduced, rowPlays = false, onIn
               ref={(b) => {
                 pins.current[i] = b
               }}
-              aria-label={`What ${p.who} sees`}
+              aria-label={`${nameOf(p)}: what ${p.who} sees`}
               aria-pressed={i === shown.at}
               onClick={() => pick(i)}
               onMouseEnter={() => setHover(i)}
               onMouseLeave={() => setHover(null)}
             >
+              {/* its number, the same as on its message */}
               <span className="perceive__badge" aria-hidden="true">
-                !
+                {p.n}
               </span>
             </button>
           ))}
         </div>
       </div>
-      <section className="perceive__side" aria-label="Agent log">
-        <p className="perceive__title">
-          Agent log
-          <span>
-            {list.length} perceptants · {data?.measures.length ?? 0} measures
+      <section className="perceive__side" ref={side} aria-label="Agent feed">
+        {/* the lens: what the messages look for; picking one does not stop the window moving on (only the row) */}
+        <label
+          className="perceive__lens"
+          onPointerDown={(e) => {
+            e.stopPropagation()
+            live.current.onInteract()
+          }}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
+          <span className="perceive__lens-k">Lens</span>
+          <span className="perceive__lens-pick">
+            <select value={lens} onChange={(e) => setLens(e.target.value as LensId)}>
+              {LENSES.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
           </span>
-        </p>
-        <ol className="perceive__log" ref={log}>
-          {list.map((p, i) => {
+        </label>
+        <ol className="perceive__feed" ref={feedList} aria-live="off">
+          {feed.order.slice(0, FEED_KEEP).map((i) => {
+            const p = list[i]
+            if (!p) return null
+            const r = reportOf(p, lens)
             const open = i === shown.at
-            const [lead, ...rest] = remarksOf(p)
-            const id = `perceive-${p.id}`
             return (
               <li
-                key={p.id}
-                ref={(el) => {
-                  entries.current[i] = el
-                }}
-                className={`plog${open ? ' is-on' : ''}${i === hover ? ' is-hover' : ''}`}
+                key={`${p.id}-${feed.n[i]}`}
+                className={`pmsg${open ? ' is-on' : ''}${i === hover ? ' is-hover' : ''}`}
                 onMouseEnter={() => setHover(i)}
                 onMouseLeave={() => setHover(null)}
               >
-                {/* the whole line picks it; what it says is read from the line itself */}
-                <button type="button" className="plog__pick" aria-expanded={open} aria-controls={id} onClick={() => pick(i)}>
-                  <span className="visually-hidden">
-                    {nameOf(p)}: {p.label}, {p.place}, eyes {p.eye_height.toFixed(2)} m
+                <button type="button" className="pmsg__in" aria-pressed={open} onClick={() => pick(i, true)}>
+                  {/* the sender: its number (as over its head), who, its eye height */}
+                  <span className="pmsg__from">
+                    <span className="pmsg__n" aria-hidden="true">
+                      {r.n}
+                    </span>
+                    <span className="visually-hidden">{nameOf(p)}: </span>
+                    <b className="pmsg__who">{r.who}</b>
+                    <span className="pmsg__eyes">
+                      <span className="visually-hidden">, eyes </span>
+                      {r.eyes}
+                    </span>
+                  </span>
+                  {/* its log entry: the whole tree for the one shown, the suggestion alone for the others */}
+                  <span className="pmsg__body">
+                    <ReportTree r={r} brief={!open} />
                   </span>
                 </button>
-                <Sight p={p} />
-                <p className="plog__who" aria-hidden="true">
-                  <b>{p.label}</b> {p.place}
-                </p>
-                <Eyes h={p.eye_height} />
-                <ul className="plog__remarks" id={id}>
-                  {lead && (
-                    <Remark
-                      p={p}
-                      measure={lead.measure}
-                      text={lead.text}
-                      open={open}
-                      lead
-                      on={open && measure === lead.measure}
-                      held={open && held === lead.measure}
-                      point={setPointed}
-                      hold={setHeld}
-                    />
-                  )}
-                  {open &&
-                    rest.map((rm) => (
-                      <Remark
-                        key={rm.measure}
-                        p={p}
-                        measure={rm.measure}
-                        text={rm.text}
-                        open
-                        on={measure === rm.measure}
-                        held={held === rm.measure}
-                        point={setPointed}
-                        hold={setHeld}
-                      />
-                    ))}
-                </ul>
               </li>
             )
           })}
         </ol>
       </section>
     </div>
-  )
-}
-
-/** px: the sight mark's radius */
-const SIGHT_R = 20
-
-/** A perceptant's sight mark (perceive/sight.ts): the floor it sees and the part both eyes see, its line of sight and
- *  where it ends, about its eyes, on one log scale for all of them and turned as the drawing is. */
-function Sight({ p }: { p: Perceptant }) {
-  const m = useMemo(() => sightMark(p, SIGHT_R), [p])
-  const box = SIGHT_R + 1.5
-  return (
-    <svg className="plog__sight" viewBox={`${-box} ${-box} ${2 * box} ${2 * box}`} aria-hidden="true">
-      <circle className="plog__rim" r={SIGHT_R} />
-      {m.rings.map((r) => (
-        <circle key={r} className="plog__ring" r={r} />
-      ))}
-      <path className="plog__field" d={m.field} />
-      <path className="plog__both" d={m.both} />
-      <line className="plog__line" x1={0} y1={0} x2={m.end[0]} y2={m.end[1]} />
-      <circle className="plog__end" cx={m.end[0]} cy={m.end[1]} r={1.5} />
-      <circle className="plog__eye" r={2} />
-    </svg>
-  )
-}
-
-/** Its eye height, under a label as the log's title is set */
-function Eyes({ h }: { h: number }) {
-  return (
-    <span className="plog__eyes" aria-hidden="true">
-      <span className="plog__eyes-k">Eyes</span>
-      {h.toFixed(2)} m
-    </span>
-  )
-}
-
-interface RemarkProps {
-  p: Perceptant
-  measure: MeasureName
-  text: string
-  /** its entry is the one shown */
-  open: boolean
-  /** the remark its entry leads with */
-  lead?: boolean
-  /** its marks are drawn */
-  on: boolean
-  /** pressed: its marks stay drawn */
-  held: boolean
-  point: (m: MeasureName | null) => void
-  hold: React.Dispatch<React.SetStateAction<MeasureName | null>>
-}
-
-/** One remark in an entry: v1's phrase, and beside it a small meter of its number (perceptants.ts `meterOf`; display
- *  only, the number is the phrase's). In an entry not shown only its lead stands, as words; in the one shown each is a
- *  button: pointing at it draws what its number counts, pressing it keeps that drawn. */
-function Remark({ p, measure, text, open, lead = false, on, held, point, hold }: RemarkProps) {
-  const r = p.readings.find((x) => x.measure === measure)
-  const cls = `plog__remark${lead ? ' is-lead' : ''}${on ? ' is-on' : ''}`
-  const meter = (
-    <span
-      className="plog__meter"
-      aria-hidden="true"
-      style={{ '--v': (r ? meterOf(r) : 0).toFixed(3) } as React.CSSProperties}
-    />
-  )
-  if (!open) {
-    return (
-      <li>
-        <p className={cls}>
-          <span className="plog__text">{text}</span>
-          {meter}
-        </p>
-      </li>
-    )
-  }
-  return (
-    <li className={lead ? undefined : 'plog__more'}>
-      <button
-        type="button"
-        className={cls}
-        title={r?.label}
-        aria-pressed={held}
-        onMouseEnter={() => point(measure)}
-        onMouseLeave={() => point(null)}
-        onFocus={() => point(measure)}
-        onBlur={() => point(null)}
-        onClick={() => hold((h) => (h === measure ? null : measure))}
-      >
-        <span className="plog__text">{text}</span>
-        {meter}
-      </button>
-    </li>
   )
 }

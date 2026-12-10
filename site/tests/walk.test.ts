@@ -431,24 +431,38 @@ describe('the walk: its place and its words', () => {
   })
 
   it('leaves the Plugins row at six, its words as they were', () => {
-    expect(PLUGINS.map((p) => p.id)).toEqual(['populate', 'compose', 'animate', 'render', 'perceive', 'pose'])
-    expect(PLUGINS.map((p) => p.line)).toEqual([
-      'Figures for your project, from a brief in plain words.',
+    // (re-ordered with the cards' three sizes on the night of 2026-12-07, its words unchanged; Perceive's line the
+    // author's since 2026-12-08, "What each figure sees, measured. Ask a question, get a number, try a revision." until then)
+    expect(PLUGINS.map((p) => p.id)).toEqual(['perceive', 'compose', 'populate', 'pose', 'animate', 'render'])
+    expect(PLUGINS.map((p) => p.more.line)).toEqual([
+      'It measures what someone could see.',
       'Figures in any picture, behind what stands in front of them.',
+      'Figures for your project, from a brief in plain words.',
+      'Posed by what is around them, or by hand.',
       'A day in the space, played out.',
       'Each figure drawn as a real person, dressed as you describe.',
-      'What each figure sees, measured. Ask a question, get a number, try a revision.',
-      'Posed by what is around them, or by hand.',
     ])
-    expect(PLUGINS_TITLE.head).toBe('One figure. Six plugins.')
-    // its labels name plugins of the row, never a seventh
-    const names = PLUGINS.map((p) => p.name)
-    for (const u of WALK_COPY.uses) expect(names).toContain(u.plugin)
+    expect(PLUGINS_TITLE.head).toBe('Expect more from your entourage.')
+  })
+
+  // the plugins' labels over the window (Pose · the drag, Animate · the walk, Perceive · what it sees) and the three
+  // numbered lines under it were taken out on 2026-12-07, the author's ask: unnecessary text on the page
+  it('carries no plugin labels and no lines under its window', () => {
+    // (the author's band after the window, a day in the space, 2026-12-08, and the soft line were taken out on
+    // 2026-12-09 with the author's new head)
+    expect(Object.keys(WALK_COPY).sort()).toEqual(['eye', 'label', 'lead', 'title'])
+    expect(WALK_COPY.title).toBe('Rapidly simulate inhabitants.')
+    expect(WALK_COPY.lead).toBe('Identify oversights. Test sightlines. Feel the space.')
+    const tsx = src('../src/sections/WalkThrough.tsx')
+    expect(tsx).not.toMatch(/walk__uses|walk__lines|walk__day|WALK_COPY\.(uses|lines|soft|day)/)
+    const css = src('../src/sections/walk.css')
+    expect(css).not.toMatch(/\.walk__uses|\.walk__lines|\.walk__line-n|\.walk__day/)
+    expect(src('../src/styles/tokens.css')).not.toMatch(/--walk-uses|--walk-line:|--walk-day-gap/)
   })
 
   it('says nothing the page may not say', () => {
     const words = [
-      ...Object.values(WALK_COPY).flatMap((v) => (typeof v === 'string' ? [v] : v.map((x) => (typeof x === 'string' ? x : `${x.plugin} ${x.what}`)))),
+      ...Object.values(WALK_COPY),
       ...data.stops.flatMap((s) => [s.tag, leadRemark(s), s.place]),
     ].join('\n')
     for (const w of [
@@ -467,7 +481,8 @@ describe('the walk: its place and its words', () => {
       /egress|evacuat/i,
       /simulates how people use/i,
       /predict/i,
-      /m\/s|km\/h|pace|speed/i,
+      // (pace as a word: "a day in the space" says nothing of how fast, 2026-12-08)
+      /m\/s|km\/h|\bpace\b|speed/i,
     ])
       expect(words).not.toMatch(w)
   })

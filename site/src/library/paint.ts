@@ -672,7 +672,7 @@ const PAINT: Record<string, Painter> = {
   outline(pen, f, ink) {
     const ps = parts(f)
     if (f.wheel) chair(pen, f, ink.line)
-    ring(pen.ctx, pen, ps, ink.line, 1.4)
+    ring(pen.ctx, pen, ps, ink.line, 1.4 * lineK)
   },
   dots(pen, f, ink, r) {
     const c = pen.ctx
@@ -1199,6 +1199,30 @@ function paintCell(c: CanvasRenderingContext2D, cell: Cell, w: number, h: number
   if (plan) planBlock(pen, f, ink, cell.style === 'cadFill')
   else PAINT[cell.style](pen, f, ink, r)
   c.drawImage(local.canvas, 0, 0)
+}
+
+/** a factor on the outline style's line (1 on the atlas; the film's cut-out, drawn large, a hairline: `paintAlone`) */
+let lineK = 1
+
+/** One figure painted alone on a canvas of its own, `scale` px a cell's px, as the atlas draws it (the same painter,
+ *  larger), its outline `line` times as wide as the atlas's: the film's cut-out (sections/Library.tsx), a library figure
+ *  standing alone. Elevation and plan styles only (not the photographs). */
+export function paintAlone(cell: Cell, scale: number, line = 1): HTMLCanvasElement {
+  const { cellW, cellH } = ATLAS
+  const cv = document.createElement('canvas')
+  cv.width = Math.ceil(cellW * scale)
+  cv.height = Math.ceil(cellH * scale)
+  const c = cv.getContext('2d')!
+  SCALE = scale
+  hold = 0
+  lineK = line
+  try {
+    paintCell(c, cell, cellW, cellH, scale, new Map())
+  } finally {
+    SCALE = 1
+    lineK = 1
+  }
+  return cv
 }
 
 // ---- the near cells -----------------------------------------------------------------------------------------------

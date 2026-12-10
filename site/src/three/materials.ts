@@ -18,7 +18,16 @@ export const COLOR = {
   accent: new THREE.Color(PALETTE.signal),
   visor: new THREE.Color('#1c1c21'),
   black: new THREE.Color('#000000'),
-  wall: new THREE.Color('#fbfaf7'),
+  // a plan's walls below their ink cap (story/plan3d.ts poché: the story, Perceive's window, the walk-through), and the
+  // furniture under the cut: a mid grey and a lighter one, so a wall's sides stand clear of the white floor, the side
+  // the sun is on lighter than the side away from it (the contrast pass of 2026-12-08: both were near white, #fbfaf7
+  // and #ebe7df, and the raised walls all but vanished into the floor; only their caps read)
+  wall: new THREE.Color('#aca8a0'),
+  furniture: new THREE.Color('#d6d2ca'),
+  // the plan's floor (its slab): white while the plan lies flat as a drawing, a step down once its walls stand, so the
+  // porcelain figures and the walls' sides stand off it (the same pass)
+  floor: new THREE.Color('#fbfaf6'),
+  floorRaised: new THREE.Color('#eeece7'),
   // the six inks, strong for the paper and light for the night (palette.ts ROLE says what each stands for)
   cobalt: new THREE.Color(PALETTE.cobalt),
   cobaltLight: new THREE.Color(PALETTE.cobaltLight),

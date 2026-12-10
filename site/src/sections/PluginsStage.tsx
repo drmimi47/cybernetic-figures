@@ -5,7 +5,7 @@ import { loadClinic } from '../data'
 import { hourOf } from '../story/script'
 import { LOOPS, type StageLoopId } from '../story/loops'
 import { RENDERS, Stage } from '../story/stage'
-import { loopWhileVisible, mountCanvas } from '../three/studio'
+import { loopWhileVisible, mountCanvas, watchView } from '../three/studio'
 import { watchSize } from '../zoom'
 
 interface Props {
@@ -13,7 +13,7 @@ interface Props {
   loop: Exclude<StageLoopId, 'perceive'>
   /** the reader asks for less motion: it rests on the loop's still */
   reduced: boolean
-  /** false while its card is turned to its back (Plugins.tsx): nothing is drawn, and the loop waits where it was */
+  /** false while another card is open over the page (Plugins.tsx): nothing is drawn, and the loop waits where it was */
   active?: boolean
   /** the picture is built and drawn, so the card's poster can go */
   onReady?: () => void
@@ -95,11 +95,11 @@ export default function PluginsStage({ loop: id, reduced, active = true, onReady
       /** s not yet drawn: the frames sat out while the other stage drew */
       let owed = 0
       let first = true
-      stop = loopWhileVisible(el, (step, now) => {
+      const view = watchView(el)
+      const run = loopWhileVisible(el, (step, now) => {
         // drawn only while some of it is on the screen (the loop wakes 200 px early)
-        const r = el.getBoundingClientRect()
-        // its card turned over (or the stage off the screen): nothing drawn, and the other stage draws every frame
-        if (!live.current.active || r.bottom <= 0 || r.top >= window.innerHeight) {
+        // another card open (or the stage off the screen): nothing drawn, and the other stage draws every frame
+        if (!live.current.active || !view.on) {
           onScreen.delete(id)
           return
         }
@@ -112,8 +112,7 @@ export default function PluginsStage({ loop: id, reduced, active = true, onReady
         owed = 0
         const still = live.current.reduced
         stage!.reducedMotion = still
-        const inView = r.top < window.innerHeight * 0.85 && r.bottom > window.innerHeight * 0.15
-        if (inView && !still) t += dt
+        if (view.inView && !still) t += dt
         const at = still ? loop.still : t
         const s = loop.state(at)
         stage!.frame(s, dt, dt)
@@ -134,6 +133,10 @@ export default function PluginsStage({ loop: id, reduced, active = true, onReady
           live.current.onReady?.()
         }
       })
+      stop = () => {
+        run()
+        view.stop()
+      }
     }
     void build()
     return () => {

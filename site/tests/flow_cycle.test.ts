@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CHEVRONS, EDGES, GROUPS, LOOPS, NODES, litByLoop, type Loop } from '../src/flow/graph'
-import { CYCLE, DRAW, FADE, INTRO, SEQUENCE, STAGGER, delays, litOf, nextIndex, steps } from '../src/flow/sequence'
+import { CYCLE, DRAW, FADE, INTRO, QUICK_DRAW, QUICK_FADE, QUICK_PACE, SEQUENCE, STAGGER, delays, litOf, nextIndex, steps } from '../src/flow/sequence'
 
 /** The System section's cycle (flow/sequence.ts): the loops light up in turn, alone and together. */
 
@@ -46,6 +46,21 @@ describe('the cycle', () => {
     const css = readFileSync(new URL('../src/sections/flow.css', import.meta.url), 'utf8')
     expect(css).toContain(`--flow-fade: ${FADE}ms`)
     expect(css).toContain(`--flow-draw: ${DRAW}ms`)
+  })
+
+  it('answers the reader quickly: a loop shown by hover or click lights at a faster pace than the cycle (2026-12-08)', () => {
+    const css = readFileSync(new URL('../src/sections/flow.css', import.meta.url), 'utf8')
+    const quick = /\.flow\.is-quick\s*\{([^}]*)\}/.exec(css)![1]
+    expect(quick).toContain(`--flow-fade: ${QUICK_FADE}ms`)
+    expect(quick).toContain(`--flow-draw: ${QUICK_DRAW}ms`)
+    expect(quick).toContain(`--flow-pace: ${QUICK_PACE}`)
+    expect(QUICK_FADE).toBeLessThan(FADE / 2)
+    expect(QUICK_DRAW).toBeLessThan(DRAW / 2)
+    expect(QUICK_PACE).toBeLessThan(1)
+    // every step-down delay is scaled by the pace
+    expect(css).not.toMatch(/(?<!\* )var\(--(nd|dl), 0ms\)(?! \* var\(--flow-pace\))/)
+    const tsx = readFileSync(new URL('../src/sections/SystemFlow.tsx', import.meta.url), 'utf8')
+    expect(tsx).toMatch(/quick \? 'is-quick'/)
   })
 })
 

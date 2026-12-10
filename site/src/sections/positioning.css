@@ -172,14 +172,14 @@
   left: 0;
   top: 0;
   width: max-content;
-  max-width: min(260px, 100%);
-  padding: 10px 12px 11px;
+  max-width: min(16.25rem, 100%);
+  padding: 0.625rem 0.75rem 0.6875rem;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   box-shadow:
-    0 18px 36px -18px color-mix(in srgb, var(--ink) 35%, transparent),
-    0 2px 6px color-mix(in srgb, var(--ink) 6%, transparent);
+    0 1.125rem 2.25rem -1.125rem color-mix(in srgb, var(--ink) 35%, transparent),
+    0 2px 0.375rem color-mix(in srgb, var(--ink) 6%, transparent);
   font-size: var(--small);
   line-height: 1.38;
   pointer-events: none;
@@ -200,7 +200,7 @@
   border-color: var(--pos-k-us);
   box-shadow:
     0 0 0 1px var(--pos-k-us),
-    0 18px 36px -18px color-mix(in srgb, var(--ink) 35%, transparent);
+    0 1.125rem 2.25rem -1.125rem color-mix(in srgb, var(--ink) 35%, transparent);
 }
 
 .pos__tip p {
@@ -214,7 +214,7 @@
 }
 
 .pos__tip .pos__tip-kind {
-  margin: 1px 0 6px;
+  margin: 1px 0 0.375rem;
   font-family: var(--mono);
   font-size: var(--label-sm);
   letter-spacing: var(--track-label);
@@ -230,7 +230,7 @@
   /* the plane takes most of the frame's padding on a phone: every px across names more dots */
   .pos__chart {
     width: auto;
-    margin-inline: calc(8px - var(--frame-pad));
+    margin-inline: calc(0.5rem - var(--frame-pad));
   }
 }
 

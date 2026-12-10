@@ -2,7 +2,23 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { mountCanvas } from '../three/studio'
 import { loadClinic, type Clinic } from '../data'
-import { DAY_MOMENTS, hourOf, PLAYED, playedAt, QUESTION, QUESTION_INK_FROM, scriptAt, STORY_CHAPTERS, track, type ChapterId } from './script'
+import {
+  CHAPTER_VH,
+  chapterSpan,
+  chapterStarts,
+  DAY_MOMENTS,
+  hourOf,
+  landAt,
+  playedAt,
+  playedIndex,
+  QUESTION,
+  QUESTION_INK_FROM,
+  scriptAt,
+  STORY_CHAPTERS,
+  storySpan,
+  track,
+  type ChapterId,
+} from './script'
 import { RENDERS, Stage } from './stage'
 import { openingAllows, story } from './progress'
 import { nearMargin } from '../components/useNear'
@@ -10,14 +26,20 @@ import { watchSize } from '../zoom'
 import './story.css'
 
 /** The home page's story (script.ts), scrolled chapter by chapter on one stage: the chapters it plays
- *  (`STORY_CHAPTERS`: Read, Populate and Place since 2026-12-07), each on the script's own stretch of the timeline
+ *  (`STORY_CHAPTERS`: Read, Populate and Place since 2026-12-07, Raise before them since 2026-12-08), each on the
+ *  script's own stretch of the timeline
  *  (`playedAt`, `scriptAt`). Every chapter's copy is kept below in the script's order; a chapter the story does not
  *  play renders nothing (`Chapter`), so bringing it back is one line in script.ts. Until 2026-12-07 it came up under
  *  the opening on the drawing the opening filled with people and tilted it to show they are bodies, and set the
  *  question in big type (now a banner of its own: sections/QuestionBanner.tsx). */
 
-/** vh of scroll per chapter */
-const CH = 130
+/** vh of scroll per chapter (script.ts `CHAPTER_VH`): 110 since 2026-12-08, when Raise made the story four chapters;
+ *  130 for three until then (390 vh). Place runs longer, its landed close-up held (`chapterSpan`, `PLACE.hold`): the
+ *  story is 4.6 chapters, 506 vh, since that evening (440 vh until then). */
+const CH = CHAPTER_VH
+/** the story's length in chapters, and where each played chapter starts in it */
+const SPAN = storySpan()
+const STARTS = chapterStarts()
 
 /** the veil over the stage while a chapter is set in big type: the question (script positions) */
 const veil = track([
@@ -83,6 +105,7 @@ export default function Story() {
     let unfit: (() => void) | null = null
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     let near: IntersectionObserver | null = null
+    let reachIo: IntersectionObserver | null = null
     ;(async () => {
       // built once it is near (wherever the page's order puts it), and once the opening's first play allows
       await whenNear(root.current!, (io) => (near = io))
@@ -134,26 +157,45 @@ export default function Story() {
       let active = -1
       let asleep = false
       let warm = false
+      // whether the story is within the reach the tick wakes in (a screen above to half a screen below), and on which
+      // side it lies when not, told by an observer: out of reach, the tick reads no box. Its box read in every frame,
+      // anywhere on the page, laid the page out there and then over what the loops before it had moved: 1.1 ms of the
+      // frame's 5.8 at the Plugins (measured 2026-12-08, the dev server, 1707 x 960 at 1.5x)
+      const reach = { known: false, near: true, past: false }
+      reachIo = new IntersectionObserver(
+        (entries) => {
+          const e = entries[entries.length - 1]
+          reach.known = true
+          reach.near = e.isIntersecting
+          reach.past = e.boundingClientRect.bottom < 0
+        },
+        { rootMargin: '100% 0px 50% 0px' },
+      )
+      reachIo.observe(root.current!)
+      const sleep = (past: boolean) => {
+        if (story.get().inStory) story.set({ inStory: false })
+        if (!asleep) for (const el of cards) el.style.visibility = 'hidden'
+        asleep = true
+        story.progress = past ? 1 : 0
+      }
       const tick = (now: number) => {
         raf = requestAnimationFrame(tick)
         const real = Math.min(0.5, (now - last) / 1000)
         const dt = Math.min(0.05, real)
         last = now
+        if (reach.known && !reach.near) return sleep(reach.past)
         const rect = root.current!.getBoundingClientRect()
         const vh = window.innerHeight
-        if (rect.bottom < -vh || rect.top > vh * 1.5) {
-          if (story.get().inStory) story.set({ inStory: false })
-          if (!asleep) for (const el of cards) el.style.visibility = 'hidden'
-          asleep = true
-          story.progress = rect.bottom < 0 ? 1 : 0
-          return
-        }
+        if (rect.bottom < -vh || rect.top > vh * 1.5) return sleep(rect.bottom < 0)
         asleep = false
         // P: through the chapters the story plays (0 to their count); sp: the script's position there, which the
         // copy's data-at and data-reveal and the veil are keyed to
-        const P = Math.max(0, Math.min(PLAYED.length - 0.001, (-rect.top + vh / 2) / ((CH / 100) * vh)))
+        const P = Math.max(0, Math.min(SPAN - 0.001, (-rect.top + vh / 2) / ((CH / 100) * vh)))
         shown = shown < 0 || reduced.matches ? P : shown + (P - shown) * (1 - Math.exp(-real * 7.5))
-        const s = playedAt(shown)
+        const s = playedAt(shown, STORY_CHAPTERS, reduced.matches)
+        // the drop's catch-up read from the scroll itself, not the eased position that trails a fast reader: every
+        // figure has landed by the time the stage scrolls away, however fast (script.ts PLACE.land)
+        s.land = Math.max(s.land ?? 0, landAt(scriptAt(P)))
         const sp = scriptAt(shown)
         // drawn only while some of it is on the screen (and once as soon as it is built, so its first frame on screen
         // finds everything compiled): just below the opening it drew every frame behind it, a fifth of the opening's
@@ -167,7 +209,8 @@ export default function Story() {
 
         for (const el of cards) {
           const i = Number(el.dataset.chapter)
-          const d = Math.abs(P - (i + 0.5))
+          // from half a chapter into it to half a chapter before its end (its middle, but in Place, held longer)
+          const d = Math.max(0, STARTS[i] + 0.5 - P, P - (STARTS[i] + chapterSpan(STORY_CHAPTERS[i]) - 0.5))
           const o = 1 - smooth((d - 0.26) / 0.2)
           el.style.opacity = o.toFixed(3)
           el.style.visibility = o < 0.01 ? 'hidden' : 'visible'
@@ -211,14 +254,14 @@ export default function Story() {
         if (legend.current) legend.current.style.opacity = (s.routes * (1 - s.render)).toFixed(3)
         const scrim = window.innerWidth < 900 ? 1 : Math.min(1, s.cam.shift / 0.12)
         root.current!.style.setProperty('--scrim-k', scrim.toFixed(3))
-        const idx = Math.min(PLAYED.length - 1, Math.floor(P))
+        const idx = playedIndex(P)
         const inStory = rect.bottom > vh * 0.5
         const cur = story.get()
         if (idx !== active || cur.inStory !== inStory) {
           active = idx
           story.set({ chapter: idx, inStory })
         }
-        story.progress = P / PLAYED.length
+        story.progress = P / SPAN
       }
       raf = requestAnimationFrame(tick)
       requestAnimationFrame(() => {
@@ -232,6 +275,7 @@ export default function Story() {
     return () => {
       alive = false
       ;(near as IntersectionObserver | null)?.disconnect()
+      ;(reachIo as IntersectionObserver | null)?.disconnect()
       cancelAnimationFrame(raf)
       unfit?.()
       if (stage && mount) {
@@ -242,7 +286,7 @@ export default function Story() {
   }, [])
 
   return (
-    <section className="story" ref={root} style={{ height: `${PLAYED.length * CH}vh` }} aria-label="How it works">
+    <section className="story" ref={root} style={{ height: `${SPAN * CH}vh` }} aria-label="How it works">
       <div className="story__stage">
         <div className="story__host" ref={host} />
         <div className="story__veil" ref={veilEl} aria-hidden="true" />
@@ -375,34 +419,48 @@ export default function Story() {
           </div>
         </Chapter>
 
-        <Chapter id="read">
+        <Chapter id="raise">
+          {/* no label over the caption since 2026-12-09 (the author's ask; "One clinic, start to finish" for a day) */}
+          {/* the author's words since 2026-12-09, saved with the text editor, set in the story's two tones (until then "It
+              stands the drawing up." over "Its heights come from the building model behind it: walls rise to the plan's
+              cut, sills, counters and benches to their own.") */}
           <h2 className="h2">
-            It reads the drawing.
-            <span className="soft">
-              {' '}
-              Rooms, doors, windows and the way in, found in the model itself, and how many doors each room lies from the
-              front door.
-            </span>
+            Open any drawing.
+            <span className="soft"> Choose what is important to you.</span>
+          </h2>
+        </Chapter>
+
+        <Chapter id="read">
+          {/* the author's since 2026-12-09 (until then "It reads the drawing." over "Rooms, doors, windows and the way in,
+              found in the model itself, and how many doors each room lies from the front door.") */}
+          <h2 className="h2">
+            Automatic parsing reads most drawings:
+            <span className="soft"> spaces, doors, windows and walls.</span>
           </h2>
           <div className="stats stats--row">
-            <Stat k="spaces" at={8.3} cap="spaces" />
-            <Stat k="doors" at={8.35} cap="doors" />
-            <Stat k="windows" at={8.4} cap="windows" />
-            <Stat k="depth" at={8.5} cap="doors deep, at most" />
+            <Stat k="spaces" at={9.3} cap="spaces" />
+            <Stat k="doors" at={9.35} cap="doors" />
+            <Stat k="windows" at={9.4} cap="windows" />
+            <Stat k="depth" at={9.5} cap="doors deep, at most" />
           </div>
         </Chapter>
 
         <Chapter id="populate">
+          {/* the author's since 2026-12-09 (until then "It finds each a place." over "Figures arrive where the drawing
+              supports a body: near movement, with a view out.") */}
           <h2 className="h2">
-            It finds each a place.
-            <span className="soft"> Figures arrive where the drawing supports a body: near movement, with a view out.</span>
+            Spatial analysis layers are calculated and balanced automatically.
+            <span className="soft"> Fine-tuned by you.</span>
           </h2>
         </Chapter>
 
         <Chapter id="place">
+          {/* the author's since 2026-12-09 (until then "Then they fall into place." over "The likeliest floor first, every
+              body on a spot the drawing gave it. None placed by hand."; earlier that day "You provide written context."
+              over "The spatial analysis suggests where.") */}
           <h2 className="h2">
-            Then they fall into place.
-            <span className="soft"> The likeliest floor first, every body on a spot the drawing gave it. None placed by hand.</span>
+            Describe your entourage in a prompt.
+            <span className="soft"> The spatial analysis does the rest.</span>
           </h2>
           <div className="stats stats--row">
             <div className="stat">
@@ -412,7 +470,9 @@ export default function Story() {
               </span>
               <span className="stat__cap">figures placed</span>
             </div>
-            <Stat n={5} at={10.3} cap="body types" />
+            {/* counted up 11.16 to 11.46, as the first land in the close-up, done well before the hold (from 11.6;
+                the stage pinned to about 12.15) */}
+            <Stat n={5} at={11.16} cap="body types" />
           </div>
         </Chapter>
       </div>
@@ -421,16 +481,30 @@ export default function Story() {
 }
 
 /** A chapter of the story: on the page only if the story plays it (`STORY_CHAPTERS`), numbered by its place among
- *  those it plays (the cards fade by it); `bare`, a stretch of scroll with no copy. */
+ *  those it plays (the cards fade by it), as long as its `chapterSpan`; `bare`, a stretch of scroll with no copy. One
+ *  longer than a chapter (Place, its close-up held) pins its copy at the screen's middle once it gets there, until the
+ *  stage leaves with it (story.css `.chapter--hold`). */
 function Chapter(props: { id: ChapterId; children?: React.ReactNode; statement?: boolean; bare?: boolean }) {
   const i = STORY_CHAPTERS.indexOf(props.id)
   if (i < 0) return null
-  if (props.bare) return <article className="chapter" id={props.id} style={{ height: `${CH}vh` }} aria-hidden="true" />
+  const span = chapterSpan(props.id)
+  const height = { height: `${CH * span}vh` }
+  if (props.bare) return <article className="chapter" id={props.id} style={height} aria-hidden="true" />
+  const card = (
+    <div className={`card${props.statement ? ' card--statement' : ''}`} data-chapter={i}>
+      {props.children}
+    </div>
+  )
+  const held = span > 1
   return (
-    <article className={`chapter${props.statement ? ' chapter--statement' : ''}`} id={props.id} style={{ height: `${CH}vh` }}>
-      <div className={`card${props.statement ? ' card--statement' : ''}`} data-chapter={i}>
-        {props.children}
-      </div>
+    <article className={`chapter${props.statement ? ' chapter--statement' : ''}${held ? ' chapter--hold' : ''}`} id={props.id} style={height}>
+      {held ? (
+        <div className="chapter__pin" style={{ marginTop: `${CH / 2}vh` }}>
+          {card}
+        </div>
+      ) : (
+        card
+      )}
     </article>
   )
 }

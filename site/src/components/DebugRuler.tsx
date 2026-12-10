@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { PLAYED, scriptIndex } from '../story/script'
+import { chapterSpan, chapterStarts, PLAYED, scriptIndex, storySpan } from '../story/script'
 import { ORDER, rulerSegments } from '../pages/order'
 import { withCommand } from '../zoom'
 import './debug-ruler.css'
@@ -14,12 +14,11 @@ import './debug-ruler.css'
  *  there ("P 9.27": the tracks' and SHOTS' keys). What comes before the story counts back from it (the mark just before
  *  it is -1); what comes after it goes on from the story's chapter count; the footer is last.
  *
- *  Shown on the dev server (or with ?ruler in the address); the ` key hides and shows it, remembered. Clicking a
+ *  On the dev server (or with ?ruler in the address); hidden as the page loads, the ` key shows and hides it. Clicking a
  *  number or a letter scrolls there. */
 
 const SEGMENTS = rulerSegments(ORDER, PLAYED)
 const LETTERS = 'abcdefghi'
-const STORE = 'figurant.ruler'
 /** px kept clear at the rail's ends */
 const PAD = 10
 /** px a letter needs from the next to be read */
@@ -33,6 +32,8 @@ interface Segment {
   height: number
   /** a story chapter's index in the script (its tracks' and shots' whole number) */
   script?: number
+  /** its length in the script (1, Place's longer: script.ts `chapterSpan`) */
+  span?: number
 }
 
 interface Mark {
@@ -52,11 +53,14 @@ function measure(): Segment[] {
   const story = document.querySelector<HTMLElement>('.story')?.getBoundingClientRect()
   for (const s of SEGMENTS) {
     if ('chapter' in s) {
-      // the story's chapters share its height alike
+      // the story's chapters share its height by their lengths (all alike but Place, its close-up held: script.ts
+      // `chapterSpan`)
       if (!story) continue
-      const h = story.height / PLAYED.length
-      const script = scriptIndex(PLAYED[s.chapter].id)
-      segs.push({ n: s.n, name: s.label, top: story.top + sy + s.chapter * h, height: h, script })
+      const h = story.height / storySpan()
+      const id = PLAYED[s.chapter].id
+      const script = scriptIndex(id)
+      const span = chapterSpan(id)
+      segs.push({ n: s.n, name: s.label, top: story.top + sy + chapterStarts()[s.chapter] * h, height: span * h, script, span })
       continue
     }
     const r = document.getElementById(s.id)?.getBoundingClientRect()
@@ -77,14 +81,11 @@ function where(segs: Segment[], y: number): { seg: Segment; k: number } | null {
 /** "3.27": the section's number and the hundredths through it, to the nearest (never up to the next section) */
 const fmt = (n: number, k: number) => `${n}.${String(Math.min(99, Math.round(k * 100))).padStart(2, '0')}`
 
+/** Hidden as the page loads since 2026-12-08 (the author's ask: "not show by default and only turn on when pressing
+ *  `"); shown at once when asked for in the address (?ruler). Not remembered. Loaded on the dev server only
+ *  (pages/Home.tsx). */
 function shown(): boolean {
-  const asked = import.meta.env.DEV || new URLSearchParams(window.location.search).has('ruler')
-  if (!asked) return false
-  try {
-    return window.localStorage.getItem(STORE) !== 'off'
-  } catch {
-    return true
-  }
+  return new URLSearchParams(window.location.search).has('ruler')
 }
 
 export default function DebugRuler() {
@@ -95,19 +96,11 @@ export default function DebugRuler() {
 
   // the ` key hides and shows it
   useEffect(() => {
-    if (!import.meta.env.DEV && !new URLSearchParams(window.location.search).has('ruler')) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== '`' || withCommand(e) || e.altKey) return
       const t = e.target as HTMLElement | null
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
-      setOn((v) => {
-        try {
-          window.localStorage.setItem(STORE, v ? 'off' : 'on')
-        } catch {
-          // a private window: just for now
-        }
-        return !v
-      })
+      setOn((v) => !v)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -117,10 +110,12 @@ export default function DebugRuler() {
     if (!on) return
     let segs: Segment[] = []
     let raf = 0
+    /** px the page scrolls, as last laid out */
+    let range = 1
     const layout = () => {
       segs = measure()
       const vh = window.innerHeight
-      const range = Math.max(1, document.documentElement.scrollHeight - vh)
+      range = Math.max(1, document.documentElement.scrollHeight - vh)
       const track = vh - 2 * PAD
       // a document px as the reading line (the screen's middle) reaches it, down the rail; null where it never does
       const railY = (docY: number) => {
@@ -153,30 +148,37 @@ export default function DebugRuler() {
         }
       }
       setMarks(next)
+      schedule()
     }
+    // the marker and its readout, set on a frame after each scroll (and on a resize), not on every frame: reading the
+    // page's height and scroll in every frame laid the page out there and then, scrolled or not (1.3 s of a 90 s run on
+    // the dev server, 2026-12-08)
     const tick = () => {
-      raf = requestAnimationFrame(tick)
+      raf = 0
       if (!marker.current || !readout.current || !segs.length) return
       const vh = window.innerHeight
-      const range = Math.max(1, document.documentElement.scrollHeight - vh)
       const y = PAD + (Math.max(0, Math.min(range, window.scrollY)) / range) * (vh - 2 * PAD)
       marker.current.style.transform = `translateY(${y.toFixed(1)}px)`
       const w = where(segs, window.scrollY + vh / 2)
       if (!w) return
       const letter = w.k >= 0.1 ? LETTERS[Math.min(8, Math.floor(w.k * 10) - 1)] : ''
-      const at = w.seg.script === undefined ? '' : `  P ${(w.seg.script + w.k).toFixed(2)}`
+      const at = w.seg.script === undefined ? '' : `  P ${(w.seg.script + w.k * (w.seg.span ?? 1)).toFixed(2)}`
       const txt = `${fmt(w.seg.n, w.k)}  ${w.seg.n}${letter}  ${w.seg.name}${at}`
       if (readout.current.textContent !== txt) readout.current.textContent = txt
+    }
+    function schedule() {
+      if (!raf) raf = requestAnimationFrame(tick)
     }
     layout()
     const ro = new ResizeObserver(layout)
     ro.observe(document.body)
     window.addEventListener('resize', layout)
-    raf = requestAnimationFrame(tick)
+    window.addEventListener('scroll', schedule, { passive: true })
     return () => {
       cancelAnimationFrame(raf)
       ro.disconnect()
       window.removeEventListener('resize', layout)
+      window.removeEventListener('scroll', schedule)
     }
   }, [on])
 

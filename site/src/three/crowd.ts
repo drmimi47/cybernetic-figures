@@ -403,7 +403,9 @@ export class Crowd {
     for (const at of this.kit.attach) {
       const mesh = this.meshes[at.part]
       const slot = f.index * this.kit.slots[at.part] + at.slot
-      if (hidden || (at.part === 'glow' && f.glow * (1 - this.xray) <= 0)) {
+      // the glow band across the eyes is never drawn since 2026-12-09 (the author's ask: "remove the horizontal visor
+      // from the mannequins"); a figure's `glow` still runs, it only no longer shows on the head
+      if (hidden || at.part === 'glow') {
         mesh.setMatrixAt(slot, this.zero)
         continue
       }

@@ -1,6 +1,7 @@
 /* ---- How it works (HowItWorks.tsx) -----------------------------------------------------------------------------
-   After Snaptrude's: a heading with its button at the right, then three equal cards, each a picture over its numbered
-   step. Light, on the paper; its colours come from the --how-* tokens (styles/tokens.css). */
+   After Snaptrude's: a heading with its button at the right, then four equal cards (since 2026-12-09; three until
+   then), each an icon over its numbered step (its plugins' line taken out on 2026-12-09). Four across on a wide screen,
+   two on a tablet, one on a phone. Light, on the paper; its colours come from the --how-* tokens (styles/tokens.css). */
 
 /* (a .section, sections.css: its space and the rule at its foot are every section's) */
 
@@ -8,7 +9,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 24px 40px;
+  gap: 1.5rem 2.5rem;
   margin-bottom: var(--head-gap);
 }
 
@@ -17,22 +18,19 @@
 }
 
 /* the subtitle on its own line, in the softer ink, as the reference's grey second line */
-.how__subtitle {
-  display: block;
-}
-
 .how__cta {
   flex: none;
   margin-top: 0.6em;
 }
 
+/* four across from 1100 px (at 1280 a card is about 280 px wide), two columns below 1100, one on a phone */
 .how__cards {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(12px, 1.6vw, 24px);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.75rem, 1.6vw, 1.5rem);
 }
 
 .how__card {
@@ -45,19 +43,22 @@
   overflow: hidden;
 }
 
-/* the picture, the card's upper part, on its own ground */
+/* the icon's slot, the card's upper part: one height at every width (--how-pic-height), so the four stand level and
+   the icon keeps the same paper round it on a phone as on a wide screen */
 .how__pic {
-  position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 5 / 4;
-  margin: 10px 10px 0;
+  height: var(--how-pic-height);
+  margin: 0.625rem 0.625rem 0;
   border-radius: var(--radius-md);
   background: var(--how-ground);
-  overflow: hidden;
 }
 
+/* the words (no plugins' line at the card's foot since 2026-12-09, the author's ask) */
 .how__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   padding: var(--card-pad);
 }
 
@@ -75,7 +76,7 @@
 }
 
 .how__body {
-  margin: 10px 0 0;
+  margin: 0.625rem 0 0;
   max-width: 34ch;
   font-size: var(--body);
   line-height: 1.5;
@@ -83,169 +84,150 @@
   text-wrap: pretty;
 }
 
-/* ---- 1: the brief box (the opening's, story.css .prompt, drawn still and smaller) ---- */
+/* ---- the icons: one family ----
+   A 64-unit grid drawn at one fixed size, so a unit is the same on every screen and every line is the one weight
+   (--how-icon-stroke units); square caps and mitred corners, as a plan's lines; ink, one second grey (--how-icon-accent)
+   and the paper (--how-icon-paper) */
 
-.how__prompt {
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  width: 86%;
-  padding: 14px 12px 12px 18px;
-  border-radius: var(--radius-md);
-  background: var(--how-prompt-fill);
-  border: 1px solid var(--line);
-  box-shadow:
-    0 18px 44px rgba(20, 20, 22, 0.12),
-    0 2px 6px rgba(20, 20, 22, 0.05);
-}
-
-.how__prompt-text {
-  flex: 1;
-  min-width: 0;
-  align-self: center;
-  font-size: clamp(0.95rem, 0.85rem + 0.3vw, 1.08rem);
-  line-height: 1.45;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-}
-
-.how__caret {
-  display: inline-block;
-  width: 2px;
-  height: 1.1em;
-  margin-left: 2px;
-  vertical-align: -0.18em;
-  background: var(--how-caret);
-  animation: caret 1s steps(1) infinite;
-}
-
-/* the opening's pill, drawn smaller */
-.how__go {
-  flex: none;
-  padding: 9px 16px;
-  border-radius: var(--radius-pill);
-  font-size: 0.88rem;
-  font-weight: 500;
-  color: var(--how-go-ink);
-  background: var(--how-go);
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--how-go) 45%, transparent);
-}
-
-/* ---- 2: the plan's piece ---- */
-
-.how__plan {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+.how__icon {
   display: block;
-}
-
-.how__floor {
-  fill: var(--how-floor);
-}
-
-.how__field {
-  opacity: var(--how-field-opacity);
-  mix-blend-mode: multiply;
-}
-
-.how__furniture {
-  fill: var(--how-furniture);
-  stroke: var(--how-furniture-line);
-  stroke-width: 0.04;
-}
-
-.how__swing {
+  width: var(--how-icon-size);
+  height: var(--how-icon-size);
+  overflow: visible;
+  color: var(--how-icon-ink);
   fill: none;
-  stroke: var(--how-swing);
-  stroke-width: 0.04;
+  stroke-width: var(--how-icon-stroke);
+  stroke-linecap: square;
+  stroke-linejoin: miter;
 }
 
-.how__window {
-  fill: var(--how-window);
+.how__ink {
+  fill: none;
+  stroke: currentColor;
 }
 
-.how__wall {
-  fill: var(--how-wall);
+.how__soft {
+  fill: none;
+  stroke: var(--how-icon-accent);
 }
 
-.how__body {
-  fill: var(--how-figure);
-  stroke: var(--how-figure-line);
-  stroke-width: 0.035;
+.how__paper {
+  fill: var(--how-icon-paper);
 }
 
-.how__head {
-  fill: var(--how-figure-head);
+/* a body from above, drawn as the site's mark: solid, as the logo is (2026-12-09) */
+.how__mark,
+.how__dot {
+  fill: currentColor;
 }
 
-/* the figures land one by one, the likeliest first, as the cards come in */
-.how__fig {
+/* 1: the section line, long dash and dot (butt caps, so the dashes keep their lengths) */
+.how__cut {
+  stroke-linecap: butt;
+  stroke-dasharray: 7 2 1.5 2;
+}
+
+/* 3: what lies past the wall, out of sight: a dotted line and an open ring */
+.how__past {
+  stroke-linecap: butt;
+  stroke-dasharray: 1.5 1.5;
+}
+
+.how__ring {
+  fill: var(--how-ground);
+  stroke: var(--how-icon-accent);
+}
+
+.how__sight path {
+  stroke-linecap: butt;
+}
+
+/* 4: three sheets, one figure (the mark): outline, pencil hatching, solid poché */
+.how__sheet-edge {
+  stroke: var(--how-icon-accent);
+}
+
+.how__sheet--line .how__mark {
+  fill: var(--how-icon-paper);
+  stroke: currentColor;
+}
+
+/* the pencil's hatching shows through the whole figure */
+.how__sheet--pencil .how__mark {
+  fill: none;
+  stroke: currentColor;
+}
+
+/* ---- the icons' motion, once, as each card comes in (its --i), CSS only ---- */
+
+/* 1: the section line drifts down across the plan to rest */
+.how__scan {
   opacity: 0;
-  transform: scale(0.3);
+  transform: translateY(-1.5rem);
+  transition:
+    opacity 0.4s var(--ease-out),
+    transform 1.6s var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 110ms + 450ms);
+}
+
+/* 2: the figures land one by one */
+.how__land {
+  opacity: 0;
+  transform: scale(0.4);
   transform-box: fill-box;
   transform-origin: center;
   transition:
-    opacity 0.5s var(--ease-out),
+    opacity 0.45s var(--ease-out),
     transform 0.7s var(--ease-out);
-  transition-delay: calc(500ms + var(--i, 0) * 28ms);
+  transition-delay: calc(var(--i, 0) * 110ms + 500ms + var(--j, 0) * 140ms);
 }
 
-.reveal.is-in .how__fig {
+/* 3: the sightlines drawn on from the eyes one after another, a dot where each lands; then what lies past the wall */
+.how__sight path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.6s var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 110ms + 500ms + var(--j, 0) * 180ms);
+}
+
+.how__sight .how__dot {
+  opacity: 0;
+  transition: opacity 0.3s var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 110ms + 1000ms + var(--j, 0) * 180ms);
+}
+
+.how__past,
+.how__ring {
+  opacity: 0;
+  transition: opacity 0.5s var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 110ms + 1500ms);
+}
+
+/* 4: the sheets laid down left to right */
+.how__sheet {
+  opacity: 0;
+  transform: translateY(3px);
+  transition:
+    opacity 0.5s var(--ease-out),
+    transform 0.8s var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 110ms + 450ms + var(--j, 0) * 150ms);
+}
+
+.reveal.is-in .how__scan,
+.reveal.is-in .how__land,
+.reveal.is-in .how__sheet {
   opacity: 1;
   transform: none;
 }
 
-/* ---- 3: one figure in three styles ---- */
-
-.how__styles {
-  list-style: none;
-  margin: 0;
-  padding: 0 7%;
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(8px, 1vw, 14px);
-  align-items: end;
+.reveal.is-in .how__sight path {
+  stroke-dashoffset: 0;
 }
 
-.how__style {
-  display: grid;
-  gap: 8px;
-  justify-items: center;
-}
-
-.how__tile {
-  position: relative;
-  display: block;
-  width: 100%;
-  border-radius: var(--radius-sm);
-  background: var(--how-tile);
-  box-shadow: inset 0 0 0 1px var(--line);
-  overflow: hidden;
-}
-
-.how__style.is-on .how__tile {
-  box-shadow: inset 0 0 0 1.5px var(--how-tile-on);
-}
-
-.how__tile img {
-  position: absolute;
-  max-width: none;
-}
-
-.how__style-name {
-  font-family: var(--mono);
-  font-size: var(--label);
-  font-weight: 500;
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
-  color: var(--label-ink);
-}
-
-.how__style.is-on .how__style-name {
-  color: var(--ink);
+.reveal.is-in .how__sight .how__dot,
+.reveal.is-in .how__past,
+.reveal.is-in .how__ring {
+  opacity: 1;
 }
 
 /* ---- reveal: the cards come in one after another ---- */
@@ -257,7 +239,7 @@
 
 .reveal.how__cards > .how__card {
   opacity: 0;
-  transform: translateY(24px);
+  transform: translateY(1.5rem);
   transition:
     opacity 0.8s var(--ease-out),
     transform 1s var(--ease-out);
@@ -269,18 +251,30 @@
   transform: none;
 }
 
+/* no motion: the cards and their icons stand as they end */
 @media (prefers-reduced-motion: reduce) {
-  .how__fig,
   .reveal.how__cards > .how__card {
     transition-delay: 0s;
   }
 
-  .how__caret {
-    animation: none;
+  .how__scan,
+  .how__land,
+  .how__sight path,
+  .how__sight .how__dot,
+  .how__past,
+  .how__ring,
+  .how__sheet {
+    transition: none;
   }
 }
 
-/* ---- narrow: the button under the heading, the cards one under another ---- */
+/* ---- a tablet: two columns, the button under the heading ---- */
+
+@media (max-width: 1099px) {
+  .how__cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 
 @media (max-width: 900px) {
   .how__head {
@@ -290,16 +284,12 @@
   .how__cta {
     margin-top: 0;
   }
+}
 
+/* ---- a phone: the cards one under another ---- */
+
+@media (max-width: 639px) {
   .how__cards {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .how__pic {
-    aspect-ratio: 4 / 3;
-  }
-
-  .how__styles {
-    padding: 0 14%;
   }
 }

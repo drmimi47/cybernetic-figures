@@ -238,12 +238,15 @@ export default function SystemFlow() {
   // the cycle: each state holds, then the next; held while off the screen, the tab hidden or a loop shown, and on
   // coming back the state it was at holds again in full (the first time, a shorter wait as the diagram fades in)
   const first = useRef(true)
+  const [quick, setQuick] = useState(false)
   const running = isIn && inView && !hidden && !shown && !reduced
   useEffect(() => {
     if (!running) return
     const wait = first.current ? INTRO : SEQUENCE[step].hold
     const id = window.setTimeout(() => {
       first.current = false
+      // the cycle takes over again at its own slow pace
+      setQuick(false)
       setStep(nextIndex)
     }, wait)
     return () => window.clearTimeout(id)
@@ -272,6 +275,8 @@ export default function SystemFlow() {
 
   const show = (loop: Loop) => {
     window.clearTimeout(grace.current)
+    // the reader's own choice answers quickly, and so does letting it go (until the cycle's next step)
+    setQuick(true)
     setShown(loop)
   }
   const onShow = (loop: Loop | null) => {
@@ -293,18 +298,20 @@ export default function SystemFlow() {
     grace.current = window.setTimeout(() => setShown(null), GRACE)
   }
 
-  const cls = ['flow', isIn || reduced ? 'is-in' : ''].filter(Boolean).join(' ')
+  const cls = ['flow', isIn || reduced ? 'is-in' : '', quick ? 'is-quick' : ''].filter(Boolean).join(' ')
   const props = { lit, was, shown, onShow, onPin, onLeave }
   return (
     <section className="section system" {...anchorOf('system')} aria-labelledby="system-title">
       <div className="wrap">
-        <Reveal className="section__head">
-          <h2 className="h1" id="system-title">
-            One system. <span className="soft">Three loops.</span>
+        {/* the author's words, in motif's two columns (sections.css .band2): the title since 2026-12-09 (2026-12-08's
+            "A drawing that answers back." until then); until 2026-12-08 "One system. Three
+            loops." over "A drawing in progress, a finished set, a person in the room: three ways into the same figures,
+            and back out." Its grey paragraph, "Draw, and the figures report; redraw, and they report again, before
+            anything is built.", went on 2026-12-09 (the author's edit). */}
+        <Reveal className="band2 band2--head">
+          <h2 className="band2__head" id="system-title">
+            Built around how you work.
           </h2>
-          <p className="lead section__lead">
-            A drawing in progress, a finished set, a person in the room: three ways into the same figures, and back out.
-          </p>
         </Reveal>
         {/* the frame Plugins' window and Render's panel sit in (the --frame-* tokens) */}
         <Reveal className="flow__frame">

@@ -16,7 +16,7 @@
 .rp-stagegrid {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: clamp(22px, 3.4vw, 56px);
+  gap: clamp(1.375rem, 3.4vw, 3.5rem);
   align-items: start;
 }
 
@@ -24,7 +24,7 @@
 
 .rp-stagecol {
   display: grid;
-  gap: 10px;
+  gap: 0.625rem;
   min-width: 0;
   margin: 0;
 }
@@ -81,21 +81,21 @@
   left: 50%;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  margin: -22px 0 0 -22px;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -1.375rem 0 0 -1.375rem;
   border-radius: 50%;
   background: var(--paper);
   border: 2px solid var(--ink);
-  box-shadow: 0 6px 18px rgba(20, 20, 22, 0.22);
+  box-shadow: 0 0.375rem 1.125rem rgba(20, 20, 22, 0.22);
   pointer-events: auto;
   cursor: ew-resize;
   transition: transform 0.2s var(--ease-out);
 }
 
 .rp-wipe__knob svg {
-  width: 20px;
-  height: 20px;
+  width: 1.25rem;
+  height: 1.25rem;
   fill: none;
   stroke: var(--ink);
   stroke-width: 2;
@@ -128,19 +128,19 @@
 .rp-stagerow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: clamp(14px, 1.8vw, 24px);
+  gap: clamp(0.875rem, 1.8vw, 1.5rem);
   align-items: center;
   min-width: 0;
 }
 
 .rp-look {
-  --stop: 52px;
-  --pad: 6px;
-  --tick-x: 13px;
+  --stop: 3.25rem;
+  --pad: 0.375rem;
+  --tick-x: 0.8125rem;
   position: relative;
   display: grid;
   grid-template-rows: repeat(var(--n), var(--stop));
-  padding: var(--pad) 14px var(--pad) 0;
+  padding: var(--pad) 0.875rem var(--pad) 0;
   border-radius: var(--radius-md);
   cursor: pointer;
   touch-action: none;
@@ -169,14 +169,14 @@
   z-index: 1;
   top: calc(var(--pad) + (var(--at) + 0.5) * var(--stop));
   left: var(--tick-x);
-  width: 22px;
-  height: 22px;
-  margin: -11px 0 0 -11px;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin: -0.6875rem 0 0 -0.6875rem;
   border-radius: 50%;
   background: var(--ink);
   box-shadow:
     0 0 0 3px var(--card),
-    0 4px 12px rgba(20, 20, 22, 0.22);
+    0 0.25rem 0.75rem rgba(20, 20, 22, 0.22);
   pointer-events: none;
   transition:
     top 0.3s var(--ease-out),
@@ -193,8 +193,8 @@
 .rp-look__stop {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding-left: calc(var(--tick-x) - 6px);
+  gap: 0.875rem;
+  padding-left: calc(var(--tick-x) - 0.375rem);
   font-size: 0.9rem;
   font-weight: 450;
   letter-spacing: -0.01em;
@@ -214,8 +214,8 @@
 
 .rp-look__tick {
   flex: none;
-  width: 12px;
-  height: 12px;
+  width: 0.75rem;
+  height: 0.75rem;
   border-radius: 50%;
   border: 2px solid var(--ink-3);
   background: var(--card);
@@ -225,7 +225,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 4px 16px;
+  gap: 0.25rem 1rem;
   margin: 0;
   font-family: var(--mono);
   font-size: var(--label-sm);
@@ -244,9 +244,9 @@
 
 .rp-dot {
   position: absolute;
-  width: 30px;
-  height: 30px;
-  margin: -15px 0 0 -15px;
+  width: 1.875rem;
+  height: 1.875rem;
+  margin: -0.9375rem 0 0 -0.9375rem;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -258,7 +258,7 @@
 .rp-dot::before {
   content: '';
   position: absolute;
-  inset: 9px;
+  inset: 0.5625rem;
   border-radius: 50%;
   background: var(--part);
   box-shadow:
@@ -273,7 +273,7 @@
   transform: scale(1.3);
   box-shadow:
     0 0 0 2px var(--paper),
-    0 0 0 4px var(--hue, var(--ink));
+    0 0 0 0.25rem var(--hue, var(--ink));
 }
 
 .rp-dot:focus-visible {
@@ -289,10 +289,10 @@
 .rp-dot__tag {
   position: absolute;
   left: 50%;
-  bottom: calc(100% - 4px);
+  bottom: calc(100% - 0.25rem);
   transform: translateX(-50%);
-  padding: 1px 6px;
-  border-radius: 4px;
+  padding: 1px 0.375rem;
+  border-radius: 0.25rem;
   background: var(--ink);
   color: var(--paper);
   font-family: var(--mono);
@@ -304,7 +304,7 @@
 }
 
 .rp-dot--top .rp-dot__tag {
-  top: calc(100% - 4px);
+  top: calc(100% - 0.25rem);
   bottom: auto;
 }
 
@@ -312,22 +312,22 @@
 
 .rp-told {
   display: grid;
-  gap: clamp(18px, 2.4vw, 28px);
+  gap: clamp(1.125rem, 2.4vw, 1.75rem);
   min-width: 0;
 }
 
 .rp-pick {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .rp-pick__btn {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 0.625rem;
   min-width: 0;
-  padding: 6px 10px 6px 6px;
+  padding: 0.375rem 0.625rem 0.375rem 0.375rem;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: transparent;
@@ -359,8 +359,8 @@
 .rp-pick__face {
   position: relative;
   flex: none;
-  width: 38px;
-  height: 38px;
+  width: 2.375rem;
+  height: 2.375rem;
   border-radius: 50%;
   overflow: hidden;
   background: var(--paper-2);
@@ -405,9 +405,9 @@
 .rp-word {
   display: grid;
   grid-template-columns: 5.6rem minmax(0, 1fr);
-  gap: 12px;
+  gap: 0.75rem;
   align-items: baseline;
-  padding: 14px 0;
+  padding: 0.875rem 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -419,7 +419,7 @@
 .rp-word dt {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 0.4375rem;
   font-family: var(--mono);
   font-size: var(--label-sm);
   font-weight: 500;
@@ -430,8 +430,8 @@
 
 .rp-word dt::before {
   content: '';
-  width: 8px;
-  height: 8px;
+  width: 0.5rem;
+  height: 0.5rem;
   border-radius: 2px;
   background: var(--src, var(--ink-3));
 }
@@ -454,13 +454,13 @@
 
 .rp-word--marks dt::before {
   background:
-    radial-gradient(circle at 2px 4px, var(--kp-left) 1.8px, transparent 2.2px),
-    radial-gradient(circle at 6px 4px, var(--kp-right) 1.8px, transparent 2.2px);
+    radial-gradient(circle at 2px 0.25rem, var(--kp-left) 1.8px, transparent 2.2px),
+    radial-gradient(circle at 0.375rem 0.25rem, var(--kp-right) 1.8px, transparent 2.2px);
 }
 
 .rp-word dd {
   display: grid;
-  gap: 6px;
+  gap: 0.375rem;
   margin: 0;
   min-width: 0;
 }
@@ -487,7 +487,7 @@
 .rp-places {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 0.375rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -496,9 +496,9 @@
 .rp-place {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 10px;
+  gap: 0.375rem;
+  height: 1.75rem;
+  padding: 0 0.625rem;
   border: 1px solid var(--line-2);
   border-radius: 999px;
   background: var(--paper);
@@ -512,8 +512,8 @@
 }
 
 .rp-place i {
-  width: 8px;
-  height: 8px;
+  width: 0.5rem;
+  height: 0.5rem;
   border-radius: 50%;
   background: var(--part);
 }
@@ -536,7 +536,7 @@
 
 .rp-rest {
   display: grid;
-  gap: 12px;
+  gap: 0.75rem;
   justify-items: start;
   margin: 0;
   font-size: 0.86rem;
@@ -569,7 +569,7 @@
 
 .rp-prompt__text {
   margin: 0;
-  padding: 16px 18px;
+  padding: 1rem 1.125rem;
   font-family: var(--mono);
   font-size: 0.74rem;
   line-height: 1.8;
@@ -659,9 +659,9 @@
 .rp-key {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 14px;
+  gap: 0.375rem 0.875rem;
   margin: 0;
-  padding: 10px 18px 12px;
+  padding: 0.625rem 1.125rem 0.75rem;
   border-top: 1px solid var(--line);
   list-style: none;
   font-family: var(--mono);
@@ -674,27 +674,27 @@
 .rp-key li {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.375rem;
 }
 
 .rp-key__sw {
   display: inline-block;
-  width: 16px;
-  height: 11px;
+  width: 1rem;
+  height: 0.6875rem;
   border-radius: 2px;
 }
 
 .rp-key__sw--marks {
   background:
-    radial-gradient(circle at 3px 5.5px, var(--kp-left) 2.5px, transparent 3px),
-    radial-gradient(circle at 8px 5.5px, var(--kp-face) 2.5px, transparent 3px),
-    radial-gradient(circle at 13px 5.5px, var(--kp-right) 2.5px, transparent 3px);
+    radial-gradient(circle at 3px 0.3438rem, var(--kp-left) 2.5px, transparent 3px),
+    radial-gradient(circle at 0.5rem 0.3438rem, var(--kp-face) 2.5px, transparent 3px),
+    radial-gradient(circle at 0.8125rem 0.3438rem, var(--kp-right) 2.5px, transparent 3px);
 }
 
 .rp-key__sw--hidden {
   border-bottom: 1.5px dashed var(--ink-2);
   border-radius: 0;
-  height: 8px;
+  height: 0.5rem;
 }
 
 .rp-key__sw--fixed {
@@ -711,7 +711,7 @@
 @keyframes rp-rise {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(0.75rem);
   }
 }
 
@@ -739,7 +739,7 @@
   }
 
   .rp-look {
-    --tick-y: 16px;
+    --tick-y: 1rem;
     grid-template-rows: none;
     grid-template-columns: repeat(var(--n), minmax(0, 1fr));
     padding: 0;
@@ -763,8 +763,8 @@
 
   .rp-look__stop {
     flex-direction: column;
-    gap: 8px;
-    padding: calc(var(--tick-y) - 6px) 0 6px;
+    gap: 0.5rem;
+    padding: calc(var(--tick-y) - 0.375rem) 0 0.375rem;
     font-size: 0.82rem;
   }
 }
@@ -776,7 +776,7 @@
 }
 
 .rp-sent--row .rp-look {
-  --tick-y: 16px;
+  --tick-y: 1rem;
   grid-template-rows: none;
   grid-template-columns: repeat(var(--n), minmax(0, 1fr));
   padding: 0;
@@ -800,16 +800,16 @@
 
 .rp-sent--row .rp-look__stop {
   flex-direction: column;
-  gap: 8px;
-  padding: calc(var(--tick-y) - 6px) 0 6px;
+  gap: 0.5rem;
+  padding: calc(var(--tick-y) - 0.375rem) 0 0.375rem;
   font-size: 0.82rem;
 }
 
 @media (max-width: 520px) {
   .rp-pick__btn {
     flex-direction: column;
-    gap: 4px;
-    padding: 8px 4px;
+    gap: 0.25rem;
+    padding: 0.5rem 0.25rem;
     border-radius: var(--radius-md);
     text-align: center;
   }
@@ -821,7 +821,7 @@
 
   .rp-word {
     grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
+    gap: 0.375rem;
   }
 }
 

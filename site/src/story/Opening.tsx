@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { loadClinic } from '../data'
-import { PROMISE, PROMISE_2 } from '../brand'
+import { PROMISE, PROMISE_FIRST, PROMISE_LEAD, PROMISE_YOUR } from '../brand'
+import FlipWord from './FlipWord'
 import { bodiesReady } from '../three/crowd'
 import { loopWhileVisible, mountCanvas } from '../three/studio'
 import type { HouseScene, HouseState } from '../opening/house'
@@ -24,7 +25,8 @@ import {
   type DrawingId,
   type Opening as OpeningState,
 } from './script'
-import { RENDERS, Stage } from './stage'
+import { OPENING_POSTERS, type OpeningPoster } from './openingPosters'
+import { panelFloor, RENDERS, Stage } from './stage'
 import { settleOpening } from './progress'
 import { WARM_MARGIN } from '../components/useNear'
 import { watchSize } from '../zoom'
@@ -54,7 +56,18 @@ interface Drawn {
   label: string
   /** the section's name while it is on screen */
   name: string
+  /** the title's last word while it is on screen: "Figures designed for your plans" (brand.ts PROMISE_LEAD) */
+  word: string
+  /** the word for the drawing's last beat, from `at` (a share of its intro) through its hold: the loft's "renders",
+   *  for Compose, from when its figures' silhouettes (made by v1's Render model) start to fill, opening/house.ts
+   *  `LOOKS.poche[0]` (written here, not imported, so the loft's module stays out of the page's first load;
+   *  tests/order.test.ts holds them equal). The author's option a, 2026-12-08. Asking for less motion, the drawing's
+   *  own word only. */
+  last?: { word: string; at: number }
 }
+
+/** s the title says "projects" as the page loads, before it flips to the first drawing's own word */
+const FIRST_WORD_S = 2.6
 // (no credit line in the picture's corner: the riverfront's and the loft's were taken out 2026-12-03, at the author's
 // ask; the presenter says where each drawing comes from)
 
@@ -66,18 +79,22 @@ const DRAWN: Record<DrawingId, Drawn> = {
     placeholder: 'Describe the people in this clinic…',
     label: 'A brief for populating the clinic',
     name: "Figurant populating a clinic's plan",
+    word: 'plans',
   },
   park: {
     brief: 'Populate this riverfront for a warm evening after work.',
     placeholder: 'Describe the people on this riverfront…',
     label: 'A brief for populating the riverfront',
     name: "Figurant populating a riverfront's master plan",
+    word: 'drawings',
   },
   house: {
     brief: 'Populate this flat with a teenager reading on the sofa and two adults chatting between floors.',
     placeholder: 'Describe the people in this flat…',
     label: 'A brief for populating the flat',
     name: "Figurant populating a loft's section",
+    word: 'sections',
+    last: { word: 'renders', at: 0.735 },
   },
 }
 
@@ -92,6 +109,36 @@ const TITLE_GAP = 28
 /** the most of the picture's height the loft's frame may start below its top (`titleFoot`): under the centred title,
  *  which ends a little past the middle (0.5 while the title stood at the top) */
 const TITLE_FOOT_MAX = 0.7
+
+/** The opening's first frame as a still (scripts/export_opening_posters.mjs), on the paper from the page's first paint,
+ *  so the drawing is behind the title at once rather than the paper alone while the stage is built (about 1.4 s after the
+ *  title on the production build, measured 2026-12-09); the canvas fades in over it where it lies (`.opening__canvas`,
+ *  0.5 s) and it is taken away (`POSTER_OFF_MS`). The clinic as the page loads (`OPENING_LOAD`): a wide screen's; on a
+ *  screen near square (5:4 or narrower), the stretch above the hall that only a picture less wide than 3:2 shows
+ *  (stage.ts `standBack`) laid over it; on a phone (3:5 or narrower), the phone's laid over that one, which holds the
+ *  width a small phone's picture reaches past the phone's (stood back to clear its header). With less motion, the whole
+ *  floor (`OPENING_STILL`) as its first frame draws it, its figures still to grow in (stage.ts `people`). index.html
+ *  preloads each by the same media queries. */
+const POSTER_TALL = '(max-aspect-ratio: 3/5)'
+const POSTER_SQUARE = '(max-aspect-ratio: 5/4)'
+function postersFor(still: boolean): OpeningPoster[] {
+  const P = OPENING_POSTERS
+  if (still) return [P.still]
+  if (window.matchMedia(POSTER_TALL).matches) return [P['load-square'], P['load-tall']]
+  return window.matchMedia(POSTER_SQUARE).matches ? [P['load-wide'], P['load-square']] : [P['load-wide']]
+}
+const reducedNow = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+/** ms after the canvas starts to fade in over the poster (story.css, 0.5 s) that the poster is taken away */
+const POSTER_OFF_MS = 700
+
+/** px at the picture's foot kept clear for the brief's box: from the box's top to the picture's foot, and a little more
+ *  (measured, so it follows story.css wherever the box docks) */
+function dockOf(box: HTMLElement | null, pr: HTMLElement | null): number {
+  const h = box?.clientHeight ?? window.innerHeight
+  if (!box || !pr) return Math.min(0.4 * h, 140)
+  const foot = box.getBoundingClientRect().bottom - pr.getBoundingClientRect().top
+  return Math.min(0.4 * h, Math.max(0, foot) + 10)
+}
 
 /** Who has the box. The opening types its own brief until the reader clicks in; the reader's, once sent, plays as the
  *  opening's would, and when it has played and rewound, the box is the opening's again. */
@@ -132,6 +179,39 @@ export default function Opening() {
   const field = useRef<HTMLTextAreaElement>(null)
   const owner = useRef<Box>({ brief: DRAWN.clinic.brief, mine: false, writing: false, unsent: false, sending: false, takeBack: false })
   const unsentTimer = useRef(0)
+  // the title's last word, flipped with the drawing on screen (set from the loop only when it changes)
+  const [word, setWord] = useState(PROMISE_FIRST)
+  const wordNow = useRef(PROMISE_FIRST)
+  // the posters under the canvas until it has faded in (`POSTER_OFF_MS`)
+  const postersEl = useRef<HTMLDivElement>(null)
+  const [posters, setPosters] = useState<OpeningPoster[]>(() => postersFor(reducedNow()))
+
+  // each poster laid where the stage will draw the stretch of the plan it holds (stage.ts `panelFloor`), before the page
+  // first paints, and again as the picture or the box changes size until they are taken away; a screen turned across
+  // 3:5 or 5:4 takes its own
+  useLayoutEffect(() => {
+    const imgs = postersEl.current?.children
+    const box = host.current
+    if (!posters.length || !imgs || !box) return
+    const still = reducedNow()
+    const shot = openingAt((still ? OPENING_STILL : OPENING_LOAD).intro).cam
+    const place = () => {
+      const want = postersFor(still)
+      if (want.length !== posters.length || want.some((p, i) => p !== posters[i])) return setPosters(want)
+      const f = panelFloor(shot, box.clientWidth, box.clientHeight, dockOf(box, prompt.current))
+      posters.forEach((p, i) => {
+        const s = (imgs[i] as HTMLElement).style
+        s.width = `${(p.x1 - p.x0) * f.scale}px`
+        s.height = `${(p.y1 - p.y0) * f.scale}px`
+        s.transform = `translate(${f.x + (p.x0 - shot.x) * f.scale}px, ${f.y - (p.y1 - shot.y) * f.scale}px)`
+      })
+    }
+    const ro = new ResizeObserver(place)
+    ro.observe(box)
+    if (prompt.current) ro.observe(prompt.current)
+    place()
+    return () => ro.disconnect()
+  }, [posters])
 
   useEffect(() => {
     let alive = true
@@ -141,7 +221,8 @@ export default function Opening() {
     let mount: ReturnType<typeof mountCanvas> | null = null
     let unfit: (() => void) | null = null
     let stop: (() => void) | null = null
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let posterOff = 0
+    const reduced = reducedNow()
     /** each drawing: built and its shaders compiled; being built; left out, its data missing */
     const ready = [false, false, false]
     const building: (Promise<void> | null)[] = [null, null, null]
@@ -152,16 +233,7 @@ export default function Opening() {
     /** the loft's layers: the drawing's two SVGs, and the book in the teenager's hands */
     let layers: { back: SVGSVGElement; front: SVGSVGElement; props: SVGGElement[] } | null = null
 
-    /** px at the picture's foot kept clear for the brief's box: from the box's top to the picture's foot, and a little
-     *  more (measured, so it follows story.css wherever the box docks) */
-    const dockPx = () => {
-      const box = host.current
-      const h = box?.clientHeight ?? window.innerHeight
-      const pr = prompt.current
-      if (!box || !pr) return Math.min(0.4 * h, 140)
-      const foot = box.getBoundingClientRect().bottom - pr.getBoundingClientRect().top
-      return Math.min(0.4 * h, Math.max(0, foot) + 10)
-    }
+    const dockPx = () => dockOf(host.current, prompt.current)
     const fitAll = () => {
       const box = host.current
       if (!box || !stage) return
@@ -233,18 +305,15 @@ export default function Opening() {
 
     const build = async () => {
       const clinic = await loadClinic()
-      const loader = new THREE.TextureLoader()
-      const [fieldTex, pathTex, viewTex, ...renderTex] = await Promise.all([
-        loader.loadAsync('/data/field.png'),
-        loader.loadAsync('/data/path_activity.png'),
-        loader.loadAsync('/data/exterior_visibility.png'),
-        ...RENDERS.map((r) => loader.loadAsync(`/renders/${r.file}.png`)),
-      ])
+      // the opening shows neither v1's layers nor its renders (`openingAt`: the story's first moment, every layer and
+      // render off), so its stage is made with blank textures in their place: about 1 MB of images it no longer waits
+      // for before its first frame (the story's stage loads them, 2026-12-09)
+      const blank = () => new THREE.Texture()
       if (!alive || !head.current || !host.current || !overlay.current) return
       mount = mountCanvas(host.current, 'opening__canvas')
       // a canvas that can be cleared see-through: the loft's section shows under its figures; built a step at a time,
       // so the page draws between the steps; its cast balanced across the first shot (cast.ts `openingCast`)
-      const built = await Stage.create(mount.canvas, overlay.current, clinic, { field: fieldTex, path: pathTex, view: viewTex }, renderTex, {
+      const built = await Stage.create(mount.canvas, overlay.current, clinic, { field: blank(), path: blank(), view: blank() }, RENDERS.map(blank), {
         alpha: true,
         opening: true,
       })
@@ -359,6 +428,14 @@ export default function Opening() {
           }
           // it fades in once, with the drawing as the opening first shows; it never moves
           age += real
+          // the title's word: "projects" as the page loads, then the drawing's own (its `last` for its last beat)
+          const d = DRAWN[now_]
+          const last = !reduced && d.last && (o.phase === 'play' ? o.intro >= d.last.at : o.phase !== 'rewind')
+          const want = age < FIRST_WORD_S ? PROMISE_FIRST : last ? d.last!.word : d.word
+          if (want !== wordNow.current) {
+            wordNow.current = want
+            setWord(want)
+          }
           const on = boxShown(age, reduced)
           const s = prompt.current.style
           s.opacity = on.toFixed(3)
@@ -368,6 +445,10 @@ export default function Opening() {
         }
       })
       requestAnimationFrame(() => mount?.canvas.classList.add('is-ready'))
+      // the posters under it taken away once the canvas has faded in over them
+      posterOff = window.setTimeout(() => {
+        if (alive) setPosters([])
+      }, POSTER_OFF_MS)
     }
 
     /** the loft: its figures, and the drawing's two layers on the same region of the section */
@@ -398,6 +479,7 @@ export default function Opening() {
     return () => {
       alive = false
       window.clearTimeout(timer.current)
+      window.clearTimeout(posterOff)
       io.disconnect()
       stop?.()
       unfit?.()
@@ -461,16 +543,27 @@ export default function Opening() {
 
   return (
     <section className="opening" ref={head} id="top" aria-label={DRAWN.clinic.name}>
+      <div className="opening__posters" ref={postersEl} aria-hidden="true">
+        {posters.map((p) => (
+          <img key={p.src} className="opening__poster" src={p.src} alt="" fetchPriority="high" />
+        ))}
+      </div>
       <div className="opening__svg opening__svg--back" ref={back} aria-hidden="true" />
       <div className="opening__host" ref={host} />
       <div className="opening__svg opening__svg--front" ref={front} aria-hidden="true" />
       <div className="opening__veil" ref={veil} aria-hidden="true" />
       <div className="opening__overlay" ref={overlay} aria-hidden="true" />
-      {/* the promise on the first screen, over the picture (2026-12-06, the author's ask): the page's one h1, its
-          second line the soft one (the title band's under the picture until 2026-12-07) */}
+      {/* the promise on the first screen, over the picture (2026-12-06, the author's ask): the page's one h1. Since
+          2026-12-08 the author's "Figures designed for your projects", its last word flipping with the drawing on screen
+          (FlipWord); a screen reader reads the line once, as PROMISE */}
       <h1 className="opening__title" ref={title}>
-        {PROMISE}
-        <span className="soft"> {PROMISE_2}</span>
+        <span className="visually-hidden">{PROMISE}</span>
+        <span className="opening__lead" aria-hidden="true">
+          {PROMISE_LEAD}
+        </span>
+        <span className="opening__line2" aria-hidden="true">
+          {PROMISE_YOUR} <FlipWord className="opening__word" word={word} />
+        </span>
       </h1>
       <div className="prompt" ref={prompt} onMouseDown={onBoxDown}>
         <div className="prompt__field">

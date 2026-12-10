@@ -1,29 +1,20 @@
 /* ---- the question (QuestionBanner.tsx) ---------------------------------------------------------------------------
    A thin band of text, after motif.io's "Designing a building shouldn't feel like being crushed by one." (studied
-   2026-12-07): on the page's own ground, with no picture, panel or rule of its own; one headline in display type at
-   the size of a section's title and a light weight, set left on the page's measure, two lines on a wide screen; a strip of
-   space above and below it (motif's is 128 px each way), less than a section's; nothing moving. Motif sets its line in
-   one ink; this one keeps the story's two tones, the answer on a line of its own through the inks. It is a .section, so
-   it ends on the section rule as every other does (sections.css), wherever the page's order puts it; its space at top
-   and foot is the same as a section's, scaled down to about three quarters. */
+   2026-12-07): on the page's own ground, with no picture, panel or rule of its own; a strip of space above and below it
+   (motif's is 128 px each way), less than a section's; nothing moving. Since 2026-12-08 in motif's two columns, the
+   shared band (sections.css .band2): the line in display type on the left, a small grey paragraph on the right. Motif
+   sets its line in one ink; this one keeps the story's two tones, its last clause on a line of its own through the
+   inks. It is a .section, so it ends on the section rule as every other does
+   (sections.css), wherever the page's order puts it; its space at top and foot is the same as a section's, scaled down
+   to about three quarters. */
 
 .section.qband {
-  --section-top: clamp(44px, 3vw + 3.5vh, 96px);
-  --section-foot: clamp(44px, 3vw + 3.5vh, 96px);
+  --section-top: clamp(2.75rem, 3vw + 3.5vh, 6rem);
+  --section-foot: clamp(2.75rem, 3vw + 3.5vh, 6rem);
 }
 
-.qband__line {
-  margin: 0;
-  max-width: 36ch;
-  font-size: var(--h1);
-  font-weight: var(--head-weight);
-  line-height: 1;
-  letter-spacing: var(--track-display);
-  text-wrap: balance;
-  color: var(--ink);
-}
-
-/* the answer: a line of its own, in the inks (as the opening's soft line and the closing question's run) */
+/* its last clause in the inks (as the opening's soft line and the closing question's run), on a line of its own so
+   the clause is never split from its first word */
 .qband__ink {
   display: block;
   color: var(--ink-2);
@@ -34,6 +25,23 @@
     background: var(--ink-sweep);
     -webkit-background-clip: text;
     background-clip: text;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
     color: transparent;
+    /* the clipped ink is the box's background: room for the serif's descenders and overhangs (they were cut off
+       on 2026-12-08, the author), the padding taken back so nothing moves */
+    padding: 0.06em 0.08em 0.24em;
+    margin: -0.06em -0.08em -0.24em;
   }
+}
+
+/* the paragraph and, after a break, its one sentence in ink (2026-12-09, motif's paragraph-then-line) */
+.qband__para,
+.qband__turn {
+  margin: 0;
+}
+
+.qband__turn {
+  margin-top: var(--qband-turn-gap, 1.1em);
+  color: var(--ink);
 }

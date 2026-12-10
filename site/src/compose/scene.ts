@@ -104,8 +104,53 @@ export class ComposeScene {
       await warm(renderer, scene.world, scene.camera, [photo])
       await renderer.compileAsync(scene.photoScene, scene.flat)
       await renderer.compileAsync(scene.maskScene, scene.flat)
+      await scene.compilePlate()
       return scene
     }, canvas)
+  }
+
+  /** Make the plate's shaders ahead, off the main thread where the GPU allows, as the screen's are: three.js makes a
+   *  material's shader again for a pass drawn into a target (its output linear, not the screen's sRGB), and the plate's
+   *  own materials are drawn with the plate mapped, faint or whole. Left to `layPlate`'s first step and the first frames
+   *  that show the plate, they were made there, on the main thread, holding the page 0.17 to 0.19 s as the Plugins came
+   *  on screen (measured 2026-12-08). A 1 px target and its texture stand in for the plate; the materials are left as
+   *  they were. */
+  private async compilePlate(): Promise<void> {
+    const r = this.renderer
+    const stand = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })
+    const into = (target: THREE.WebGLRenderTarget | null, scene: THREE.Object3D, camera: THREE.Camera) => {
+      r.setRenderTarget(target)
+      const ready = r.compileAsync(scene, camera)
+      r.setRenderTarget(null)
+      return ready
+    }
+    const maps = { plate: this.plateMat.map, mask: this.maskPlate.map, frame: this.ghostMat.uniforms.uFrame.value }
+    const transparent = { plate: this.plateMat.transparent, mask: this.maskPlate.transparent }
+    this.plateMat.map = stand.texture
+    this.maskPlate.map = stand.texture
+    this.ghostMat.uniforms.uFrame.value = stand.texture
+    const jobs: Promise<unknown>[] = []
+    // the plate's passes, into a target: the still frames, the photo, the frames laid on it, the photo's masks
+    jobs.push(into(stand, this.world, this.camera), into(stand, this.photoScene, this.flat), into(stand, this.ghostScene, this.flat))
+    // every mask shown, as before (a frame sets them for its figure)
+    this.masksBefore(-Infinity, this.maskPhoto)
+    jobs.push(into(stand, this.maskScene, this.flat), into(null, this.maskScene, this.flat))
+    // the screen's passes that show the plate, faint and whole
+    this.masksBefore(-Infinity, this.maskPlate)
+    for (const faint of [true, false]) {
+      this.plateMat.transparent = faint
+      this.maskPlate.transparent = faint
+      jobs.push(into(null, this.plateScene, this.flat), into(null, this.maskScene, this.flat))
+    }
+    await Promise.all(jobs)
+    this.plateMat.map = maps.plate
+    this.maskPlate.map = maps.mask
+    this.ghostMat.uniforms.uFrame.value = maps.frame
+    this.plateMat.transparent = transparent.plate
+    this.maskPlate.transparent = transparent.mask
+    this.plateMat.needsUpdate = true
+    this.maskPlate.needsUpdate = true
+    stand.dispose()
   }
 
   private constructor(renderer: THREE.WebGLRenderer, env: THREE.WebGLRenderTarget, photo: THREE.Texture) {

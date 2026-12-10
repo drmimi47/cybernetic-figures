@@ -77,13 +77,31 @@
   z-index: 3;
 }
 
+/* .wrap's measure (2026-12-09, the run-through: its copy stood a gutter left of every other section's edge, the
+   measure plus two gutters wide until then) */
 .chapter {
   display: flex;
   align-items: center;
   width: 100%;
-  max-width: calc(var(--max) + 2 * var(--gutter));
+  max-width: var(--max);
   margin-inline: auto;
   padding-inline: var(--gutter);
+}
+
+/* Place, its landed close-up held (Story.tsx `Chapter`, script.ts `PLACE.hold`; 2026-12-08): its copy comes up as any
+   chapter's does, centred in its first 110 vh (the pin's top margin, set there), and holds at the screen's middle once
+   it gets there; the padding, half the stage, lets it go just as the stage is unpinned, so the two leave together */
+.chapter--hold {
+  align-items: flex-start;
+  padding-bottom: 50vh;
+}
+
+.chapter__pin {
+  position: sticky;
+  top: 50vh;
+  height: 0;
+  display: flex;
+  align-items: center;
 }
 
 /* ---- chapter copy ----------------------------------------------------------------------------------------- */
@@ -110,17 +128,17 @@
 }
 
 .stats {
-  margin-top: 32px;
+  margin-top: 2rem;
 }
 
 .stats--row {
   display: flex;
-  gap: clamp(20px, 3vw, 40px);
+  gap: clamp(1.25rem, 3vw, 2.5rem);
 }
 
 .stat {
   display: grid;
-  gap: 6px;
+  gap: 0.375rem;
 }
 
 .stat__num {
@@ -158,13 +176,13 @@
    there is more. */
 
 .opening {
-  --peek: clamp(48px, 7vh, 80px);
+  --peek: clamp(3rem, 7vh, 5rem);
   /* the title's field: under the nav's pill (its 10 px inset and 52 px height), over the brief's box (its dock from the
      picture's foot, its two lines and its padding: .prompt) */
-  --nav-clear: 62px;
-  --dock: clamp(20px, 4vh, 40px);
+  --nav-clear: 3.875rem;
+  --dock: clamp(1.25rem, 4vh, 2.5rem);
   --brief-type: clamp(1rem, 0.86rem + 0.5vw, 1.28rem);
-  --brief-h: calc(3 * var(--brief-type) + 30px);
+  --brief-h: calc(3 * var(--brief-type) + 1.875rem);
   position: relative;
   height: calc(100vh - var(--peek));
   height: calc(100svh - var(--peek));
@@ -197,6 +215,25 @@
 
 .opening__canvas.is-ready {
   opacity: 1;
+}
+
+/* the opening's first frame as a still (Opening.tsx `postersFor`), from the page's first paint: laid where the stage
+   will draw the same stretch of the plan, under the canvas that fades in over it, then taken away */
+.opening__posters {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.opening__poster {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  pointer-events: none;
+  user-select: none;
 }
 
 /* the loft's section (opening/house.ts): its linework beyond under the canvas, its near things and poché over it,
@@ -242,7 +279,7 @@
   right: 0;
   top: calc((var(--nav-clear) + 100% - var(--dock) - var(--brief-h)) / 2);
   width: fit-content;
-  max-width: min(15ch, calc(100% - 2 * var(--gutter)));
+  max-width: min(22ch, calc(100% - 2 * var(--gutter)));
   margin: 0 auto;
   transform: translateY(-50%);
   font-size: var(--display-sm);
@@ -255,8 +292,8 @@
   pointer-events: none;
   text-shadow:
     0 0 2px var(--paper),
-    0 0 14px var(--paper),
-    0 0 28px var(--paper);
+    0 0 0.875rem var(--paper),
+    0 0 1.75rem var(--paper);
 }
 
 .opening__title::before {
@@ -269,24 +306,121 @@
   filter: blur(18px);
 }
 
-/* its second line, the soft one, as every headline's on the page (until 2026-12-07 it was a band of its own under the
-   picture, "See it work" and "Read the manifesto" under it): on a line of its own, in the soft ink */
-.opening__title .soft {
+/* "Figures designed for your" on its line, the word that flips on a line of its own under it (2026-12-08, the author's
+   line; a soft second line, "Figures that see the drawing they stand in.", until then), so only the word's line
+   changes width as it flips and the first line never moves */
+.opening__lead {
   display: block;
-  margin-top: 0.1em;
-  color: var(--ink-2);
 }
 
-/* the figures that see: the line runs through the inks (their deep shades, 5:1 and up on the paper), as the closing
-   question's soft line does (sections.css), the two answering each other */
+/* the second line, "your" and the word that flips, centred as one (the author's ask, 2026-12-08: "your" down from
+   the first line); "your" in the title's own ink, the word in the inks */
+.opening__line2 {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.24em;
+  margin-top: 0.06em;
+}
+
+.opening__word {
+  display: inline-grid;
+  justify-content: center;
+  perspective: 56.25rem;
+}
+
+/* the word going out and the word coming in, in one cell; each letter turns about the middle of its line, a beat
+   after the one before it (`--i`), as a split-flap board's do: out upwards, in from below */
+.flip__word {
+  position: relative;
+  grid-area: 1 / 1;
+  justify-self: center;
+  white-space: nowrap;
+}
+
+.flip__ch {
+  display: inline-block;
+  transform-origin: 50% 55% -0.35em;
+  backface-visibility: hidden;
+}
+
+.flip__word--in .flip__ch {
+  animation: flip-in var(--flip-in-ms) var(--flip-ease) both;
+  animation-delay: calc(var(--flip-lead-ms) + var(--i) * var(--flip-step-ms));
+}
+
+.flip__word--out .flip__ch {
+  animation: flip-out var(--flip-out-ms) var(--flip-ease-out) both;
+  animation-delay: calc(var(--i) * var(--flip-step-ms));
+}
+
+@keyframes flip-in {
+  from {
+    opacity: 0;
+    transform: rotateX(-95deg);
+  }
+  45% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes flip-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: rotateX(95deg);
+  }
+}
+
+/* the word runs through the inks (their deep shades, 5:1 and up on the paper), as the closing question's soft line
+   does: each letter its own piece of one sweep across the whole word (FlipWord measures --w and --x) */
 @supports (background-clip: text) or (-webkit-background-clip: text) {
-  .opening__title .soft {
+  .opening__word .flip__ch {
     background: var(--ink-sweep);
+    background-size: var(--w, 100%) 100%;
+    background-position: calc(-1 * var(--x, 0px)) 0;
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
     /* the wash round the words is the title's (::before): a paper shadow would cover the clipped ink */
     text-shadow: none;
+    /* the clipped ink is the box's background: room for the serif's descenders and overhangs (they were cut off
+       on 2026-12-08, the author), the padding taken back so nothing moves */
+    padding: 0.06em 0.08em 0.24em;
+    margin: -0.06em -0.08em -0.24em;
+  }
+}
+
+/* less motion: the word changes with a short fade, no turning */
+@media (prefers-reduced-motion: reduce) {
+  .flip__word--in .flip__ch,
+  .flip__word--out .flip__ch {
+    animation-name: flip-fade-in;
+    animation-duration: 0.3s;
+    animation-delay: 0s;
+  }
+
+  .flip__word--out .flip__ch {
+    animation-name: flip-fade-out;
+  }
+}
+
+@keyframes flip-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes flip-fade-out {
+  to {
+    opacity: 0;
   }
 }
 
@@ -312,17 +446,19 @@
   cursor: text;
   display: flex;
   align-items: center;
-  gap: 14px;
-  width: min(720px, calc(100vw - 2 * var(--gutter)));
-  padding: 14px 14px 14px 22px;
+  gap: 0.875rem;
+  width: min(45rem, calc(100vw - 2 * var(--gutter)));
+  padding: 0.875rem 0.875rem 0.875rem 1.375rem;
   border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--card) 94%, transparent);
+  /* the nav pill's frosted glass, scrolled (chrome.css .nav.is-scrolled .nav__inner; the author, 2026-12-08: the
+     box in the header's look; a near-solid card, 94%, until then): the drawing shows through it, blurred */
+  background: color-mix(in srgb, var(--paper) 76%, transparent);
   border: 1px solid var(--line);
   box-shadow:
-    0 24px 60px rgba(20, 20, 22, 0.14),
-    0 2px 6px rgba(20, 20, 22, 0.06);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+    0 0.625rem 1.875rem rgba(20, 20, 22, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.6) inset;
+  backdrop-filter: blur(16px) saturate(1.3);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
   opacity: 0;
   visibility: hidden;
   transform: translateX(-50%);
@@ -424,7 +560,7 @@
     transform 0.18s var(--ease-out),
     box-shadow 0.18s var(--ease-out),
     background 0.18s var(--ease-out);
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--marigold) 45%, transparent);
+  box-shadow: 0 0.375rem 1rem color-mix(in srgb, var(--marigold) 45%, transparent);
 }
 
 .prompt__go:hover {
@@ -434,7 +570,7 @@
 .prompt__go.is-pressed {
   transform: scale(0.94);
   background: var(--marigold-light);
-  box-shadow: 0 0 0 6px color-mix(in srgb, var(--marigold) 28%, transparent);
+  box-shadow: 0 0 0 0.375rem color-mix(in srgb, var(--marigold) 28%, transparent);
 }
 
 /* big type (Elephant's way): a chapter that is one sentence, its words arriving as it is scrolled */
@@ -469,14 +605,18 @@
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
+    /* the clipped ink is the box's background: room for the serif's descenders and overhangs (they were cut off
+       on 2026-12-08, the author), the padding taken back so nothing moves */
+    padding: 0.06em 0.08em 0.24em;
+    margin: -0.06em -0.08em -0.24em;
   }
 }
 
 /* ---- the question (Perceive) ------------------------------------------------------------------------------ */
 
 .question {
-  margin-top: 26px;
-  padding: 16px 18px 18px;
+  margin-top: 1.625rem;
+  padding: 1rem 1.125rem 1.125rem;
   border-radius: var(--radius-sm);
   border: 1px solid color-mix(in srgb, var(--hue, var(--ink)) 35%, transparent);
   background: color-mix(in srgb, var(--hue-tint, var(--paper)) 78%, transparent);
@@ -497,27 +637,27 @@
 
 .question .label {
   display: block;
-  margin-bottom: 8px;
+  margin-bottom: 0.5rem;
   color: var(--accent);
 }
 
 /* ---- render pair ------------------------------------------------------------------------------------------ */
 
 .renders {
-  margin-top: 28px;
+  margin-top: 1.75rem;
   display: grid;
-  gap: 14px;
+  gap: 0.875rem;
 }
 
 .renders__pair {
   margin: 0;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 0.75rem;
 }
 
 .renders__pair img {
-  width: clamp(96px, 10vw, 136px);
+  width: clamp(6rem, 10vw, 8.5rem);
   aspect-ratio: 1;
   object-fit: contain;
   border-radius: var(--radius-sm);
@@ -536,10 +676,10 @@
   position: absolute;
   left: 0;
   top: 0;
-  padding: 5px 9px;
+  padding: 0.3125rem 0.5625rem;
   border-radius: 999px;
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 0.6562rem;
   font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -547,7 +687,7 @@
   color: var(--ink);
   background: color-mix(in srgb, var(--paper) 88%, transparent);
   border: 1px solid var(--line);
-  box-shadow: 0 6px 18px rgba(20, 20, 22, 0.08);
+  box-shadow: 0 0.375rem 1.125rem rgba(20, 20, 22, 0.08);
   backdrop-filter: blur(6px);
   will-change: transform, opacity;
 }
@@ -563,7 +703,7 @@
 .tag--pose {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 0.4375rem;
   background: var(--ink);
   color: var(--paper);
   border-color: transparent;
@@ -571,8 +711,8 @@
 
 .tag--pose::before {
   content: '';
-  width: 6px;
-  height: 6px;
+  width: 0.375rem;
+  height: 0.375rem;
   border-radius: 50%;
   background: var(--rose);
 }
@@ -581,13 +721,13 @@
 .tag--goal {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 0.4375rem;
 }
 
 .tag--goal::before {
   content: '';
-  width: 6px;
-  height: 6px;
+  width: 0.375rem;
+  height: 0.375rem;
   border-radius: 50%;
   border: 1.5px solid var(--ink-2);
 }
@@ -597,14 +737,14 @@
 .tag--card {
   display: grid;
   gap: 3px;
-  padding: 8px 11px 9px;
+  padding: 0.5rem 0.6875rem 0.5625rem;
   border-radius: var(--radius-sm);
   text-transform: none;
   letter-spacing: 0;
   background: var(--card);
   border: 1px solid color-mix(in srgb, var(--ink-card, var(--ink)) 28%, transparent);
-  box-shadow: 0 10px 28px rgba(20, 20, 22, 0.12);
-  margin-top: -10px;
+  box-shadow: 0 0.625rem 1.75rem rgba(20, 20, 22, 0.12);
+  margin-top: -0.625rem;
 }
 
 .tag--card::after {
@@ -612,10 +752,10 @@
   position: absolute;
   /* on the spot the card names: off its middle when the card is kept inside the picture (stage.ts --dx) */
   left: calc(50% + var(--dx, 0px));
-  bottom: -11px;
-  width: 9px;
-  height: 9px;
-  margin-left: -4.5px;
+  bottom: -0.6875rem;
+  width: 0.5625rem;
+  height: 0.5625rem;
+  margin-left: -0.2812rem;
   border-radius: 50%;
   background: var(--ink-card, var(--ink));
   box-shadow: 0 0 0 3px var(--card);
@@ -623,9 +763,9 @@
 
 .tag__kind {
   justify-self: start;
-  padding: 2px 7px;
+  padding: 2px 0.4375rem;
   border-radius: 999px;
-  font-size: 9.5px;
+  font-size: 0.5938rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -635,14 +775,14 @@
 
 .tag__title {
   font-family: var(--sans);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
   letter-spacing: -0.01em;
   color: var(--ink);
 }
 
 .tag__rows {
-  font-size: 10.5px;
+  font-size: 0.6562rem;
   color: var(--ink-2);
 }
 
@@ -676,12 +816,12 @@
 .legend {
   position: absolute;
   right: var(--gutter);
-  bottom: 92px;
+  bottom: 5.75rem;
   z-index: 4;
   opacity: 0;
   pointer-events: none;
   /* a soft panel of the page's ground, so the plan's walls do not run through the type */
-  padding: 14px 16px;
+  padding: 0.875rem 1rem;
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--scrim) 84%, transparent);
   backdrop-filter: blur(6px);
@@ -691,8 +831,8 @@
 .clock {
   display: grid;
   justify-items: end;
-  gap: 4px;
-  min-width: 220px;
+  gap: 0.25rem;
+  min-width: 13.75rem;
 }
 
 .clock__time {
@@ -713,7 +853,7 @@
 }
 
 .clock__track {
-  margin-top: 8px;
+  margin-top: 0.5rem;
   width: 100%;
   height: 2px;
   background: color-mix(in srgb, var(--story-ink) 15%, transparent);
@@ -731,7 +871,7 @@
 
 .legend {
   display: grid;
-  gap: 8px;
+  gap: 0.5rem;
   font-family: var(--mono);
   font-size: var(--label);
   letter-spacing: var(--track-label);
@@ -742,13 +882,13 @@
 .legend span {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 0.625rem;
 }
 
 .legend i {
   display: inline-block;
-  width: 26px;
-  height: 4px;
+  width: 1.625rem;
+  height: 0.25rem;
   border-radius: 2px;
 }
 
@@ -758,7 +898,7 @@
 
 /* the routes as v1 draws them: dotted, in a dark grey */
 .legend__unseen {
-  background: radial-gradient(circle, #5d5f63 1.6px, transparent 2px) 0 50% / 7px 4px repeat-x;
+  background: radial-gradient(circle, #5d5f63 1.6px, transparent 2px) 0 50% / 0.4375rem 0.25rem repeat-x;
 }
 
 /* ---- narrow screens: the picture above, the copy below ---------------------------------------------------- */
@@ -780,12 +920,22 @@
     align-items: flex-end;
   }
 
+  /* Place's held copy as every chapter's here: the pin no box of its own */
+  .chapter--hold {
+    padding-bottom: 0;
+  }
+
+  .chapter__pin {
+    display: contents;
+  }
+
   /* its resting place is 45vh below its chapter, so it stays pinned until it has faded (Story.tsx fades it out by
      0.96 of the chapter) and never slides over the picture */
-  .chapter > .card {
+  .chapter > .card,
+  .chapter__pin > .card {
     position: sticky;
-    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
-    margin-bottom: calc(88px - 45vh);
+    bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    margin-bottom: calc(5.5rem - 45vh);
   }
 
   .card .h2 {
@@ -806,15 +956,15 @@
 
   .clock,
   .legend {
-    top: 76px;
+    top: 4.75rem;
     bottom: auto;
   }
 
   .stats {
-    margin-top: 20px;
+    margin-top: 1.25rem;
   }
 
   .question {
-    margin-top: 18px;
+    margin-top: 1.125rem;
   }
 }

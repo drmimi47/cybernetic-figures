@@ -49,7 +49,9 @@ export const FILL = 0.6
  *  outlined) reads on it. */
 export const CUT_FILL = '#fbfaf6'
 export const CUT_EDGE = PALETTE.ink3
-export const POCHE_FILL = PALETTE.ink2
+// the second ink as it stood until the contrast pass of 2026-12-08 darkened the token (#625f59): kept here, so the
+// silhouette stays 3:1 apart from the black cut walls (tests/drawings.test.ts)
+export const POCHE_FILL = '#6b6862'
 /** m: the cutout's edge, outside each part */
 const EDGE_M = 0.012
 /** the skeleton's sizes on screen, from the drawing's scale (px a metre), kept between the CSS px given: a dot, and the

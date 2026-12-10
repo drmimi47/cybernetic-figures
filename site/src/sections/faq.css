@@ -1,22 +1,19 @@
 /* ---- Questions, answered (Faq.tsx) ---------------------------------------------------------------------------
-   After Snaptrude's FAQ: the heading in a column at the left, held in view while the list beside it scrolls, and the
+   After Snaptrude's FAQ: the heading in a column at the left (no "FAQ" label over it since 2026-12-07), held in view while the list beside it scrolls, and the
    questions at the right between hairlines, each with a + that turns to a − as it opens. Its colours come from the
    --faq-* tokens (styles/tokens.css). */
 
 .faq__grid {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: clamp(28px, 5vw, 96px);
+  gap: clamp(1.75rem, 5vw, 6rem);
   align-items: start;
 }
 
+/* the heading stays where it stands, at the list's top (2026-12-08, the author's ask: it followed the scroll, sticky
+   under the nav, until then) */
 .faq__head {
-  position: sticky;
-  top: 112px;
-}
-
-.faq__label {
-  margin: 0 0 18px;
+  align-self: start;
 }
 
 .faq__list {
@@ -34,7 +31,7 @@
 
 .reveal.faq__list > li {
   opacity: 0;
-  transform: translateY(18px);
+  transform: translateY(1.125rem);
   transition:
     opacity 0.7s var(--ease-out),
     transform 0.9s var(--ease-out);
@@ -59,9 +56,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 1.5rem;
   width: 100%;
-  padding: clamp(18px, 2.2vh, 26px) 0;
+  padding: clamp(1.125rem, 2.2vh, 1.625rem) 0;
   border: 0;
   background: none;
   color: var(--faq-question);
@@ -145,7 +142,7 @@
 
 .faq__a {
   margin: 0;
-  padding: 0 56px clamp(20px, 2.6vh, 28px) 0;
+  padding: 0 3.5rem clamp(1.25rem, 2.6vh, 1.75rem) 0;
   max-width: 62ch;
   font-size: var(--body);
   line-height: 1.5;

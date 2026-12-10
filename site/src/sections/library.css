@@ -1,10 +1,12 @@
-/* The library's reel (sections/Library.tsx, library/reel.ts): one rounded frame playing five scenes by time, as an
-   embedded video plays (after motif.io's video frame). The frame keeps its shape at every width (16:9; 4:5 on a
-   phone), so nothing moves as its scenes are built; its scenes lie one over another and Library.tsx sets how far each
-   shows. Every edge in the library's own scene is hard: no gradient anywhere (tests/library.test.ts). Measures and
-   colours: the --library-* tokens (tokens.css). */
+/* The library's film (sections/Library.tsx, library/reel.ts): one rounded frame playing one short film by time, as an
+   embedded video plays (after motif.io's video frame and film). The frame keeps its shape at every width (16:9; 4:5 on
+   a phone), so nothing moves as its layers are built; its layers lie one over another and Library.tsx sets how far
+   each shows and its push (a scale about the middle). Every edge in the library's own act is hard: no gradient
+   anywhere (tests/library.test.ts). Measures and colours: the --library-* tokens (tokens.css); every paper layer on the
+   one paper the clinic's stage draws (its own --paper), so a dissolve between two reads as one picture changing. */
 
 .reel__frame {
+  --library-paper: var(--paper);
   position: relative;
   aspect-ratio: var(--library-aspect);
   border-radius: var(--library-radius);
@@ -29,23 +31,34 @@
 
 /* the scenes, one over another, the one playing on top */
 .reel__layer {
-  --reel-pad: clamp(16px, 3.6cqi, 48px);
+  --reel-pad: clamp(1rem, 3.6cqi, 3rem);
   /* room at the foot for the controls */
-  --reel-foot: calc(clamp(44px, 5.2cqi, 64px) + 2 * clamp(10px, 1.4cqi, 18px));
+  --reel-foot: calc(clamp(2.75rem, 5.2cqi, 4rem) + 2 * clamp(0.625rem, 1.4cqi, 1.125rem));
   position: absolute;
   inset: 0;
   z-index: 1;
   opacity: 0;
   visibility: hidden;
-}
-
-.reel__layer.is-top {
-  z-index: 2;
+  transform-origin: 50% 50%;
 }
 
 .reel__layer--library {
   opacity: 1;
   visibility: visible;
+}
+
+/* room at the top of a layer for the film's words over it (two lines of them), and none kept at the foot: the
+   controls fade while the film plays */
+.reel__frame {
+  --reel-title-h: calc(2.25 * clamp(1.2rem, 0.55rem + 3.3cqi, 2.8rem));
+}
+
+.reel__layer {
+  --reel-foot: var(--reel-pad);
+}
+
+.reel__layer--access .plan__room {
+  min-height: var(--reel-title-h);
 }
 
 .reel__layer--bodies,
@@ -60,15 +73,104 @@
   color: var(--ink);
 }
 
-/* the captions, on the frame: one size in every scene, set by the frame's width */
+/* the words, on the frame: one size and one place in every part of the film, set by the frame's width; each word
+   comes in on its own (library/titles.ts), a box of its own so it can rise */
 .reel__caption {
   margin: 0;
-  max-width: min(36ch, 100%);
-  font-size: clamp(1.15rem, 0.55rem + 3.1cqi, 2.6rem);
+  max-width: min(22ch, 100%);
+  font-size: clamp(1.2rem, 0.55rem + 3.3cqi, 2.8rem);
   font-weight: 450;
   line-height: 1.06;
   letter-spacing: var(--track-head);
   text-wrap: balance;
+}
+
+.reel__caption .soft,
+.library__survey .soft {
+  color: var(--ink-3, #85817a);
+}
+
+.reel__frame .w {
+  display: inline-block;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+/* the film's words over its layers (all but the library's own, which its act draws to quieten the crowd under them):
+   each line in the same place, at the top left, one over another */
+.reel__titles {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.reel__title {
+  position: absolute;
+  left: var(--reel-pad);
+  top: var(--reel-pad);
+  visibility: hidden;
+}
+
+.reel__titles {
+  --reel-pad: clamp(1rem, 3.6cqi, 3rem);
+}
+
+/* the mark, last: on the paper, over the middle body's head and shoulders (the bodies' camera comes in under it:
+   Lineup.tsx), the name and the promise under it; then the night cross-fading in over it all (the first shot's) */
+.reel__logo {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.reel__logo-night {
+  position: absolute;
+  inset: 0;
+  background: var(--night);
+  opacity: 0;
+}
+
+.reel__logo-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: clamp(0.375rem, 1cqi, 0.875rem);
+  text-align: center;
+}
+
+.reel__logo-mark {
+  position: relative;
+  width: clamp(3rem, 9cqi, 7rem);
+  aspect-ratio: 1;
+  margin-bottom: clamp(2px, 0.6cqi, 0.5rem);
+  opacity: 0;
+}
+
+.reel__logo-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.reel__logo-name {
+  margin: 0;
+  font-size: clamp(1.6rem, 0.6rem + 5cqi, 4rem);
+  font-weight: 560;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.reel__logo-line {
+  margin: 0;
+  font-size: clamp(0.85rem, 0.5rem + 1.3cqi, 1.35rem);
+  letter-spacing: -0.01em;
+  color: var(--ink-2);
 }
 
 /* ---- the library ------------------------------------------------------------------------------------------------ */
@@ -81,13 +183,12 @@
   color: var(--ink);
 }
 
-/* the night: the whole stage, going up off it in one piece, its foot one straight edge (Library.tsx moves it; the
-   canvas cuts the library at the same line) */
+/* the night: the whole stage, lifting to the paper as the library fades (Library.tsx sets how far it shows; until
+   2026-12-08 it went up off the stage in one piece) */
 .library__night {
   position: absolute;
   inset: 0;
   background: var(--night);
-  will-change: transform;
 }
 
 .library__stage.is-night {
@@ -166,18 +267,21 @@
 
 /* the night's lines sit over the library with nothing behind them: the figures they touch go quiet, whole, as far as
    the lines are shown (scene.ts `hush`) */
-.library__lines span {
-  display: inline;
-  opacity: 0;
+.library__lines {
+  max-width: min(24ch, 100%);
 }
 
 .library__stage.is-night .library__lines .soft {
   color: var(--night-ink-2);
 }
 
+/* the survey's line under them: smaller, its number in the line's full ink */
 .library__survey {
-  margin-top: 0.55em;
-  opacity: 0;
+  max-width: min(34ch, 100%);
+  margin: 1.1em 0 0;
+  font-size: clamp(0.9rem, 0.45rem + 1.6cqi, 1.4rem);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
 }
 
 .library__stage.is-night .library__survey .soft {
@@ -188,16 +292,421 @@
   position: absolute;
   left: 0;
   top: 0;
+}
+
+/* ---- the film's words (Library.tsx, FlipLine.tsx, FilmIntro.tsx) -------------------------------------------------
+   One system for every shot: the main line in Gambetta at one size, at the top left (`.film-title`); its answer under
+   it, smaller and softer (`.film-second`); a caption under the picture, centred and in italic as a caption is set
+   (`.film-caption`); the main line alone in the middle of the frame, a step larger (`.film-quote`); labels and status
+   chips in the Perceive log's small mono capitals (the loop's, the bodies' names, the corner's popup, `.film-pop`). In
+   the night's ink while the night is under them. Each word comes in on its own (library/titles.ts). */
+
+.reel__frame {
+  --film-main: clamp(1.25rem, 0.55rem + 3cqi, 2.6rem);
+  --film-second: clamp(0.95rem, 0.6rem + 1.3cqi, 1.5rem);
+  --film-quote: calc(var(--film-main) * 1.3);
+}
+
+.film-slot {
+  position: absolute;
+  pointer-events: none;
+}
+
+.film-slot--top {
+  left: var(--reel-pad);
+  top: var(--reel-pad);
+  right: var(--reel-pad);
+}
+
+/* under the figure standing in the frame's middle (Library.tsx sets --film-foot, its foot) */
+.film-slot--figure {
+  left: var(--reel-pad);
+  right: var(--reel-pad);
+  top: calc(var(--film-foot, 71%) + clamp(0.75rem, 2.2cqi, 1.75rem));
+  text-align: center;
+}
+
+/* the quote alone, in the middle of the frame (until 2026-12-10 under the loop's drawing) */
+.film-slot--quote {
+  left: var(--reel-pad);
+  right: var(--reel-pad);
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: center;
+}
+
+.film-title,
+.film-second,
+.film-caption,
+.film-quote {
+  margin: 0;
+  font-family: var(--serif);
+  color: var(--ink);
+  visibility: hidden;
+}
+
+.film-title {
+  max-width: min(22ch, 100%);
+  font-size: var(--film-main);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+.film-title em {
+  font-style: italic;
+}
+
+/* the main line alone in the middle of the frame (the quote, shot 7): the title's face and weight, a step up the
+   film's scale (--film-quote), centred */
+.film-quote {
+  max-width: min(26ch, 100%);
+  margin-inline: auto;
+  font-size: var(--film-quote);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.014em;
+  text-wrap: balance;
+}
+
+.film-title .soft,
+.film-second {
+  color: var(--ink-2);
+}
+
+.film-second {
+  max-width: min(44ch, 100%);
+  text-wrap: balance;
+  margin-top: 0.7em;
+  font-size: var(--film-second);
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.film-caption {
+  max-width: min(30ch, 100%);
+  margin-inline: auto;
+  font-size: var(--film-main);
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.reel__frame.is-night .film-title,
+.reel__frame.is-night .film-caption,
+.library__stage.is-night .film-title {
+  color: var(--night-ink);
+}
+
+.reel__frame.is-night .film-second,
+.library__stage.is-night .film-title .soft {
+  color: var(--night-ink-2);
+}
+
+/* the hero's line on the film: its last word flipping, letter by letter, in the one place (library/flip.ts) */
+.film-flip__lead,
+.film-flip__line2 {
+  display: block;
+}
+
+.film-flip__cell {
+  display: inline-grid;
+  perspective: 37.5rem;
+  vertical-align: bottom;
+}
+
+.film-flip__word {
+  grid-area: 1 / 1;
+  justify-self: start;
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+.film-flip__word.w {
+  opacity: 1;
+}
+
+.film-flip__ch {
+  display: inline-block;
+  transform-origin: 50% 55% -0.35em;
+  backface-visibility: hidden;
+}
+
+/* ---- the first shot: the mark walking in, the Perceive glyph, the name ---------------------------------------- */
+
+.film-intro {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  color: var(--night-ink);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.film-intro__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.film-intro__mark {
+  fill: currentColor;
+}
+
+/* the eye's rays, drawn on from it (library/intro.ts RAYS) */
+.film-intro__rays {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.film-intro__ink {
+  stroke: currentColor;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+}
+
+/* the wall the rays meet: a plan wall's line, square-ended (FilmIntro.tsx sets its weight) */
+.film-intro__wall {
+  stroke-linecap: butt;
+}
+
+.film-intro__dot {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* the name: as the end card sets it, under the eye */
+.film-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: clamp(1.6rem, 0.6rem + 5cqi, 4rem);
+  font-weight: 560;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+/* ---- the cut-out (shot 2): one library figure, alone on the night ----------------------------------------------- */
+
+.library__cutout {
+  position: absolute;
+  inset: 0;
   opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* the mannequin's own outline, traced (scene.ts standOutline): a hairline in the night's ink, on the body's edge */
+.library__outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.library__outline path {
+  fill: none;
+  stroke: var(--night-ink);
+  stroke-width: 1.25px;
+  stroke-linejoin: round;
+}
+
+/* ---- the loop (shot 6), its quote (shot 7) and the corner (shot 8), on the paper ------------------------------------ */
+
+.reel__layer--loop,
+.reel__layer--quote,
+.reel__layer--corner {
+  background: var(--library-paper);
+  color: var(--ink);
+}
+
+.reel__layer--loop,
+.reel__layer--quote {
+  background: var(--card);
+}
+
+/* the loop alone, in the middle of the frame (its quote has a shot of its own since 2026-12-10) */
+.film-loop {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(74%, 48rem);
+  transform: translate(-50%, -50%);
+}
+
+.film-loop__svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.film-loop__arc {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+}
+
+.film-loop__arc--back,
+.film-loop__head--back {
+  stroke: var(--ink-3);
+}
+
+.film-loop__head {
+  fill: var(--ink);
+  opacity: 0;
+}
+
+.film-loop__head--back {
+  fill: var(--ink-3);
+}
+
+.film-loop__node {
+  font-family: var(--serif);
+  font-size: 1.375rem;
+  fill: var(--ink);
+  dominant-baseline: middle;
+  opacity: 0;
+}
+
+.film-loop__label {
+  font-family: var(--mono);
+  font-size: var(--label);
+  font-weight: 500;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  fill: var(--ink-2);
+  opacity: 0;
+}
+
+/* the corner in the middle of the frame (2026-12-10): the same room kept above and below it, the main line's two
+   lines' worth, so the drawing's middle is the frame's (until then it sat under the line, low and left) */
+.film-corner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--reel-pad) * 1.5 + var(--film-main) * 2.3) var(--reel-pad);
+}
+
+.film-corner__box {
+  position: relative;
+  height: 100%;
+  max-width: 100%;
+}
+
+.film-corner__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.film-corner__wall {
+  fill: none;
+  stroke: var(--ink);
+  stroke-linecap: butt;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+}
+
+/* the wheelchair user from above (library/overhead.ts): the mannequin in its chair, in greys */
+.film-corner__body {
+  opacity: 0;
+}
+
+/* where the circle runs into the walls: cut out of the poché and hatched (CornerDiagram.tsx's pattern), a drawing's
+   mark for a clash */
+.film-corner__clash {
+  opacity: 0;
+}
+
+.film-corner__clash-area {
+  stroke: var(--ink);
+  stroke-width: 0.01;
+}
+
+.film-corner__ring {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 0.016;
+  stroke-linecap: round;
+  visibility: hidden;
+}
+
+.film-corner__lead {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 0.012;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+}
+
+.film-corner__anchor {
+  fill: var(--card);
+  stroke: var(--ink);
+  stroke-width: 0.014;
+  opacity: 0;
+}
+
+/* the popup: a card in the Perceive log's language (sections/demo.css .ws-log), its status in an outlined chip in
+   small mono capitals, what it found under it in the site's sans; it pops on (opacity, and scale from 0.96) at the
+   leader's end */
+.film-pop {
+  position: absolute;
+  display: grid;
+  justify-items: start;
+  gap: 0.5em;
+  width: max-content;
+  max-width: 17em;
+  padding: 0.7em 0.85em 0.75em;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: clamp(0.62rem, 0.3rem + 1.05cqi, 0.95rem);
+  line-height: 1.3;
+  transform-origin: 0 50%;
+  opacity: 0;
+}
+
+.film-pop__chip {
+  display: inline-flex;
+  align-items: center;
+  height: 1.7em;
+  padding: 0 0.65em;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-pill);
+  font-family: var(--mono);
+  font-size: 0.72em;
+  font-weight: 600;
+  letter-spacing: var(--track-label);
+  white-space: nowrap;
+}
+
+.film-pop__says {
+  margin: 0;
+  text-wrap: balance;
 }
 
 /* ---- the controls ----------------------------------------------------------------------------------------------- */
 
-/* one pill along the frame's foot: play or pause, the progress bar in five parts (one a scene, its name over it), the
-   time */
+/* one pill along the frame's foot: play or pause, the progress bar, the time. It fades while the film plays and comes
+   back under the pointer, with the keys, or paused, as a video player's does */
 .reel__controls {
-  --reel-inset: clamp(10px, 1.4cqi, 18px);
-  --reel-btn: clamp(32px, 3.6cqi, 44px);
+  --reel-inset: clamp(0.625rem, 1.4cqi, 1.125rem);
+  --reel-btn: clamp(2rem, 3.6cqi, 2.75rem);
   position: absolute;
   left: var(--reel-inset);
   right: var(--reel-inset);
@@ -205,13 +714,19 @@
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: clamp(8px, 1.2cqi, 14px);
-  padding: 4px clamp(10px, 1.4cqi, 16px) 4px 4px;
+  gap: clamp(0.5rem, 1.2cqi, 0.875rem);
+  padding: 0.25rem clamp(0.625rem, 1.4cqi, 1rem) 0.25rem 0.25rem;
   border-radius: 999px;
   background: var(--library-controls);
   color: var(--library-glyph);
   cursor: default;
-  transition: background-color 0.3s;
+  transition:
+    background-color 0.3s,
+    opacity 0.45s var(--ease-out);
+}
+
+.reel__frame.is-playing:not(:hover):not(:focus-within) .reel__controls {
+  opacity: 0;
 }
 
 .reel__frame:hover .reel__controls {
@@ -246,53 +761,17 @@
   outline-color: var(--focus-color-dark);
 }
 
-/* the scenes' names over the bar, each over its part (the same gaps, the same shares of the width) */
-.reel__bar {
+.reel__track {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.reel__marks {
-  display: flex;
-  gap: 4px;
-}
-
-.reel__mark {
-  flex-basis: 0;
-  min-width: 0;
-  margin: 0;
-  padding: 2px 0 0;
-  border: 0;
-  border-radius: 3px;
-  background: none;
-  color: var(--library-mark);
-  font-family: var(--mono);
-  font-size: var(--label-sm);
-  font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
-  text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: clip;
-  cursor: pointer;
-  transition: color 0.2s;
-}
-
-.reel__mark:hover,
-.reel__mark.is-on {
-  color: var(--library-glyph);
 }
 
 /* the bar: thin, in a taller strip a finger can take hold of */
 .reel__track {
   display: flex;
   align-items: center;
-  gap: 4px;
-  height: 20px;
+  gap: 0.25rem;
+  height: 1.25rem;
   border-radius: var(--radius-xs);
   cursor: pointer;
   touch-action: none;
@@ -300,7 +779,7 @@
 
 .reel__part {
   position: relative;
-  flex-basis: 0;
+  flex: 1;
   height: 3px;
   border-radius: 2px;
   overflow: hidden;
@@ -309,7 +788,7 @@
 }
 
 .reel__track:hover .reel__part {
-  height: 5px;
+  height: 0.3125rem;
 }
 
 .reel__part i {
@@ -336,8 +815,8 @@
   z-index: 4;
   display: grid;
   place-items: center;
-  width: clamp(56px, 7cqi, 84px);
-  height: clamp(56px, 7cqi, 84px);
+  width: clamp(3.5rem, 7cqi, 5.25rem);
+  height: clamp(3.5rem, 7cqi, 5.25rem);
   margin: 0;
   padding: 0;
   border: 0;
@@ -372,31 +851,12 @@
   .reel__time {
     font-size: var(--label-sm);
   }
-
-  /* a phone: only the scene playing named, the others as the pointer or the keys come to them */
-  .reel__mark {
-    font-size: 0.56rem;
-    letter-spacing: 0.02em;
-    color: transparent;
-  }
-
-  .reel__mark.is-on,
-  .reel__mark:hover,
-  .reel__mark:focus-visible {
-    color: var(--library-glyph);
-  }
-
-  /* the name of a short scene may run on over the next part's (unnamed) */
-  .reel__mark.is-on {
-    overflow: visible;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .library__canvas,
   .reel__big,
   .reel__part,
-  .reel__mark,
   .reel__controls {
     transition: none;
   }

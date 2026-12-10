@@ -1,61 +1,62 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
-import { loadClinic } from '../data'
+import { loadClinic, type Clinic } from '../data'
 import { REEL_COPY } from '../library/copy'
-import { clinicAt, REEL, type ReelHandle } from '../library/reel'
+import { clinicFilmAt, sightsOf } from '../library/clinicFilm'
+import type { ReelHandle } from '../library/reel'
+import { PALETTE } from '../palette'
 import { openingAllows } from '../story/progress'
-import { stateAt } from '../story/script'
 import { RENDERS, Stage } from '../story/stage'
+import { SightSet, sightShared, type SightShared } from '../three/sightlines'
 import { mountCanvas } from '../three/studio'
 import { watchSize } from '../zoom'
 import './clinic.css'
 
 interface Props {
   reel: ReelHandle
-  /** the reel has come far enough on toward the clinic (library/reel.ts CLINIC_WARM_T): the stage is built */
+  /** the stage wanted (in the film until its re-cut of 2026-12-09, once it had played on toward the clinic) */
   want: boolean
   /** the reader asks for less motion: the camera holds still (no drift) */
   reduced: boolean
 }
 
-/** s the stage goes on drawing after the reel's time last moved while it is paused (sought to, or dragged): its
+/** s the stage goes on drawing after the film's time last moved while it is paused (sought to, or dragged): its
  *  figures settle where the state puts them; then it rests, drawing nothing */
 const SETTLE_S = 1.2
 
-/** px: a frame at most this wide is a phone's (clinic.css's container query): the stage between the line and the share */
+/** px: a frame at most this wide is a phone's (clinic.css's container query): the picture in the middle, the words over
+ *  it */
 const NARROW = 560
-/** The camera on the story's shots (script.ts S.perceive, S.revise), for the frame: on a wide frame the picture moved
- *  right of the words' column (a share of the frame's width, as the story's `shift` moves it right of its copy) and
- *  stood back a little so the routes' far ends stay in; on a phone, in the middle of its strip, a little closer (the
- *  stage already stands back to fit a strip that is wider than it is tall). */
-const SHOT = { wide: { shift: 0.27, dist: 1.12 }, narrow: { shift: 0, dist: 0.95 } }
 
-/** the clinic layer's seconds at Revise's start (from Sight's), where its poster and words change */
-const REVISE_AT = REEL.find((s) => s.id === 'revise')!.from - REEL.find((s) => s.id === 'sight')!.from
+/** the camera's shift (of the frame's width) from which the picture fades out across the words' whole column, and at
+ *  which it is gone there: the shots that hold it right of the words (perceive, revise) and their shares; below it only
+ *  the corner under the words fades (clinic.css), so the populate and the render shots keep their plan whole */
+const MASK_FROM = 0.18
+const MASK_FULL = 0.26
 
-/** The reel's last two scenes (library/reel.ts), on one stage: the story's own (story/stage.ts), drawing the states
- *  its script (story/script.ts) keys to the Perceive and Revise chapters, played by the reel's clock (`clinicAt`)
- *  rather than the scroll. Sight: the nurse at the clinic's front desk, her view and the patient's routes, solid where
- *  she sees them, and the share she sees, 0%. Revise: the wall between reception and the waiting room taken out, a
- *  counter in the opening, the routes seen again, 45%. The words come from the chapters' own (Story.tsx), as captions
- *  in the reel's style, the share as the access plan sets its own.
+/** The film's second act (library/clinicFilm.ts), on one stage, the story's own (story/stage.ts), in one continuous
+ *  shot: a brief typed into a box over the empty plan and the plan filling with people, tipped into 3D; the nurse at
+ *  the front desk, her sightlines (three/sightlines.ts, the site's one way to draw what a figure sees) and the
+ *  patient's routes, 0% of them seen; the wall opened for a counter, her lines across the waiting room, 45%; everyone
+ *  back, rendered as people. The words over it are the film's (sections/Library.tsx); here only the brief's box and the
+ *  two shares, which are part of the picture.
  *
- *  The stage is built only once the reel plays on toward it (`want`, after the bodies' scene is well under way; so
- *  never during the page's opening) through the page's build queue (Stage.create, three/build.ts `queued`), and drawn
- *  only while its layer shows on the frame on the screen (the reel's one loop calls it), and while paused only as long
- *  as its figures take to settle. Until it is drawn, each scene shows its still (public/posters/reel/, taken from the
- *  page itself by scripts/export_reel_posters.mjs) under the same words. */
+ *  The stage is built only once the film plays on toward it (`want`), through the page's build queue (Stage.create,
+ *  three/build.ts `queued`), and drawn only while its layer shows on the frame on the screen (the film's one loop calls
+ *  it), and while paused only as long as its figures take to settle. Until 2026-12-08 it played the story's Perceive
+ *  and Revise chapters alone, with v1's view cone and two stills (public/posters/reel/) under it until it was built.
+ *  Out of the film since its re-cut of 2026-12-09 (library/reel.ts); kept, with its tests, should the film take it back. */
 export default function ReelClinic({ reel, want, reduced }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const host = useRef<HTMLDivElement>(null)
   const overlay = useRef<HTMLDivElement>(null)
-  const sightLine = useRef<HTMLParagraphElement>(null)
-  const sightShare = useRef<HTMLDivElement>(null)
-  const reviseLine = useRef<HTMLParagraphElement>(null)
-  const reviseShare = useRef<HTMLDivElement>(null)
+  const boxEl = useRef<HTMLDivElement>(null)
+  const typedEl = useRef<HTMLSpanElement>(null)
+  const sendEl = useRef<HTMLSpanElement>(null)
+  const deskShare = useRef<HTMLDivElement>(null)
+  const counterShare = useRef<HTMLDivElement>(null)
   const pctEl = useRef<HTMLSpanElement>(null)
-  const keyEl = useRef<HTMLParagraphElement>(null)
-  const stageRef = useRef<Stage | null>(null)
+  const stageRef = useRef<{ stage: Stage; desk: SightSet; counter: SightSet; shared: SightShared } | null>(null)
   /** the frame's shape, as last measured: wide or a phone's */
   const wideRef = useRef(true)
   /** the stage resized: drawn again, even paused */
@@ -63,56 +64,74 @@ export default function ReelClinic({ reel, want, reduced }: Props) {
   const live = useRef({ reduced })
   live.current = { reduced }
 
-  // the words from the start, the stage's picture once it is built: the reel's drawing of the clinic layer
+  // the box and the shares from the start, the stage's picture once it is built: the film's drawing of the clinic layer
   useEffect(() => {
     const was: Record<string, string> = {}
     /** a style written only when it changes */
-    const put = (key: string, el: HTMLElement | null, v: number) => {
-      const s = v.toFixed(3)
+    const put = (key: string, el: HTMLElement | null, v: number, lift = 0) => {
+      const s = `${v.toFixed(3)}|${lift.toFixed(2)}`
       if (!el || was[key] === s) return
       was[key] = s
-      el.style.opacity = s
+      el.style.opacity = v.toFixed(3)
       el.style.visibility = v > 0.001 ? 'visible' : 'hidden'
+      el.style.transform = lift ? `translate3d(0, ${lift.toFixed(2)}px, 0)` : ''
     }
     let lastLocal = Number.NaN
     let settle = 0
     let drawn = false
-    let revise: boolean | null = null
     let pct = -1
+    let typed = -1
+    let pressed = ''
+    const brief = REEL_COPY.brief
     const draw = (local: number, dt: number, frame: number) => {
-      const c = clinicAt(local, REEL_COPY.sight.pct, REEL_COPY.revise.pct)
-      put('sightLine', sightLine.current, c.sight)
-      put('sightShare', sightShare.current, c.sight * c.seen)
-      put('reviseLine', reviseLine.current, c.revise)
-      put('reviseShare', reviseShare.current, c.revise)
-      put('key', keyEl.current, c.key)
+      const c = clinicFilmAt(local, REEL_COPY.sight.pct, REEL_COPY.revise.pct)
+      // the brief's box: in from a little below, its words typed, its button pressed, then gone
+      put('box', boxEl.current, c.box, (1 - Math.min(1, c.box * 1.2)) * 10)
+      const n = Math.round(brief.length * c.typed)
+      if (n !== typed && typedEl.current) {
+        typed = n
+        typedEl.current.textContent = brief.slice(0, n)
+      }
+      const p = c.press > 0.5 ? 'is-pressed' : c.typed >= 1 ? 'is-ready' : ''
+      if (p !== pressed && sendEl.current) {
+        pressed = p
+        sendEl.current.className = `clinic__send ${p}`
+      }
+      // the shares
+      put('desk', deskShare.current, c.deskShare, (1 - c.deskShare) * 8)
+      put('counter', counterShare.current, c.counterShare, (1 - c.counterShare) * 8)
       if (c.pct !== pct && pctEl.current) {
         pct = c.pct
         pctEl.current.textContent = String(c.pct)
       }
-      const r = local >= REVISE_AT
-      if (r !== revise) {
-        revise = r
-        root.current?.classList.toggle('is-revise', r)
+      // the picture fades out toward the words' whole column while the camera holds it right of them (the shares stand
+      // at the column's foot); otherwise only in the corner the words take (clinic.css)
+      const mask = (wideRef.current ? Math.max(0, Math.min(1, (c.s.cam.shift - MASK_FROM) / (MASK_FULL - MASK_FROM))) : 0).toFixed(3)
+      if (was.mask !== mask) {
+        was.mask = mask
+        root.current?.style.setProperty('--clinic-mask', mask)
       }
-      const st = stageRef.current
-      if (!st) return
-      // drawn while the reel plays; paused, only while its figures settle after the time last moved
+      const built = stageRef.current
+      if (!built) return
+      // drawn while the film plays; paused, only while its figures settle after the time last moved
       if (local !== lastLocal || resized.current) {
         lastLocal = local
         resized.current = false
         settle = SETTLE_S
       }
       if (dt <= 0 && settle <= 0 && drawn) return
-      settle -= frame
-      st.reducedMotion = live.current.reduced
-      const s = stateAt(c.p)
-      // framed for the frame: no header over it, the words' column beside it on a wide one
-      const shot = wideRef.current ? SHOT.wide : SHOT.narrow
-      // paused, no frame time is handed on: the stage's own pixel-ratio drop (stage.ts `adapt`) resizes the canvas, which
-      // clears it, and a paused stage would rest on that empty frame
-      const step = dt > 0 ? dt : Math.min(0.05, frame)
-      st.frame({ ...s, cam: { ...s.cam, shift: shot.shift, lift: 0, dist: s.cam.dist * shot.dist } }, step, dt > 0 ? frame : 0)
+      const { stage, desk, counter } = built
+      stage.reducedMotion = live.current.reduced
+      desk.set(c.desk.t, c.desk.o)
+      counter.set(c.counter.t, c.counter.o)
+      // framed for the frame: no header over it; on a phone, in the middle under the words
+      const cam = wideRef.current ? c.s.cam : { ...c.s.cam, shift: 0, dist: c.s.cam.dist * c.narrow.dist, lift: c.narrow.lift }
+      // paused, no frame time is handed on: the stage's own pixel-ratio drop (stage.ts `adapt`) resizes the canvas,
+      // which clears it, and a paused stage would rest on that empty frame
+      const step = dt > 0 ? dt : Math.min(0.25, frame)
+      // counted in the stage's own time, so a slow device's few long frames still let the figures settle all the way
+      settle -= step
+      stage.frame({ ...c.s, cam }, step, dt > 0 ? frame : 0)
       if (!drawn) {
         drawn = true
         requestAnimationFrame(() => root.current?.classList.add('is-ready'))
@@ -128,6 +147,7 @@ export default function ReelClinic({ reel, want, reduced }: Props) {
     let stage: Stage | null = null
     let mount: ReturnType<typeof mountCanvas> | null = null
     let unfit: (() => void) | null = null
+    let sets: SightSet[] = []
     ;(async () => {
       await openingAllows()
       const clinic = await loadClinic()
@@ -153,22 +173,26 @@ export default function ReelClinic({ reel, want, reduced }: Props) {
       // a window of its own, not the story's full screen; the paper all day (it never reaches the day)
       stage.panel = true
       stage.nights = false
+      const lines = nurseLines(clinic)
+      sets = [lines.desk, lines.counter]
+      for (const s of sets) stage.scene.add(s.group)
       const box = host.current
       unfit = watchSize(box, () => {
         stage!.resize(box.clientWidth, box.clientHeight)
-        // wide: the stage is the whole frame, the reel's controls along its foot kept clear (`dock`)
+        lines.shared.uRes.value.set(box.clientWidth, box.clientHeight)
+        lines.shared.uDpr.value = stage!.renderer.getPixelRatio()
         const frame = box.closest('.reel__frame')
-        const controls = frame?.querySelector<HTMLElement>('.reel__controls')
         wideRef.current = (frame?.clientWidth ?? 0) > NARROW
-        stage!.dock = wideRef.current && controls ? Math.max(0, box.clientHeight - controls.offsetTop) : 0
+        stage!.dock = 0
         resized.current = true
       })
-      stageRef.current = stage
+      stageRef.current = { stage, desk: lines.desk, counter: lines.counter, shared: lines.shared }
     })().catch((err: unknown) => console.error('clinic', err))
     return () => {
       alive = false
       stageRef.current = null
       unfit?.()
+      for (const s of sets) s.dispose()
       if (stage && mount) {
         stage.dispose()
         mount.release(stage.renderer)
@@ -177,52 +201,50 @@ export default function ReelClinic({ reel, want, reduced }: Props) {
     }
   }, [want])
 
-  const { sight, revise, routes } = REEL_COPY
+  const { sight, revise, brief } = REEL_COPY
   return (
     <div className="clinic" ref={root}>
       <div className="clinic__stage">
-        <ClinicPoster id="sight" />
-        <ClinicPoster id="revise" />
         <div className="clinic__host" ref={host} />
         <div className="clinic__overlay" ref={overlay} />
       </div>
-      {/* each scene's line, one over the other, and its share, one over the other */}
-      <p className="reel__caption clinic__line" ref={sightLine}>
-        {sight.line[0]} <span className="soft">{sight.line[1]}</span>
-      </p>
-      <p className="reel__caption clinic__line" ref={reviseLine}>
-        {revise.line[0]} <span className="soft">{revise.line[1]}</span>
-      </p>
-      <div className="plan__share clinic__share" ref={sightShare}>
+      {/* the brief, typed into a box at the foot of the picture and sent */}
+      <div className="clinic__box" ref={boxEl}>
+        <span className="clinic__typed">
+          <span ref={typedEl} />
+          <span className="clinic__caret" />
+        </span>
+        <span className="clinic__send" ref={sendEl} aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18">
+            <path d="M12 19V6M6.5 11.5 12 6l5.5 5.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+        <span className="visually-hidden">{brief}</span>
+      </div>
+      {/* the share from the desk, then from the counter, under the words */}
+      <div className="plan__share clinic__share" ref={deskShare}>
         <p className="plan__who label">{sight.who}</p>
         <p className="plan__num">{sight.pct}%</p>
         <p className="plan__cap">{sight.cap}</p>
       </div>
-      <div className="plan__share clinic__share" ref={reviseShare}>
+      <div className="plan__share clinic__share" ref={counterShare}>
         <p className="plan__who label">{revise.who}</p>
         <p className="plan__num">
           <span ref={pctEl}>{sight.pct}</span>%
         </p>
         <p className="plan__cap">{revise.cap}</p>
       </div>
-      <p className="clinic__key" ref={keyEl}>
-        <span>
-          <i className="clinic__seen" /> {routes.seen}
-        </span>
-        <span>
-          <i className="clinic__unseen" /> {routes.unseen}
-        </span>
-      </p>
     </div>
   )
 }
 
-/** A scene's still, under the stage until it is drawn: the wide frame's, or the phone's (the frame 4:5 under 640 px) */
-function ClinicPoster({ id }: { id: 'sight' | 'revise' }) {
-  return (
-    <picture className={`clinic__poster clinic__poster--${id}`}>
-      <source media="(max-width: 640px)" srcSet={`/posters/reel/${id}-phone.webp`} />
-      <img src={`/posters/reel/${id}.webp`} alt="" loading="lazy" decoding="async" />
-    </picture>
-  )
+/** The nurse's two sets of sightlines (library/clinicFilm.ts `sightsOf`), from the desk and from the counter, in the
+ *  site's one sightline look (three/sightlines.ts: thick lines from her eyes, a marker where each lands), in the ink */
+function nurseLines(clinic: Clinic) {
+  const shared = sightShared(new THREE.Color(PALETTE.signalDeep), new THREE.Color(PALETTE.paper))
+  return {
+    shared,
+    desk: new SightSet(sightsOf(clinic, 'desk'), shared),
+    counter: new SightSet(sightsOf(clinic, 'counter'), shared),
+  }
 }

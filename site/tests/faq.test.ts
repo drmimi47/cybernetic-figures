@@ -1,14 +1,30 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { NAME } from '../src/brand'
+import { ORDER } from '../src/pages/order'
 import { FAQ_COPY } from '../src/sections/faqCopy'
 
 /** Questions, answered (sections/Faq.tsx, faqCopy.ts): its words say only what the page may say, and each question and
  *  answer stays short. */
 
 const words = (f: { q: string; a: string }) => `${f.q} ${f.a}`
-const all = [FAQ_COPY.label, FAQ_COPY.title, FAQ_COPY.soft, ...FAQ_COPY.items.map(words)].join(' ')
+const all = [FAQ_COPY.title, ...FAQ_COPY.items.map(words)].join(' ')
 
 describe('Questions, answered', () => {
+  // the small "FAQ" label over the heading was taken out on 2026-12-07 (the author's ask); the section is named by its
+  // heading, and the footer and the ruler still call it FAQ
+  it('has no label over its heading, and is named by the heading', () => {
+    expect(Object.keys(FAQ_COPY)).not.toContain('label')
+    const tsx = readFileSync(new URL('../src/sections/Faq.tsx', import.meta.url), 'utf8')
+    expect(tsx).not.toMatch(/faq__label|FAQ_COPY\.label/)
+    expect(tsx).toMatch(/aria-labelledby="faq-title"/)
+    expect(tsx).toMatch(/id="faq-title"/)
+    const s = ORDER.find((x) => x.key === 'faq')!
+    expect(s.footer).toBe('FAQ')
+    expect(s.marks).toEqual([{ id: 'faq', label: 'FAQ' }])
+  })
+
   it('says what the page may say', () => {
     for (const w of [
       /tracked/i,
@@ -34,8 +50,8 @@ describe('Questions, answered', () => {
 
   it('asks a handful of questions, each once, each short, each answered in one to three sentences', () => {
     const items = FAQ_COPY.items
-    expect(items.length).toBeGreaterThanOrEqual(4)
-    expect(items.length).toBeLessThanOrEqual(10)
+    // five since 2026-12-08, the author's "the 5 most critical" (eleven that morning)
+    expect(items.map((f) => f.id)).toEqual(['who', 'placement', 'ai', 'trust', 'drawings'])
     expect(new Set(items.map((f) => f.id)).size).toBe(items.length)
     expect(new Set(items.map((f) => f.q)).size).toBe(items.length)
     for (const f of items) {
@@ -49,30 +65,32 @@ describe('Questions, answered', () => {
     }
   })
 
-  it('says who it is for, what happens to the drawings and why its places are right, first the who (2026-12-06)', () => {
+  it('says who it is for first (2026-12-06)', () => {
     const at = (id: string) => FAQ_COPY.items.find((f) => f.id === id)
     expect(FAQ_COPY.items[0].id).toBe('who')
     expect(at('who')!.a).toMatch(/clinics/)
     // no prices or tiers: the pitch is for the work, not the plan
     expect(at('who')!.a).not.toMatch(/price|pricing|tier|licen[cs]e|subscription|\$|€/i)
-    // the drawing never leaves: only a posed figure and its style line do
-    expect(at('privacy')!.a).toMatch(/never the drawing/)
-    // the evidence is the plans the page shows, and no study promised
-    expect(at('evidence')!.a).toMatch(/50 real apartment plans/)
-    expect(at('evidence')!.a).not.toMatch(/study/i)
+    // the image model is sent the posed figure, never the drawing
+    expect(at('ai')!.a).toMatch(/never your drawing/)
   })
 
-  it('answers for a picture as well as a model, through Compose (2026-12-05)', () => {
+  it('says why its results can be trusted, after the image model’s question (2026-12-09, the author’s words; “Is it deterministic?” until then)', () => {
+    const ids = FAQ_COPY.items.map((f) => f.id)
+    const t = FAQ_COPY.items.find((f) => f.id === 'trust')!
+    expect(t.q).toBe('Can I trust the results?')
+    expect(t.a).toMatch(/^Trust it the way you trust a measurement\./)
+    // the same way every time, the number behind it, and a code check left to a professional (never passed)
+    expect(t.a).toMatch(/the same way every time/)
+    expect(t.a).toMatch(/code check/)
+    expect(t.a).not.toMatch(/complian|certif/i)
+    expect(ids.indexOf('trust')).toBe(ids.indexOf('ai') + 1)
+  })
+
+  it('answers for a picture as well as a model, through Compose (2026-12-05; one answer since 2026-12-08)', () => {
     const at = (id: string) => FAQ_COPY.items.find((f) => f.id === id)
     const drawings = at('drawings')!
     expect(drawings.a).toMatch(/building model/)
     expect(drawings.a).toContain('Compose')
-    const pictures = at('pictures')!
-    expect(pictures.q).toMatch(/photo.*render.*sketch/)
-    expect(pictures.a).toMatch(/horizon/)
-    expect(pictures.a).toMatch(/by hand/)
-    // the picture follows the model's question, as Compose follows the plan
-    const ids = FAQ_COPY.items.map((f) => f.id)
-    expect(ids.indexOf('pictures')).toBe(ids.indexOf('drawings') + 1)
   })
 })

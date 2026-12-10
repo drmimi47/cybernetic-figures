@@ -1,0 +1,1886 @@
+/* The demo (sections/Demo.tsx, demo/DemoApp.tsx), its face since 2026-12-09 (the author's design, after Google's image
+   editor and Rhino's Layout): a dark stage under a soft light, a white sheet in its middle holding the plan at a true
+   scale (the drawing only), and frosted chrome floating over it: the rail of six plugins at the left, the open plugin's panel beside it,
+   the prompt pill at the foot, undo and redo at the top right, the zoom at the bottom right. Greyscale; every colour is
+   a --ws-* token below, so a colour pass changes tokens only (the accent ones are the plugins' and the selection's).
+   Its type is the page's sans and mono, its corners the radius scale. Motion 150-250 ms, none with less motion.
+   Below the window's narrowest screen (Demo.tsx DEMO_MIN_PX, 900 px) the stage shows greyed out, with one line.
+   The window before this face keeps its own rules, scoped under .demo-classic (demo/classic/classic.css). */
+
+.demo {
+  /* the stage and its light */
+  --ws-stage: var(--night-2);
+  --ws-stage-deep: var(--night);
+  --ws-light: rgba(255, 255, 255, 0.075);
+  /* the frosted chrome */
+  --ws-glass: rgba(34, 35, 39, 0.72);
+  --ws-glass-solid: rgba(30, 31, 35, 0.94);
+  --ws-blur: blur(18px) saturate(1.2);
+  --ws-edge: rgba(255, 255, 255, 0.09);
+  --ws-edge-2: rgba(255, 255, 255, 0.16);
+  --ws-ink: var(--night-ink);
+  --ws-ink-2: rgba(242, 240, 234, 0.66);
+  --ws-ink-3: rgba(242, 240, 234, 0.42);
+  --ws-hi: rgba(255, 255, 255, 0.12);
+  --ws-hi-2: rgba(255, 255, 255, 0.07);
+  --ws-glass-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  /* the accents: the rail's open plugin, the selection, the slider's fill; white for now (colour later) */
+  --ws-accent: var(--night-ink);
+  --ws-accent-ink: var(--night-2);
+  /* the sheet */
+  --ws-sheet: #fff;
+  --ws-sheet-ink: var(--ink);
+  --ws-sheet-shadow: 0 30px 60px -24px rgba(0, 0, 0, 0.7), 0 4px 14px rgba(0, 0, 0, 0.28);
+  /* measures: one inset from the window's edges for the rail, the pill, undo and redo and the zoom; one padding inside
+     the panel for its head, its close button and its sections */
+  --ws-gap: 16px;
+  --ws-pad: 16px;
+  --ws-rail-btn: 40px;
+  /* the rail as wide as its buttons, its padding and its edge; the panel this far beside it */
+  --ws-rail-w: calc(var(--ws-rail-btn) + 14px);
+  --ws-group-gap: 10px;
+  --ws-icon: 20px;
+  --ws-panel-w: 300px;
+  /* the pill: one line high (its button and its padding), the brief's box up to three lines (DemoApp.tsx PILL_LINES) */
+  --ws-pill-h: 52px;
+  --ws-pill-pad: 7px;
+  --ws-pill-line: 20px;
+  /* the panel's room at its top and its foot: clear of the pill at one line */
+  --ws-panel-m: calc(var(--ws-gap) + var(--ws-pill-h) + 12px);
+  --ws-text: 13.12px;
+  --ws-small: 12px;
+  /* where the plan is fitted: clear of the rail, the open panel and the pill (DemoApp.tsx PlanArea fitView) */
+  --ws-fit-rail: 80px;
+  --ws-fit-panel: 400px;
+  --ws-fit-side: 80px;
+  --ws-fit-top: 34px;
+  --ws-fit-foot: 100px;
+  /* the sheet's least gap over the pill as tall as the brief makes it */
+  --ws-fit-pill: 16px;
+  /* motion */
+  --ws-quick: 160ms;
+  --ws-calm: 240ms;
+
+  /* the window on the page (2026-12-09, the author's ask, after linear.app's hero): an object standing on the paper.
+     The shadow's ink and the floor's light (each stop below a share of one of them), how far past the window's sides
+     the shadow reaches and how far below its foot it falls (inside the section's foot, so the rule under it stays
+     clean), the frame's layered lift, and the window's fine light rim and edge */
+  --demo-shade: rgb(20, 20, 24);
+  --demo-light: #fff;
+  /* never past the screen's edge: at most the room beside the window (.wrap's gutter, more where the page is wider
+     than its measure), less a scrollbar's width */
+  --demo-reach: min(120px, max(var(--gutter), (100vw - var(--max)) / 2 + var(--gutter)) - 8px);
+  --demo-drop: calc(var(--section-foot) * 0.8);
+  --demo-lift:
+    0 1px 1px rgba(20, 20, 24, 0.08), 0 8px 18px -8px rgba(20, 20, 24, 0.14), 0 36px 70px -34px rgba(20, 20, 24, 0.34);
+  --demo-rim: rgba(255, 255, 255, 0.16);
+  --demo-edge: rgba(255, 255, 255, 0.07);
+}
+
+/* the frame behind the window as dark as its stage, so a seam in the window's composited layer (a thin line at a tile
+   edge, seen once at a fractional display scale) shows the stage's dark, not the page's paper. Its own stacking
+   context (isolation), so the shadow under it (::before) lies behind it but over the section's paper. */
+.demo__frame {
+  /* The window's own UI keeps its 100% sizes at every scale (styles/tokens.css, the scale, 2026-12-09): it is set in px
+     (its code reads its measures as px), and the page's tokens it reads are set again here at their 100% values, so its
+     words and corners stay in proportion to its buttons. The window itself is as wide as the page's measure. */
+  --small: 14px;
+  --label: 11.52px;
+  --label-sm: 9.92px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  position: relative;
+  border-radius: var(--frame-radius);
+  background: var(--ws-stage-deep);
+  box-shadow: var(--demo-lift);
+  isolation: isolate;
+}
+
+/* the ground under the window: a band with its middle on its foot, --demo-reach wider than it at each side and
+   --demo-drop above and below (the upper half behind the window). In it, from the top layer down: a pool under each bottom corner,
+   spreading out sideways past it to the band's end; a thin contact line under the whole foot, just past both corners;
+   a wider, fainter spread; the paper lit under it. Each is an ellipse filling its own tile (closest-side), the tiles
+   sized and placed with calc() (a radial gradient sized by calc() itself is dropped by Chrome), and each fades to
+   nothing inside the band, so it has no edge. Static gradients on a pseudo-element: no image, no filter, nothing
+   repainted as the window's canvas draws. */
+.demo__frame::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: calc(100% - var(--demo-drop));
+  right: calc(-1 * var(--demo-reach));
+  bottom: calc(-1 * var(--demo-drop));
+  left: calc(-1 * var(--demo-reach));
+  pointer-events: none;
+  background-image:
+    radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--demo-shade) 24%, transparent) 0%,
+      color-mix(in srgb, var(--demo-shade) 13%, transparent) 30%,
+      color-mix(in srgb, var(--demo-shade) 4%, transparent) 62%,
+      transparent 100%
+    ),
+    radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--demo-shade) 24%, transparent) 0%,
+      color-mix(in srgb, var(--demo-shade) 13%, transparent) 30%,
+      color-mix(in srgb, var(--demo-shade) 4%, transparent) 62%,
+      transparent 100%
+    ),
+    radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--demo-shade) 22%, transparent) 0%,
+      color-mix(in srgb, var(--demo-shade) 12%, transparent) 30%,
+      color-mix(in srgb, var(--demo-shade) 4%, transparent) 62%,
+      transparent 100%
+    ),
+    radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--demo-shade) 9%, transparent) 0%,
+      color-mix(in srgb, var(--demo-shade) 5%, transparent) 30%,
+      color-mix(in srgb, var(--demo-shade) 1.6%, transparent) 62%,
+      transparent 100%
+    ),
+    radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--demo-light) 60%, transparent) 0%,
+      color-mix(in srgb, var(--demo-light) 33%, transparent) 30%,
+      color-mix(in srgb, var(--demo-light) 11%, transparent) 62%,
+      transparent 100%
+    );
+  background-repeat: no-repeat;
+  /* the pools' middles 36 px inside each corner and 4 px under the foot; the line 24 px past each corner */
+  background-size:
+    calc(2 * var(--demo-reach) + 72px) 44px,
+    calc(2 * var(--demo-reach) + 72px) 44px,
+    calc(100% - 2 * var(--demo-reach) + 48px) 28px,
+    100% 120px,
+    100% 100%;
+  background-position:
+    0 calc(50% + 4px),
+    100% calc(50% + 4px),
+    50% 50%,
+    50% 50%,
+    50% 50%;
+}
+
+/* ---- the window ---- */
+
+.ws {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 560px;
+  max-height: calc(100vh - 120px);
+  border-radius: var(--frame-radius);
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 44%, var(--ws-light), transparent 72%),
+    radial-gradient(ellipse 120% 100% at 50% 50%, var(--ws-stage), var(--ws-stage-deep));
+  /* its fine light rim along the top and a hairline edge a little lighter than the stage, under its chrome (the shadow
+     outside it is the frame's) */
+  box-shadow:
+    inset 0 1px 0 var(--demo-rim),
+    inset 0 0 0 1px var(--demo-edge);
+  overflow: hidden;
+  isolation: isolate;
+  font-size: var(--ws-text);
+  color: var(--ws-ink);
+}
+
+.ws :focus-visible {
+  outline-color: var(--focus-color-dark);
+}
+
+/* the window takes the focus from a click on its stage (so its keys answer), with no ring of its own */
+.ws:focus {
+  outline: none;
+}
+
+/* ---- in the browser's full screen (DemoApp.tsx, demo/fullscreen.ts): the frame is the screen, the window fills it ---- */
+
+.demo__frame:fullscreen {
+  border-radius: 0;
+}
+
+.demo__frame:-webkit-full-screen {
+  border-radius: 0;
+}
+
+/* no lift and no ground in full screen: the window is the screen (its rim goes with .ws.is-full's box-shadow) */
+.demo__frame:fullscreen {
+  box-shadow: none;
+}
+
+.demo__frame:-webkit-full-screen {
+  box-shadow: none;
+}
+
+.demo__frame:fullscreen::before {
+  display: none;
+}
+
+.demo__frame:-webkit-full-screen::before {
+  display: none;
+}
+
+/* in full screen the frame stands in the browser's top layer, above the page's greyscale layer (base.css body::after),
+   so it would show its colours (the gumball's red and green, the warm porcelain): the same grey layer laid over it
+   (2026-12-09; the site stays greyscale for now). Separate rules: a selector the browser does not know drops its rule. */
+.demo__frame:fullscreen::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  -webkit-backdrop-filter: grayscale(1);
+  backdrop-filter: grayscale(1);
+}
+
+.demo__frame:-webkit-full-screen::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  -webkit-backdrop-filter: grayscale(1);
+  backdrop-filter: grayscale(1);
+}
+
+.ws.is-full {
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* the frosted chrome: one recipe for the rail, the panel, the pill and the round buttons */
+.ws-rail,
+.ws-panel,
+.ws-pill,
+.ws-round,
+.ws-said,
+.ws-tip {
+  border: 1px solid var(--ws-edge);
+  background: var(--ws-glass);
+  -webkit-backdrop-filter: var(--ws-blur);
+  backdrop-filter: var(--ws-blur);
+  box-shadow: var(--ws-glass-shadow);
+}
+
+.ws-icon {
+  width: var(--ws-icon);
+  height: var(--ws-icon);
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+
+.ws-icon__mark,
+.ws-icon__dot {
+  fill: currentColor;
+  stroke: none;
+}
+
+.ws-icon__soft {
+  opacity: 0.55;
+}
+
+/* a filled shape (the player's play, pause and frame steps) */
+.ws-icon__fill {
+  fill: currentColor;
+  stroke: none;
+}
+
+.ws-icon__dash {
+  stroke-dasharray: 2 2;
+}
+
+/* ---- the stage, the sheet and the plan ---- */
+
+.ws-stage {
+  position: absolute;
+  inset: 0;
+}
+
+/* the paper: placed under the plan in the frame it is drawn (DemoApp.tsx PlanArea, plans.ts sheetBox); the drawing only,
+   nothing printed on it */
+.ws-sheet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: var(--ws-sheet);
+  box-shadow: var(--ws-sheet-shadow);
+  color: var(--ws-sheet-ink);
+  pointer-events: none;
+}
+
+/* a new plan or scale: the sheet eases to its shape */
+.ws-sheet.is-morph {
+  transition:
+    left var(--ws-calm) var(--ease-out),
+    top var(--ws-calm) var(--ease-out),
+    width var(--ws-calm) var(--ease-out),
+    height var(--ws-calm) var(--ease-out);
+}
+
+.ws-sheet--blank {
+  left: 50%;
+  top: 46%;
+  width: min(36%, 360px);
+  aspect-ratio: 1.05;
+  height: auto;
+  transform: translate(-50%, -50%);
+  opacity: 0.94;
+}
+/* the plan's canvas: over the whole stage, transparent but for the plan, the field and the figures */
+.ws-plan {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  animation: ws-fade var(--ws-calm) ease-out both;
+}
+
+.ws-plan.is-over {
+  cursor: pointer;
+}
+
+.ws-plan.is-panning {
+  cursor: grabbing;
+}
+
+/* over the selected figure or its gumball: it moves; held, it is moving */
+.ws-plan.is-handle {
+  cursor: move;
+}
+
+.ws-plan.is-moving {
+  cursor: grabbing;
+}
+
+/* the Animate panel open: the floor a place to send the figure */
+.ws-plan.is-aiming {
+  cursor: crosshair;
+}
+
+@keyframes ws-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- the round buttons: undo and redo at the top right, the zoom at the bottom right ---- */
+
+.ws-history {
+  position: absolute;
+  top: var(--ws-gap);
+  right: var(--ws-gap);
+  z-index: 3;
+  display: flex;
+  gap: 8px;
+}
+
+.ws-zoom {
+  position: absolute;
+  right: var(--ws-gap);
+  bottom: var(--ws-gap);
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+}
+
+.ws-round {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--ws-ink);
+  cursor: pointer;
+  transition:
+    background-color var(--ws-quick),
+    color var(--ws-quick),
+    opacity var(--ws-quick);
+}
+
+.ws-round--sm {
+  width: 34px;
+  height: 34px;
+}
+
+.ws-round--sm .ws-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.ws-round:hover:not(:disabled) {
+  background: var(--ws-glass-solid);
+  color: #fff;
+}
+
+.ws-round:disabled {
+  color: var(--ws-ink-3);
+  cursor: default;
+}
+
+/* ---- the rail ---- */
+
+.ws-rail {
+  position: absolute;
+  top: 50%;
+  left: var(--ws-gap);
+  /* over the panel, so a name shows over it */
+  z-index: 4;
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  border-radius: var(--radius-pill);
+  transform: translateY(-50%);
+}
+
+.ws-rail__btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--ws-rail-btn);
+  height: var(--ws-rail-btn);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: none;
+  color: var(--ws-ink-2);
+  cursor: pointer;
+  transition:
+    background-color var(--ws-quick),
+    color var(--ws-quick),
+    border-color var(--ws-quick);
+}
+
+.ws-rail__btn:hover {
+  background: var(--ws-hi-2);
+  color: var(--ws-ink);
+}
+
+/* the open plugin: a round frosted light behind its icon */
+.ws-rail__btn.is-on {
+  border-color: var(--ws-edge-2);
+  background: var(--ws-hi);
+  color: var(--ws-accent);
+  box-shadow: 0 0 18px rgba(255, 255, 255, 0.06);
+}
+
+/* its name, beside it on hover or focus */
+.ws-tip {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 14px);
+  padding: 6px 11px;
+  border-radius: var(--radius-pill);
+  font-size: var(--ws-small);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--ws-ink);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-4px, -50%);
+  transition:
+    opacity var(--ws-quick) var(--ease-out),
+    transform var(--ws-quick) var(--ease-out);
+}
+
+.ws-rail__btn:hover .ws-tip,
+.ws-rail__btn:focus-visible .ws-tip {
+  opacity: 1;
+  transform: translate(0, -50%);
+  transition-delay: 80ms;
+}
+
+/* no name over the open panel: its head names it */
+.ws-rail__btn.is-on .ws-tip {
+  display: none;
+}
+
+/* ---- the panel ---- */
+
+/* beside the rail, its middle on the rail's (both on the stage's middle): top and foot at the same room, the height the
+   app gives it (its content's, DemoApp.tsx Panel) taken out of the middle by the auto margins, so as it changes the
+   panel grows and shrinks about its middle; never taller than the room left, then its body scrolls */
+.ws-panel {
+  position: absolute;
+  top: var(--ws-panel-m);
+  bottom: var(--ws-panel-m);
+  left: calc(var(--ws-gap) + var(--ws-rail-w) + var(--ws-group-gap));
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  width: var(--ws-panel-w);
+  max-height: calc(100% - 2 * var(--ws-panel-m));
+  margin: auto 0;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  animation: ws-panel-in var(--ws-calm) var(--ease-out) both;
+  transition: height var(--ws-calm) var(--ease-out);
+}
+
+@keyframes ws-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+
+/* another plugin: its controls fade in as the panel eases to their height */
+.ws-panel__fill {
+  animation: ws-fade var(--ws-quick) ease-out both;
+}
+
+.ws-panel__head {
+  /* over the body, so a menu of the head's (Perceive's lens) opens over the panel's content */
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: var(--ws-pad) var(--ws-pad) 0;
+}
+
+.ws-panel__title {
+  margin: 0 auto 0 0;
+  font-size: 15.2px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.ws-x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  /* the cross's own edge on the panel's padding, its round light reaching past it */
+  margin: -7px -7px -7px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ws-ink-2);
+  cursor: pointer;
+}
+
+.ws-x .ws-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.ws-x:hover {
+  background: var(--ws-hi-2);
+  color: var(--ws-ink);
+}
+
+.ws-panel__body {
+  /* never stretched (the app reads its content's height from it), shrunk and scrolling past the room; no line under
+     the title, so the controls start a step below it */
+  flex: 0 1 auto;
+  min-height: 0;
+  margin-top: 12px;
+  padding: 2px var(--ws-pad) var(--ws-pad);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ws-hi) transparent;
+}
+
+/* more below, past the room: the body's foot fades into the glass */
+.ws-panel__body.is-more {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+}
+
+.ws-hint {
+  margin: 6px 0 2px;
+  padding: 12px;
+  border: 1px dashed var(--ws-edge-2);
+  border-radius: var(--radius-md);
+  font-size: var(--ws-small);
+  text-align: center;
+  color: var(--ws-ink-2);
+}
+
+.ws-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 14px 0 8px;
+  font-family: var(--mono);
+  font-size: var(--label-sm);
+  font-weight: 500;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--ws-ink-3);
+}
+
+.ws-label:first-child {
+  margin-top: 4px;
+}
+
+.ws-note {
+  margin: 8px 0 0;
+  font-size: var(--ws-small);
+  line-height: 1.45;
+  color: var(--ws-ink-2);
+}
+
+/* a switch of a few words */
+.ws-seg__btn,
+.ws-btn {
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--ws-edge);
+  border-radius: var(--radius-pill);
+  background: var(--ws-hi-2);
+  font: inherit;
+  font-size: var(--ws-small);
+  font-weight: 500;
+  color: var(--ws-ink-2);
+  cursor: pointer;
+  transition:
+    background-color var(--ws-quick),
+    color var(--ws-quick),
+    border-color var(--ws-quick);
+}
+
+.ws-seg__btn:hover,
+.ws-btn:hover:not(:disabled) {
+  border-color: var(--ws-edge-2);
+  color: var(--ws-ink);
+}
+
+.ws-seg__btn.is-on {
+  border-color: var(--ws-accent);
+  background: var(--ws-accent);
+  color: var(--ws-accent-ink);
+}
+
+.ws-seg {
+  display: flex;
+  gap: 4px;
+}
+
+.ws-seg__btn {
+  flex: 1;
+  font-family: var(--mono);
+  letter-spacing: var(--track-data);
+}
+
+.ws-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ws-btn .ws-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.ws-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ws-btn--sm {
+  height: 24px;
+  padding: 0 9px;
+  gap: 5px;
+}
+
+.ws-btn--sm .ws-icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* ---- Compose: the plans and the scale ---- */
+
+.ws-plans {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ws-plan-card {
+  display: grid;
+  gap: 2px;
+  padding: 6px 6px 8px;
+  border: 1px solid var(--ws-edge);
+  border-radius: var(--radius-md);
+  background: var(--ws-hi-2);
+  font: inherit;
+  text-align: left;
+  color: var(--ws-ink);
+  cursor: pointer;
+  transition:
+    border-color var(--ws-quick),
+    background-color var(--ws-quick);
+}
+
+.ws-plan-card:hover {
+  border-color: var(--ws-edge-2);
+}
+
+.ws-plan-card.is-on {
+  border-color: var(--ws-accent);
+  background: var(--ws-hi);
+}
+
+.ws-plan-card.is-opening {
+  opacity: 0.6;
+}
+
+/* the plan's walls on a slip of the sheet */
+.ws-plan-card__pic {
+  display: grid;
+  aspect-ratio: 4 / 3;
+  margin-bottom: 4px;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--ws-sheet);
+}
+
+.ws-plan-card__pic svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--ws-sheet-ink);
+  stroke-width: 2.2;
+  stroke-linecap: square;
+}
+
+.ws-plan-card__name {
+  font-size: var(--ws-small);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.ws-plan-card__place {
+  font-weight: 400;
+  color: var(--ws-ink-2);
+}
+
+.ws-plan-card__line {
+  font-family: var(--mono);
+  font-size: var(--label-sm);
+  letter-spacing: var(--track-data);
+  color: var(--ws-ink-2);
+}
+
+/* the scale under the plans, no label over it */
+.ws-plans + .ws-seg {
+  margin-top: 12px;
+}
+
+/* ---- Populate: the layers, the figures and Again ---- */
+
+.ws-layers {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ws-layer {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 6px;
+}
+
+.ws-layer__name {
+  font-size: var(--ws-small);
+  color: var(--ws-ink);
+}
+
+.ws-layer__pct {
+  font-family: var(--mono);
+  font-size: var(--label-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--ws-ink-2);
+}
+
+.ws-layer.is-off .ws-layer__name,
+.ws-layer.is-off .ws-layer__pct {
+  color: var(--ws-ink-3);
+}
+
+.ws-eye {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ws-ink-2);
+  cursor: pointer;
+}
+
+.ws-eye .ws-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.ws-eye:hover {
+  background: var(--ws-hi-2);
+  color: var(--ws-ink);
+}
+
+/* the influence slider: a hairline track filled to the thumb */
+.ws-slider {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.ws-slider::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--ws-accent) var(--at), var(--ws-hi) var(--at));
+}
+
+.ws-slider::-moz-range-track {
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--ws-accent) var(--at), var(--ws-hi) var(--at));
+}
+
+.ws-slider::-webkit-slider-thumb {
+  width: 13px;
+  height: 13px;
+  margin-top: -5px;
+  border: 2px solid var(--ws-stage);
+  border-radius: 50%;
+  background: var(--ws-accent);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.ws-slider::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--ws-stage);
+  border-radius: 50%;
+  background: var(--ws-accent);
+}
+
+.ws-layer.is-off .ws-slider {
+  opacity: 0.4;
+}
+
+/* Again, under the layers: the same brief placed from the next seed */
+.ws-btn--again {
+  justify-content: center;
+  width: 100%;
+  height: 30px;
+  margin-top: 16px;
+}
+
+/* ---- a figure's line at a panel's head (Pose, Animate) ---- */
+
+.ws-who {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  margin: 2px 0 10px;
+}
+
+.ws-badge {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--ws-accent);
+  font-family: var(--mono);
+  font-size: var(--label-sm);
+  font-weight: 600;
+  color: var(--ws-accent-ink);
+}
+
+.ws-who__name {
+  font-weight: 600;
+}
+
+/* at its right, quiet (Perceive's: the eyes' height) */
+.ws-who__aside {
+  font-family: var(--mono);
+  font-size: var(--ws-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ws-ink);
+}
+
+.ws-who__k {
+  font-size: var(--label-sm);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--ws-ink-3);
+}
+
+/* ---- Pose: the player, the figure alone on a slip of the sheet with a frosted bar over its top and its foot ---- */
+
+.ws-player {
+  position: relative;
+  --ws-bar-h: 36px;
+  --ws-bar-in: 8px;
+}
+
+.ws-pose__view {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--radius-md);
+  background: var(--frame-ground, var(--paper));
+  overflow: hidden;
+}
+
+.ws-pose__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  touch-action: none;
+  transition: opacity var(--ws-calm) var(--ease-out);
+}
+
+.ws-pose__view.is-on .ws-pose__canvas {
+  opacity: 1;
+}
+
+.ws-pose__canvas.is-over {
+  cursor: pointer;
+}
+
+.ws-player.is-orbit .ws-pose__canvas {
+  cursor: grab;
+}
+
+.ws-pose__canvas.is-turning,
+.ws-player.is-orbit .ws-pose__canvas.is-turning {
+  cursor: grabbing;
+}
+
+/* the hint just under the top bar, on the view's light ground, over the figure's head, under the cursor's way */
+.ws-pose__hint {
+  position: absolute;
+  top: calc(var(--ws-bar-in) + var(--ws-bar-h) + 8px);
+  left: 0;
+  right: 0;
+  z-index: 1;
+  font-size: var(--label-sm);
+  text-align: center;
+  color: rgba(20, 20, 22, 0.55);
+  pointer-events: none;
+}
+
+/* the two bars: the chrome's frosted dark over the light view, one inset from its edges, one height */
+.ws-player__bar {
+  position: absolute;
+  left: var(--ws-bar-in);
+  right: var(--ws-bar-in);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--ws-bar-h);
+  padding: 0 4px;
+  border: 1px solid var(--ws-edge);
+  border-radius: var(--radius-md);
+  background: var(--ws-glass);
+  -webkit-backdrop-filter: var(--ws-blur);
+  backdrop-filter: var(--ws-blur);
+  box-shadow: var(--ws-glass-shadow);
+  color: var(--ws-ink);
+}
+
+.ws-player__bar--top {
+  top: var(--ws-bar-in);
+}
+
+.ws-player__bar--foot {
+  bottom: var(--ws-bar-in);
+}
+
+/* the behaviour's dropdown: its name and a chevron, the bar's left; the tools after it at its right */
+.ws-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 28px;
+  margin-right: auto;
+  padding: 0 6px 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  font-size: var(--ws-small);
+  font-weight: 600;
+  color: var(--ws-ink);
+  cursor: pointer;
+}
+
+.ws-pick__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ws-pick .ws-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--ws-ink-2);
+  transition: transform var(--ws-quick);
+}
+
+.ws-pick[aria-expanded='true'] .ws-icon {
+  transform: rotate(180deg);
+}
+
+.ws-pick:hover,
+.ws-pick[aria-expanded='true'] {
+  background: var(--ws-hi-2);
+}
+
+/* a tool: a round light under its icon; on (the orbit), the accent */
+.ws-tool {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ws-ink-2);
+  cursor: pointer;
+  transition:
+    background-color var(--ws-quick),
+    color var(--ws-quick);
+}
+
+.ws-tool .ws-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.ws-tool:hover,
+.ws-tool[aria-expanded='true'] {
+  background: var(--ws-hi-2);
+  color: var(--ws-ink);
+}
+
+.ws-tool.is-on {
+  background: var(--ws-accent);
+  color: var(--ws-accent-ink);
+}
+
+.ws-tool--play {
+  color: var(--ws-ink);
+}
+
+/* the scrub: the influence slider's hairline track, filled to the frame */
+.ws-scrub {
+  flex: 1;
+  min-width: 0;
+  height: 18px;
+  margin: 0 4px 0 6px;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.ws-scrub::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--ws-accent) var(--at), var(--ws-hi) var(--at));
+}
+
+.ws-scrub::-moz-range-track {
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--ws-accent) var(--at), var(--ws-hi) var(--at));
+}
+
+.ws-scrub::-webkit-slider-thumb {
+  width: 11px;
+  height: 11px;
+  margin-top: -4px;
+  border: 2px solid var(--ws-stage);
+  border-radius: 50%;
+  background: var(--ws-accent);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.ws-scrub::-moz-range-thumb {
+  width: 7px;
+  height: 7px;
+  border: 2px solid var(--ws-stage);
+  border-radius: 50%;
+  background: var(--ws-accent);
+}
+
+.ws-player__count {
+  flex: none;
+  padding: 0 6px 0 2px;
+  font-family: var(--mono);
+  font-size: var(--label-sm);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--track-data);
+  color: var(--ws-ink-2);
+}
+
+/* a menu under its button: the behaviours under the dropdown, ⋮'s under it at the right */
+.ws-menu {
+  position: absolute;
+  top: calc(var(--ws-bar-in) + var(--ws-bar-h) + 6px);
+  z-index: 4;
+  min-width: 168px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--ws-edge);
+  border-radius: var(--radius-md);
+  background: var(--ws-glass-solid);
+  -webkit-backdrop-filter: var(--ws-blur);
+  backdrop-filter: var(--ws-blur);
+  box-shadow: var(--ws-glass-shadow);
+  list-style: none;
+  animation: ws-fade var(--ws-quick) ease-out both;
+}
+
+.ws-menu--pick {
+  left: var(--ws-bar-in);
+}
+
+.ws-menu--more {
+  right: var(--ws-bar-in);
+  min-width: 140px;
+}
+
+.ws-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 30px;
+  padding: 0 12px 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  font-size: var(--ws-small);
+  text-align: left;
+  white-space: nowrap;
+  color: var(--ws-ink);
+  cursor: pointer;
+}
+
+.ws-menu--more .ws-menu__item {
+  padding-left: 10px;
+}
+
+.ws-menu__item:hover,
+.ws-menu__item:focus-visible {
+  background: var(--ws-hi);
+  outline: none;
+}
+
+.ws-menu__item.is-on {
+  font-weight: 600;
+}
+
+.ws-menu__tick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+}
+
+.ws-menu__tick .ws-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---- Animate: the walk's readout ---- */
+
+.ws-walk {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--ws-edge);
+  border-radius: var(--radius-md);
+  background: var(--ws-hi-2);
+}
+
+.ws-walk.is-idle {
+  grid-template-columns: 1fr;
+}
+
+.ws-walk__hint {
+  font-size: var(--ws-small);
+  color: var(--ws-ink-2);
+}
+
+.ws-walk__k {
+  font-family: var(--mono);
+  font-size: var(--label-sm);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--ws-ink-3);
+}
+
+.ws-walk__n {
+  justify-self: end;
+  font-family: var(--mono);
+  font-size: var(--ws-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-walk__bar {
+  grid-column: 1 / -1;
+  height: 2px;
+  margin-top: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--ws-hi);
+  overflow: hidden;
+}
+
+.ws-walk__bar span {
+  display: block;
+  height: 100%;
+  background: var(--ws-accent);
+  transform-origin: left;
+}
+
+.ws-stats {
+  display: grid;
+  gap: 0;
+  margin: 12px 0 0;
+}
+
+.ws-stats > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--ws-edge);
+}
+
+.ws-stats dt {
+  font-size: var(--ws-small);
+  color: var(--ws-ink-2);
+}
+
+.ws-stats dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--ws-small);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ws-flag {
+  margin: 10px 0 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--ws-ink-3);
+  font-size: var(--ws-small);
+  line-height: 1.45;
+  color: var(--ws-ink);
+}
+
+.ws-flag--check {
+  border-left-color: var(--ws-accent);
+}
+
+/* ---- Perceive: the lens in the panel's head, the report as the agent's log (demo/PerceiveLog.tsx) ---- */
+
+/* the lens's dropdown, in the head between the title and the close button: "LENS General ▾" */
+.ws-lens {
+  position: relative;
+  flex: none;
+}
+
+.ws-pick--lens {
+  height: 28px;
+  margin: -6px 0;
+  padding: 0 6px 0 9px;
+  border: 1px solid var(--ws-edge);
+  border-radius: var(--radius-pill);
+}
+
+.ws-pick__k {
+  font-family: var(--mono);
+  font-size: var(--label-sm);
+  font-weight: 500;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--ws-ink-3);
+}
+
+.ws-pick--lens:hover,
+.ws-pick--lens[aria-expanded='true'] {
+  border-color: var(--ws-edge-2);
+}
+
+/* its menu under it, at the head's right edge, each lens with what it looks for under its name */
+.ws-menu--lens {
+  top: calc(100% + 12px);
+  right: -36px;
+  width: 236px;
+  /* opaque, so the report under it never shows through its edges (2026-12-09) */
+  background: rgb(30, 31, 35);
+}
+
+.ws-menu--lens .ws-menu__item {
+  align-items: flex-start;
+  height: auto;
+  padding: 7px 12px 8px 6px;
+  white-space: normal;
+}
+
+.ws-menu--lens .ws-menu__tick {
+  height: 18px;
+}
+
+.ws-menu__text {
+  display: grid;
+  gap: 1px;
+}
+
+.ws-menu__note {
+  font-size: var(--label-sm);
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--ws-ink-2);
+}
+
+/* the log: one thin trunk from the badge over it, a tick to each branch's label, what it says under the label */
+.ws-log {
+  --ws-log-x: 11.5px; /* the trunk under the badge's middle (24 px across) */
+  --ws-log-in: 26px; /* the branches' left edge */
+  --ws-log-tick: 7px; /* half the label's line */
+  --ws-log-gap: 14px; /* between branches */
+  --ws-log-line: var(--ws-edge-2);
+  margin: 0;
+  padding: 0 0 0 var(--ws-log-in);
+  list-style: none;
+}
+
+.ws-log__row {
+  position: relative;
+  padding-bottom: var(--ws-log-gap);
+}
+
+.ws-log__row:last-child {
+  padding-bottom: 0;
+}
+
+.ws-log__row::before,
+.ws-log__row::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--ws-log-x) - var(--ws-log-in));
+  background: var(--ws-log-line);
+}
+
+/* the trunk: down the row and on to the next; from the badge over the first (the line under it, .ws-who's margin);
+   the last stops at its tick */
+.ws-log__row::before {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.ws-log__row:first-child::before {
+  top: -10px;
+}
+
+.ws-log__row:last-child::before {
+  bottom: auto;
+  height: var(--ws-log-tick);
+}
+
+.ws-log__row::after {
+  top: var(--ws-log-tick);
+  width: calc(var(--ws-log-in) - var(--ws-log-x) - 6px);
+  height: 1px;
+}
+
+.ws-log__k {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: calc(2 * var(--ws-log-tick));
+  font-family: var(--mono);
+  font-size: var(--label-sm);
+  font-weight: 500;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--ws-ink-3);
+}
+
+.ws-log__v {
+  margin: 5px 0 0;
+  font-size: var(--ws-small);
+  line-height: 1.45;
+  text-wrap: pretty;
+  color: var(--ws-ink-2);
+}
+
+.ws-log__row.is-check .ws-log__v,
+.ws-log__row.is-suggest .ws-log__v {
+  color: var(--ws-ink);
+}
+
+.ws-log__row.is-suggest .ws-log__v {
+  font-size: var(--ws-text);
+}
+
+.ws-log__lead {
+  font-weight: 600;
+}
+
+/* READ: the readings as a row of figures */
+.ws-log__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.ws-log__stat {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ws-log__n {
+  font-size: 20px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--ws-ink);
+}
+
+.ws-log__u {
+  margin-left: 2px;
+  font-size: var(--ws-small);
+  font-weight: 400;
+  color: var(--ws-ink-2);
+}
+
+.ws-log__sk {
+  font-size: var(--label-sm);
+  color: var(--ws-ink-3);
+}
+
+/* CHECK's and SUGGEST's mark, in the line of its words: filled, something to look at again (out of sight; a change);
+   outlined, what holds (in sight; a good spot: round); a dash, nothing to change. The mark alone tells them apart */
+.ws-log__mark {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border: 1.5px solid var(--ws-ink);
+  border-radius: 1.5px;
+  vertical-align: 0.02em;
+}
+
+.ws-log__mark.is-check,
+.ws-log__mark.is-change {
+  background: var(--ws-ink);
+}
+
+.ws-log__mark.is-keep {
+  border-radius: 50%;
+}
+
+.ws-log__mark.is-none {
+  width: 9px;
+  height: 0;
+  border-width: 1.5px 0 0;
+  border-radius: 0;
+  vertical-align: 0.3em;
+}
+
+/* CODE's status, on its label's line: TO CHECK outlined, PASS filled, NONE quiet */
+.ws-log__chip {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 6px;
+  border: 1px solid var(--ws-edge-2);
+  border-radius: var(--radius-pill);
+  font-size: 9.6px;
+  font-weight: 600;
+  letter-spacing: var(--track-label);
+  white-space: nowrap;
+  color: var(--ws-ink);
+}
+
+.ws-log__chip.is-pass {
+  border-color: var(--ws-accent);
+  background: var(--ws-accent);
+  color: var(--ws-accent-ink);
+}
+
+.ws-log__chip.is-none {
+  color: var(--ws-ink-3);
+}
+
+/* ---- Render: the styles ---- */
+
+.ws-looks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ws-look {
+  display: grid;
+  gap: 5px;
+  padding: 4px 4px 6px;
+  border: 1px solid var(--ws-edge);
+  border-radius: var(--radius-md);
+  background: none;
+  font: inherit;
+  color: var(--ws-ink-2);
+  cursor: pointer;
+  transition:
+    border-color var(--ws-quick),
+    color var(--ws-quick);
+}
+
+.ws-look:hover {
+  border-color: var(--ws-edge-2);
+  color: var(--ws-ink);
+}
+
+.ws-look.is-on {
+  border-color: var(--ws-accent);
+  color: var(--ws-ink);
+}
+
+.ws-look__pic {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: var(--radius-sm);
+  background: var(--ws-sheet);
+  color: var(--ws-sheet-ink);
+  overflow: hidden;
+}
+
+.ws-look__pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ws-icon--swatch {
+  width: 70%;
+  height: 70%;
+}
+
+.ws-look__name {
+  font-size: var(--label-sm);
+  font-weight: 500;
+  text-align: center;
+}
+
+/* ---- the prompt pill ---- */
+
+/* the foot: the pill in the stage's middle (not the sheet's), what the last Populate has to say just over it */
+.ws-foot {
+  position: absolute;
+  left: 50%;
+  bottom: var(--ws-gap);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(640px, calc(100% - 2 * (var(--ws-rail-w) + var(--ws-gap) + 40px)));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.ws-foot > * {
+  pointer-events: auto;
+}
+
+/* the brief and Populate, both in the pill's middle however many lines the brief takes; an even padding all round, the
+   words clear of the round end by the box's own */
+.ws-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--ws-pill-h);
+  padding: var(--ws-pill-pad);
+  border-radius: calc(var(--ws-pill-h) / 2);
+  transition: border-color var(--ws-quick);
+}
+
+.ws-pill:focus-within {
+  border-color: var(--ws-edge-2);
+}
+
+/* as tall as its words, from one line to three (DemoApp.tsx boxHeight), then it scrolls with no bar */
+.ws-pill__box {
+  flex: 1;
+  min-width: 0;
+  height: calc(var(--ws-pill-line) + 8px);
+  margin: 0;
+  padding: 4px 4px 4px 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13.76px;
+  line-height: var(--ws-pill-line);
+  color: var(--ws-ink);
+  resize: none;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.ws-pill__box::-webkit-scrollbar {
+  display: none;
+}
+
+.ws-pill__box.is-scrolling {
+  overflow-y: auto;
+}
+
+.ws-pill__box::placeholder,
+.ws-pill__ghost {
+  color: var(--ws-ink-3);
+}
+
+.ws-pill__box:focus-visible {
+  outline: none;
+}
+
+.ws-pill__ghost {
+  flex: 1;
+  padding-left: 12px;
+  font-size: 13.76px;
+  line-height: var(--ws-pill-line);
+}
+
+.ws-pill__go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: calc(var(--ws-pill-h) - 2 * var(--ws-pill-pad) - 2px);
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--ws-accent);
+  font: inherit;
+  font-size: var(--ws-small);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ws-accent-ink);
+  cursor: pointer;
+  transition: opacity var(--ws-quick);
+}
+
+.ws-pill__go:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.ws-pill__go:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* what the last Populate has to say, just over the pill */
+.ws-said {
+  max-width: min(560px, calc(100% + 40px));
+  margin: 0;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  font-size: var(--ws-small);
+  text-align: center;
+  color: var(--ws-ink);
+  animation: ws-said-in var(--ws-calm) var(--ease-out) both;
+}
+
+@keyframes ws-said-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* ---- the stage alone: loading, and greyed out on a small screen ---- */
+
+.ws.is-shell .ws-rail,
+.ws.is-shell .ws-foot,
+.ws.is-shell .ws-foot > * {
+  pointer-events: none;
+}
+
+.ws.is-shell .ws-rail__btn {
+  color: var(--ws-ink-3);
+}
+
+.ws.is-shell .ws-pill__go {
+  opacity: 0.45;
+}
+
+.ws.is-small {
+  aspect-ratio: 4 / 3;
+  min-height: 0;
+  max-height: none;
+  filter: grayscale(1);
+}
+
+.ws.is-small .ws-stage,
+.ws.is-small .ws-rail,
+.ws.is-small .ws-foot {
+  opacity: 0.4;
+}
+
+.ws.is-small .ws-sheet--blank {
+  width: 52%;
+}
+
+.ws.is-small .ws-rail {
+  --ws-rail-btn: 30px;
+  --ws-icon: 16px;
+  left: 10px;
+}
+
+.ws.is-small .ws-foot {
+  width: calc(100% - 100px);
+}
+
+.ws.is-small .ws-pill {
+  --ws-pill-h: 44px;
+}
+
+.ws-small {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  z-index: 4;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 10px 16px;
+  border: 1px solid var(--ws-edge-2);
+  border-radius: var(--radius-pill);
+  background: var(--ws-glass-solid);
+  font-size: var(--small);
+  text-align: center;
+  color: var(--ws-ink);
+  transform: translate(-50%, -50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-plan,
+  .ws-panel,
+  .ws-panel__fill,
+  .ws-said {
+    animation: none;
+  }
+
+  .ws-sheet.is-morph,
+  .ws-panel,
+  .ws-tip,
+  .ws-pose__canvas,
+  .ws-round,
+  .ws-rail__btn,
+  .ws-seg__btn,
+  .ws-btn,
+  .ws-look,
+  .ws-plan-card {
+    transition: none;
+  }
+}
+
+/* ---- the brief typed in (DemoApp.tsx Pill, demo/typing.ts; 2026-12-09, the author's ask) ---------------------------
+   The first time the window comes into view its brief is typed into the pill as the opening types its own: the box's
+   text goes clear and the same words are drawn over it, in the same measures, with a caret at their end. */
+.ws-pill__field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.ws-pill__field.is-typing .ws-pill__box {
+  color: transparent;
+}
+
+.ws-pill__show {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 4px 4px 4px 12px;
+  font-size: 13.76px;
+  line-height: var(--ws-pill-line);
+  color: var(--ws-ink);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
+
+.ws-pill__caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 1px;
+  vertical-align: -0.2em;
+  background: var(--ws-ink);
+  animation: ws-caret 1s steps(1) infinite;
+}
+
+@keyframes ws-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-pill__caret {
+    animation: none;
+  }
+}

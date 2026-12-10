@@ -1,13 +1,13 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 
 const Home = lazy(() => import('./pages/Home'))
-const Manifesto = lazy(() => import('./pages/Manifesto'))
-const Lab = lazy(() => import('./pages/Lab'))
+// the mannequins' lab is a dev tool: on the dev server only, so the published site has none of it (2026-12-09)
+const Lab = import.meta.env.DEV ? lazy(() => import('./pages/Lab')) : null
 
-/** Three routes, no router library: the home page's story, the manifesto, and a lab for the mannequins. */
+/** Two routes, no router library: the home page's story, and a lab for the mannequins (dev only). The manifesto page
+ *  went on 2026-12-10 (the author's ask: not shown any more); an old /manifesto link lands on the home page. */
 function route(path: string) {
-  if (path.startsWith('/manifesto')) return 'manifesto'
-  if (path.startsWith('/lab')) return 'lab'
+  if (import.meta.env.DEV && path.startsWith('/lab')) return 'lab'
   return 'home'
 }
 
@@ -26,7 +26,7 @@ export default function App() {
   }, [])
   return (
     <Suspense fallback={<div style={{ minHeight: '100vh' }} />}>
-      {page === 'manifesto' ? <Manifesto /> : page === 'lab' ? <Lab /> : <Home />}
+      {page === 'lab' && Lab ? <Lab /> : <Home />}
     </Suspense>
   )
 }

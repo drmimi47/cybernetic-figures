@@ -33,11 +33,12 @@ export interface Host {
 }
 
 export const HOSTS_COPY = {
-  title: 'Inside the tools you use.',
-  soft: 'And on its own.',
-  lead: 'In the model while you draw, on the finished set, in a room with people in it: the figures meet you where the work is.',
-  /** under the row, small and quiet */
-  trademarks: 'Rhinoceros, Grasshopper and Revit are trademarks of their respective owners.',
+  // the author's words, 2026-12-08 (until then "Inside the tools you use." and, grey, "And on its own."): the one place
+  // the page says "coming soon" (tests/hosts.test.ts)
+  // since 2026-12-09, saved with the text editor: no display title, the one line as the lead (until then the title "Coming soon to the tools you
+  // use." over "In the model while you draw, on the finished set, in a room with people in it: the figures meet you
+  // where the work is.")
+  lead: 'Coming soon to the tools you know.',
   hosts: [
     // LIVE: Rhinoceros, its working plan or section, back by Dynamic viewport feedback
     // logo: McNeel's own, rhino3d.com/images/rhino-logo.png (a white rhino, so drawn as a silhouette)

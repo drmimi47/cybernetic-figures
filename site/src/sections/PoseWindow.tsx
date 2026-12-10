@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNear } from '../components/useNear'
 import { STILL_T } from '../pose/moves'
 import { PoseScene } from '../pose/scene'
-import { loopWhileVisible, mountCanvas } from '../three/studio'
+import { loopWhileVisible, mountCanvas, watchView } from '../three/studio'
 import { watchSize } from '../zoom'
 import './pose.css'
 
@@ -51,15 +51,14 @@ export default function PoseWindow({ active, reduced, onReady }: Props) {
     const start = (built: PoseScene) => {
       const fit = () => built.resize(box.clientWidth, box.clientHeight)
       unfit = watchSize(box, fit)
+      const view = watchView(el)
       let first = true
-      stop = loopWhileVisible(el, (dt) => {
+      const loop = loopWhileVisible(el, (dt) => {
         const L = live.current
         if (!L.active) return
-        const r = el.getBoundingClientRect()
-        if (r.bottom <= 0 || r.top >= window.innerHeight) return
+        if (!view.on) return
         // it plays only while it is well in view, as the row's timer counts (Plugins.tsx)
-        const inView = r.top < window.innerHeight * 0.85 && r.bottom > window.innerHeight * 0.15
-        if (inView && !L.reduced) t.current += dt
+        if (view.inView && !L.reduced) t.current += dt
         built.frame(L.reduced ? STILL_T : t.current)
         if (first) {
           first = false
@@ -67,6 +66,10 @@ export default function PoseWindow({ active, reduced, onReady }: Props) {
           L.onReady?.()
         }
       })
+      stop = () => {
+        loop()
+        view.stop()
+      }
     }
     // built a step at a time, once the page's builds before it are done (PoseScene.create)
     void PoseScene.create(mount.canvas).then((built) => {

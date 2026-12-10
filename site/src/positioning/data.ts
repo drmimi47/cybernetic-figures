@@ -32,7 +32,7 @@ export const CRITERIA: readonly Criterion[] = [
 export type Kind = 'us' | 'cutout' | 'lib3d' | 'ai' | 'crowd' | 'ergo' | 'vis' | 'gen'
 
 export const KINDS: Record<Kind, string> = {
-  us: 'Project-specific entourage',
+  us: 'Project specific entourage',
   cutout: 'Cut-out library',
   lib3d: '3D people in a renderer',
   ai: 'AI image tool',

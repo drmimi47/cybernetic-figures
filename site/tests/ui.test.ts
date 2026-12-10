@@ -51,14 +51,18 @@ describe('the focus ring', () => {
 })
 
 describe('the buttons', () => {
-  it('are one pill (base.css .btn’s numbers, held by the tokens), a small one, and one round icon button', () => {
+  it('are one pill (base.css .btn’s numbers, held by the tokens), a small one, and icon buttons of one size, glyph and stroke', () => {
     const btn = /\.btn\s*\{([^}]*)\}/.exec(base)![1]
-    expect(btn).toMatch(new RegExp(`height: ${token('--btn-h')};`))
-    expect(btn).toMatch(new RegExp(`padding: 0 ${token('--btn-pad')};`))
+    // base.css's px, the tokens' rem (the scale of 2026-12-09: 16 px = 1 rem at 100%)
+    const px = (prop: string) => Number(new RegExp(`${prop}: (?:0 )?([\\d.]+)px;`).exec(btn)![1])
+    expect(token('--btn-h')).toBe(`${px('height') / 16}rem`)
+    expect(token('--btn-pad')).toBe(`${px('padding') / 16}rem`)
     expect(btn).toMatch(new RegExp(`font-size: ${token('--btn-font')!.replace('.', '\\.')};`))
     expect(btn).toMatch(new RegExp(`font-weight: ${token('--btn-weight')};`))
     expect(btn).toMatch(/border-radius: 999px;/)
     expect(token('--radius-pill')).toBe('999px')
+    // and the tokens' pill set over base.css's, so it scales with the page
+    expect(tokens).toMatch(/html \.btn\s*\{[^}]*height: var\(--btn-h\);[^}]*padding: 0 var\(--btn-pad\);[^}]*font-size: var\(--btn-font\);/)
     const sections = read('sections/sections.css')
     expect(sections).toMatch(/\.btn\.btn--sm\s*\{\s*height: var\(--btn-h-sm\);\s*padding: 0 var\(--btn-pad-sm\);\s*font-size: var\(--btn-font-sm\);/)
     // the nav's call to action and the Render card's "Read the whole prompt" are that small pill
@@ -68,20 +72,28 @@ describe('the buttons', () => {
     const go = /\.prompt__go\s*\{([^}]*)\}/.exec(read('story/story.css'))![1]
     for (const t of ['height: var(--btn-h)', 'padding: 0 var(--btn-pad)', 'border-radius: var(--radius-pill)', 'font-size: var(--btn-font)'])
       expect(go).toContain(t)
-    // the round icon buttons: the Plugins' + and the FAQ's +, one size, one glyph, one stroke
-    expect(token('--plugins-turn-size')).toBe('var(--icon-btn)')
+    // the icon buttons: the FAQ's round +, and the Plugins' square mark (after stripe.com's, since 2026-12-08: the round
+    // "+" until then), one size, one glyph, one stroke; the Plugins' square on the radius scale's smallest corner, and
+    // its view's "×" Stripe's 40 px square
+    expect(token('--plugins-plus-size')).toBe('var(--icon-btn)')
+    expect(token('--plugins-plus-radius')).toBe('var(--radius-xs)')
+    expect(token('--plugins-close-size')).toBe('2.5rem')
     const faq = read('sections/faq.css')
     expect(faq).toMatch(/\.faq__icon\s*\{[^}]*width: var\(--icon-btn\);[^}]*height: var\(--icon-btn\);/)
     expect(faq).toMatch(/width: var\(--icon\);\s*height: var\(--icon-stroke\);/)
     const plugins = read('sections/plugins.css')
-    expect(plugins).toMatch(/\.plugin-turn__icon\s*\{[^}]*width: var\(--icon\);[^}]*stroke-width: var\(--icon-stroke\);/)
-    expect(read('sections/showcase.css')).toMatch(/stroke-width: var\(--icon-stroke\);/)
+    expect(plugins).toMatch(/\.plugin-plus__icon\s*\{[^}]*width: var\(--icon\);[^}]*stroke-width: var\(--icon-stroke\);/)
+    expect(plugins).toMatch(/\.plugin-plus__box\s*\{[^}]*border-radius: var\(--plugins-plus-radius\);/)
+    // the showcase's open drawing has no close button since 2026-12-08 (the author's ask): a click or Esc takes it back
+    expect(read('sections/showcase.css')).not.toMatch(/\.showcase-lb__close/)
+    expect(read('sections/Showcase.tsx')).not.toMatch(/showcase-lb__close|aria-label="Close"/)
   })
 })
 
 describe('the scales', () => {
   it('has one radius scale, and the frames, cards and windows read it', () => {
-    expect([token('--radius-xs'), token('--radius-sm'), token('--radius-md'), token('--radius-lg')]).toEqual(['4px', '10px', '16px', '24px'])
+    // 3, 6, 10 and 14 px at 100% (the three larger in rem since the scale of 2026-12-09)
+    expect([token('--radius-xs'), token('--radius-sm'), token('--radius-md'), token('--radius-lg')]).toEqual(['3px', '0.375rem', '0.625rem', '0.875rem'])
     expect(token('--frame-radius')).toBe('var(--radius-lg)')
     expect(token('--library-radius')).toBe('var(--radius-lg)')
     expect(token('--plugins-window-radius')).toBe('var(--radius-md)')

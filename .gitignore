@@ -19,6 +19,9 @@ data/renders/
 web/node_modules/
 web/dist/
 
+# v2 site: text edits saved from the dev server's inline editor, for Claude to apply (site/README.md)
+site/.text-edits/
+
 # OS / editors
 .DS_Store
 Thumbs.db

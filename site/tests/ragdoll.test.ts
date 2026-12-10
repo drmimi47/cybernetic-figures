@@ -1322,7 +1322,12 @@ describe('a press on the figure', () => {
 describe('the copy', () => {
   it('says what the page may say', () => {
     const all = Object.values(POSABLE_COPY).join(' ')
-    expect(POSABLE_COPY.title).toBe('Yes, each figure is fully posable.')
+    // the author's words since 2026-12-08 ("Yes, each figure is fully posable." until then)
+    expect(POSABLE_COPY.title).toBe('Parametric to the bone.')
+    expect(POSABLE_COPY.body).toMatch(/^Every figure is its own jointed body\./)
+    expect(POSABLE_COPY.body).toMatch(/stays exactly as it was\.$/)
+    // its last line after a line break (2026-12-09)
+    expect(POSABLE_COPY.end).toBe('No re-rendering the whole image again.')
     for (const w of [/tracked/i, /detected/i, /estimated/i, /exact match/i, /centred/i, /in the project's style/i, /\brain\b/i, /mediapipe/i, /yolo/i, /\b(built|tested|proposed)\b/i]) {
       expect(all).not.toMatch(w)
     }

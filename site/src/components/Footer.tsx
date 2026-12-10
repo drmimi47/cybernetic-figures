@@ -1,7 +1,6 @@
-import { CONTACT_EMAIL, NAME, PILOT, PILOT_HREF, PILOT_MAIL, THESIS, YEAR } from '../brand'
-import { footerLinks, ORDER } from '../pages/order'
+import { AUTHOR, CONTACT_EMAIL, NAME, PILOT, PILOT_HREF, PILOT_MAIL, THESIS, YEAR } from '../brand'
 import Mark from './Mark'
-import { link, to } from './Nav'
+import { to } from './Nav'
 
 export default function Footer() {
   return (
@@ -12,13 +11,16 @@ export default function Footer() {
           <p>
             <strong>{NAME}</strong>
             <br />
-            Project-specific entourage.
+            Project specific entourage.
           </p>
         </div>
-        {/* the contact and the call to action (brand.ts: placeholders until the author has the real ones). While the
-            pilot's link is this footer, the footer's own asks by mail. */}
+        {/* the contact and the call to action (brand.ts): the mail link always, and the call to action to the demo
+            window (PILOT_HREF, since 2026-12-09); were its link ever this footer, the footer's own would ask by mail.
+            No Pages column since 2026-12-08 (the author's ask): the nav and the ruler lead round the page. */}
         <div className="footer__col">
           <p className="label">Contact</p>
+          {/* the author's name over the address (2026-12-09, the author's ask) */}
+          <p className="footer__who">{AUTHOR}</p>
           <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
           <a className="footer__cta" {...to(PILOT_HREF === '/#footer' ? PILOT_MAIL : PILOT_HREF)}>
             {PILOT} <span aria-hidden="true">→</span>
@@ -37,25 +39,10 @@ export default function Footer() {
             tables added for this page. Apartment: Swiss Dwellings v3.0.0, Archilyse AG, CC BY 4.0.
           </p>
         </div>
-        <nav className="footer__col" aria-label="Footer">
-          <p className="label">Pages</p>
-          <a href="/" onClick={link('/')}>
-            Home
-          </a>
-          {/* the home page's sections that have a footer link, in page order (pages/order.ts) */}
-          {footerLinks(ORDER).map((l) => (
-            <a key={l.href} href={l.href} onClick={link(l.href)}>
-              {l.label}
-            </a>
-          ))}
-          <a href="/manifesto" onClick={link('/manifesto')}>
-            Manifesto
-          </a>
-        </nav>
       </div>
       <div className="wrap footer__base label">
         <span>
-          © {YEAR} {NAME}
+          © {YEAR} {NAME} · {AUTHOR}
         </span>
       </div>
     </footer>

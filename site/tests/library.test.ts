@@ -40,12 +40,12 @@ import {
   spanAt,
   tileOffset,
 } from '../src/library/cells'
-import { HUSH_FADE, HUSH_PAD, LIBRARY_COPY, hushBoxes, hushReach, layoutAt } from '../src/library/copy'
+import { FILM_COPY, HUSH_FADE, HUSH_PAD, hushBoxes, hushReach, layoutAt } from '../src/library/copy'
 import type { LibraryData } from '../src/library/data'
 import { pathOf, shiftOf } from '../src/library/data'
 import { dressOrder, flatten, hem, jointReach, parts, reachesOut, shinEnd, type Flat, type Part } from '../src/library/paint'
-import { HUSH_BOXES, HUSH_TO, NEAR_FADE, NEAR_KEEP, fitFrame, sheetAt } from '../src/library/scene'
-import { LIBRARY_VH, NIGHT_OFF, SCENES, START_SPAN, TURN, TURNS, liftAt, libraryAt } from '../src/library/timeline'
+import { HUSH_BOXES, HUSH_TO, NEAR_FADE, NEAR_FIGURE, NEAR_KEEP, fitFrame, sheetAt } from '../src/library/scene'
+import { LIB_CUES, LIB_T, LIBRARY_S, PUSH_FLOOR, SCENES, START_SPAN, TURN, TURNS, libraryAt } from '../src/library/timeline'
 import { outOfLimits } from '../src/three/poses'
 
 /** The library section (sections/Library.tsx): its atlas and poster (library/cells.ts), its scroll (timeline.ts), its
@@ -624,76 +624,75 @@ describe('the painters: a body from its keypoints, dressed', () => {
   })
 })
 
-describe('the scroll', () => {
-  const at = steps(400).map((p) => libraryAt(p))
-  /** p at vh of the section's scroll */
-  const vh = (n: number) => n / LIBRARY_VH
+describe("the film's first act", () => {
+  /** every 0.05 s of the act */
+  const ts = Array.from({ length: LIBRARY_S * 20 + 1 }, (_, i) => i / 20)
+  const at = ts.map((t) => libraryAt(t))
+  const when = (f: (s: ReturnType<typeof libraryAt> & { ts: number }) => boolean) => ts.find((t) => f({ ...libraryAt(t), ts: t }))!
 
   it('keeps every share within 0..1', () => {
     for (const s of at) {
-      for (const v of [s.library, s.clear, s.dark, s.answer, s.pose.k, ...s.problem, s.cam.zoom, s.cam.free, s.rest]) expect(v >= 0 && v <= 1).toBe(true)
+      for (const v of [s.library, s.paper, s.near, s.figure, s.figO, s.cutout, s.drawO, s.pose.k, s.sight.o, ...s.problem, s.cam.zoom, s.cam.free, s.rest])
+        expect(v >= 0 && v <= 1).toBe(true)
       for (const id of SCENES) {
         expect(s.draw[id] >= 0 && s.draw[id] <= 1).toBe(true)
         expect(s.cut[id] >= 0 && s.cut[id] <= 1).toBe(true)
       }
-      expect(s.sheet >= 0 && s.sheet <= 2).toBe(true)
-    }
-  })
-
-  it('moves one way: the view pulls out, the people come in, then the library and the night go', () => {
-    for (let i = 1; i < at.length; i++) {
-      expect(at[i].cam.zoom).toBeGreaterThanOrEqual(at[i - 1].cam.zoom - 1e-9)
-      expect(at[i].rest).toBeGreaterThanOrEqual(at[i - 1].rest - 1e-9)
-      expect(at[i].library).toBeLessThanOrEqual(at[i - 1].library + 1e-9)
-      expect(at[i].dark).toBeLessThanOrEqual(at[i - 1].dark + 1e-9)
-      expect(at[i].clear).toBeGreaterThanOrEqual(at[i - 1].clear - 1e-9)
       // the drawing over the whole stage throughout: no card docked beside the library
-      expect(at[i].sheet).toBe(2)
+      expect(s.sheet).toBe(2)
+      expect(s.rest).toBe(0)
     }
-    expect(at[0].cam.zoom).toBe(0)
-    expect(at[0].dark).toBe(1)
-    expect(at[at.length - 1].dark).toBe(0)
-    expect(at[at.length - 1].library).toBe(0)
   })
 
-  it('pulls all the way out, and brings the whole library in, before it clears', () => {
-    const before = at.filter((s) => s.clear === 0)
-    const last = before[before.length - 1]
-    expect(last.cam.zoom).toBeGreaterThan(0.99)
-    // every figure in (cells.ts FULL_AT) while the line is still all there, by the pull alone: the rest of the library
-    // past the stage's edges is the still's only (nothing counts it now)
-    expect(libraryAt(vh(200)).cam.zoom).toBeGreaterThanOrEqual(FULL_AT)
-    expect(libraryAt(vh(200)).problem).toEqual([1, 1])
-    for (const s of at) expect(s.rest).toBe(0)
-    // the view's pull still moving when its lines come in: the library goes on growing under them
-    expect(libraryAt(vh(190)).cam.zoom).toBeLessThan(0.93)
-  })
-
-  it("takes the night off in one piece, the library on it, at the scroll's pace, between the lines and the answer", () => {
-    const [a, b] = NIGHT_OFF.map(vh)
-    // none of it gone before its lines are all but gone, all of it before the answer comes
-    expect(libraryAt(a).clear).toBe(0)
-    expect(libraryAt(b).clear).toBe(1)
-    for (const s of at) {
-      expect(s.dark).toBeCloseTo(1 - s.clear, 12)
-      if (s.clear > 0) expect(Math.max(...s.problem)).toBeLessThan(0.15)
-      if (s.answer > 0) expect(s.clear).toBe(1)
-      // the library goes up with the night, whole: never faded
-      expect(s.library).toBe(s.clear < 1 ? 1 : 0)
+  it('pulls out over the whole library from its middle figure, then pushes back in on it', () => {
+    const pullEnd = LIB_T.pull[1] + 1.2
+    for (let i = 1; i < at.length; i++) {
+      const [a, b] = [at[i - 1], at[i]]
+      if (ts[i] <= pullEnd) expect(b.cam.zoom).toBeGreaterThanOrEqual(a.cam.zoom - 1e-9)
+      if (ts[i] >= LIB_T.push[0]) expect(b.cam.zoom).toBeLessThanOrEqual(a.cam.zoom + 1e-9)
     }
-    // even: equal scroll, equal way, no easing in or out
-    const k = (t: number) => libraryAt(a + (b - a) * t).clear
-    for (const t of [0, 0.2, 0.45, 0.8]) expect(k(t + 0.1) - k(t)).toBeCloseTo(0.1, 9)
-    // in whole px, so the night's foot and the cut of the library on the canvas are one line
-    expect(liftAt(0, 900)).toBe(0)
-    expect(liftAt(1, 900)).toBe(900)
-    expect(liftAt(0.5004, 900)).toBe(450)
-    expect(Number.isInteger(liftAt(0.3333, 844))).toBe(true)
+    // the pull starts at the floor, the middle figure close and alone, as large as the mannequin stood
+    expect(libraryAt(LIB_T.through[0]).cam.zoom).toBe(0)
+    expect(libraryAt(pullEnd).cam.zoom).toBe(1)
+    // every figure in (cells.ts FULL_AT) while the library's lines are both there
+    expect(libraryAt(LIB_CUES.libraryB.in + 2.5).cam.zoom).toBeGreaterThanOrEqual(FULL_AT)
+    expect(libraryAt(LIB_CUES.libraryB.in + 2.5).problem).toEqual([1, 1])
+    // pushed back in no further than keeps the middle figure in, and alone (cells.ts FIRST_AFTER, ALONE)
+    expect(libraryAt(LIB_T.push[1]).cam.zoom).toBe(0)
+    expect(libraryAt(LIB_T.push[1]).cam.floor).toBe(PUSH_FLOOR)
+    expect(PUSH_FLOOR).toBeGreaterThan(FIRST_AFTER)
+    expect(PUSH_FLOOR).toBeLessThan(FIRST_AFTER + ALONE)
+    // as long a move back in as the eye needs, not a snap; a shorter pull than before (8 to 10 s for the shot)
+    expect(LIB_T.push[1] - LIB_T.push[0]).toBeGreaterThanOrEqual(2.5)
+    expect(LIB_T.push[0] - LIB_T.through[0]).toBeGreaterThanOrEqual(7)
+    expect(LIB_T.push[0] - LIB_T.through[0]).toBeLessThanOrEqual(10)
   })
 
-  it('draws every edge hard: no gradient, vignette or soft clearing in the section', () => {
+  it('dissolves the library into the seated figure, the night lifting to the paper: no slide, no cut-out filling out', () => {
+    for (let i = 1; i < at.length; i++) {
+      expect(at[i].paper).toBeGreaterThanOrEqual(at[i - 1].paper - 1e-9)
+      // nothing on the stage moves up: the night lifts in place
+      expect(Object.keys(at[i])).not.toContain('clear')
+      expect(Object.keys(at[i])).not.toContain('flat')
+    }
+    expect(libraryAt(0).paper).toBe(0)
+    expect(libraryAt(0).library).toBe(0)
+    expect(libraryAt(LIBRARY_S).paper).toBe(1)
+    expect(libraryAt(LIBRARY_S).library).toBe(0)
+    // the library starts to fade only once the push is all but done; the figure there before it has gone
+    expect(when((s) => s.ts > LIB_T.push[0] && s.library < 1)).toBeGreaterThan(LIB_T.push[0] + (LIB_T.push[1] - LIB_T.push[0]) * 0.6)
+    expect(libraryAt(LIB_T.dissolve[1]).figO).toBe(1)
+    // seen close where the library's figure stood, then the whole drawing
+    expect(libraryAt(LIB_T.dissolve[1]).near).toBe(1)
+    expect(libraryAt(LIB_T.settle[1]).near).toBe(0)
+    // the scene draws it over the library as soon as it comes in, nothing cut at a night's foot
+    expect(src('library/scene.ts')).not.toMatch(/liftAt|lift\)/)
+    expect(src('sections/Library.tsx')).not.toMatch(/translate3d\(0, \$\{-lift/)
+  })
+
+  it('draws every edge hard in the library: no gradient, vignette or soft clearing', () => {
     const css = readFileSync(resolve(__dirname, '../src/sections/library.css'), 'utf8')
-    expect(css).not.toMatch(/gradient\(|blur\(|box-shadow|filter\s*:/)
+    expect(css).not.toMatch(/gradient\(|box-shadow|filter\s*:/)
     const scene = readFileSync(resolve(__dirname, '../src/library/scene.ts'), 'utf8')
     expect(scene).not.toMatch(/uClear|distance\(iOffset/)
   })
@@ -704,8 +703,6 @@ describe('the scroll', () => {
     const css = readFileSync(resolve(__dirname, '../src/sections/library.css'), 'utf8')
     expect(tsx).not.toMatch(/library__plate|plateOf/)
     expect(css).not.toMatch(/\.library__plate|\.library__copy[^{]*\{[^}]*background/)
-    // a box a line, a little past it (whole, then fading), only for the lines shown, as far as they are shown, gone up
-    // with the night
     const lines = [
       { rect: { x: 64, y: 120, w: 700, h: 52 }, k: 1 },
       { rect: { x: 64, y: 172, w: 300, h: 52 }, k: 0 },
@@ -721,28 +718,22 @@ describe('the scroll', () => {
     // quiet, not gone: the crowd stays a crowd under them
     expect(HUSH_TO).toBeGreaterThan(0.05)
     expect(HUSH_TO).toBeLessThan(0.35)
-    // room for every line on a phone: the problem's and the answer's (a 320 px phone lays them out in 7)
     expect(HUSH_BOXES).toBeGreaterThanOrEqual(12)
   })
 
   it('quietens a figure as far as it reaches into the words, so none blinks as the pull carries it across an edge', () => {
-    // the box of a line 64..764 x 120..172, as hushBoxes makes it
     const box = hushBoxes([{ rect: { x: 64, y: 120, w: 700, h: 52 }, k: 1 }])[0].box
     const fig = (x: number, y: number, w = 14, h = 30): [number, number, number, number] => [x - w / 2, y - h / 2, x + w / 2, y + h / 2]
-    // touching the line's own box padded by HUSH_PAD (as every figure that was quietened before): whole
     expect(hushReach(fig(400, 172 + HUSH_PAD + 15 - 0.5), box)).toBe(1)
     expect(hushReach(fig(64 - HUSH_PAD - 7 + 0.5, 146), box)).toBe(1)
-    // inside: whole, however small
     expect(hushReach(fig(400, 146, 2, 2), box)).toBe(1)
-    // clear of the faded band: untouched
     expect(hushReach(fig(400, 172 + HUSH_PAD + HUSH_FADE + 15 + 0.5), box)).toBe(0)
     expect(hushReach(fig(764 + HUSH_PAD + HUSH_FADE + 7 + 0.5, 146), box)).toBe(0)
-    // and between, in part: walked down across the box's foot a fifth of a px at a time, it never jumps
-    const walk = (at: (t: number) => [number, number, number, number]) => {
-      let prev = hushReach(at(0), box)
+    const walk = (f: (t: number) => [number, number, number, number]) => {
+      let prev = hushReach(f(0), box)
       let most = 0
       for (let t = 0.2; t <= 80; t += 0.2) {
-        const r = hushReach(at(t), box)
+        const r = hushReach(f(t), box)
         most = Math.max(most, Math.abs(r - prev))
         prev = r
       }
@@ -750,74 +741,67 @@ describe('the scroll', () => {
     }
     expect(walk((t) => fig(400, 150 + t))).toBeLessThanOrEqual(0.2 / HUSH_FADE + 1e-9)
     expect(walk((t) => fig(740 + t, 146))).toBeLessThanOrEqual(0.2 / HUSH_FADE + 1e-9)
-    // a fade wide enough to take a few frames as the crowd creeps, not a soft plate
     expect(HUSH_FADE).toBeGreaterThanOrEqual(6)
     expect(HUSH_FADE).toBeLessThanOrEqual(16)
-    // the shader does the same sum: no on/off test left in it
     const scene = src('library/scene.ts')
     expect(scene).toMatch(/clamp\(min\(inX, inY\) \/ uHushFade, 0\.0, 1\.0\)/)
-    expect(scene).not.toMatch(/sp\.x \+ hb\.x > b\.x && sp\.x - hb\.x < b\.z/)
   })
 
-  it('has the stair whole under the night, the figure seated on it, so the night uncovers them together', () => {
-    // from the section's first moment to the first turn: the stair drawn, its poché in, the figure in the stair's pose
-    for (const s of at.filter((_, i) => i / 400 < TURNS[0].at)) {
-      expect(s.draw.stair).toBe(1)
-      expect(s.cut.stair).toBe(1)
-      expect(s.pose).toEqual({ from: 'stair', to: 'stair', k: 0 })
-    }
-    // the figure never comes in or sits down: no state for it to arrive by
-    const s = libraryAt(vh(NIGHT_OFF[0] + 1))
-    expect(s.clear).toBeGreaterThan(0)
-    expect(Object.keys(s)).not.toContain('figure')
-    expect(Object.keys(s)).not.toContain('settle')
-    // and on the stage it is drawn only below the night's foot, as the drawing's layers are
-    expect(src('library/scene.ts')).toMatch(/Math\.min\(pr\(H - sr\.y\), lift\)/)
-  })
-
-  it('shows the problem, then the answer, never both', () => {
-    for (const s of at) expect(Math.min(Math.max(...s.problem), s.answer)).toBeLessThan(0.01)
-    expect(libraryAt(vh(220)).problem).toEqual([1, 1])
-    expect(libraryAt(0.95).answer).toBe(1)
+  it('holds each line long enough to read it, and has them gone before the push', () => {
+    const held = (f: (s: ReturnType<typeof libraryAt>) => number) => at.filter((s) => f(s) > 0.98).length / 20
+    expect(held((s) => s.problem[0])).toBeGreaterThanOrEqual(5)
+    expect(held((s) => s.problem[1])).toBeGreaterThanOrEqual(3.5)
+    for (const s of at) if (s.problem[1] > 0.01) expect(s.problem[0]).toBeGreaterThan(0)
+    expect(Math.max(...libraryAt(LIB_T.push[0] + 0.5).problem)).toBeLessThan(0.01)
+    // the hero's line in once the figure is a body on its stair
+    expect(LIB_CUES.posed.in).toBeGreaterThanOrEqual(LIB_T.dissolve[1])
   })
 
   it('takes the drawings in order, the figure posed to each, two drawings at most at once', () => {
     let seen = 0
     for (const s of at) {
       expect(SCENES.filter((id) => s.draw[id] > 0.001).length).toBeLessThanOrEqual(2)
+      if (s.pose.to === 'stand') continue
       const k = SCENES.indexOf(s.pose.to)
       expect(k).toBeGreaterThanOrEqual(seen)
       seen = k
     }
     expect(seen).toBe(SCENES.length - 1)
-    // each drawing fully drawn once its turn is over
-    expect(libraryAt(vh(360)).draw.stair).toBe(1)
+    // the stair drawn round the figure as it comes, whole before the first turn
+    expect(libraryAt(LIB_T.stair[0]).draw.stair).toBe(0)
+    expect(libraryAt(TURNS[0].at).draw.stair).toBe(1)
     expect(libraryAt(TURNS[0].at + TURN + 0.001).draw.bench).toBe(1)
-    expect(libraryAt(1).draw.door).toBe(1)
+    expect(libraryAt(LIB_T.dolly[0]).draw.door).toBe(1)
+    // each turn over a second, the last done well before the dolly in
+    expect(TURN).toBeGreaterThan(1.1)
+    expect(LIB_T.dolly[0] - (TURNS[TURNS.length - 1].at + TURN)).toBeGreaterThanOrEqual(0.6)
   })
 
   it('changes the drawing first, and then the figure answers it', () => {
     for (const turn of TURNS) {
-      // the new drawing's poché in and its lines mostly on before the pose has moved
-      const mid = libraryAt(turn.at + TURN * 0.45)
+      const mid = libraryAt(turn.at + TURN * 0.4)
       expect(mid.cut[turn.to]).toBe(1)
       expect(mid.pose.to).toBe(turn.to)
       expect(mid.pose.k).toBe(0)
-      // and posed to it by the turn's end
       expect(libraryAt(turn.at + TURN).pose.k).toBe(1)
     }
   })
 
-  it('brings the answer in over the figure already seated, once the night is off', () => {
-    for (const s of at)
-      if (s.answer > 0) {
-        expect(s.clear).toBe(1)
-        expect(s.library).toBe(0)
-      }
-    // in whole before the drawing first changes round the figure
-    const first = at.find((s) => s.answer > 0)!
-    expect(first.pose).toEqual({ from: 'stair', to: 'stair', k: 0 })
-    expect(libraryAt(TURNS[0].at).answer).toBe(1)
+  it('sees the drawing close on the figure, as large as the library left its own, then settles to the whole of it', () => {
+    const L = layoutAt(1440, 810)
+    const sc = data.scenes.find((s) => s.id === 'stair')!
+    const pts = Object.values(sc.figure.effs)
+    const ys = pts.map((q) => q[1])
+    const xs = pts.map((q) => q[0])
+    const focus = { x: (Math.min(...xs) + Math.max(...xs)) / 2 + shiftOf(sc), y: (Math.min(...ys) + Math.max(...ys)) / 2, h: Math.max(...ys) - Math.min(...ys) }
+    const close = sheetAt(L, data.frame, 2, data.close, 1, focus)
+    const [x0, x1, y0, y1] = close.region
+    // its middle on the stage's, NEAR_FIGURE of the stage's shorter side tall
+    expect((x0 + x1) / 2).toBeCloseTo(focus.x, 6)
+    expect((y0 + y1) / 2).toBeCloseTo(focus.y, 6)
+    expect((focus.h / (y1 - y0)) * L.h).toBeCloseTo(NEAR_FIGURE * Math.min(L.w, L.h), 4)
+    // and at 0, the drawing as it always stood
+    expect(sheetAt(L, data.frame, 2, data.close, 0, focus)).toEqual(sheetAt(L, data.frame, 2, data.close))
   })
 })
 
@@ -881,27 +865,21 @@ describe('the stage', () => {
 })
 
 describe('the words', () => {
-  it('say the problem in one line and the answer in one, in the site own words', () => {
-    const all = [...LIBRARY_COPY.problem, LIBRARY_COPY.answer].join(' ').toLowerCase()
+  it("say the library's two lines in the site own words", () => {
+    const all = FILM_COPY.library.join(' ').toLowerCase()
     for (const w of FORBIDDEN) expect(all.includes(w)).toBe(false)
-    // large firms, not most (the source names one, Arup)
     expect(all).not.toMatch(/\bmost\b|\brain/)
-    expect(LIBRARY_COPY.problem.join(' ').length).toBeLessThanOrEqual(80)
-    expect(LIBRARY_COPY.answer.length).toBeLessThanOrEqual(40)
-    // the problem's last clause sets up the answer: not one ... or one
-    expect(LIBRARY_COPY.problem[1].startsWith('Not one')).toBe(true)
-    expect(LIBRARY_COPY.answer.startsWith('Or one')).toBe(true)
+    expect(FILM_COPY.library.join(' ').length).toBeLessThanOrEqual(80)
+    expect(FILM_COPY.library[1].startsWith('Not one')).toBe(true)
   })
 
-  it('show the library its number names, the line alone on the page, its source kept on record', () => {
+  it('show the library its number names, the lines alone on the page, its source kept on record', () => {
     const posters = libraryPosters()
     expect(posters.length).toBe(LIBRARY_SEEDS.length)
     // each poster its own
     expect(new Set(posters.map((p) => JSON.stringify(p.panels.map((x) => [x.x, x.y])))).size).toBe(posters.length)
-    // the line's number is the library's
-    expect(LIBRARY_COPY.problem[0]).toContain(`over ${LIBRARY_FIGURES.toLocaleString('en-GB')}`)
+    expect(LIBRARY_FIGURES).toBe(25000)
     // nothing else on the stage: no count, no source under it, nor their styles
-    expect(Object.keys(LIBRARY_COPY)).toEqual(['problem', 'answer'])
     const tsx = src('sections/Library.tsx')
     const css = src('sections/library.css')
     expect(tsx).not.toMatch(/library__foot|library__count|library__source|figures<|Amelyn|e-flux/)

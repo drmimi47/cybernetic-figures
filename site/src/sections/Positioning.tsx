@@ -14,6 +14,7 @@ import Reveal from '../components/Reveal'
 import { anchorOf } from '../pages/order'
 import { AXES, BY_ID, CRIT, KINDS, TOOLS, US, isAim, reading, val, type Tool } from '../positioning/data'
 import { layoutChart, type Measure, type TextBlock } from '../positioning/layout'
+import { uiScale } from '../scale'
 import { withCommand } from '../zoom'
 import './positioning.css'
 
@@ -38,6 +39,7 @@ type EditorModule = typeof import('../positioning/editor')
  *  tool's name, kind and one line. */
 export default function Positioning() {
   const [W, setW] = useState(0)
+  const [scale, setScale] = useState(uiScale)
   const [measure, setMeasure] = useState<Measure>(canvasMeasure)
   const [st, setSt] = useState<{ hover: string | null; pin: string | null; focus: string | null; muted: boolean }>({
     hover: null,
@@ -66,11 +68,14 @@ export default function Positioning() {
     }
   }, [])
 
-  // the chart's width, and the fonts once they have loaded (names are measured in them)
+  // the chart's width and the page's scale, and the fonts once they have loaded (names are measured in them)
   useEffect(() => {
     const el = chart.current
     if (!el) return
-    const ro = new ResizeObserver(() => setW((w) => (Math.abs(el.clientWidth - w) < 0.5 ? w : el.clientWidth)))
+    const ro = new ResizeObserver(() => {
+      setW((w) => (Math.abs(el.clientWidth - w) < 0.5 ? w : el.clientWidth))
+      setScale(uiScale())
+    })
     ro.observe(el)
     let live = true
     // as an updater, canvasMeasure ignores the old measure and returns a new one, in the loaded fonts
@@ -82,7 +87,11 @@ export default function Positioning() {
     }
   }, [])
 
-  const L = useMemo(() => (W ? layoutChart(W, AXES, measure, tools) : null), [W, measure, tools])
+  // The chart is laid out in the px of the page at 100% and drawn at the page's scale (styles/tokens.css, the scale),
+  // so on a desktop it is the chart at 100% made smaller, as the browser's zoom makes it: its names, dots and margins
+  // with the rest. Not while the editor is open (its dragging reads the chart's px as they are).
+  const k = ed ? 1 : scale
+  const L = useMemo(() => (W ? layoutChart(W / k, AXES, measure, tools) : null), [W, k, measure, tools])
   // a dot being dragged sits under the pointer, its name moved with it
   const dots = useMemo(() => L?.dots.map((d) => (drag?.id === d.id ? { ...d, x: drag.x, y: drag.y } : d)) ?? [], [L, drag])
   const labels = useMemo(() => {
@@ -101,12 +110,13 @@ export default function Positioning() {
     if (!el || !L) return
     if (!p) {
       // hidden, it still takes room: after a resize, keep it inside the narrower chart (no sideways scroll)
-      el.style.left = `${Math.max(0, Math.min(el.offsetLeft, L.W - el.offsetWidth))}px`
-      el.style.top = `${Math.max(0, Math.min(el.offsetTop, L.H - el.offsetHeight))}px`
+      el.style.left = `${Math.max(0, Math.min(el.offsetLeft, L.W * k - el.offsetWidth))}px`
+      el.style.top = `${Math.max(0, Math.min(el.offsetTop, L.H * k - el.offsetHeight))}px`
       return
     }
-    const tw = el.offsetWidth
-    const th = el.offsetHeight
+    // worked out in the chart's own units (the page at 100%), set in the page's px
+    const tw = el.offsetWidth / k
+    const th = el.offsetHeight / k
     let x: number
     let y: number
     if (!L.phone) {
@@ -118,9 +128,9 @@ export default function Positioning() {
       y = p.y - p.r - 12 - th
       if (y < 0) y = p.y + p.r + 12
     }
-    el.style.left = `${Math.max(0, Math.min(L.W - tw, x))}px`
-    el.style.top = `${Math.max(0, Math.min(L.H - th, y))}px`
-  }, [shown, pos, L])
+    el.style.left = `${Math.max(0, Math.min(L.W - tw, x)) * k}px`
+    el.style.top = `${Math.max(0, Math.min(L.H - th, y)) * k}px`
+  }, [shown, pos, L, k])
 
   // Escape, or a tap or click outside the chart, lets go
   useEffect(() => {
@@ -200,10 +210,10 @@ export default function Positioning() {
       <div className="wrap">
         <Reveal className="section__head">
           <h2 className="h1" id="compare-title">
-            {/* what the chart shows: the product alone in the corner that is easy to use and fully editable (until
-                2026-12-06 "Everyone else does half.") */}
-            Easy to start, yours to change.
-            <span className="soft"> No one else does both.</span>
+            {/* the author's since 2026-12-09, saved with the text editor (a "Lorem ipsum" placeholder for an hour before;
+                until then "Easy to start, yours to change. No one else does both.", and until 2026-12-06 "Everyone else
+                does half.") */}
+            Precision and ease of use.
           </h2>
         </Reveal>
         <Reveal className="pos__frame" threshold={0.15}>
@@ -214,8 +224,8 @@ export default function Positioning() {
                 role="group"
                 aria-label={`Tools placed by ${X.name.toLowerCase()} (across) and ${Y.name.toLowerCase()} (up)`}
                 viewBox={`0 0 ${L.W} ${L.H}`}
-                width={L.W}
-                height={L.H}
+                width={L.W * k}
+                height={L.H * k}
                 onPointerOver={onOver}
                 onPointerOut={onOut}
                 onClick={onClick}

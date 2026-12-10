@@ -3,8 +3,9 @@
  *  whoever the reader picks. Asking for less motion, it starts stopped, on the first. Pure: a state and an event give
  *  the next state. */
 
-/** s each perceptant is shown while the window plays by itself */
-export const CYCLE_S = 3.2
+/** s each perceptant is shown while the window plays by itself: its sightlines drawn on and its report read (3.2 s
+ *  until 2026-12-08, when the reports became messages and the field of view sightlines) */
+export const CYCLE_S = 4.8
 /** s the Perceive tab is shown before the row of plugins moves on by itself: all five perceptants, each kept for a
  *  point of its own (the row moves on a moment before the first would come round again). Until 2026-12-03, four of
  *  seven. */

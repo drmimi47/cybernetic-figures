@@ -1,162 +1,183 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { MARK_MIDDLE, MARK_PATH } from '../components/markPath'
+import type { CSSProperties, ReactNode } from 'react'
 import Reveal from '../components/Reveal'
 import { anchorOf, arrowTo } from '../pages/order'
-import { bbox, loadClinic, multi, type Clinic, type Polygon } from '../data'
-import { lookSrc, LOOKS, type Look } from './renderStyles'
 import { HOW_COPY } from './howCopy'
 import './how.css'
 
-/** How it works (added 2026-12-05), after Snaptrude's: a heading with a button at its right, then three cards, each a
- *  picture over its numbered step. Where it stands is the page's order's (pages/order.ts): after the showcase and
- *  just before the story since the evening of 2026-12-07 (that afternoon after Posable, the three steps put together
- *  once the reader had seen each; until then the short answer between the title band and the story).
- *  1. the brief: the opening's own box, drawn still, with the clinic's brief in it;
- *  2. Populate: a piece of the clinic's plan (Central Waiting and Reception) drawn from public/data/clinic.json, the
- *     suitability field under it (field.png, v1's) and the figures Populate placed there (the export's staging of its
- *     body centres, `cast.placed`), seen from above at their size;
- *  3. a style: one of v1's renders (the parent cooking, public/renders/) and two of the styles drawn from it by a fixed
- *     filter (renderStyles.ts, public/renders/styles/).
+/** How it works (added 2026-12-05; four steps since 2026-12-09, the whole product's map), after Snaptrude's: a heading
+ *  with a button at its right, then four cards, each an icon over its numbered step (until 2026-12-09 a small mono line
+ *  under it named the plugins it runs on; taken out, the author's ask). Where it stands is the page's order's (pages/order.ts): after the showcase and just before the
+ *  story, which then reads as one worked example of it.
+ *  The icons (since 2026-12-09, the author's ask: "iconographs instead of images") are one hand-drawn family of inline
+ *  SVG, in the plan's own language: walls, a door swing, bodies seen from above (a head over the shoulders, as the
+ *  site's figures are seen), sightlines ending in dots. One 64-unit grid drawn at a fixed size (--how-icon-size), so a
+ *  unit is the same on every screen and every line the one weight (--how-icon-stroke), square caps and mitred corners
+ *  throughout; ink, one second grey and the paper (--how-icon-*). They are decorative: the step's own words carry it.
+ *  1. Read: a plan, its walls and a door swing, measured along the top, a section line drifting down across it;
+ *  2. Populate: the same room with four figures standing in it, landing one by one;
+ *  3. Perceive: a figure and its sightlines, drawn on, each ending in a dot; one stopped by a wall, what lies past it
+ *     an open ring;
+ *  4. Present: the same figure on three sheets: outline, hatched in pencil, solid poché.
  *  The button takes the reader back to the opening and puts them in its brief box, the one thing on the page they can
  *  try. A plain light section. */
 
-/** the plan's piece shown in card 2, in plan metres (y up): Central Waiting, Reception and the desk */
-const CROP = { x0: -19, x1: -3, y0: 25.4, y1: 38.2 }
-/** m kept around the crop when picking what to draw, so walls crossing its edge are kept whole */
-const MARGIN = 1.5
-
-/** the render card 3 shows, and the square's part the figure is in (px of the 768 px picture) */
-const FIGURE = { key: '0e5eeee01bb481a2996b3956', x: 216, y: 0, w: 320, h: 480, size: 768 }
-const STYLES: Look[] = ['render', 'sketch', 'poche']
-
-/** plan polygon -> SVG path, y flipped (SVG y runs down) */
-function path(p: Polygon): string {
-  return p.map((ring) => ring.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)} ${(-y).toFixed(2)}`).join('') + 'Z').join('')
-}
-
-function near(p: Polygon): boolean {
-  const [x0, y0, x1, y1] = bbox(p)
-  return x1 >= CROP.x0 - MARGIN && x0 <= CROP.x1 + MARGIN && y1 >= CROP.y0 - MARGIN && y0 <= CROP.y1 + MARGIN
-}
-
-interface Drawn {
-  walls: string
-  floor: string
-  furniture: string
-  swings: string
-  windows: string
-  figures: { x: number; y: number; h: number; order: number }[]
-  field: { x: number; y: number; w: number; h: number }
-}
-
-function draw(c: Clinic): Drawn {
-  const p = c.plan
-  const inCrop = (x: number, y: number) => x >= CROP.x0 && x <= CROP.x1 && y >= CROP.y0 && y <= CROP.y1
-  const placed = c.cast.placed.filter((f) => inCrop(f.x, f.y))
-  // the likeliest first, as the story's Place chapter lets them fall
-  const rank = [...placed].sort((a, b) => b.value - a.value)
-  const g = c.field
-  return {
-    walls: p.walls.filter(near).map(path).join(''),
-    floor: p.spaces.map((s) => s.poly).filter(near).map(path).join(''),
-    furniture: p.furniture.map((f) => f.poly).filter(near).map(path).join(''),
-    swings: p.doors.filter((d) => near(d.poly)).flatMap((d) => multi(d.swing).map(path)).join(''),
-    windows: p.windows.map((w) => w.poly).filter(near).map(path).join(''),
-    figures: placed.map((f) => ({ x: f.x, y: f.y, h: f.h ?? 0, order: rank.indexOf(f) })),
-    field: { x: g.x0, y: -(g.y0 + g.ny * g.res), w: g.nx * g.res, h: g.ny * g.res },
-  }
-}
-
-/** Card 2's picture: the plan's piece, its field, and Populate's figures from above. */
-function PlanPiece() {
-  const [d, setD] = useState<Drawn | null>(null)
-  useEffect(() => {
-    let alive = true
-    loadClinic()
-      .then((c) => alive && setD(draw(c)))
-      .catch(() => {
-        // without the data the card keeps its empty ground
-      })
-    return () => {
-      alive = false
-    }
-  }, [])
-  const vb = `${CROP.x0} ${-CROP.y1} ${CROP.x1 - CROP.x0} ${CROP.y1 - CROP.y0}`
+/** one icon of the family: the 64-unit grid, decorative */
+function Icon({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <svg className="how__plan" viewBox={vb} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      {d ? (
-        <>
-          <defs>
-            <clipPath id="how-floor">
-              <path d={d.floor} />
-            </clipPath>
-          </defs>
-          <path className="how__floor" d={d.floor} />
-          <image
-            className="how__field"
-            href="/data/field.png"
-            x={d.field.x}
-            y={d.field.y}
-            width={d.field.w}
-            height={d.field.h}
-            preserveAspectRatio="none"
-            clipPath="url(#how-floor)"
-          />
-          <path className="how__furniture" d={d.furniture} />
-          <path className="how__swing" d={d.swings} />
-          <path className="how__window" d={d.windows} />
-          <path className="how__wall" d={d.walls} />
-          {d.figures.map((f, i) => (
-            <g key={i} transform={`translate(${f.x.toFixed(2)} ${(-f.y).toFixed(2)}) rotate(${((-f.h * 180) / Math.PI).toFixed(1)})`}>
-              {/* a body from above, facing +x: the shoulders across, the head a little ahead of them */}
-              <g className="how__fig" style={{ '--i': f.order } as CSSProperties}>
-                <ellipse className="how__body" rx={0.15} ry={0.25} />
-                <circle className="how__head" cx={0.03} r={0.105} />
-              </g>
-            </g>
-          ))}
-        </>
-      ) : null}
+    <svg className={`how__icon how__icon--${name}`} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      {children}
     </svg>
   )
 }
 
-/** Card 1's picture: the opening's brief box, still. */
-function BriefBox() {
+/** units of the icons' grid a unit of the mark's takes, for a body of size 1 (its arms 11.5 units across) */
+const MARK_SCALE = 0.5
+
+/** The mark's path (components/markPath.ts) as a body from above in an icon: its middle at (x, y), `k` icon units a
+ *  mark unit, facing +x before `a` (degrees) turns it, so its arms run across that way. Worked into the numbers, not a
+ *  transform, so an outline drawn round it keeps the family's one line weight. */
+function markD(x: number, y: number, k: number, a: number): string {
+  const [mx, my] = MARK_MIDDLE
+  const r = ((a + 90) * Math.PI) / 180
+  const [c, s] = [Math.cos(r), Math.sin(r)]
+  return MARK_PATH.replace(/(-?\d*\.?\d+) (-?\d*\.?\d+)/g, (_, u: string, v: string) => {
+    const [du, dv] = [(+u - mx) * k, (+v - my) * k]
+    return `${(x + du * c - dv * s).toFixed(2)} ${(y + du * s + dv * c).toFixed(2)}`
+  })
+}
+
+/** a body from above, drawn as the site's mark (the author's ask, 2026-12-09: the mark is a figure from above and an
+ *  eye, and the icons should show it is both): facing +x before `a` (degrees) turns it. `s` sizes it. */
+function Body({ x, y, a, s = 1, className, style }: { x: number; y: number; a: number; s?: number; className?: string; style?: CSSProperties }) {
   return (
-    <div className="how__prompt" aria-hidden="true">
-      <span className="how__prompt-text">
-        {HOW_COPY.brief}
-        <span className="how__caret" />
-      </span>
-      <span className="how__go">{HOW_COPY.go}</span>
-    </div>
+    <g transform={`translate(${x} ${y})`}>
+      <g className={className} style={style}>
+        <path className="how__mark" d={markD(0, 0, MARK_SCALE * s, a)} />
+      </g>
+    </g>
   )
 }
 
-/** Card 3's picture: one figure in three of its styles, the middle one chosen. */
-function StyleStrip() {
-  const f = FIGURE
-  const img: CSSProperties = {
-    width: `${(f.size / f.w) * 100}%`,
-    height: `${(f.size / f.h) * 100}%`,
-    left: `${(-f.x / f.w) * 100}%`,
-    top: `${(-f.y / f.h) * 100}%`,
-  }
+/* ---- 1. Read: a plan read, measured along the top, a section line across it ---- */
+
+function ReadIcon() {
   return (
-    <ul className="how__styles" aria-hidden="true">
-      {STYLES.map((s, i) => (
-        <li key={s} className={`how__style${i === 1 ? ' is-on' : ''}`}>
-          <span className="how__tile" style={{ aspectRatio: `${f.w} / ${f.h}` }}>
-            <img src={lookSrc(f.key, s)} alt="" style={img} loading="lazy" decoding="async" />
-          </span>
-          <span className="how__style-name">{LOOKS.find((l) => l.id === s)?.name}</span>
-        </li>
+    <Icon name="read">
+      <rect className="how__paper" x={10} y={19} width={44} height={36} />
+      {/* the dimension: extension lines clear of the walls, the line run past them, slashed ticks */}
+      <path className="how__soft" d="M10 16V9M32 16V9M54 16V9M7 11.5H57" />
+      <path className="how__ink" d="M8.4 13.1L11.6 9.9M30.4 13.1L33.6 9.9M52.4 13.1L55.6 9.9" />
+      {/* the walls, the partition's door and its swing */}
+      <path className="how__ink" d="M10 19H54V55H10ZM32 19V32M32 42V55M32 42H42" />
+      <path className="how__soft" d="M42 42A10 10 0 0 0 32 32" />
+      {/* a section line drawn across the plan, drifting down to rest */}
+      <g className="how__scan">
+        <path className="how__ink how__cut" d="M7 47H57" />
+        <path className="how__ink" d="M5 44V50M59 44V50" />
+      </g>
+    </Icon>
+  )
+}
+
+/* ---- 2. Populate: the same room, figures standing in it ---- */
+
+/** where the figures stand (units) and which way they face (degrees, from +x) */
+const PLACED = [
+  { x: 21, y: 25, a: 10 },
+  { x: 38, y: 23, a: 160 },
+  { x: 45, y: 39, a: -110 },
+  { x: 30, y: 39, a: -40 },
+]
+
+function PopulateIcon() {
+  return (
+    <Icon name="populate">
+      <rect className="how__paper" x={10} y={14} width={44} height={36} />
+      {/* the walls, an opening at the foot and its door's swing */}
+      <path className="how__ink" d="M24 50H54V14H10V50H14M14 50V40" />
+      <path className="how__soft" d="M14 40A10 10 0 0 1 24 50" />
+      {PLACED.map((p, i) => (
+        <Body key={i} {...p} className="how__land" style={{ '--j': i } as CSSProperties} />
       ))}
-    </ul>
+    </Icon>
   )
 }
 
-const PICTURES = [BriefBox, PlanPiece, StyleStrip]
+/* ---- 3. Perceive: a figure's sightlines, one stopped by a wall ---- */
+
+/** the figure, its eyes (units) and the points it sees */
+const WHO = { x: 13, y: 32.6, a: -10, s: 1.25 }
+/** the lines leave from the mark's pupil, its head: the figure is the eye */
+const EYE = [WHO.x, WHO.y] as const
+const SEEN = [
+  [44, 10],
+  [56, 24],
+] as const
+/** the wall's face, where the third line stops (on its way from the eyes to PAST), and what lies past it */
+const STOP = [40, 43.4] as const
+const PAST = [54, 50] as const
+
+function PerceiveIcon() {
+  const [ex, ey] = EYE
+  const lines = [...SEEN, STOP]
+  return (
+    <Icon name="perceive">
+      <path className="how__ink" d="M40 33V55" />
+      {/* past the wall: where the line would go, and what it would reach, out of sight */}
+      <path className="how__soft how__past" d={`M${STOP[0]} ${STOP[1]}L${PAST[0]} ${PAST[1]}`} />
+      <circle className="how__ring" cx={PAST[0]} cy={PAST[1]} r={1.8} />
+      {lines.map(([x, y], i) => (
+        <g key={i} className="how__sight" style={{ '--j': i } as CSSProperties}>
+          <path className="how__ink" d={`M${ex} ${ey}L${x} ${y}`} pathLength={1} />
+          <circle className="how__dot" cx={x} cy={y} r={1.8} />
+        </g>
+      ))}
+      <Body {...WHO} />
+    </Icon>
+  )
+}
+
+/* ---- 4. Present: one figure on three sheets ---- */
+
+/** the sheets' left edges (units), and their size; the figure drawn on each at SIZE */
+const SHEETS = [3.25, 23.25, 43.25]
+const SHEET = { y: 19, w: 17.5, h: 26 }
+const SIZE = 1.2
+
+/** 45° hatching across a sheet's figure (clipped to its head and shoulders) */
+function hatch(cx: number, cy: number): string {
+  const out: string[] = []
+  for (let k = -12; k <= 12; k += 2) out.push(`M${cx + k - 7} ${cy + 7}L${cx + k + 7} ${cy - 7}`)
+  return out.join('')
+}
+
+function PresentIcon() {
+  const cy = SHEET.y + SHEET.h / 2
+  const mid = SHEETS[1] + SHEET.w / 2
+  return (
+    <Icon name="present">
+      <defs>
+        <clipPath id="how-icon-hatch">
+          <path d={markD(mid, cy, MARK_SCALE * SIZE, 90)} />
+        </clipPath>
+      </defs>
+      {SHEETS.map((x, i) => {
+        const cx = x + SHEET.w / 2
+        return (
+          <g key={i} className={`how__sheet how__sheet--${['line', 'pencil', 'poche'][i]}`} style={{ '--j': i } as CSSProperties}>
+            <rect className="how__paper how__sheet-edge" x={x} y={SHEET.y} width={SHEET.w} height={SHEET.h} />
+            {i === 1 ? <path className="how__soft" d={hatch(cx, cy)} clipPath="url(#how-icon-hatch)" /> : null}
+            {/* the figure faces the foot of the sheet */}
+            <Body x={cx} y={cy} a={90} s={SIZE} />
+          </g>
+        )
+      })}
+    </Icon>
+  )
+}
+
+const ICONS = [ReadIcon, PopulateIcon, PerceiveIcon, PresentIcon]
 
 /** Back to the opening, into its brief box (Opening.tsx): the box is a real one, so the reader can write a brief there. */
 function toBrief(e: React.MouseEvent) {
@@ -177,7 +198,6 @@ export default function HowItWorks() {
         <Reveal className="how__head">
           <h2 className="h1 how__title" id="how-title">
             {HOW_COPY.title}
-            <span className="soft how__subtitle">{HOW_COPY.subtitle}</span>
           </h2>
           <a className="btn btn--accent how__cta" href={`/#${anchorOf('opening').id}`} onClick={toBrief}>
             {HOW_COPY.cta} <span aria-hidden="true">{arrowTo('how', 'opening')}</span>
@@ -185,17 +205,18 @@ export default function HowItWorks() {
         </Reveal>
         <Reveal as="ol" className="how__cards" threshold={0.15}>
           {HOW_COPY.steps.map((s, i) => {
-            const Picture = PICTURES[i]
+            const StepIcon = ICONS[i]
             return (
               <li key={s.n} className={`how__card how__card--${s.n}`} style={{ '--i': i } as CSSProperties}>
-                <div className="how__pic" role="img" aria-label={s.label}>
-                  <Picture />
+                <div className="how__pic" aria-hidden="true">
+                  <StepIcon />
                 </div>
                 <div className="how__text">
                   <h3 className="how__step">
                     <span className="how__n">{s.n}.</span> {s.title}
                   </h3>
                   <p className="how__body">{s.body}</p>
+                  {/* no plugins' line under the words since 2026-12-09 (the author's ask); howCopy.ts keeps each step's plugins */}
                 </div>
               </li>
             )

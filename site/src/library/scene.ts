@@ -1,8 +1,11 @@
 import * as THREE from 'three'
+import { PALETTE } from '../palette'
 import { bodiesReady, Crowd, type Figure } from '../three/crowd'
-import { blankPose, evalPose, mixPose, type PoseQ } from '../three/poses'
+import { blankPose, evalPose, mixPose, POSES, type PoseQ } from '../three/poses'
 import { breath, pacer, prepareEnvironment } from '../three/build'
+import { SightSet, sightShared, type Sight, type SightShared } from '../three/sightlines'
 import { studioLight } from '../three/studio'
+import { FadePass } from './fadePass'
 import { pixelRatio, syncPixelRatio } from '../zoom'
 import {
   ATLAS,
@@ -29,7 +32,28 @@ import {
 } from './cells'
 import { HUSH_FADE, type HushBox } from './copy'
 import { shiftOf, type LibraryData } from './data'
-import { liftAt, SCENES, START_SPAN, smooth, type LibState, type SceneId } from './timeline'
+import { SCENES, START_SPAN, smooth, type LibState, type PoseId } from './timeline'
+import { coverage, traceMask } from './trace'
+
+/** samples a side to a stage px the standing figure's mask is drawn at, for its outline (`standOutline`) */
+export const OUTLINE_SS = 4
+/** times the traced outline is eased (trace.ts relax): the mask's steps out of the line, its place kept to the edge */
+export const OUTLINE_RELAX = 3
+
+/** The figure's sightlines as the film draws them on from its face in the doorway (timeline.ts, shot 5): a fan of rays
+ *  about the way the body faces, each (degrees turned from it, degrees down, m long), landing on the floor and the
+ *  drawing round it as Perceive's lines do. Fixed, so every loop draws the same. */
+export const SIGHT_FAN: readonly [number, number, number][] = [
+  [-38, 16, 2.4],
+  [-25, 9, 3.1],
+  [-12, 20, 2.0],
+  [0, 6, 3.6],
+  [12, 14, 2.7],
+  [25, 22, 1.9],
+  [38, 10, 2.9],
+]
+/** px: the film's sightlines' width (finer than Perceive's, as the film's drawing is) */
+const SIGHT_PX = 2
 
 /** The library section's picture, on one WebGL canvas: the library, thousands of quads drawn from the atlas in one
  *  instanced draw (cells.ts, paint.ts), each coming in as the view pulls out (`appearAt`); and the one figure, the
@@ -336,7 +360,14 @@ export function fitFrame(frame: Region, r: Rect, pad: [number, number, number, n
 
 /** The sheet's box and the region it shows at the timeline's `sheet` (0 off the stage to the right or below, 1 docked,
  *  2 the whole stage): `frame` fitted in it docked, going to `close` as it takes the whole stage. Pure. */
-export function sheetAt(L: Layout, frame: Region, sheet: number, close: Region = frame): { rect: Rect; region: Region } {
+export function sheetAt(
+  L: Layout,
+  frame: Region,
+  sheet: number,
+  close: Region = frame,
+  near = 0,
+  focus: Focus | null = null,
+): { rect: Rect; region: Region } {
   const k1 = smooth(Math.min(1, sheet))
   const k2 = smooth(Math.max(0, sheet - 1))
   const narrow = L.docked.y > L.h * 0.3
@@ -344,8 +375,33 @@ export function sheetAt(L: Layout, frame: Region, sheet: number, close: Region =
   const rect = k2 > 0 ? lerpRect(L.docked, L.full, k2) : lerpRect(off, L.docked, k1)
   const pad = L.padDocked.map((v, i) => lerp(v, L.padFull[i], k2)) as [number, number, number, number]
   const fr = frame.map((v, i) => lerp(v, close[i], k2)) as Region
-  return { rect, region: fitFrame(fr, rect, pad) }
+  const region = fitFrame(fr, rect, pad)
+  if (!focus || near <= 0) return { rect, region }
+  // close on the figure: its middle on the stage's, NEAR_FIGURE of the stage's shorter side tall, as the library's middle
+  // figure stood as the library left it; the scale eased in its log, so the settle back reads as one even move
+  const tall = focus.h / NEAR_FIGURE / Math.min(rect.w, rect.h)
+  const close1: Region = [focus.x - (rect.w / 2) * tall, focus.x + (rect.w / 2) * tall, focus.y - (rect.h / 2) * tall, focus.y + (rect.h / 2) * tall]
+  const w0 = region[1] - region[0]
+  const w1 = close1[1] - close1[0]
+  const w = w0 * Math.pow(w1 / w0, near)
+  const c = w1 === w0 ? near : (w - w0) / (w1 - w0)
+  const mid = (r: Region, i: 0 | 2) => (r[i] + r[i + 1]) / 2
+  const cx = lerp(mid(region, 0), mid(close1, 0), c)
+  const cy = lerp(mid(region, 2), mid(close1, 2), c)
+  const h = (w * rect.h) / rect.w
+  return { rect, region: [cx - w / 2, cx + w / 2, cy - h / 2, cy + h / 2] }
 }
+
+/** section m: the figure the drawing is seen close on (its box's middle, and its height) */
+export interface Focus {
+  x: number
+  y: number
+  h: number
+}
+
+/** the figure's height, close on it (sheetAt `near` 1), as a share of the stage's shorter side: as tall as the
+ *  library's middle figure stands where the push back in ends (timeline.ts `PUSH_FLOOR`) */
+export const NEAR_FIGURE = 0.42
 
 export class LibraryStage {
   readonly renderer: THREE.WebGLRenderer
@@ -362,8 +418,16 @@ export class LibraryStage {
   private crowd!: Crowd
   private figure!: Figure
   /** each drawing's solved pose, its feet's place and its heading (rad): its feet at x 0 in every drawing, each
-   *  drawing moved across to meet them (shiftOf) */
-  private poses!: Record<SceneId, { q: PoseQ; pos: THREE.Vector3; heading: number }>
+   *  drawing moved across to meet them (shiftOf); and the figure standing alone, facing the viewer (the film's shot 2) */
+  private poses!: Record<PoseId, { q: PoseQ; pos: THREE.Vector3; heading: number }>
+  /** the figure drawn at an opacity (a dissolve), its sightlines from the doorway, and the point the camera orbits
+   *  (its eyes there, world m) */
+  private fade: FadePass | null = null
+  private sights: SightSet | null = null
+  private sightU: SightShared | null = null
+  private readonly pivot = new THREE.Vector3()
+  /** the eyes in the doorway, section m (x, y), once built: what the camera dollies in to */
+  eye: [number, number] | null = null
   private width = 1
   private height = 1
   private drawn = ''
@@ -519,12 +583,40 @@ export class LibraryStage {
         heading: f.heading * D,
       }
     }
-    // seated on the stair from the start (shown whole: it never comes in, the night's foot uncovers it); its shaders
-    // compiled so
+    this.poses.stand = { q: evalPose(POSES.stand, this.figure.rig, blankPose()), pos: new THREE.Vector3(0, 0, 0), heading: 0 }
+    // the eyes in the doorway, and the sightlines from them: the figure posed there a moment to find them
+    this.pose({ pose: { from: 'door', to: 'door', k: 1 }, figure: 1 } as LibState)
+    this.crowd.sync(true)
+    const eye = this.figure.rig.eyeWorld(new THREE.Vector3())
+    this.pivot.copy(eye)
+    this.eye = [eye.x, eye.y]
+    const h = this.poses.door.heading
+    const sights: Sight[] = SIGHT_FAN.map(([turn, down, len]) => {
+      const a = h + (turn * Math.PI) / 180
+      const d = (down * Math.PI) / 180
+      const to = new THREE.Vector3(Math.sin(a) * Math.cos(d), -Math.sin(d), Math.cos(a) * Math.cos(d)).multiplyScalar(len).add(eye)
+      // plan m (x, y, z up), as sightlines.ts takes them: the world's (x, up, toward the viewer)
+      return { from: [eye.x, -eye.z, eye.y], to: [to.x, -to.z, to.y] }
+    })
+    this.sightU = sightShared(new THREE.Color(PALETTE.ink), new THREE.Color(PALETTE.card))
+    this.sights = new SightSet(sights, this.sightU, { width: SIGHT_PX })
+    // no dot at the eyes the lines leave from (SightSet's last point): set a little out of the face, it floats beside
+    // the head from most of the orbit's angles, like a mistake (the author's ask, 2026-12-10); the lines' own ends keep
+    // theirs
+    const points = this.sights.group.children.find((o) => (o as THREE.Points).isPoints) as THREE.Points | undefined
+    points?.geometry.setDrawRange(0, SIGHT_FAN.length)
+    this.sights.set(0, 0)
+    this.figScene.add(this.sights.group)
+    this.fade = new FadePass(r)
+    // seated on the stair, its shaders compiled so
+    this.pose({ pose: { from: 'stair', to: 'stair', k: 0 }, figure: 1 } as LibState)
     this.figure.appear = 1
     this.crowd.sync(true)
     await breath()
+    // the sightlines compiled with the figure (hidden until the film draws them)
+    this.sights.group.visible = true
     await r.compileAsync(this.figScene, this.figCam)
+    this.sights.set(0, 0)
     this.figure.dirty = true
     await breath()
     await r.compileAsync(this.libScene, this.libCam)
@@ -684,6 +776,10 @@ export class LibraryStage {
     this.width = w
     this.height = h
     this.renderer.setSize(w, h, false)
+    if (this.sightU) {
+      this.sightU.uRes.value.set(w, h)
+      this.sightU.uDpr.value = this.renderer.getPixelRatio()
+    }
     if (shape) this.timeIn()
     else if (size) this.planNear()
     this.drawn = ''
@@ -692,7 +788,9 @@ export class LibraryStage {
   /** The library's camera at the state: its middle (LU), its span (LU across the stage's shorter side) and px a LU,
    *  and the screen point its middle falls on: the stage's middle, or the part beside the docked drawing. */
   private libView(s: LibState, L: Layout): { k: number; span: number; sx: number; sy: number } {
-    const span = spanAt(s.cam.zoom, this.widest, START_SPAN)
+    // the pull runs from the floor (the middle figure close) to the widest, even in the span's log
+    const floor = START_SPAN * Math.exp(s.cam.floor ?? 0)
+    const span = spanAt(s.cam.zoom, Math.max(floor, this.widest), floor)
     const k = Math.min(L.w, L.h) / span
     const sx = lerp(L.w / 2, L.free.x + L.free.w / 2, s.cam.free)
     const sy = lerp(L.h / 2, L.free.y + L.free.h / 2, s.cam.free)
@@ -701,7 +799,8 @@ export class LibraryStage {
 
   /** Draw the state. `sheet` is the drawing's box and region (sheetAt). */
   frame(s: LibState, L: Layout, sheet: { rect: Rect; region: Region }): void {
-    const on = this.lib ? this.nearAt(Math.log(this.libView(s, L).span), s.library) : 0
+    // the near cells kept while the library is still to come or to come back (the film's act shows it from its shot 3)
+    const on = this.lib ? this.nearAt(Math.log(this.libView(s, L).span), s.keepNear ? 1 : s.library) : 0
     const key = JSON.stringify([s, sheet.rect, this.width, this.height, on])
     if (key === this.drawn) return
     this.drawn = key
@@ -712,14 +811,12 @@ export class LibraryStage {
     r.setClearColor(0x000000, 0)
     r.clear(true, true, false)
 
-    // the library, on the night: gone up with it by `lift` px as it leaves (Library.tsx moves the night itself)
+    // the library, on the night (Library.tsx fades the night itself to the paper as the library fades)
     const v = this.libView(s, L)
-    const lift = liftAt(s.clear, H)
-    v.sy -= lift
     // the people come in as the view pulls out, an even random share of the library at a time (all of it well before
     // the widest view); the still, the whole library
     const grow = lerp(Math.log(v.span), Math.max(Math.log(v.span), this.lastMoment), s.rest)
-    if (s.library > 0.001 && lift < H) {
+    if (s.library > 0.001) {
       const cam = this.libCam
       cam.left = this.cx - v.sx / v.k
       cam.right = this.cx + (W - v.sx) / v.k
@@ -736,50 +833,116 @@ export class LibraryStage {
       u.uMinPx.value = MIN_PX
       u.uGrow.value = grow
       ;(u.uView.value as THREE.Vector2).set(W, H)
-      // cut straight at the night's foot (the scissor counts up from the canvas's foot)
-      if (lift > 0) {
-        r.setScissorTest(true)
-        r.setScissor(0, lift, W, H - lift)
-      }
       r.render(this.libScene, cam)
-      r.setScissorTest(false)
     }
 
     // the sheet: docked beside the library (the still), cleared see-through so the drawing's layers show; over the
-    // whole stage, the paper under the night, only below its foot (the scissor counts up from the canvas's foot: the
-    // `lift` px the night has gone up by), cut at the same line as the library above it
+    // whole stage, the figure drawn over the library as it fades, once it comes in (the scissor counts up from the
+    // canvas's foot)
     const sr = sheet.rect
     const pr = (n: number) => Math.round(n)
     const docked = s.sheet < 1.999
     const foot = pr(H - sr.y - sr.h)
-    const head = docked ? pr(H - sr.y) : Math.min(pr(H - sr.y), lift)
-    if (sr.x < W && sr.y < H && sr.w > 1 && sr.h > 1 && head > foot) {
+    const head = pr(H - sr.y)
+    if (sr.x < W && sr.y < H && sr.w > 1 && sr.h > 1 && head > foot && s.figure > 0.001 && s.figO > 0.001) {
       r.setScissorTest(true)
       r.setScissor(pr(sr.x), foot, pr(sr.w), head - foot)
       if (docked) r.clear(true, true, false)
 
-      // the figure, at the drawing's scale, seated on the stair from the start: the camera spans the whole canvas in
-      // section m
+      // the figure, at the drawing's scale
       this.pose(s)
-      const [x0, x1, , y1] = sheet.region
-      const k = sr.w / (x1 - x0)
       const cam = this.figCam
-      cam.left = x0 - sr.x / k
-      cam.right = x0 + (W - sr.x) / k
-      cam.top = y1 + sr.y / k
-      cam.bottom = y1 - (H - sr.y) / k
-      cam.position.set(0, 0, 10)
-      cam.lookAt(0, 0, 0)
-      cam.updateProjectionMatrix()
-      cam.updateMatrixWorld()
-      r.render(this.figScene, cam)
+      this.aim(cam, sheet, s.orbit)
+      this.sights?.set(s.sight.t, s.sight.o)
+      if (s.figO >= 0.999) r.render(this.figScene, cam)
+      else this.fade?.render(this.figScene, cam, s.figO)
       r.setScissorTest(false)
     }
   }
 
+  /** The figure's camera at `sheet` (its box and region): it spans the whole canvas in section m, looking straight
+   *  into the section; orbiting `th` rad (the film's shot 5), it turns about the up axis through the eyes, which hold
+   *  their place on the screen. `crop` (stage px: x0, y0, x1, y1) narrows it to that part of the canvas, drawn the same. */
+  private aim(cam: THREE.OrthographicCamera, sheet: { rect: Rect; region: Region }, th: number, crop?: [number, number, number, number]): void {
+    const sr = sheet.rect
+    const [W, H] = [this.width, this.height]
+    const [x0, x1, , y1] = sheet.region
+    const k = sr.w / (x1 - x0)
+    const left = x0 - sr.x / k
+    const right = x0 + (W - sr.x) / k
+    const top = y1 + sr.y / k
+    const bottom = y1 - (H - sr.y) / k
+    const [cx, cy, hw, hh] = [(left + right) / 2, (top + bottom) / 2, (right - left) / 2, (top - bottom) / 2]
+    const P = this.pivot
+    const [rx, rz] = [Math.cos(th), -Math.sin(th)]
+    const off = P.x - cx
+    const T = new THREE.Vector3(P.x - off * rx, cy, P.z - off * rz)
+    cam.left = crop ? -hw + crop[0] / k : -hw
+    cam.right = crop ? -hw + crop[2] / k : hw
+    cam.top = crop ? hh - crop[1] / k : hh
+    cam.bottom = crop ? hh - crop[3] / k : -hh
+    cam.position.set(T.x + 10 * Math.sin(th), T.y, T.z + 10 * Math.cos(th))
+    cam.up.set(0, 1, 0)
+    cam.lookAt(T)
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld()
+  }
+
+  /** The figure standing alone (the film's shot 2) traced to its outline, for the cut-out the mannequin dissolves from:
+   *  the same mannequin in the same pose, drawn by the same camera at `sheet` (the stand's, close: Library.tsx), but
+   *  flat and alone into a mask OUTLINE_SS times finer than the stage's px round the figure; its edge traced where the
+   *  mask's coverage crosses half (trace.ts), so the line lies on the body's edge. An SVG path in stage px; null until
+   *  the figure is built. */
+  standOutline(sheet: { rect: Rect; region: Region }): string | null {
+    if (!this.figure || !this.width || !this.height) return null
+    const r = this.renderer
+    const [W, H] = [this.width, this.height]
+    // the part of the stage round the figure: it stands in the middle, under NEAR_FIGURE of the shorter side tall
+    const tall = NEAR_FIGURE * Math.min(W, H)
+    const crop: [number, number, number, number] = [
+      Math.max(0, Math.floor(W / 2 - tall * 0.5)),
+      Math.max(0, Math.floor(H / 2 - tall * 0.62)),
+      Math.min(W, Math.ceil(W / 2 + tall * 0.5)),
+      Math.min(H, Math.ceil(H / 2 + tall * 0.62)),
+    ]
+    const S = OUTLINE_SS
+    const w = (crop[2] - crop[0]) * S
+    const h = (crop[3] - crop[1]) * S
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -20, 20)
+    this.aim(cam, sheet, 0, crop)
+    this.pose({ pose: { from: 'stand', to: 'stand', k: 0 }, figure: 1 })
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType })
+    const flat = new THREE.MeshBasicMaterial({ color: 0xffffff })
+    const sightsOn = this.sights?.group.visible ?? false
+    if (this.sights) this.sights.group.visible = false
+    this.figScene.overrideMaterial = flat
+    const [clear, clearA] = [r.getClearColor(new THREE.Color()), r.getClearAlpha()]
+    const buf = new Uint8Array(w * h * 4)
+    try {
+      r.setRenderTarget(rt)
+      r.setScissorTest(false)
+      r.setClearColor(0x000000, 0)
+      r.clear(true, true, false)
+      r.render(this.figScene, cam)
+      r.readRenderTargetPixels(rt, 0, 0, w, h, buf)
+    } finally {
+      r.setRenderTarget(null)
+      r.setClearColor(clear, clearA)
+      this.figScene.overrideMaterial = null
+      if (this.sights) this.sights.group.visible = sightsOn
+      rt.dispose()
+      flat.dispose()
+      // drawn again as the film stands, next frame
+      this.drawn = ''
+    }
+    // read two samples a side to a cell (its coverage, 5 levels), the cells half a stage px: the edge between them
+    const c = coverage(buf, w, h, 2)
+    return traceMask(c.v, c.w, c.h, { cell: 2 / S, ox: crop[0], oy: crop[1], smoothing: OUTLINE_RELAX })
+  }
+
   /** the figure: seated on the stair from the start, then from drawing to drawing (decided 2026-12-04: until then it
    *  popped in after the answer and sat down from a plain seated pose into the stair's) */
-  private pose(s: LibState): void {
+  private pose(s: Pick<LibState, 'pose' | 'figure'>): void {
     const f = this.figure
     const a = this.poses[s.pose.from]
     const b = this.poses[s.pose.to]
@@ -787,11 +950,15 @@ export class LibraryStage {
     mixPose(a.q, b.q, k, f.pose)
     f.pos.lerpVectors(a.pos, b.pos, k)
     f.heading = lerp(a.heading, b.heading, k)
+    f.appear = s.figure
+    f.flat = 0
     f.dirty = true
     this.crowd.sync()
   }
 
   dispose(): void {
+    this.fade?.dispose()
+    this.sights?.dispose()
     this.lib?.dispose()
     this.atlas.dispose()
     this.dropNear()

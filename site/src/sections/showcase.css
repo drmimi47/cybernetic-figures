@@ -13,12 +13,6 @@
   text-align: center;
 }
 
-.showcase__sub {
-  max-width: 36rem;
-  margin: var(--lead-gap) auto 0;
-  text-wrap: balance;
-}
-
 /* the strip comes in as one, without the lift (a lift would show the row's edge moving) */
 .reveal.showcase__strip {
   transform: none;
@@ -29,7 +23,7 @@
   position: relative;
   overflow: hidden;
   overflow: clip;
-  padding-block: 4px;
+  padding-block: 0.25rem;
   /* the ordinary cursor over the strip and its drawings, no hand and no magnifier (the author, 2026-12-05); only a drag
      in progress shows the closed hand */
   cursor: default;
@@ -111,8 +105,8 @@
 /* a placeholder's kind, small in its corner, until a drawing takes its place */
 .showcase__kind {
   position: absolute;
-  left: 14px;
-  bottom: 12px;
+  left: 0.875rem;
+  bottom: 0.75rem;
   font-family: var(--mono);
   font-size: var(--label);
   font-weight: 500;
@@ -128,7 +122,9 @@
   position: fixed;
   inset: 0;
   z-index: 75;
-  cursor: default;
+  /* no close button: the pointer says a click takes it back */
+  cursor: zoom-out;
+  outline: none;
   touch-action: none;
   overscroll-behavior: contain;
   -webkit-tap-highlight-color: transparent;
@@ -155,33 +151,4 @@
   will-change: transform;
 }
 
-.showcase-lb__close {
-  position: fixed;
-  top: clamp(12px, 2vw, 24px);
-  right: clamp(12px, 2vw, 24px);
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: var(--btn-edge) solid var(--showcase-lb-close-ring);
-  border-radius: 50%;
-  background: var(--showcase-lb-close-fill);
-  color: var(--showcase-lb-close);
-  cursor: pointer;
-  transition:
-    background-color 0.2s var(--ease-out),
-    border-color 0.2s var(--ease-out);
-}
-
-.showcase-lb__close:hover {
-  background: var(--showcase-lb-close-hover);
-  border-color: var(--showcase-lb-close);
-}
-
-.showcase-lb__close svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: var(--icon-stroke);
-  stroke-linecap: round;
-}
+/* no close button over the drawing (the author, 2026-12-08): a click anywhere, Esc or the arrows */

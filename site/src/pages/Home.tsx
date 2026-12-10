@@ -1,8 +1,7 @@
-import type { ComponentType } from 'react'
+import { lazy, Suspense, type ComponentType } from 'react'
 import Opening from '../story/Opening'
 import Story from '../story/Story'
 import Nav from '../components/Nav'
-import DebugRuler from '../components/DebugRuler'
 import Footer from '../components/Footer'
 import Faq from '../sections/Faq'
 import Hosts from '../sections/Hosts'
@@ -17,8 +16,13 @@ import SystemFlow from '../sections/SystemFlow'
 import Values from '../sections/Values'
 import WalkThrough from '../sections/WalkThrough'
 import Closing from '../sections/Closing'
+import Demo from '../sections/Demo'
 import { ORDER, type PageKey } from './order'
 import '../sections/sections.css'
+
+/** the debug ruler, a dev tool: on the dev server only, so the published site has none of it (2026-12-09; until then
+ *  `?ruler` showed it on a build too) */
+const DebugRuler = import.meta.env.DEV ? lazy(() => import('../components/DebugRuler')) : null
 
 /** Each section's component, by its key. The order is not here: it is ORDER's (pages/order.ts). Every body, the
  *  Render section and Under the hood are no longer sections of their own (2026-12-07: order.ts `RetiredKey`). */
@@ -31,6 +35,7 @@ const SECTIONS: Record<PageKey, ComponentType> = {
   posable: Posable,
   plugins: Plugins,
   walk: WalkThrough,
+  demo: Demo,
   showcase: Showcase,
   system: SystemFlow,
   hosts: Hosts,
@@ -52,7 +57,11 @@ export default function Home() {
         })}
       </main>
       <Footer />
-      <DebugRuler />
+      {DebugRuler && (
+        <Suspense fallback={null}>
+          <DebugRuler />
+        </Suspense>
+      )}
     </>
   )
 }

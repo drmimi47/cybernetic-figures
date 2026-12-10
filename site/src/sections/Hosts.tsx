@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react'
+import { NAME } from '../brand'
 import Mark from '../components/Mark'
 import Reveal from '../components/Reveal'
 import { anchorOf } from '../pages/order'
@@ -22,7 +23,11 @@ function Card({ host, index }: { host: Host; index: number }) {
     <li className={`host${host.home ? ' host--home' : ''}`} style={{ '--i': index } as CSSProperties}>
       <span className="host__logo">
         {host.home ? (
-          <Mark size={40} />
+          // the product's own lockup, as the nav sets it (mark and name), so it reads as a logo beside the others
+          <span className="host__lockup">
+            <Mark size={30} />
+            <span className="host__brand">{NAME}</span>
+          </span>
         ) : shown ? (
           <img className={`host__img${host.light ? ' host__img--light' : ''}`} src={host.logo} alt={host.name} decoding="async" onError={() => setFailed(true)} />
         ) : (
@@ -44,17 +49,16 @@ export default function Hosts() {
     <section className="section hosts" {...anchorOf('hosts')} aria-labelledby="hosts-title">
       <div className="wrap">
         <Reveal className="section__head">
-          <h2 className="h1" id="hosts-title">
-            {HOSTS_COPY.title} <span className="soft">{HOSTS_COPY.soft}</span>
-          </h2>
-          <p className="lead section__lead">{HOSTS_COPY.lead}</p>
+          {/* the section's one line, its name for a screen reader (no display title since 2026-12-09) */}
+          <p className="lead section__lead" id="hosts-title">
+            {HOSTS_COPY.lead}
+          </p>
         </Reveal>
         <Reveal as="ul" className="hosts__row" threshold={0.3}>
           {HOSTS_COPY.hosts.map((h, i) => (
             <Card key={h.id} host={h} index={i} />
           ))}
         </Reveal>
-        <p className="hosts__marks">{HOSTS_COPY.trademarks}</p>
       </div>
     </section>
   )

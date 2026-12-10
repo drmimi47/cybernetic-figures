@@ -1,7 +1,7 @@
 import Reveal from '../components/Reveal'
 import { anchorOf } from '../pages/order'
 import LookingGroup, { type Looker } from '../components/LookingGroup'
-import { link, to } from '../components/Nav'
+import { to } from '../components/Nav'
 import { PILOT, PILOT_HREF } from '../brand'
 
 /** The five bodies of Every body, gathered loosely, each turned a little its own way. */
@@ -19,21 +19,15 @@ export default function Closing() {
       <div className="wrap">
         <Reveal>
           <h2 className="closing__q" id="closing-title">
-            Who is this space for,
-            <span className="soft"> and what can they see?</span>
+            {/* the author's line since 2026-12-09 (until then "Who is this space for, and what can they see?"), its
+                "Every body" in the serif's own italic, ending on a full stop as every titled sentence on the page does */}
+            <em>Every body</em> over the default body.
           </h2>
           <div className="closing__actions">
-            {/* the one call to action (brand.ts: a placeholder until the author has the real one), then the page again
-                from its top, wherever the opening stands (2026-12-06; it went to the story's problem until then), and
-                the manifesto */}
+            {/* the one call to action (brand.ts); "Read the manifesto" stood beside it until the manifesto page went
+                (2026-12-10) */}
             <a className="btn btn--accent" {...to(PILOT_HREF)}>
               {PILOT}
-            </a>
-            <a className="btn btn--ghost" href="/#top" onClick={link('/#top')}>
-              Watch it again <span aria-hidden="true">↺</span>
-            </a>
-            <a className="btn btn--ghost" href="/manifesto" onClick={link('/manifesto')}>
-              Read the manifesto
             </a>
           </div>
         </Reveal>

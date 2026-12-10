@@ -1,7 +1,8 @@
 /* ---- Where it works (sections/Hosts.tsx) ---------------------------------------------------------------------
    A still row of four small cards, the --hosts-* tokens (styles/tokens.css): four across, two by two on a phone. Each
    card: a tool's logo in a box of one fixed height (or its name at that size until the file is in), its name under
-   it; the product's own card its mark, on a deeper ground. The trademark line under the row, small and quiet. */
+   it; the product's own card its mark, on a deeper ground. Nothing under the row: the trademark line that stood there
+   was taken out on 2026-12-07 (the author's ask). */
 
 .hosts__row {
   list-style: none;
@@ -20,7 +21,7 @@
 
 .reveal.hosts__row > .host {
   opacity: 0;
-  transform: translateY(18px);
+  transform: translateY(1.125rem);
   transition:
     opacity 0.7s var(--ease-out),
     transform 0.9s var(--ease-out);
@@ -37,7 +38,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 0.75rem;
   min-height: var(--hosts-min-h);
   padding: var(--card-pad);
   background: var(--hosts-fill);
@@ -79,6 +80,22 @@
   white-space: nowrap;
 }
 
+/* the product's own card: its mark and its name side by side (the nav's lockup), at the logos' size; "In the browser"
+   under it as the other cards' names stand under theirs */
+.host__lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.host__brand {
+  font-size: var(--hosts-word);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
 .host__name {
   font-size: var(--small);
   line-height: 1.3;
@@ -91,12 +108,9 @@
   border-color: var(--hosts-home-edge);
 }
 
-.hosts__marks {
-  margin: 18px 0 0;
-  font-size: 0.72rem;
-  line-height: 1.4;
-  color: var(--hosts-marks);
-}
+/* its lockup sits in the same logo box as the tools' logos, in its middle, with the same gap under it, so "In the
+   browser" stands on one line with "Rhinoceros" and "Grasshopper" (the author's ask, 2026-12-09; from 2026-12-07 the box
+   hugged the lockup and the caption sat higher than the others) */
 
 @media (prefers-reduced-motion: reduce) {
   .reveal.hosts__row > .host {

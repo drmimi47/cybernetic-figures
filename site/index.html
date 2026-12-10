@@ -7,6 +7,13 @@
     <meta name="description" content="Entourage made for your project: figures placed, posed and perceiving the drawing they stand in." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Figurant</title>
+    <!-- the opening's first frame as a still, shown under the title from the first paint (src/story/Opening.tsx
+         postersFor, by the same media queries), and the clinic its stage is built from, fetched from the start -->
+    <link rel="preload" as="image" type="image/webp" href="/posters/opening/load-wide.webp" fetchpriority="high" media="(prefers-reduced-motion: no-preference) and (min-aspect-ratio: 3/5)" />
+    <link rel="preload" as="image" type="image/webp" href="/posters/opening/load-square.webp" fetchpriority="high" media="(prefers-reduced-motion: no-preference) and (max-aspect-ratio: 5/4)" />
+    <link rel="preload" as="image" type="image/webp" href="/posters/opening/load-tall.webp" fetchpriority="high" media="(prefers-reduced-motion: no-preference) and (max-aspect-ratio: 3/5)" />
+    <link rel="preload" as="image" type="image/webp" href="/posters/opening/still.webp" fetchpriority="high" media="(prefers-reduced-motion: reduce)" />
+    <link rel="preload" as="fetch" href="/data/clinic.json" crossorigin fetchpriority="low" />
   </head>
   <body>
     <div id="root"></div>

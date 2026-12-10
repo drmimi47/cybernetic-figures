@@ -31,8 +31,11 @@ export interface ShowcaseItem {
 }
 
 export const SHOWCASE_COPY = {
-  title: `Populated with ${NAME}.`,
-  sub: 'Plans, sections and renders, every figure placed and posed by the drawing it stands in.',
+  // the author's since 2026-12-09, saved with the text editor (until then `Populated with Figurant.`)
+  title: `Speed up your workflow with ${NAME}.`,
+  // no line under the heading since 2026-12-09, saved with the text editor (2026-12-08's "Drawings a client reads at a glance: who each room is for,
+  // and what they can see."; until then "Plans, sections and renders, every figure placed and posed by the drawing it
+  // stands in.")
   /** the strip's name for a screen reader, and how to move it */
   region: `Drawings populated with ${NAME}`,
   hint: 'Drag, scroll, or use the left and right arrow keys, to see more drawings; open one to see it large.',

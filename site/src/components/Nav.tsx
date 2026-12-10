@@ -1,44 +1,49 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NAME, PILOT, PILOT_HREF } from '../brand'
 import { go } from '../App'
 import Mark from './Mark'
 import { usePageAt } from './usePageAt'
 import './chrome.css'
 
-/** (A "How it works" link to the story's Pose chapter was here until 2026-12-02.) */
-const LINKS = [{ href: '/manifesto', label: 'Manifesto' }]
+/** (A "How it works" link to the story's Pose chapter was here until 2026-12-02, and a Manifesto link until
+ *  2026-12-10, when the manifesto page went: the call to action stands alone.) */
+
+/** the page's top 8 px, unseen: once it is off the screen the reader is more than 8 px down */
+const TOP_STRIP: React.CSSProperties = { position: 'absolute', top: 0, left: 0, width: 1, height: 8, pointerEvents: 'none', visibility: 'hidden' }
 
 export default function Nav({ solid = false }: { solid?: boolean }) {
-  // frosted once the reader starts down the page (chrome.css: the floating pill)
+  // frosted once the reader starts down the page (chrome.css: the floating pill): more than 8 px down, told by an
+  // observer of the page's top 8 px going off the screen. Reading window.scrollY on every scroll laid the page out
+  // there and then, before the frame's own layout: 0.34 ms a scrolled frame (measured 2026-12-08, the build).
   const [scrolled, setScrolled] = useState(false)
+  const top = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 8)
-    on()
-    window.addEventListener('scroll', on, { passive: true })
-    return () => window.removeEventListener('scroll', on)
+    const el = top.current
+    if (!el) return
+    const io = new IntersectionObserver((entries) => setScrolled(!entries[entries.length - 1].isIntersecting))
+    io.observe(el)
+    return () => io.disconnect()
   }, [])
   // dark only over a dark section (Values)
   const under = usePageAt(30)
   return (
-    <header className={`nav${scrolled || solid ? ' is-scrolled' : ''}${under.dark ? ' is-dark' : ''}`}>
-      <div className="nav__inner">
-        <a className="nav__brand" href="/" onClick={link('/')} aria-label={`${NAME}, home`}>
-          <Mark size={26} />
-          <span>{NAME}</span>
-        </a>
-        <nav className="nav__links" aria-label="Main">
-          {LINKS.map((l) => (
-            <a key={l.href} href={l.href} onClick={link(l.href)}>
-              {l.label}
-            </a>
-          ))}
-          {/* the one call to action (brand.ts: a placeholder until the author has the real one) */}
-          <a className="btn btn--accent btn--sm nav__cta" {...to(PILOT_HREF)}>
-            {PILOT}
+    <>
+      <div ref={top} aria-hidden="true" style={TOP_STRIP} />
+      <header className={`nav${scrolled || solid ? ' is-scrolled' : ''}${under.dark ? ' is-dark' : ''}`}>
+        <div className="nav__inner">
+          <a className="nav__brand" href="/" onClick={link('/')} aria-label={`${NAME}, home`}>
+            <Mark size={26} />
+            <span>{NAME}</span>
           </a>
-        </nav>
-      </div>
-    </header>
+          <nav className="nav__links" aria-label="Main">
+            {/* the one call to action (brand.ts: a placeholder until the author has the real one) */}
+            <a className="btn btn--accent btn--sm nav__cta" {...to(PILOT_HREF)}>
+              {PILOT}
+            </a>
+          </nav>
+        </div>
+      </header>
+    </>
   )
 }
 

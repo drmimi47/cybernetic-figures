@@ -3,23 +3,54 @@ import type { Layout, Rect } from './scene'
 /** The library section's words and its stage's layout (sections/Library.tsx), apart from the component so both can be
  *  tested. */
 
-/** The two lines: the problem in two clauses, and the answer. The problem's number is a large firm's in-house library
- *  (Amelyn Ng, "7D Vision", e-flux Architecture, 2020: Arup's in-house inventory of "over 25,000" BIM objects), and
- *  the library on the stage is cut to it (cells.ts LIBRARY_FIGURES). Decided 2026-12-03: until then "Ninety thousand
- *  people in the library. Not one sits on your stair.", the number the library's own. Decided 2026-12-04: the line
- *  alone on the page; until then a rolling count of the figures come in sat small at the stage's foot, with the
- *  source under it. The source stays on record here, in cells.ts and in the README. */
-export const LIBRARY_COPY = {
-  problem: ['Large firms keep over 25,000 assets in house.', 'Not one in the pose you need.'],
-  answer: 'Or one figure, posed by your drawing.',
+/** The film's words (library/reel.ts, sections/Library.tsx), shot by shot, word for word as the storyboard of
+ *  2026-12-09 has them (the author's film, the main session's copy): sentences end with a full stop; the line whose
+ *  last word flips with the drawing (the hero's, story/FlipWord.tsx) and the plugins' names have none.
+ *
+ *  The library on the stage still holds a large firm's in-house library, cut to its number (its source:
+ *  Amelyn Ng, "7D Vision", e-flux Architecture, 2020: Arup's in-house inventory of "over 25,000" BIM objects;
+ *  cells.ts LIBRARY_FIGURES).
+ *  Until 2026-12-09 the line said it ("Large firms keep over 25,000 assets in house. Not one in the pose you need.",
+ *  then "Or one figure, posed by your drawing."), with the survey's 13 of 20 under it; the re-cut dropped both
+ *  numbers for a shorter line. The source stays on record here, in cells.ts and in the README. */
+export const FILM_COPY = {
+  /** 1: the name under the mark, turned to its eye (brand.ts NAME) */
+  name: 'Figurant',
+  /** 2: the caption under the cut-out, then under the mannequin (an homage to Magritte's line, not his picture) */
+  magritte: ["Ceci n'est pas une personne.", 'And this is not just a figure.'],
+  /** 3: the library pulling out, its two lines */
+  library: ['Thousands of cut-outs in a folder.', 'Not one in the pose you need.'],
+  /** 4: the hero's line, its last word flipping with each drawing (stair, bench, desk, rail, door) */
+  posed: { lead: 'Figures designed for', your: 'your', words: ['stairs', 'bench', 'desk', 'balcony', 'doorway'] },
+  /** 5: the question, then its answer under it */
+  see: ['What if your entourage could see?', 'Each figure sees the drawing through its own eyes.'],
+  /** 7: the manifesto's pull quote, alone after its loop (pages/Manifesto.tsx) */
+  quote: 'A drawing that answers back is a different tool from a drawing that only shows.',
+  /** 8: the corner, and the popup on its turning circle: the Perceive log's status, and one line in the product's voice
+   *  (2026-12-10, the author's: until then a tag, "TO CHECK · 1.50 m turning circle") */
+  corner: { line: "It tells you where a wheelchair can't turn.", status: 'TO CHECK', says: "1.50 m turning circle doesn't fit this corner." },
+  /** 9: the section's line */
+  child: "And what a child can't see.",
+  /** 10: the closing title's line (sections/Closing.tsx), "Every body" in italic as it is there */
+  everybody: { em: 'Every body', rest: 'over the default body.' },
+  /** 12: the end card's promise under the name, as the footer writes it (components/Footer.tsx). Until 2026-12-10 the
+   *  card said "Figures designed for your projects" (brand.ts PROMISE), over the plugins' montage, whose title was
+   *  "Expect more from your entourage." */
+  slogan: 'Project specific entourage.',
 } as const
 
-/** The reel's other scenes' words (library/reel.ts), on the frame as captions: each a line and its softer second
- *  clause, as Every body's heading and its access plan's line read when it was a section of its own (until
- *  2026-12-07), and the access plan's share in the words its caption had. */
+/** The film's other words (library/reel.ts), on the frame as titles: each a line and its softer second clause, in the
+ *  site's two-tone way. Rewritten 2026-12-08 (the author's ask: the film a pitch to people who do not know the
+ *  project, one short film rather than five scenes): until then each scene's line was the section or story chapter it
+ *  came from ("Every body, at its real size.", "Then they look back. Can the nurse at the front desk see the patient's
+ *  routes?"). The numbers stay the real ones: the survey's, the apartment's 46%, the clinic's 0% and 45%. */
 export const REEL_COPY = {
-  bodies: ['Every body, at its real size.', 'Not one default adult.'],
-  access: ["Where a wheelchair can't go.", "Each figure tries your plan with its own body, and shows you what it can't reach."],
+  /** The survey (the manifesto's and the question banner's words: 13 of the 20 designers asked spend more than 30
+   *  minutes populating each drawing, 65%), under the library's problem, its number apart in the line's full ink.
+   *  Until 2026-12-08 "65% of 20 people we surveyed spend more than 30 minutes populating each drawing." */
+  survey: ['13 of 20', 'designers we asked spend over half an hour per drawing on entourage.'],
+  bodies: ['Every body at its own size.', 'Not one default adult.'],
+  access: ['Each tries your plan with its own body.', "And shows you where it can't go."],
   /** under the share, for each body */
   share: {
     adult: 'of the floor a walking adult reaches.',
@@ -27,30 +58,29 @@ export const REEL_COPY = {
   },
   who: { adult: 'Walking adult', wheelchair: 'Wheelchair user' },
   key: 'Out of reach in a wheelchair',
-  /** the apartment's source (Swiss Dwellings asks for it) */
-  credit: 'Apartment from Swiss Dwellings (Archilyse, CC BY 4.0)',
-  /** The survey's number, under the library's problem (since 2026-12-07 evening): the story's Problem chapter's stat
-   *  (story/Story.tsx: "65% of 20 people we surveyed spend more than 30 minutes populating each drawing"), its number
-   *  apart so it can be set in the line's full ink. */
-  survey: ['65%', 'of 20 people we surveyed spend more than 30 minutes populating each drawing.'],
-  /** The clinic's two scenes (sections/ReelClinic.tsx), from the story's Perceive and Revise chapters (story/Story.tsx):
-   *  each its line and its softer clause, and the share it ends on, as the chapter's stat reads it. The numbers are the
-   *  clinic's (public/data/clinic.json example.routes_seen: desk 0.0, counter 0.446; tests/reel.test.ts holds them
-   *  to it). */
+  // (the apartment's source, "Apartment from Swiss Dwellings (Archilyse, CC BY 4.0)", was a credit on the frame until
+  // 2026-12-07, the author's ask to take unnecessary text off the page: the footer's Data column carries the same
+  // attribution, which the Swiss Dwellings set asks for, components/Footer.tsx)
+  /** Populate: the brief typed into the box over the empty plan (the opening's own for the clinic, story/Opening.tsx),
+   *  and the line over the figures arriving */
+  brief: 'Populate this clinic for a busy weekday morning.',
+  populate: ["Write who it's for.", 'The plan fills with them, each where a body fits.'],
+  /** Perceive and revise on the clinic (sections/ReelClinic.tsx): each its line and its softer clause, and the share it
+   *  ends on. The numbers are the clinic's (public/data/clinic.json example.routes_seen: desk 0.0, counter 0.446;
+   *  tests/reel.test.ts holds them to it). */
   sight: {
-    line: ['Then they look back.', "Can the nurse at the front desk see the patient's routes?"],
+    line: ['Ask what they see.', "From the front desk, the nurse sees none of the patient's routes."],
     who: 'Nurse at the front desk',
     pct: 0,
-    cap: "of the patient's routes fall in the nurse's view: a wall stands between them.",
+    cap: "of the patient's routes in the nurse's view: a wall stands between them.",
   },
   revise: {
-    line: ['Open the wall. Ask again.', 'Take out the wall between reception and the waiting room, and put a counter in the opening.'],
+    line: ['Open the wall. Ask again.', 'Everything else stays as it was.'],
     who: 'Nurse at the counter',
     pct: 45,
-    cap: 'of the same routes seen from the counter.',
+    cap: 'of the same routes seen from a counter in the opening.',
   },
-  /** the routes' two inks, as the story's legend names them */
-  routes: { seen: "In the nurse's view", unseen: 'Out of it' },
+  render: ['Render them for the board.', 'Drawn as the people your brief describes.'],
 } as const
 
 /** px: the stage's parts at its size: the drawing's sheet docked beside the library and over the whole stage, and the

@@ -76,7 +76,8 @@ const PRINT_A = [0.16, 0.62, 0.42]
 /** m: the margin round the ways and the start in the picture, across (plan x) and up and down it (plan y) */
 const TIGHT = [1.4, 0.8]
 
-const LIGHT = { cap: new THREE.Color(PALETTE.ink), side: new THREE.Color('#fbfaf7') }
+// the walls' poché as the story draws it on the paper: an ink cap, grey sides (three/materials.ts COLOR.wall)
+const LIGHT = { cap: new THREE.Color(PALETTE.ink), side: COLOR.wall.clone() }
 
 /** A crowd drawn so it can fade: each part's depth first, then its colour only where it is nearest (a faint body reads
  *  as one surface, not its parts through each other). Returns the setter of its strength. */
@@ -295,6 +296,8 @@ export class WalkScene {
     this.plan.newDesk.visible = false
     this.plan.rooms.visible = false
     this.plan.windowMarks.visible = false
+    // the floor of a plan whose walls stand, as the story draws it (three/materials.ts COLOR.floorRaised)
+    ;(this.plan.slab.material as THREE.MeshStandardMaterial).color.copy(COLOR.floorRaised)
     this.scene.add(this.plan.group)
 
     // the prints, under the figures

@@ -43,24 +43,39 @@ function markCaps(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return g
 }
 
+/** A wall's sides at its foot, as a share of their tone, and the share of its height (the cut) they take to come up to
+ *  it: a little shade where a wall meets the floor, as an ambient occlusion would put it, so each wall's foot draws a
+ *  line along the floor (the contrast pass of 2026-12-08). */
+export const WALL_FOOT = 0.72
+export const WALL_FOOT_RISE = 0.4
+
 /** Uniforms the story animates. */
 export const pocheUniforms = {
   uCap: { value: COLOR.ink.clone() },
   uSide: { value: COLOR.wall.clone() },
+  uFoot: { value: WALL_FOOT },
 }
 
-/** Walls drawn like a plan: a flat ink cap at the cut, light sides below it. */
+/** Walls drawn like a plan: a flat ink cap at the cut, grey sides below it (COLOR.wall), darker to their foot. */
 export function pocheMaterial(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0 })
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uCap = pocheUniforms.uCap
     sh.uniforms.uSide = pocheUniforms.uSide
+    sh.uniforms.uFoot = pocheUniforms.uFoot
+    // every wall is built at unit height (scaled to the walls' height), so its own y runs 0 at the floor to 1 at the cut
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aCap;\nvarying float vCap;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCap = aCap;')
+      .replace('#include <common>', '#include <common>\nattribute float aCap;\nvarying float vCap;\nvarying float vRise;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCap = aCap;\nvRise = position.y;')
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uCap;\nuniform vec3 uSide;\nvarying float vCap;')
-      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( uSide * (1.0 - vCap), opacity );')
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform vec3 uCap;\nuniform vec3 uSide;\nuniform float uFoot;\nvarying float vCap;\nvarying float vRise;',
+      )
+      .replace(
+        'vec4 diffuseColor = vec4( diffuse, opacity );',
+        `vec4 diffuseColor = vec4( uSide * (1.0 - vCap) * mix(uFoot, 1.0, smoothstep(0.0, ${WALL_FOOT_RISE.toFixed(3)}, vRise)), opacity );`,
+      )
       .replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive + uCap * vCap;')
   }
   return m
@@ -166,7 +181,7 @@ export function buildPlan(
   const same = (a: Polygon, b: Polygon) =>
     a[0].length === b[0].length && a[0].every(([x, y], i) => Math.abs(x - b[0][i][0]) + Math.abs(y - b[0][i][1]) < 1e-6)
   const kept = plan.furniture.filter((f) => !change.furniture_removed.some((r) => same(r, f.poly)))
-  const furnMat = new THREE.MeshStandardMaterial({ color: '#ebe7df', roughness: 0.75, metalness: 0 })
+  const furnMat = new THREE.MeshStandardMaterial({ color: COLOR.furniture, roughness: 0.75, metalness: 0 })
   const furniture = new THREE.Mesh(
     mergeGeometries(kept.map((f) => extrude(f.poly, 0, f.height, Math.min(0.04, f.height * 0.08)))),
     furnMat,
@@ -181,7 +196,7 @@ export function buildPlan(
   )
   const newDesk = new THREE.Mesh(
     mergeGeometries(change.furniture_added.map((p) => extrude(p, 0, deskH, 0.03))),
-    new THREE.MeshStandardMaterial({ color: '#ebe7df', roughness: 0.75, metalness: 0 }),
+    new THREE.MeshStandardMaterial({ color: COLOR.furniture, roughness: 0.75, metalness: 0 }),
   )
   for (const m of [oldDesk, newDesk]) {
     m.castShadow = true
@@ -269,7 +284,7 @@ export function buildPlan(
   const [bx0, by0, bx1, by1] = plan.bounds
   const slabGeom = new THREE.BoxGeometry(bx1 - bx0 + 0.6, 0.2, by1 - by0 + 0.6)
   slabGeom.translate((bx0 + bx1) / 2, -0.1, -(by0 + by1) / 2)
-  const slab = new THREE.Mesh(slabGeom, new THREE.MeshStandardMaterial({ color: '#fbfaf6', roughness: 0.95 }))
+  const slab = new THREE.Mesh(slabGeom, new THREE.MeshStandardMaterial({ color: COLOR.floor, roughness: 0.95 }))
   slab.receiveShadow = true
   group.add(slab)
 

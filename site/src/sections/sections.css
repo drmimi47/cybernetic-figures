@@ -2,7 +2,7 @@
 
 .reveal {
   opacity: 0;
-  transform: translateY(28px);
+  transform: translateY(1.75rem);
   transition:
     opacity 0.9s var(--ease-out),
     transform 1.1s var(--ease-out);
@@ -21,7 +21,7 @@
 
 .reveal.values__list > li {
   opacity: 0;
-  transform: translateY(22px);
+  transform: translateY(1.375rem);
   transition:
     opacity 0.8s var(--ease-out),
     transform 1s var(--ease-out);
@@ -68,6 +68,60 @@
   max-width: 40rem;
 }
 
+/* a lead that is its head's first line (Where it works': no headline over it) starts where a headline would, level
+   with every other section's first line (it stood a --lead-gap lower until 2026-12-09, the run-through) */
+.section__lead:first-child {
+  margin-top: 0;
+}
+
+/* ---- the two-column band (2026-12-08) -------------------------------------------------------------------------
+   After motif.io's "Designing a building shouldn't feel like being crushed by one.": a headline in the section's
+   display type on the left, a small grey paragraph on the right, its first line level with the headline's; one column
+   on a phone. So a section says more without looking fuller. One pattern for the question (QuestionBanner.tsx), the
+   walk-through's day (WalkThrough.tsx) and The system (SystemFlow.tsx); its measures are the --band2-* tokens.
+   `.band2--head` when it heads what the section shows (the space under it a heading's). */
+.band2 {
+  display: grid;
+  grid-template-columns: var(--band2-cols);
+  gap: var(--band2-gap);
+  align-items: start;
+}
+
+.band2__head {
+  margin: 0;
+  font-size: var(--h1);
+  font-weight: var(--head-weight);
+  line-height: 1.02;
+  letter-spacing: var(--track-display);
+  text-wrap: balance;
+  color: var(--ink);
+}
+
+.band2__para {
+  margin: 0;
+  padding-top: var(--band2-drop);
+  max-width: var(--band2-measure);
+  font-size: var(--band2-para);
+  line-height: var(--band2-para-lh);
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.band2--head {
+  margin-bottom: var(--head-gap);
+}
+
+@media (max-width: 760px) {
+  .band2 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--band2-gap-sm);
+  }
+
+  .band2__para {
+    padding-top: 0;
+  }
+}
+
 /* ---- shared controls ------------------------------------------------------------------------------------------
    The small pill (base.css .btn, a size down: the nav's call to action, the Render card's "Read the whole prompt"),
    and the round icon button's look (the Plugins' + and ×, the FAQ's + share it: --icon-btn, a --line-2 ring that goes
@@ -97,13 +151,13 @@
 
 .values__list {
   list-style: none;
-  margin: clamp(56px, 9vh, 96px) 0 0;
+  margin: clamp(3.5rem, 9vh, 6rem) 0 0;
   padding: 0;
   border-top: 1px solid var(--line-night);
 }
 
 .values__list li {
-  padding: 18px 0;
+  padding: 1.125rem 0;
   border-bottom: 1px solid var(--line-night);
   font-size: var(--h2);
   letter-spacing: var(--track-display);
@@ -124,8 +178,17 @@
   color: var(--night-ink-2);
 }
 
-.values__cta {
-  margin-top: var(--head-gap);
+/* each value's meaning (VALUE_LINES, as the manifesto has them), a quiet line under it (2026-12-08) */
+.values__line {
+  display: block;
+  margin-top: var(--values-line-gap);
+  /* one line each on a wide screen (the longest is 100 characters), so the list keeps its rhythm */
+  max-width: 110ch;
+  font-size: var(--values-line);
+  line-height: 1.45;
+  letter-spacing: 0;
+  color: var(--night-ink-2);
+  text-wrap: pretty;
 }
 
 /* ---- closing ---------------------------------------------------------------------------------------------- */
@@ -154,6 +217,10 @@
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
+    /* the clipped ink is the box's background: room for the serif's descenders and overhangs (they were cut off
+       on 2026-12-08, the author), the padding taken back so nothing moves */
+    padding: 0.06em 0.08em 0.24em;
+    margin: -0.06em -0.08em -0.24em;
   }
 }
 
@@ -161,15 +228,15 @@
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 0.75rem;
   margin-top: var(--head-gap);
 }
 
 /* the five bodies under the question, looking back at the reader, standing on the rule */
 .closing__group {
-  width: min(100%, 860px);
-  height: clamp(220px, 34vh, 360px);
-  margin: clamp(40px, 7vh, 72px) auto 0;
+  width: min(100%, 53.75rem);
+  height: clamp(13.75rem, 34vh, 22.5rem);
+  margin: clamp(2.5rem, 7vh, 4.5rem) auto 0;
 }
 
 .closing__group .looking {
@@ -190,13 +257,13 @@
 
 .footer__grid {
   display: grid;
-  grid-template-columns: 1.1fr 0.9fr 1fr 1.3fr 0.7fr;
-  gap: 32px;
+  grid-template-columns: 1.1fr 0.9fr 1fr 1.3fr;
+  gap: 2rem;
 }
 
 .footer__brand {
   display: flex;
-  gap: 14px;
+  gap: 0.875rem;
   align-items: flex-start;
   color: var(--ink);
 }
@@ -207,8 +274,14 @@
 }
 
 .footer__col p {
-  margin: 0 0 10px;
+  margin: 0 0 0.625rem;
   line-height: 1.5;
+}
+
+/* the author's name over the contact address, in the address's ink, no gap between them */
+.footer__col p.footer__who {
+  margin: 0;
+  color: var(--ink);
 }
 
 .footer__col a {
@@ -224,7 +297,7 @@
 
 /* the call to action under the contact (brand.ts PILOT), in the action's ink */
 .footer__col a.footer__cta {
-  margin-top: 6px;
+  margin-top: 0.375rem;
   font-weight: 500;
   color: var(--action);
 }
@@ -253,3 +326,15 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---- the big type's face ----------------------------------------------------------------------------------------
+   Every headline in the Values quote's style (2026-12-08, the author's ask): the serif at its one weight and the
+   quote's tracking (--display-font, --display-weight, --track-serif), each keeping the size its section gives it.
+   base.css (not to be edited) sets .h1 and .h2 in the sans at 450; `body` before the list makes this rule the
+   stronger, whichever stylesheet loads last. The Values quote and the manifesto's headings were serif already. */
+body :is(.h1, .h2, .band2__head, .closing__q, .statement, .opening__title, .plugin-open__title) {
+  font-family: var(--display-font);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--track-serif);
+}
+

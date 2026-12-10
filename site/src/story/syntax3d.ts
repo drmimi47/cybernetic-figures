@@ -258,7 +258,9 @@ export function buildFlows(trips: Pt[][], trip: THREE.Color, tripHead: THREE.Col
         // the comet's head while the trip is walked, then pulses that keep moving along it
         float head = (prog < 1.0) ? exp(-behind / 2.2) : 0.0;
         float pulse = smoothstep(0.82, 1.0, fract(vS * vLen / 7.0 - uTime * 0.42 + vStart * 9.0)) * smoothstep(0.0, 0.3, uTrips - vStart - 0.26);
-        float a = uOpacity * clamp(0.16 + 0.75 * head + 0.5 * pulse, 0.0, 1.0);
+        // a walked trip stays a little stronger than it did (0.16 until 2026-12-08), so it reads over Exterior
+        // Visibility's heatmap, which comes in under it
+        float a = uOpacity * clamp(0.24 + 0.75 * head + 0.5 * pulse, 0.0, 1.0);
         vec3 col = mix(uTrip, uTripHead, clamp(head + pulse, 0.0, 1.0));
         gl_FragColor = vec4(col, a);
         #include <colorspace_fragment>

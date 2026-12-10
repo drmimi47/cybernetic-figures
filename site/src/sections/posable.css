@@ -4,7 +4,7 @@
 .posable__grid {
   display: grid;
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
-  gap: clamp(40px, 6vw, 104px);
+  gap: clamp(2.5rem, 6vw, 6.5rem);
   align-items: center;
 }
 
@@ -60,11 +60,17 @@
   margin: var(--lead-gap) 0 0;
 }
 
+/* its last line after a space, in ink: the question band's paragraph-then-line (question.css .qband__turn) */
+.posable__turn {
+  margin: 1.1em 0 0;
+  color: var(--ink);
+}
+
 /* a narrower screen: the window first, the words under it */
 @media (max-width: 860px) {
   .posable__grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: clamp(28px, 6vw, 44px);
+    gap: clamp(1.75rem, 6vw, 2.75rem);
   }
 
   .posable__window {

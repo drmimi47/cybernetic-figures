@@ -141,8 +141,10 @@ function poseLine(fig: Figure): string {
  *  returned, the style slider beside it, the three figures to pick, and the few words written for the one picked, the
  *  whole prompt behind a button. In the Plugins section's Render card since 2026-12-07 (Plugins.tsx); `idBase`
  *  keeps its ids its own, and `row` lays the style slider as a row under the picture at any width (as a phone has it),
- *  so the picture keeps the card's width. */
-export function RenderSent({ idBase = 'rp', row = false }: { idBase?: string; row?: boolean }) {
+ *  so the picture keeps the card's width. Since the night of 2026-12-07 it is in the Render card's open view
+ *  (Plugins.tsx `Sheet`), mounted as the card opens. `shown` false holds the mannequin's wipe into the person until it
+ *  is shown (it was the Render card's back, face down, while the cards turned over). */
+export function RenderSent({ idBase = 'rp', row = false, shown = true }: { idBase?: string; row?: boolean; shown?: boolean }) {
   const [figures, setFigures] = useState<Figure[] | null>(null)
   // each figure's parts on the posed mannequin, by its key
   const [lays, setLays] = useState<Record<string, LayFigure>>({})
@@ -180,11 +182,16 @@ export function RenderSent({ idBase = 'rp', row = false }: { idBase?: string; ro
     return () => io.disconnect()
   }, [figures])
 
+  // put away (`shown` false), the whole prompt folds away, so it is not left as tall as it was with it open
+  useEffect(() => {
+    if (!shown) setFull(false)
+  }, [shown])
+
   // the section's one moment: when the picture first comes into view, the mannequin is wiped into the person and back
   // to the middle, then it is the reader's to drag
   useEffect(() => {
     const el = stage.current
-    if (!el) return
+    if (!el || !shown) return
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setCut(50)
       return
@@ -214,7 +221,7 @@ export function RenderSent({ idBase = 'rp', row = false }: { idBase?: string; ro
       io.disconnect()
       cancelAnimationFrame(raf)
     }
-  }, [figures])
+  }, [figures, shown])
 
   const fig = figures?.[active] ?? null
   const pick = (i: number) => {

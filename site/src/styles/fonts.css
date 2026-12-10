@@ -1,0 +1,19 @@
+/* The serif: Gambetta Medium and its italic (the author's choice, 2026-12-08), by the Indian Type Foundry, free for
+   commercial use under the ITF Free Font License (fontshare.com/fonts/gambetta). Self-hosted, the two Latin woff2
+   files fetched once from Fontshare into src/fonts/, so a visitor's browser asks no font host. Only the 500 weight is
+   here: every serif line reads in it, the rules that ask for 400 included (the nearest weight there is). */
+@font-face {
+  font-family: 'Gambetta';
+  src: url('../fonts/gambetta-500.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Gambetta';
+  src: url('../fonts/gambetta-500-italic.woff2') format('woff2');
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+}

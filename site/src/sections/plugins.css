@@ -1,10 +1,13 @@
-/* ---- plugins: six tiled cards, each with its own live window (Plugins.tsx) ------------------------------------------
+/* ---- plugins: six tiled cards, each with its own live window, each opening into a larger view (Plugins.tsx) --------
    After motif.io's "It's time for AI to do the heavy lifting." (2026-12-07): a grid of cards a shade darker than the
-   page, no edge and no shadow, a generous radius, the name and one line at the top and the picture inset under them in
-   a radius of its own, the card darkening a shade under the pointer. Motif's grid is two equal columns of four; six
-   plugins of different shapes take three columns here, bento-style: Populate, Compose and Animate one each, Render the
-   whole row (it carries what reaches the image model), Perceive two (the drawing and its log) and Pose one. On a tablet
-   two columns, on a phone one. Each card takes the ink its stage owns (styles/tokens.css, by `data-at`) for its dot. */
+   page, no edge and no shadow, a generous radius, the name at the top and the picture inset under it in a radius of its
+   own. In three sizes after stripe.com's bento (the night of 2026-12-07, the author's ask: "perceive is the largest and
+   the rest are more balanced"): on a wide screen six columns, Perceive large (four, filling the row) beside Compose
+   small (two, a tall window: "ensure that the compose plugin is more vertical dimensions", the same night), then
+   Populate and Pose, Animate and Render medium (three each, landscape windows); on a tablet two columns, Perceive the
+   row wide, the other four a column each, upright (Compose's taller), and Render a banner the row wide; on a phone one
+   column. No holes at any width. Under the pointer a card opens out from its resting clip as Stripe's do (2026-12-08).
+   Each card takes the ink its stage owns (styles/tokens.css, by `data-at`); no dot before its name since 2026-12-07. */
 
 .plugins__head {
   max-width: none;
@@ -12,34 +15,39 @@
 
 .plugins__grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--plugins-gap);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* a card's two faces share one cell, so the card is as tall as its front (the back is written to fit inside it) and
-   does not change size when it turns */
+/* a container (the open view's and the windows' sizes read its width) */
 .plugin-card {
-  display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  display: flex;
   min-width: 0;
+  container: plugin-card / inline-size;
 }
 
-.plugin-card__face {
-  grid-area: 1 / 1;
-}
-
-.plugin-card--wide {
+/* the three sizes, in the wide screen's six columns (pluginsCopy.ts TILE_SPAN) */
+.plugin-card--small {
   grid-column: span 2;
 }
 
-.plugin-card--large {
-  grid-column: 1 / -1;
+.plugin-card--medium {
+  grid-column: span 3;
 }
 
+.plugin-card--large {
+  grid-column: span 4;
+}
+
+/* The card. At rest, where a pointer can hover and motion is welcome, it is clipped a few px in on every side
+   (`--rest`); under the pointer, or with the keyboard on its mark, the clip opens out to the card's edges
+   (--plugins-grow-ms on --plugins-grow-ease) and back a little quicker. Only the clip moves, so no canvas in it is ever
+   resized. */
 .plugin-card__in {
+  --rest: 0px;
   position: relative;
   display: flex;
   flex: 1;
@@ -50,310 +58,167 @@
   border-radius: var(--plugins-card-radius);
   background: var(--plugins-card-fill);
   cursor: pointer;
+  clip-path: inset(var(--rest) round var(--plugins-card-radius));
+  transition:
+    clip-path var(--plugins-grow-out-ms) var(--plugins-grow-ease),
+    background-color var(--plugins-fill-ms) var(--ease-out);
 }
 
-/* what takes input of its own keeps its own pointer, and its clicks (Plugins.tsx `OWN_INPUT`) */
-.plugin-card__in [data-own-input] {
-  cursor: auto;
-}
-
-.plugin-card__in:hover,
-.plugin-card__in:focus-within {
-  background: var(--plugins-card-fill-hover);
-}
-
-/* keyboard focus anywhere in a card rings the card too, so the reader sees which plugin they are in */
-.plugin-card__face:has(:focus-visible) {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
-
+/* the name, level with the mark at its right; the mark's right edge on the window's under it (it stood 6 px past it
+   until the evening of 2026-12-08, the author: "ensure that things line up") */
 .plugin-card__head {
-  display: grid;
-  gap: 6px;
-  /* clear of the corner button */
-  padding-right: calc(var(--plugins-turn-size) + 8px);
-}
-
-/* ---- turning over: the front turns away about its upright axis as the back turns up, each hidden past half way; the
-   front untransformed at rest (so nothing in it is placed against a transform). Asking for less motion, the faces
-   cross-fade instead (below). The time is pluginsCopy.ts FLIP_MS's. --------------------------------------------------- */
-
-.plugin-card__face {
-  backface-visibility: hidden;
-  transition:
-    transform var(--plugins-flip-time) var(--plugins-flip-ease),
-    visibility 0s linear calc(var(--plugins-flip-time) / 2),
-    background-color 0.3s;
-}
-
-.plugin-card.is-turned .plugin-card__in {
-  transform: perspective(var(--plugins-flip-depth)) rotateY(-180deg);
-  visibility: hidden;
-}
-
-.plugin-back {
-  transform: perspective(var(--plugins-flip-depth)) rotateY(180deg);
-  visibility: hidden;
-}
-
-.plugin-card.is-turned .plugin-back {
-  transform: perspective(var(--plugins-flip-depth)) rotateY(0deg);
-  visibility: visible;
-}
-
-/* the face turning up is visible (so its button can take the focus) at once, its far side hidden until it passes half
-   way; the face turning away goes hidden only at half way */
-.plugin-card:not(.is-turned) .plugin-card__in,
-.plugin-card.is-turned .plugin-back {
-  transition-delay: 0s, 0s, 0s;
-}
-
-/* ---- the corner button: a "+" on the front (its words, "What powers it", slide out beside it under a pointer), a "×"
-   on the back --------------------------------------------------------------------------------------------------------- */
-
-.plugin-turn {
-  position: absolute;
-  top: calc(var(--plugins-card-pad) - 6px);
-  right: calc(var(--plugins-card-pad) - 6px);
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  height: var(--plugins-turn-size);
-  min-width: var(--plugins-turn-size);
-  padding: 0;
-  border: var(--btn-edge) solid var(--plugins-turn-line);
-  border-radius: var(--radius-pill);
-  background: var(--plugins-turn-fill);
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
-  transition:
-    background-color 0.25s,
-    border-color 0.25s;
-}
-
-.plugin-turn:hover {
-  border-color: var(--plugins-turn-line-hover);
-}
-
-.plugin-turn:focus-visible {
-  border-radius: var(--radius-pill);
-}
-
-/* the + (a × on the back): the round icon button's glyph (--icon, --icon-stroke), in the middle of the ring */
-.plugin-turn__icon {
-  flex: none;
-  width: var(--icon);
-  height: var(--icon);
-  margin-inline: calc((var(--plugins-turn-size) - 2 * var(--btn-edge) - var(--icon)) / 2);
-  overflow: visible;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: var(--icon-stroke);
-  stroke-linecap: round;
-  transition: transform 0.35s var(--ease-out);
-}
-
-.plugin-turn--back .plugin-turn__icon {
-  transform: rotate(45deg);
-}
-
-.plugin-turn__label {
-  max-width: 0;
-  overflow: hidden;
-  padding-left: 0;
-  font-family: var(--mono);
-  font-size: var(--label);
-  font-weight: 500;
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: var(--ink-2);
-  opacity: 0;
-  transition:
-    max-width 0.35s var(--ease-out),
-    padding 0.35s var(--ease-out),
-    opacity 0.25s;
-}
-
-/* under a pointer, the words come out of the button as the card is pointed at; on a touch screen, the "+" alone */
-@media (hover: hover) {
-  .plugin-card__face:hover .plugin-turn__label,
-  .plugin-turn:focus-visible .plugin-turn__label {
-    max-width: 12em;
-    padding-left: 12px;
-    opacity: 1;
-  }
-}
-
-/* ---- the back: the name where the front has it, one plain line on how it works, and what it runs on, each a mono tag
-   over a few soft words, between hairlines at the foot of the card --------------------------------------------------- */
-
-.plugin-back {
-  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: var(--plugins-card-gap);
-  min-width: 0;
-  padding: var(--plugins-card-pad);
-  border-radius: var(--plugins-card-radius);
-  background: var(--plugins-back-fill);
-  cursor: pointer;
-  overflow: hidden;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: calc(var(--plugins-plus-size) - 0.375rem);
+  margin: -3px 0;
 }
 
-.plugin-back__name {
-  padding-right: calc(var(--plugins-turn-size) + 8px);
-}
-
-.plugin-back__how {
-  max-width: 34ch;
-  margin: 0;
-  font-size: var(--plugins-back-how);
-  font-weight: 400;
-  line-height: 1.32;
-  letter-spacing: -0.015em;
-  color: var(--ink);
-  text-wrap: pretty;
-}
-
-.plugin-back__tech {
-  display: grid;
-  margin: auto 0 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--plugins-back-line);
-}
-
-.plugin-back__item {
-  display: grid;
-  gap: 3px;
-  padding: clamp(7px, 0.75vw, 13px) 0;
-  border-bottom: 1px solid var(--plugins-back-line);
-}
-
-.plugin-back__tag {
-  font-family: var(--mono);
-  font-size: var(--plugins-back-tag);
-  font-weight: 500;
-  line-height: 1.35;
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
-  color: var(--label-ink);
-}
-
-.plugin-back__gloss {
-  font-size: var(--small);
-  line-height: 1.35;
-  color: var(--ink-2);
-}
-
-/* the Render card's back, the large card: its line set large, its tags a size up */
-.plugin-card--render .plugin-back__how {
-  max-width: 24ch;
-  font-size: var(--plugins-back-how-large);
-  font-weight: 350;
-  line-height: 1.2;
-  letter-spacing: -0.025em;
-}
-
-.plugin-card--render .plugin-back__item {
-  padding: clamp(12px, 1.4vw, 20px) 0;
-}
-
-.plugin-card--render .plugin-back__gloss {
-  font-size: var(--body);
-}
-
-/* in one column the Render card is far taller than its back's words (its window over its pane): they stay at the top,
-   where the reader turned it, rather than spread down the card */
-@media (max-width: 1080px) {
-  .plugin-card--render .plugin-back__tech {
-    margin-top: clamp(12px, 3vw, 28px);
-  }
-}
-
-/* the whole row wide: the name and the line at the left, what it runs on at the right */
-@media (min-width: 1081px) {
-  .plugin-card--render .plugin-back {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    column-gap: clamp(28px, 5vw, 80px);
-  }
-
-  .plugin-card--render .plugin-back__how {
-    grid-column: 1;
-    align-self: end;
-  }
-
-  .plugin-card--render .plugin-back__tech {
-    grid-column: 2;
-    grid-row: 1 / -1;
-    align-self: end;
-  }
-}
-
-/* ---- what every plugin runs on: one quiet line under the cards ------------------------------------------------ */
-
-.plugins__run {
-  margin: clamp(18px, 2.4vw, 30px) 0 0;
-  font-size: var(--small);
-  line-height: 1.6;
-  color: var(--ink-2);
-}
-
-.plugins__run-tech {
-  font-family: var(--mono);
-  font-size: var(--label);
-  font-weight: 500;
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
-  color: var(--label-ink);
-}
-
-/* a part stays whole, its dot after it */
-.plugins__run-part {
-  white-space: nowrap;
-}
-
+/* the name alone: the dot in its stage's ink before it was taken off on 2026-12-07 (the author's ask); the card still
+   carries its stage's ink (--hue, by `data-at`) for the Animate clock's hand and for colour to come back another way */
 .plugin-card__name {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   margin: 0;
   font-size: var(--plugins-name);
   font-weight: var(--head-weight);
   line-height: 1.1;
   letter-spacing: -0.025em;
+  transition: transform var(--plugins-grow-out-ms) var(--plugins-grow-ease);
 }
 
-/* the ink its stage owns */
-.plugin-card__name::before {
-  content: '';
+/* ---- the mark that opens a card, and the "×" that closes its view: a square icon button, after stripe.com's (its
+   round "+" until 2026-12-08). The button itself is bare, so on a card its hit area can be stretched over the whole
+   card (a click anywhere opens it); the square drawn is its box, which moves and fills -------------------------- */
+
+.plugin-plus {
   flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--hue, var(--ink));
+  display: grid;
+  place-items: center;
+  width: var(--plugins-plus-size);
+  height: var(--plugins-plus-size);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
 }
 
-.plugin-card__line {
-  max-width: 40ch;
-  margin: 0;
-  font-size: var(--small);
-  line-height: 1.4;
-  color: var(--ink-2);
-}
-
-/* the window: the plugin's own scene, inset in the card, square unless the card says otherwise; a container, so what
-   lays itself out inside (Perceive's log) goes by the window's width rather than the screen's */
-.plugin-card__window {
-  position: relative;
-  margin-top: auto;
-  aspect-ratio: var(--plugins-window-aspect, 1);
+.plugin-plus__box {
+  display: grid;
+  place-items: center;
   width: 100%;
+  height: 100%;
+  border: var(--btn-edge) solid var(--plugins-plus-line);
+  border-radius: var(--plugins-plus-radius);
+  background: var(--plugins-plus-fill);
+  color: var(--ink);
+  transition:
+    background-color var(--plugins-fill-ms) var(--ease-out),
+    border-color var(--plugins-fill-ms) var(--ease-out),
+    color var(--plugins-fill-ms) var(--ease-out),
+    transform var(--plugins-grow-out-ms) var(--plugins-grow-ease);
+}
+
+.plugin-card .plugin-plus::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: var(--plugins-card-radius);
+}
+
+.plugin-plus__icon {
+  width: var(--icon);
+  height: var(--icon);
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--icon-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.plugin-plus__arrow {
+  transition: transform var(--plugins-fill-ms) var(--ease-out);
+}
+
+/* under the pointer (or the keyboard on it) the mark fills with ink */
+.plugin-card__in:hover .plugin-plus__box,
+.plugin-card__in:has(:focus-visible) .plugin-plus__box,
+.plugin-plus--close:hover .plugin-plus__box {
+  border-color: var(--plugins-plus-fill-on);
+  background: var(--plugins-plus-fill-on);
+  color: var(--plugins-plus-ink-on);
+}
+
+/* the clip opening out, the name and the mark keeping their distance from the card's edges as they move out with it,
+   the mark's two arrows spreading, and the picture easing forward a touch */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .plugin-card__in {
+    --rest: var(--plugins-rest-inset);
+  }
+
+  /* the cards rest clipped in by --plugins-rest-inset: the grid reaches out by that much and closes its gap by two of
+     it, so the visible edges stand on the page's measure and --plugins-gap-seen apart (tokens.css) */
+  .plugins__grid {
+    gap: max(0px, var(--plugins-gap-seen) - 2 * var(--plugins-rest-inset));
+    margin: calc(-1 * var(--plugins-rest-inset));
+  }
+
+  .plugin-card__in:hover,
+  .plugin-card__in:has(:focus-visible) {
+    --rest: 0px;
+    transition-duration: var(--plugins-grow-ms), var(--plugins-fill-ms);
+  }
+
+  .plugin-card__in:hover .plugin-card__name,
+  .plugin-card__in:has(:focus-visible) .plugin-card__name {
+    transform: translate(calc(-1 * var(--plugins-rest-inset)), calc(-1 * var(--plugins-rest-inset)));
+    transition-duration: var(--plugins-grow-ms);
+  }
+
+  .plugin-card__in:hover .plugin-plus__box,
+  .plugin-card__in:has(:focus-visible) .plugin-plus__box {
+    transform: translate(var(--plugins-rest-inset), calc(-1 * var(--plugins-rest-inset)));
+    transition-duration: var(--plugins-fill-ms), var(--plugins-fill-ms), var(--plugins-fill-ms), var(--plugins-grow-ms);
+  }
+
+  .plugin-card__in:hover .plugin-plus__arrow--ne,
+  .plugin-card__in:has(:focus-visible) .plugin-plus__arrow--ne {
+    transform: translate(var(--plugins-mark-spread), calc(-1 * var(--plugins-mark-spread)));
+  }
+
+  .plugin-card__in:hover .plugin-plus__arrow--sw,
+  .plugin-card__in:has(:focus-visible) .plugin-plus__arrow--sw {
+    transform: translate(calc(-1 * var(--plugins-mark-spread)), var(--plugins-mark-spread));
+  }
+
+  .plugin-card__window {
+    transition: transform var(--plugins-nudge-out-ms) var(--plugins-nudge-ease);
+  }
+
+  .plugin-card__in:hover .plugin-card__window {
+    transform: scale(var(--plugins-hover-zoom));
+    transition-duration: var(--plugins-nudge-ms);
+  }
+}
+
+/* keyboard focus on the card's mark rings the whole card (unclipped, so the ring shows), so the reader sees which
+   plugin they are on */
+.plugin-card__in:has(:focus-visible) {
+  clip-path: none;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* ---- the window: the plugin's own scene, inset in the card, in its size's proportion (`--plugins-window-aspect`)
+   and grown to fill the card when its row is taller; a container, so what lays itself out inside (Perceive's feed) goes
+   by the window's width rather than the screen's ------------------------------------------------------------------- */
+
+.plugin-card__window,
+.plugin-open__window {
+  position: relative;
   border-radius: var(--plugins-window-radius);
   background: var(--plugins-window-fill);
   overflow: hidden;
@@ -361,7 +226,39 @@
   container: plugin-window / inline-size;
 }
 
-/* its still, under the live scene until that is drawn over it (the scenes' own grounds are opaque) */
+.plugin-card__window {
+  flex: 1 0 auto;
+  width: 100%;
+  aspect-ratio: var(--plugins-window-aspect, var(--plugins-aspect-medium));
+}
+
+.plugin-card--small .plugin-card__window {
+  --plugins-window-aspect: var(--plugins-aspect-small);
+}
+
+/* the large card's window (Perceive's: the drawing, its feed over its right side) fills the height its row gives it (the
+   small card's tall window sets it), with a floor */
+.plugin-card--large .plugin-card__window {
+  flex: 1;
+  aspect-ratio: auto;
+  min-height: var(--plugins-perceive-min);
+}
+
+/* where the scene's box sits (Plugins.tsx `Slot`), over the poster; in a card it takes no input */
+.plugin-card__slot,
+.plugin-open__slot,
+.plugin-host {
+  position: absolute;
+  inset: 0;
+}
+
+/* just moved between its card and the open view: its canvases hidden for two frames, until drawn at their new size */
+.plugin-host.is-moving canvas {
+  visibility: hidden;
+}
+
+/* its still, under the live scene until that is drawn over it (the scenes' own grounds are opaque), and while its
+   scene is in the open view */
 .plugin-card__poster {
   position: absolute;
   inset: 0;
@@ -374,45 +271,392 @@
   user-select: none;
 }
 
+/* Compose's is its photo, cropped as its window crops it (compose.css) */
+.plugin-card__poster--compose {
+  object-position: calc(var(--compose-focus-x) * 100%) calc(var(--compose-focus-y) * 100%);
+}
+
 /* until it is exported (scripts/export_plugin_posters.mjs), a missing poster shows nothing */
 .plugin-card__poster.is-missing {
   display: none;
 }
 
-/* Perceive's window fills the height its row gives it (Pose's square sets it), with a floor */
-.plugin-card--perceive .plugin-card__window {
-  flex: 1;
-  aspect-ratio: auto;
-  min-height: var(--plugins-perceive-min);
+/* ---- a card open (Plugins.tsx `Sheet`), laid out as stripe.com's bento dialog (measured 2026-12-08, at 1440 px: a
+   1184 px sheet 90 px from the top, 72 px in, 112 at its foot, 16 px corners, no shadow, over a pale wash, no blur).
+   The sheet is a lighter paper than the page; the page scrolls it (its "×" kept in the corner); on a phone it is a
+   sheet from near the top, with a grab handle, scrolling inside. Over the nav and the pill (z 50) and under the page's
+   grey layer (base.css, z 80), as the showcase's lightbox. --------------------------------------------------------- */
+
+.plugin-open {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
 }
 
-/* ---- the Render card: the household's live window beside what reaches the image model -------------------------- */
+.plugin-open__wash {
+  position: absolute;
+  inset: 0;
+  background: var(--plugins-wash);
+}
 
-.plugin-card__body {
+/* (the room above and below the sheet is its margin and a spacer, not this box's padding: a sticky "×" counts from
+   inside the padding, and would stick that far down) */
+.plugin-open__scroll {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--plugins-sheet-side);
+}
+
+.plugin-open__scroll::after {
+  content: '';
+  display: block;
+  height: var(--plugins-sheet-top);
+}
+
+.plugin-open__sheet {
+  --pad-top: var(--plugins-sheet-pad);
+  --pad-x: var(--plugins-sheet-pad);
+  --x-inset: var(--plugins-close-inset);
+  position: relative;
+  max-width: var(--plugins-sheet-max);
+  margin: var(--plugins-sheet-top) auto 0;
+  padding: var(--pad-top) var(--pad-x) var(--plugins-sheet-pad-foot);
+  border-radius: var(--plugins-sheet-radius);
+  background: var(--plugins-sheet-fill);
+}
+
+/* the "×", in the sheet's corner and kept there as it scrolls: a bar of no height, so nothing under it moves */
+.plugin-open__bar {
+  position: sticky;
+  top: var(--x-inset);
+  z-index: 8;
+  display: flex;
+  justify-content: flex-end;
+  height: 0;
+  margin: calc(var(--x-inset) - var(--pad-top)) calc(var(--x-inset) - var(--pad-x)) calc(var(--pad-top) - var(--x-inset));
+}
+
+.plugin-plus--close {
+  width: var(--plugins-close-size);
+  height: var(--plugins-close-size);
+}
+
+.plugin-plus--close .plugin-plus__box {
+  border-color: var(--plugins-close-fill);
+  background: var(--plugins-close-fill);
+}
+
+/* the grab handle, a phone's only */
+.plugin-open__handle {
+  display: none;
+}
+
+/* the head: on the sheet's twelve columns, the name, the title, how it works and the buttons in the first seven, what
+   powers it in the last five */
+.plugin-open__head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
-  gap: var(--plugins-gap);
-  flex: 1;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--plugins-head-row-gap) var(--plugins-col-gap);
+  align-items: start;
 }
 
-.plugin-card--render .plugin-card__window {
-  aspect-ratio: auto;
+.plugin-open__intro {
+  grid-column: 1 / span 7;
+  display: flex;
+  flex-direction: column;
+  gap: var(--plugins-intro-gap);
+  min-width: 0;
+}
+
+.plugin-open__copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--plugins-copy-gap);
+}
+
+/* the plugin's name, small, over its title */
+.plugin-open__name {
+  margin: 0 0 calc(var(--plugins-name-gap) - var(--plugins-copy-gap));
+  font-family: var(--mono);
+  font-size: var(--plugins-tag);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--label-ink);
+}
+
+/* its line, as the title */
+.plugin-open__title {
+  margin: 0;
+  padding-right: var(--plugins-close-size);
+  font-size: var(--plugins-title);
+  font-weight: var(--plugins-title-weight);
+  line-height: 1.1;
+  letter-spacing: var(--plugins-title-track);
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.plugin-open__how {
+  margin: 0;
+  padding-right: var(--plugins-how-room);
+  font-size: var(--plugins-para);
+  line-height: 1.4;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.plugin-open__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--plugins-btn-gap);
+}
+
+.plugin-open__btn {
+  justify-content: center;
+}
+
+/* (no blur behind the ghost button: inside the view's fade and rise, a backdrop filter holds Chrome's next frame) */
+.plugin-open .btn--ghost {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* what powers it: a ticked list, beside the intro */
+.plugin-open__powers {
+  grid-column: 8 / span 5;
+  display: grid;
+  gap: var(--plugins-copy-gap);
+  min-width: 0;
+}
+
+/* the small mono capitals: "What powers it", the plugin's name and a detail's label */
+.plugin-open__tag {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--plugins-tag);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--label-ink);
+}
+
+.plugin-open__tech {
+  display: grid;
+  gap: var(--plugins-check-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plugin-open__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--plugins-btn-gap);
+  font-size: var(--plugins-check);
+  line-height: var(--plugins-check-line);
+}
+
+.plugin-open__tick {
+  flex: none;
+  width: var(--plugins-tick);
+  height: var(--plugins-check-line);
+  fill: none;
+  stroke: var(--plugins-tick-ink);
+  stroke-width: var(--icon-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.plugin-open__tech-tag {
+  color: var(--ink);
+}
+
+.plugin-open__gloss {
+  color: var(--ink-2);
+}
+
+/* the pictures: the live window (58%) beside a still (42%), one height; Compose's window alone, upright on a panel the
+   row wide; Perceive's alone, the row wide */
+.plugin-open__visuals {
+  display: grid;
+  grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
+  gap: var(--plugins-col-gap);
+  height: var(--plugins-visual-h);
+  margin-top: var(--plugins-band-gap);
+}
+
+.plugin-open__window {
   height: 100%;
-  min-height: var(--plugins-render-min);
+  border-radius: var(--plugins-panel-radius);
 }
 
-.plugin-card__sent {
+.plugin-open__visuals.is-single {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  height: var(--plugins-visual-h-tall);
+  border-radius: var(--plugins-panel-radius);
+  background: var(--plugins-panel-fill);
+}
+
+.plugin-open__visuals.is-single .plugin-open__window {
+  width: auto;
+  aspect-ratio: var(--plugins-aspect-compose);
+  border-radius: 0;
+}
+
+/* Perceive's window alone, the content's full width, its feed inside it (the author's ask, 2026-12-08: until then the
+   window beside the reel's still); landscape, about 16:7.4 */
+.plugin-open__sheet--perceive .plugin-open__visuals.is-single {
+  justify-items: stretch;
+  height: auto;
+  background: none;
+}
+
+.plugin-open__sheet--perceive .plugin-open__visuals.is-single .plugin-open__window {
+  width: 100%;
+  height: auto;
+  aspect-ratio: var(--plugins-aspect-perceive-open);
+  border-radius: var(--plugins-panel-radius);
+}
+
+.plugin-open__still {
+  position: relative;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--plugins-panel-radius);
+  background: var(--plugins-panel-fill);
+}
+
+.plugin-open__still img {
+  display: block;
+  user-select: none;
+}
+
+.plugin-open__still--picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* a still's caption: the small mono capitals, on a chip over a picture, under a map or a figure */
+.plugin-open__caption {
+  font-family: var(--mono);
+  font-size: var(--plugins-caption);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--label-ink);
+  text-align: center;
+}
+
+.plugin-open__still--picture .plugin-open__caption {
+  position: absolute;
+  left: var(--plugins-panel-pad);
+  bottom: var(--plugins-panel-pad);
+  padding: 0.3125rem 0.5625rem;
+  border-radius: var(--radius-xs);
+  background: var(--plugins-caption-fill);
+  color: var(--ink);
+}
+
+/* v1's layer maps (white on black) toned to the paper: turned over and multiplied into the panel's fill, each on that
+   fill of its own, so they tone the same while they fade in */
+.plugin-open__still--layers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: var(--plugins-maps-gap);
+  padding: var(--plugins-panel-pad);
+}
+
+.plugin-open__map {
+  display: grid;
+  gap: var(--plugins-btn-gap);
+  margin: 0;
+  isolation: isolate;
+  background: var(--plugins-panel-fill);
+}
+
+.plugin-open__map img {
+  width: 100%;
+  aspect-ratio: var(--plugins-aspect-map);
+  object-fit: contain;
+  filter: var(--plugins-map-filter);
+  mix-blend-mode: var(--plugins-map-blend);
+}
+
+/* one figure in the four styles, two by two, each over its style's name */
+.plugin-open__still--styles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: var(--plugins-btn-gap);
+  padding: var(--plugins-panel-pad);
+}
+
+.plugin-open__look {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: 0.25rem;
+  min-height: 0;
+  margin: 0;
+}
+
+.plugin-open__look img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+/* the details: in columns under the pictures, each a mono label (where Stripe has an icon) over its sentence */
+.plugin-open__details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--plugins-col-gap);
+  margin: var(--plugins-band-gap) 0 0;
+}
+
+.plugin-open__detail {
   display: grid;
   align-content: start;
-  gap: clamp(14px, 1.6vw, 22px);
+  gap: var(--plugins-detail-gap);
+}
+
+.plugin-open__detail dd {
+  margin: 0;
+  padding-right: var(--plugins-col-gap);
+  font-size: var(--plugins-feature);
+  line-height: 1.4;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+/* ---- the Render card's open view, its last band: what reaches the image model (RenderPrompt.tsx `RenderSent`), on
+   the paper, under its own headline ------------------------------------------------------------------------------- */
+
+.plugin-open__sent {
+  display: grid;
+  align-content: start;
+  gap: clamp(0.875rem, 1.6vw, 1.375rem);
   min-width: 0;
+  margin-top: var(--plugins-band-gap);
   padding: var(--plugins-sent-pad);
-  border-radius: var(--plugins-window-radius);
-  background: var(--plugins-window-fill);
+  border-radius: var(--plugins-panel-radius);
+  background: var(--plugins-panel-fill);
 }
 
 /* the Render section's headline, as the pane's own: the first clause in ink, the rest soft */
-.plugin-card__sub {
+.plugin-open__sub {
   margin: 0;
   font-size: var(--plugins-sub);
   font-weight: 450;
@@ -424,54 +668,54 @@
 /* what reaches the image model, set a size smaller than it was as a section of its own: the picture and its style
    slider (a row under it) beside the figures to pick and the words; the picks as faces over their names, the words in
    body type, the parts placed as small chips. Two columns down to a tablet (the section went to one under 900 px,
-   render-prompt.css, which in the card's full width made the picture as wide as the screen); one on a phone */
+   render-prompt.css, which in the view's full width made the picture as wide as the screen); one on a phone */
 @media (min-width: 721px) {
-  .plugin-card__sent .rp-stagegrid {
+  .plugin-open__sent .rp-stagegrid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: clamp(18px, 2vw, 28px);
+    gap: clamp(1.125rem, 2vw, 1.75rem);
   }
 
-  .plugin-card__sent .rp-told {
+  .plugin-open__sent .rp-told {
     display: grid;
   }
 
-  .plugin-card__sent .rp-pick {
+  .plugin-open__sent .rp-pick {
     order: 0;
   }
 }
 
-.plugin-card__sent .rp-told {
-  gap: 14px;
+.plugin-open__sent .rp-told {
+  gap: 0.875rem;
 }
 
-.plugin-card__sent .rp-pick__btn {
+.plugin-open__sent .rp-pick__btn {
   flex-direction: column;
-  gap: 4px;
-  padding: 8px 4px;
+  gap: 0.25rem;
+  padding: 0.5rem 0.25rem;
   border-radius: var(--radius-md);
   text-align: center;
 }
 
-.plugin-card__sent .rp-pick__who {
+.plugin-open__sent .rp-pick__who {
   justify-items: center;
   font-size: 0.74rem;
 }
 
-.plugin-card__sent .rp-word {
+.plugin-open__sent .rp-word {
   grid-template-columns: 4.6rem minmax(0, 1fr);
-  gap: 10px;
-  padding: 9px 0;
+  gap: 0.625rem;
+  padding: 0.5625rem 0;
 }
 
-.plugin-card__sent .rp-word__q {
+.plugin-open__sent .rp-word__q {
   font-size: 0.98rem;
   text-decoration-thickness: 1.5px;
   text-underline-offset: 4px;
 }
 
-.plugin-card__sent .rp-place {
-  height: 24px;
-  padding: 0 8px;
+.plugin-open__sent .rp-place {
+  height: 1.5rem;
+  padding: 0 0.5rem;
 }
 
 /* ---- a stage's window (PluginsStage.tsx): Populate's and Animate's ------------------------------------------------ */
@@ -515,15 +759,15 @@
 /* Animate's hour: an analog clock in the window's lower right, its hands sweeping with the afternoon */
 .plugin-stage__clock {
   position: absolute;
-  right: 12px;
-  bottom: 12px;
+  right: 0.75rem;
+  bottom: 0.75rem;
   z-index: 4;
-  width: clamp(48px, 18cqi, 76px);
+  width: clamp(3rem, 18cqi, 4.75rem);
   aspect-ratio: 1;
   border-radius: 50%;
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--card) 90%, transparent);
-  box-shadow: 0 6px 20px rgba(20, 18, 14, 0.12);
+  box-shadow: 0 0.375rem 1.25rem rgba(20, 18, 14, 0.12);
   opacity: 0;
   pointer-events: none;
 }
@@ -566,86 +810,178 @@
   stroke-width: 2.4;
 }
 
-/* ---- a tablet: two columns; Animate and Render take the row, Perceive and Pose share one ------------------------- */
+/* ---- the open view's head in one column, what powers it under the intro, where beside it the two would be too
+   narrow --------------------------------------------------------------------------------------------------------- */
+
+@media (max-width: 960px) {
+  .plugin-open__intro,
+  .plugin-open__powers {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---- a tablet: two columns; Perceive the row wide, the other four a column each, upright (Compose's taller, the
+   card beside it growing to its height), Render a banner the row wide ---------------------------------------------- */
 
 @media (max-width: 1080px) {
   .plugins__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .plugin-card--wide {
+  .plugin-card--small,
+  .plugin-card--medium {
     grid-column: span 1;
   }
 
-  .plugin-card--animate {
+  .plugin-card--large,
+  .plugin-card--render {
     grid-column: 1 / -1;
   }
 
-  .plugin-card--animate .plugin-card__window {
-    --plugins-window-aspect: 16 / 9;
-  }
-
-  /* Perceive in one column: the drawing above, the log under it, in a taller window */
-  .plugin-card--perceive .plugin-card__window {
-    flex: none;
-    aspect-ratio: 4 / 5;
-  }
-
-  .plugin-card__body {
-    grid-template-columns: minmax(0, 1fr);
+  .plugin-card--medium .plugin-card__window {
+    --plugins-window-aspect: var(--plugins-aspect-upright);
   }
 
   .plugin-card--render .plugin-card__window {
-    height: auto;
+    --plugins-window-aspect: var(--plugins-aspect-banner);
+  }
+
+  .plugin-card--large .plugin-card__window {
+    flex: 1 0 auto;
+    aspect-ratio: var(--plugins-aspect-medium);
     min-height: 0;
-    aspect-ratio: 16 / 9;
   }
 }
 
-/* ---- a phone: one column, every card the width of the screen ------------------------------------------------------ */
+/* ---- a phone: one column, every card the width of the screen, Perceive's window taller (its feed under its drawing).
+   A card opens into a sheet from near the top of the screen (Stripe's 42 px, 5vh), its top corners round, a grab
+   handle at its top, scrolling inside; its bands one under another (the buttons the sheet's width, the pictures and
+   the details stacked) -------------------------------------------------------------------------------------------- */
 
 @media (max-width: 720px) {
   .plugins__grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .plugin-card--wide,
-  .plugin-card--animate {
+  .plugin-card--small,
+  .plugin-card--medium,
+  .plugin-card--large,
+  .plugin-card--render {
     grid-column: auto;
   }
 
-  .plugin-card--animate .plugin-card__window {
-    --plugins-window-aspect: 1;
+  .plugin-card .plugin-card__window {
+    --plugins-window-aspect: var(--plugins-aspect-phone);
   }
 
-  .plugin-card--render .plugin-card__window {
+  .plugin-card--small .plugin-card__window {
+    --plugins-window-aspect: var(--plugins-aspect-phone-small);
+  }
+
+  .plugin-card--large .plugin-card__window {
+    aspect-ratio: var(--plugins-aspect-phone-large);
+  }
+
+  .plugin-open__scroll {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: var(--plugins-phone-top) 0 0;
+  }
+
+  .plugin-open__scroll::after {
+    display: none;
+  }
+
+  .plugin-open__sheet {
+    --pad-top: var(--plugins-phone-pad-top);
+    --pad-x: var(--plugins-phone-pad);
+    --x-inset: var(--plugins-phone-close-inset);
+    flex: 1;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: var(--plugins-phone-pad-foot);
+    border-radius: var(--plugins-sheet-radius) var(--plugins-sheet-radius) 0 0;
+  }
+
+  .plugin-open__handle {
+    position: absolute;
+    top: var(--plugins-handle-top);
+    left: 50%;
+    display: block;
+    width: var(--plugins-handle-w);
+    height: var(--plugins-handle-h);
+    border-radius: var(--radius-pill);
+    background: var(--plugins-handle);
+    transform: translateX(-50%);
+  }
+
+  .plugin-open__actions {
+    flex-direction: column;
+  }
+
+  .plugin-open__btn {
+    width: 100%;
+  }
+
+  .plugin-open__visuals {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .plugin-open__window {
+    height: auto;
+    aspect-ratio: var(--plugins-open-aspect-phone, 1);
+  }
+
+  .plugin-open__sheet--perceive {
+    --plugins-open-aspect-phone: var(--plugins-aspect-phone-large);
+  }
+
+  .plugin-open__visuals.is-single {
+    height: auto;
+  }
+
+  .plugin-open__visuals.is-single .plugin-open__window {
+    width: 100%;
+    aspect-ratio: var(--plugins-aspect-phone-small);
+  }
+
+  .plugin-open__sheet--perceive .plugin-open__visuals.is-single .plugin-open__window {
+    aspect-ratio: var(--plugins-aspect-phone-large);
+  }
+
+  .plugin-open__still {
+    height: auto;
+  }
+
+  .plugin-open__still--picture,
+  .plugin-open__still--styles {
     aspect-ratio: 1;
+  }
+
+  .plugin-open__details {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--plugins-phone-detail-gap);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .plugin-card__in,
+  .plugin-card__name,
+  .plugin-card__window,
   .plugin-stage__canvas,
-  .plugin-turn,
-  .plugin-turn__icon,
-  .plugin-turn__label {
+  .plugin-plus__box,
+  .plugin-plus__arrow {
     transition: none;
   }
 
-  /* asking for less motion, a card does not turn: its faces cross-fade, the one going hidden once it has faded */
-  .plugin-card .plugin-card__face,
-  .plugin-card.is-turned .plugin-card__face {
-    transform: none;
-    transition:
-      opacity 0.25s,
-      visibility 0.25s;
-  }
-
-  .plugin-card.is-turned .plugin-card__in,
-  .plugin-back {
-    opacity: 0;
-  }
-
-  .plugin-card.is-turned .plugin-back {
-    opacity: 1;
+  /* no opening out: the card darkens a shade under the pointer instead */
+  .plugin-card__in:hover {
+    background: var(--plugins-card-fill-hover);
   }
 }

@@ -1,6 +1,30 @@
 /* The site's one system (docs/v2/review-and-brief.md §0b, Design direction): two families (Geist for headlines and
    text, Geist Mono for labels and data), one serif for the manifesto only, warm paper and ink, and six inks. */
 
+/* ---- the scale (2026-12-09, the author: the page as it looks at the browser's 85% zoom, by default) ---------------
+   Every size on the page is in rem (16 px = 1 rem at 100%; the px in the comments are those 100% sizes), so the
+   root's font-size scales the whole design at once, as Ctrl+minus does: the rem parts of a clamp shrink, its vw and vh
+   parts stay as they are on the screen, which is what the browser's zoom does to them too. Hairlines, the focus ring
+   and the demo's own dark UI stay in px. --ui-scale is the factor on a desktop; phones and tablets keep 100%: the
+   root is 100% up to 1100 px wide, eases down to the factor by 1400 px (a 1280 px laptop about 92%) and holds it
+   from there. Not CSS `zoom` on the root: under it the viewport units and the scroll shrink with the page, so the
+   story's pinned stages (100vh) and the full-screen demo would stop filling the screen. */
+:root {
+  --ui-scale: 0.85;
+  font-size: clamp(calc(var(--ui-scale) * 100%), calc(100% - (100vw - 1100px) * (1 - var(--ui-scale)) * 16 / 300), 100%);
+}
+
+/* base.css's pill (not to be edited) is set in px: its measures again in the tokens (the same numbers at 100%), so it
+   scales with the rest. `html` first makes this rule the stronger, though base.css loads after. */
+html .btn {
+  gap: 0.625rem;
+  height: var(--btn-h);
+  padding: 0 var(--btn-pad);
+  font-size: var(--btn-font);
+  font-weight: var(--btn-weight);
+  letter-spacing: var(--btn-track);
+}
+
 :root {
   /* colour */
   --paper: #f3f1ec;
@@ -8,10 +32,14 @@
   --paper-3: #e1ddd3;
   --card: #faf9f6;
   --ink: #141416;
-  --ink-2: #6b6862;
-  --ink-3: #9a968e;
-  --line: rgba(20, 20, 22, 0.12);
-  --line-2: rgba(20, 20, 22, 0.22);
+  /* the soft ink and the third, judged as the page's grey layer shows them (Rec. 709 luma; the contrast pass of
+     2026-12-08): the ink-2 holds 4.5:1 on every paper (5.6 on the paper, 4.7 on paper-3; it was #6b6862, 4.1 on
+     paper-3), the ink-3 3:1 for large words, marks and edges (3.4 on the paper; it was #9a968e, 2.6) */
+  --ink-2: #625f59;
+  --ink-3: #85817a;
+  /* the hairlines, a step firmer in the same pass (0.12 and 0.22 until then) */
+  --line: rgba(20, 20, 22, 0.16);
+  --line-2: rgba(20, 20, 22, 0.3);
   /* the hairline's tone on the night (Values' list, the nav's frosted pill over it, the section rule there) */
   --line-night: rgba(242, 240, 234, 0.14);
 
@@ -60,6 +88,14 @@
   --accent-soft: color-mix(in srgb, var(--signal) 14%, transparent);
   /* a headline clause run through the inks: their deep shades, so every point of it holds 5:1 on the paper */
   --ink-sweep: linear-gradient(90deg, var(--cobalt-deep), var(--violet-deep) 50%, var(--rose-deep));
+  /* the opening title's flipping word (story/FlipWord.tsx, story.css .flip): each letter's turn in and out, the beat
+     between letters, and the pause before the new word starts turning in */
+  --flip-in-ms: 620ms;
+  --flip-out-ms: 360ms;
+  --flip-step-ms: 32ms;
+  --flip-lead-ms: 140ms;
+  --flip-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --flip-ease-out: cubic-bezier(0.5, 0, 0.75, 0);
 
   /* keypoints (three/keypoints.ts KP_COLOR): a data palette, apart from the inks. The figure's left warm, its right
      cool, the lines across the torso and the face in their own colours */
@@ -75,7 +111,14 @@
   /* type */
   --sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
-  --serif: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+  /* Gambetta Medium since 2026-12-08 (styles/fonts.css; Instrument Serif before it, still loaded for the looks study) */
+  --serif: 'Gambetta', 'Iowan Old Style', Georgia, serif;
+  /* the big type's face (2026-12-08, the author: every headline in the Values quote's style, each at its own size):
+     the serif at its one weight, tracked as the quote is (sections.css .values__quote). Read by the headlines'
+     shared rule in sections.css; the sizes stay --display, --display-sm, --h1, --h2 and each section's own */
+  --display-font: var(--serif);
+  --display-weight: 500;
+  --track-serif: -0.015em;
 
   /* the big type, sized as mnml.ai's (measured 2026-12-05): --display its hero (38 px on a phone, 80 px from 1418 px
      wide), the story's statement, the Values quote and the closing question (the opening's title a step under it,
@@ -89,9 +132,10 @@
   --lead: clamp(1.06rem, 0.98rem + 0.36vw, 1.3rem);
   --body: 1rem;
   --small: 0.875rem;
-  --label: 0.72rem;
+  /* (the two small mono sizes keep a floor, so the scale's 85% leaves them readable: 10 and 9 px, not 9.8 and 8.4) */
+  --label: max(0.72rem, 10px);
   /* a label inside a small frame (the reel's scene names, the Render card's chips and row names, a tooltip's kind) */
-  --label-sm: 0.62rem;
+  --label-sm: max(0.62rem, 9px);
 
   /* one weight for every headline and the display lines (base.css .h1-.h3 are 450 too) */
   --head-weight: 450;
@@ -110,25 +154,43 @@
   --track-stat: -0.045em;
 
   /* space */
-  --gutter: clamp(16px, 4vw, 56px);
-  --max: 1320px;
+  --gutter: clamp(1rem, 4vw, 3.5rem);
+  --max: 82.5rem;
   /* the corners, one scale: crisp sheets and tags (xs), chips, tooltips and small tiles (sm), a window inset in a card
-     and a small card (md), a frame or a card (lg), a pill or a round button (pill) */
-  --radius-xs: 4px;
-  --radius-sm: 10px;
-  --radius-md: 16px;
-  --radius-lg: 24px;
+     and a small card (md), a frame or a card (lg), a pill or a round button (pill). Tightened on 2026-12-08 (the
+     author: rounded, but less so; was 4 / 10 / 16 / 24, and 18) */
+  --radius-xs: 3px;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
   --radius-pill: 999px;
   /* (the manifesto's card still reads it) */
-  --radius: 18px;
+  --radius: 0.75rem;
 
   /* a section's space (sections.css): --section-top under the rule above it, --section-foot over the rule under it, so
      the rule always sits in the middle of the space between two sections; --head-gap from a section's heading to what
      it shows, --lead-gap from a heading to its lead */
-  --section-top: clamp(56px, 4vw + 5vh, 128px);
-  --section-foot: clamp(56px, 4vw + 5vh, 128px);
-  --head-gap: clamp(36px, 5.5vh, 64px);
-  --lead-gap: clamp(18px, 2.4vh, 24px);
+  --section-top: clamp(3.5rem, 4vw + 5vh, 8rem);
+  --section-foot: clamp(3.5rem, 4vw + 5vh, 8rem);
+  --head-gap: clamp(2.25rem, 5.5vh, 4rem);
+  --lead-gap: clamp(1.125rem, 2.4vh, 1.5rem);
+
+  /* the two-column band (sections.css .band2; 2026-12-08, after motif.io's "Designing a building shouldn't feel like
+     being crushed by one."): a headline in the section's display type on the left, a small grey paragraph on the
+     right, its top level with the headline's first line; one column on a phone. Used by the question, the
+     walk-through's day and The system. The headline's share of the row against the paragraph's, the gap between them,
+     the paragraph's size, measure and drop (to the headline's cap height), and the gap stacked on a phone */
+  --band2-cols: minmax(0, 1.45fr) minmax(0, 1fr);
+  --band2-gap: clamp(2rem, 5vw, 6rem);
+  --band2-para: clamp(1rem, 0.94rem + 0.22vw, 1.125rem);
+  --band2-para-lh: 1.55;
+  --band2-measure: 40ch;
+  --band2-drop: 0.5em;
+  --band2-gap-sm: 1.125rem;
+
+  /* Values (sections.css .values__line): each value's meaning under it, its size and its gap from the value */
+  --values-line: clamp(0.9rem, 0.86rem + 0.15vw, 1rem);
+  --values-line-gap: 0.5rem;
 
   /* the section rule (after linear.app's): one hairline, 1 px, edge to edge, after every section of the home page and
      before the footer; low on the paper, and its own tone on the night (Values) */
@@ -141,28 +203,31 @@
   --frame-radius: var(--radius-lg);
   --frame-edge: 1px solid var(--line);
   --frame-fill: var(--card);
-  --frame-pad: clamp(14px, 2.4vw, 36px);
-  --frame-ground: color-mix(in srgb, var(--ink) 4%, var(--frame-fill));
+  --frame-pad: clamp(0.875rem, 2.4vw, 2.25rem);
+  /* (ink at 6%: a step under the frame, so the porcelain figures and white models drawn on it stand off it; 4% until
+     the contrast pass of 2026-12-08) */
+  --frame-ground: color-mix(in srgb, var(--ink) 6%, var(--frame-fill));
   /* the padding inside a card (the Plugins cards, How it works' words, Where it works' cards), and a card's name (the
      Plugins cards', How it works' steps') */
-  --card-pad: clamp(16px, 1.9vw, 28px);
+  --card-pad: clamp(1rem, 1.9vw, 1.75rem);
   --card-title: clamp(1.25rem, 1.05rem + 0.6vw, 1.6rem);
 
   /* buttons: the one pill (base.css .btn holds these same numbers: height 46, padding 22, 0.95rem, 500, -0.01em, a
      1 px edge), a small one (.btn--sm, sections.css: the nav's call to action, the Render card's "Read the whole
      prompt"), and the round icon button (the Plugins' + and ×, the FAQ's +, the showcase's close): its size, the
      glyph's size and stroke */
-  --btn-h: 46px;
-  --btn-pad: 22px;
+  --btn-h: 2.875rem;
+  --btn-pad: 1.375rem;
   --btn-font: 0.95rem;
   --btn-weight: 500;
   --btn-track: -0.01em;
   --btn-edge: 1px;
-  --btn-h-sm: 38px;
-  --btn-pad-sm: 16px;
+  --btn-h-sm: 2.375rem;
+  --btn-pad-sm: 1rem;
   --btn-font-sm: var(--small);
-  --icon-btn: 32px;
-  --icon: 12px;
+  /* (never under 32 px, a tap's least target, at the scale's 85% too) */
+  --icon-btn: max(2rem, 32px);
+  --icon: 0.75rem;
   --icon-stroke: 1.5px;
 
   /* the keyboard's focus: one ring (base.css :focus-visible holds these same numbers), drawn inside where a box clips
@@ -249,32 +314,25 @@
 }
 
 /* ---- How it works' cards (sections/HowItWorks.tsx, how.css) --------------------------------------------------
-   One place to put the colour back: each card's picture ground, the step's number and words; the brief box and its
-   button (the opening's: Populate's marigold, story.css .prompt__go); the plan's floor, the field over it (v1's
-   field.png, multiplied in), furniture, door swings, windows and walls; the figures from above; the style tiles and
-   the one chosen. Greys for now, but for the box's button and caret, which keep the opening's marigold (the page's
-   grey layer greys them). To colour the step numbers, set --how-number to the step's ink (Populate marigold, the
-   picture violet). */
+   One place to put the colour back: each card's icon ground, the step's number and words, and the icons (since
+   2026-12-09, in place of the pictures): their ink, their one second grey (door swings, the dimension, what lies out of
+   sight, the pencil hatching, the sheets' edges) and their paper (floors, sheets, shoulders). Greys for now. To colour
+   them, set --how-icon-accent to the step's ink (or one per card, .how__card--n), --how-number likewise. The slot's
+   height and the icon's drawn size are set here too: 112 px for a 64-unit grid, a unit 1.75 px on every screen. */
 :root {
   --how-ground: var(--frame-ground);
-  --how-number: var(--ink-3);
+  /* the ink-2, so the number holds 4.5:1 where a phone sets it at 20 px (the ink-3 until the contrast pass of
+     2026-12-08) */
+  --how-number: var(--ink-2);
   --how-body: var(--ink-2);
-  --how-prompt-fill: var(--card);
-  --how-caret: var(--marigold-deep);
-  --how-go: var(--marigold);
-  --how-go-ink: var(--ink);
-  --how-floor: var(--card);
-  --how-field-opacity: 0.32;
-  --how-furniture: color-mix(in srgb, var(--ink) 8%, var(--card));
-  --how-furniture-line: color-mix(in srgb, var(--ink) 30%, transparent);
-  --how-swing: color-mix(in srgb, var(--ink) 35%, transparent);
-  --how-window: color-mix(in srgb, var(--ink) 30%, var(--card));
-  --how-wall: var(--ink);
-  --how-figure: color-mix(in srgb, var(--ink) 38%, var(--card));
-  --how-figure-line: var(--ink);
-  --how-figure-head: var(--ink);
-  --how-tile: var(--card);
-  --how-tile-on: var(--ink);
+  /* a size up on 2026-12-09 (the author's ask; 160 and 112 px until then) */
+  --how-pic-height: 12.5rem;
+  --how-icon-size: 9.5rem;
+  /* in the grid's units: 0.65 x 2.375 px, a line of about 1.5 px */
+  --how-icon-stroke: 0.65;
+  --how-icon-ink: var(--ink);
+  --how-icon-accent: color-mix(in srgb, var(--ink) 42%, var(--card));
+  --how-icon-paper: var(--card);
 }
 
 /* ---- Questions, answered (sections/Faq.tsx, faq.css) ----------------------------------------------------------
@@ -307,36 +365,33 @@
    One place to put the colour back, and the strip's measures: the drawings' one height (smaller on a phone), the gap
    between them and their corners (crisp sheets, not the frames' radius); behind a drawing while it loads, a placeholder
    (black until real drawings take their places) and its kind's word. A drawing opened large stands over a scrim of ink
-   (the light sheets read best on the dark), lifted by a soft shadow, with a close button in paper. Greys and ink for
+   (the light sheets read best on the dark), lifted by a soft shadow. Greys and ink for
    now. */
 :root {
-  --showcase-h: clamp(210px, 18vw + 80px, 340px);
-  --showcase-gap: clamp(8px, 0.9vw, 14px);
+  --showcase-h: clamp(13.125rem, 18vw + 5rem, 21.25rem);
+  --showcase-gap: clamp(0.5rem, 0.9vw, 0.875rem);
   --showcase-radius: var(--radius-xs);
   --showcase-fill: var(--paper-2);
   --showcase-placeholder: var(--ink);
   --showcase-kind: color-mix(in srgb, var(--card) 42%, var(--ink));
   /* a light dim, so the page still reads around the enlarged drawing (was ink at 90%) */
   --showcase-scrim: color-mix(in srgb, var(--ink) 38%, transparent);
-  --showcase-lb-shadow: 0 24px 80px -24px rgb(0 0 0 / 0.55);
-  /* the close button, a filled ink disc with a paper cross, legible over the lighter scrim and the page under it */
-  --showcase-lb-close: var(--paper);
-  --showcase-lb-close-fill: var(--ink);
-  --showcase-lb-close-ring: color-mix(in srgb, var(--paper) 35%, transparent);
-  --showcase-lb-close-hover: color-mix(in srgb, var(--ink) 80%, var(--paper));
+  --showcase-lb-shadow: 0 1.5rem 5rem -1.5rem rgb(0 0 0 / 0.55);
 }
 
 /* ---- the Compose tab's window (sections/ComposeWindow.tsx, compose.css) ----------------------------------------
-   One place to put the colour back, and the window's measures: its ground round the picture, the margin and corners
-   of the picture laid on it and its shadow; the outlines picked out in the photo (a light line over a dark hairline,
+   One place to put the colour back, and the window's measures: its ground under the picture; how the picture is
+   cropped to fill the window edge to edge (the night of 2026-12-07, the author's ask: "crop it better"): the share of
+   what is cut off taken from the left and from the top, so the walk from the temple to the rubble stays in, and the
+   least room left between a layer's name and the window's edge; the outlines picked out in the photo (a light line over a dark hairline,
    a quiet wash in each, a lighter one on the ground) and the layers' names on their chips. Greys and the paper for
    now (the photo itself is greyed by the page's grey layer). To colour it, set --compose-line to the drawing's
    cobalt-light. */
 :root {
   --compose-ground: var(--frame-ground);
-  --compose-margin: clamp(12px, 2.2vw, 28px);
-  --compose-radius: var(--radius-xs);
-  --compose-shadow: 0 10px 30px -14px rgb(20 18 14 / 0.35);
+  --compose-focus-x: 0.62;
+  --compose-focus-y: 0.62;
+  --compose-tag-room: 2.75rem;
   --compose-line: var(--card);
   --compose-line-under: rgb(20 20 22 / 0.65);
   --compose-wash: color-mix(in srgb, var(--card) 14%, transparent);
@@ -348,36 +403,131 @@
 /* ---- the Plugins cards (sections/Plugins.tsx, plugins.css) --------------------------------------------------------
    The cards' measures, after motif.io's: a card a shade darker than the page and a shade darker again under the
    pointer, no edge; its padding and corners; the window inset in it, on the paper, its own corners; the gap between
-   cards; the name's size, and the Render card's second headline; the least heights of Perceive's and Render's windows,
-   which fill their rows. Greys for now; each card's dot takes its stage's ink (`data-at`). */
+   cards; the name's size, and the Render card's second headline. Greys for now; each card takes its stage's ink
+   (`data-at`: --hue), though no dot shows it since 2026-12-07. */
 :root {
-  --plugins-gap: clamp(12px, 1.3vw, 18px);
+  /* the gap the reader sees between cards and, in a card, between its name and its window: tighter again on the
+     evening of 2026-12-08 (the author: less space between the cards, and things lined up). --plugins-gap-seen is the
+     space between two cards' visible edges; where the cards rest clipped in (a pointer that hovers, motion welcome)
+     the grid's own gap is that less the two clips, and the grid reaches out by one clip, so every card's visible edge
+     stands on the page's measure, level with the heading above and the sections around it. Were 8 to 12 px plus the
+     clips (about 20 to 26 px seen) */
+  --plugins-gap-seen: clamp(0.5rem, 0.85vw, 0.75rem);
+  --plugins-gap: var(--plugins-gap-seen);
   --plugins-card-fill: var(--paper-2);
   --plugins-card-fill-hover: var(--paper-3);
   --plugins-card-pad: var(--card-pad);
-  --plugins-card-gap: clamp(14px, 1.6vw, 22px);
+  --plugins-card-gap: clamp(0.625rem, 1.1vw, 1rem);
   --plugins-card-radius: var(--frame-radius);
   --plugins-window-fill: var(--paper);
   --plugins-window-radius: var(--radius-md);
-  --plugins-sent-pad: clamp(14px, 1.8vw, 26px);
+  --plugins-sent-pad: clamp(0.875rem, 1.8vw, 1.625rem);
   --plugins-name: var(--card-title);
   --plugins-sub: clamp(1.1rem, 0.95rem + 0.5vw, 1.4rem);
-  --plugins-perceive-min: 340px;
-  --plugins-render-min: 320px;
-  /* turning a card over to what powers it (2026-12-07): its time (pluginsCopy.ts FLIP_MS), its easing and depth; the
-     corner button; the back's fill, its how-line, its tags and the hairlines between them */
-  --plugins-flip-time: 0.7s;
-  --plugins-flip-ease: cubic-bezier(0.6, 0, 0.25, 1);
-  --plugins-flip-depth: 2200px;
-  --plugins-turn-size: var(--icon-btn);
-  --plugins-turn-fill: var(--paper);
-  --plugins-turn-line: var(--line-2);
-  --plugins-turn-line-hover: var(--ink);
-  --plugins-back-fill: var(--paper-2);
-  --plugins-back-how: clamp(1.02rem, 0.94rem + 0.3vw, 1.2rem);
-  --plugins-back-how-large: clamp(1.5rem, 0.9rem + 1.3vw, 2.25rem);
-  --plugins-back-tag: var(--label);
-  --plugins-back-line: var(--line);
+  /* the three sizes, after stripe.com's bento (the night of 2026-12-07): the windows' proportions, the small card's
+     (Compose's) tall, the medium ones' landscape (the large one, Perceive's, fills its row) and, on a tablet, upright;
+     a tablet's banner (Render's, the row wide) and a phone's cards, Compose's and Perceive's taller; the least height of
+     Perceive's window */
+  --plugins-aspect-small: 2 / 3;
+  --plugins-aspect-medium: 16 / 10;
+  --plugins-aspect-upright: 4 / 5;
+  --plugins-aspect-banner: 21 / 9;
+  --plugins-aspect-phone: 1;
+  --plugins-aspect-phone-small: 3 / 4;
+  --plugins-aspect-phone-large: 4 / 5;
+  --plugins-perceive-min: 21.25rem;
+  /* the mark in a card's corner that opens it, after stripe.com's (2026-12-08; a round "+" until then): a square icon
+     button, its fill and edge at rest, filled with ink under the pointer; its arrows' spread then */
+  --plugins-plus-size: var(--icon-btn);
+  --plugins-plus-radius: var(--radius-xs);
+  --plugins-plus-fill: var(--paper);
+  --plugins-plus-line: var(--line-2);
+  --plugins-plus-fill-on: var(--ink);
+  --plugins-plus-ink-on: var(--paper);
+  --plugins-mark-spread: 2px;
+  /* a card under the pointer, after stripe.com's (measured 2026-12-08): at rest clipped a little in from its edges (by
+     its width: Stripe's 400 px cards 3.5 to 6 px), opening out to them on an ease out and back a little quicker; the
+     mark filling; the picture easing forward a touch. The card's fill goes a shade darker under the pointer only when
+     the reader asks for less motion (--plugins-card-fill-hover) */
+  /* one clip for every card, whatever its size (by its width until the evening of 2026-12-08, which set the large,
+     medium and small cards' edges at three different insets, so rows didn't line up) */
+  --plugins-rest-inset: 0.25rem;
+  --plugins-grow-ms: 800ms;
+  --plugins-grow-out-ms: 500ms;
+  --plugins-grow-ease: cubic-bezier(0.165, 0.84, 0.44, 1);
+  --plugins-fill-ms: 600ms;
+  --plugins-nudge-ms: 600ms;
+  --plugins-nudge-out-ms: 400ms;
+  --plugins-nudge-ease: var(--ease-in-out);
+  --plugins-hover-zoom: 1.012;
+  /* a card open (Plugins.tsx `Sheet`, its timing in pluginsCopy.ts OPEN_MS), as stripe.com's bento dialog (measured
+     2026-12-08 at 1440 px; its numbers beside each): the pale wash behind it (Stripe's 90%, no blur); the sheet a
+     lighter paper than the page, 1184 wide at most, 90 from the top, 32 from the sides, 72 in and 112 at its foot, 16 px
+     corners, no edge or shadow; its "×" a 40 px square 24 px in from the corner */
+  --plugins-wash: color-mix(in srgb, var(--paper-2) 90%, transparent);
+  --plugins-sheet-fill: var(--card);
+  --plugins-sheet-max: 74rem;
+  --plugins-sheet-top: clamp(1.5rem, 10vh, 5.625rem);
+  --plugins-sheet-side: clamp(1rem, 2.2vw, 2rem);
+  --plugins-sheet-pad: clamp(1.75rem, 5vw, 4.5rem);
+  --plugins-sheet-pad-foot: clamp(3rem, 7.8vw, 7rem);
+  --plugins-sheet-radius: var(--radius-md);
+  --plugins-close-size: 2.5rem;
+  --plugins-close-inset: 1.5rem;
+  --plugins-close-fill: var(--paper-2);
+  /* its head (Stripe: a 12-column grid, 16 px gutters; the title 32/35.2 light, −2%; the paragraph 18/25.2 grey, 16
+     px under it; the buttons 32 px under that, 8 apart; the checklist at 16 px, lines 30 apart, a small tick 8 px from
+     its words): the plugin's name a mono label over its line as the title */
+  --plugins-col-gap: 1rem;
+  --plugins-head-row-gap: 2.25rem;
+  --plugins-intro-gap: 2rem;
+  --plugins-copy-gap: 1rem;
+  --plugins-name-gap: 0.625rem;
+  --plugins-title: clamp(1.375rem, 1.1rem + 0.9vw, 2rem);
+  --plugins-title-weight: 400;
+  --plugins-title-track: -0.02em;
+  --plugins-para: clamp(1rem, 0.94rem + 0.25vw, 1.125rem);
+  --plugins-how-room: clamp(0px, 5vw, 4.5rem);
+  --plugins-btn-gap: 0.5rem;
+  --plugins-check: 1rem;
+  --plugins-check-line: 1.375rem;
+  --plugins-check-gap: 0.5rem;
+  --plugins-tick: 0.75rem;
+  --plugins-tick-ink: var(--ink-2);
+  /* its bands, 64 px apart (Stripe's): the pictures (the live window 58%, a still 42%, one height; Compose's upright
+     window alone on a panel the row wide, taller), each panel on the page's paper with 10 px corners and 24 px in; the
+     layer maps toned to the paper (turned over, multiplied in) and their shape; the stills' captions; the details' text
+     (16/22.4, grey, its label 12 px over it) */
+  --plugins-band-gap: clamp(2.5rem, 4.4vw, 4rem);
+  --plugins-visual-h: clamp(18.75rem, 30vw, 27.5rem);
+  --plugins-visual-h-tall: clamp(26.25rem, 74vh, 42.5rem);
+  --plugins-aspect-compose: 4 / 5;
+  /* Perceive's open window, alone the content's full width (2026-12-08) */
+  --plugins-aspect-perceive-open: 16 / 7.4;
+  --plugins-panel-fill: var(--paper);
+  --plugins-panel-radius: var(--radius-sm);
+  --plugins-panel-pad: clamp(0.875rem, 1.7vw, 1.5rem);
+  --plugins-maps-gap: clamp(0.5rem, 1vw, 0.875rem);
+  --plugins-aspect-map: 529 / 662;
+  --plugins-map-filter: invert(1);
+  --plugins-map-blend: multiply;
+  --plugins-caption: var(--label-sm);
+  --plugins-caption-fill: color-mix(in srgb, var(--card) 88%, transparent);
+  --plugins-feature: 1rem;
+  --plugins-detail-gap: 0.75rem;
+  /* on a phone (Stripe at 390 px): the sheet 5vh (42 px) from the top, 40 px in at its top and 24 at its sides, 48 at
+     its foot, its "×" 16 px in, a grab handle 8 px from its top; the details 40 px apart */
+  --plugins-phone-top: 5dvh;
+  --plugins-phone-pad-top: 2.5rem;
+  --plugins-phone-pad: 1.5rem;
+  --plugins-phone-pad-foot: 3rem;
+  --plugins-phone-close-inset: 1rem;
+  --plugins-phone-detail-gap: 2.5rem;
+  --plugins-handle-top: 0.5rem;
+  --plugins-handle-w: 2.25rem;
+  --plugins-handle-h: 0.25rem;
+  --plugins-handle: var(--line-2);
+  --plugins-tag: var(--label);
 }
 
 /* ---- the System's three loops, wherever they are named ---------------------------------------------------------
@@ -393,22 +543,21 @@
 /* ---- Where it works (sections/Hosts.tsx, hosts.css) -----------------------------------------------------------
    One place to put the colour back, and the cards' measures: a card's ground and edge; the logos' filter (greys for
    now: set --hosts-logo-filter to `none` and they show in their own colours) and the one box every logo sits in; the
-   ink of a name set in a logo's place, and of the product's mark; the name under a logo; the trademark line. The
-   product's own card, the app in the browser, takes a deeper ground. */
+   ink of a name set in a logo's place, and of the product's mark; the name under a logo. The product's own card, the
+   app in the browser, takes a deeper ground. */
 :root {
   --hosts-fill: var(--card);
   --hosts-edge: var(--line);
   --hosts-logo-filter: grayscale(1) opacity(0.82);
-  --hosts-logo-h: 44px;
-  --hosts-logo-w: 128px;
+  --hosts-logo-h: 2.75rem;
+  --hosts-logo-w: 8rem;
   --hosts-logo-ink: var(--ink);
   --hosts-word: clamp(1.1rem, 0.95rem + 0.6vw, 1.45rem);
   --hosts-name: var(--ink-2);
-  --hosts-marks: var(--ink-2);
   --hosts-home-fill: color-mix(in srgb, var(--ink) 6%, var(--card));
   --hosts-home-edge: color-mix(in srgb, var(--ink) 26%, transparent);
-  --hosts-gap: clamp(8px, 0.9vw, 12px);
-  --hosts-min-h: 128px;
+  --hosts-gap: clamp(0.5rem, 0.9vw, 0.75rem);
+  --hosts-min-h: 8rem;
 }
 
 /* ---- who owns which ink ---------------------------------------------------------------------------------------
@@ -540,13 +689,11 @@
   --walk-eye-scrim: #f3f1ec;
   --walk-eye-edge: color-mix(in srgb, var(--ink) 22%, transparent);
   --walk-eye-radius: var(--radius-md);
-  --walk-eye-shadow: 0 18px 40px -18px rgb(20 18 14 / 0.5);
+  --walk-eye-shadow: 0 1.125rem 2.5rem -1.125rem rgb(20 18 14 / 0.5);
   --walk-eye-caption: var(--ink);
   --walk-eye-caption-fill: color-mix(in srgb, var(--card) 90%, transparent);
   --walk-hint-fill: color-mix(in srgb, var(--card) 86%, transparent);
   --walk-hint-ink: var(--ink);
-  --walk-uses: var(--ink-3);
-  --walk-line: var(--ink-2);
   --walk-curtain: var(--paper);
 }
 

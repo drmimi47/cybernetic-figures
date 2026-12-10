@@ -4,7 +4,7 @@ import { anchorOf } from '../pages/order'
 import { useNear } from '../components/useNear'
 import { useReducedMotion } from '../components/useReducedMotion'
 import { loadClinic } from '../data'
-import { loopWhileVisible, mountCanvas } from '../three/studio'
+import { loopWhileVisible, mountCanvas, watchView } from '../three/studio'
 import { leadRemark, loadWalk, type WalkData } from '../walk/data'
 import { WalkScene } from '../walk/scene'
 import { watchSize } from '../zoom'
@@ -76,10 +76,12 @@ export default function WalkThrough() {
       const el = win.current
       // the picture's size, and the view from the eyes' frame laid where its box is when open
       let fresh = true
-      // px: each tag's width, measured once a size
+      // px: each tag's width, measured once a size; the window's, read as it changes, never in the loop (watchView)
       const widths = d.stops.map(() => 0)
+      let boxW = box.clientWidth
       const fit = () => {
-        scene!.resize(box.clientWidth, box.clientHeight)
+        boxW = box.clientWidth
+        scene!.resize(boxW, box.clientHeight)
         const e = eye.current
         if (e) {
           const rest = scene!.eyeRest
@@ -96,9 +98,9 @@ export default function WalkThrough() {
       const at = { x: 0, y: 0 }
       let t = 0
       let first = true
-      stop = loopWhileVisible(el, (dt) => {
-        const r = el.getBoundingClientRect()
-        if (r.bottom <= 0 || r.top >= window.innerHeight) return
+      const view = watchView(el)
+      const loop = loopWhileVisible(el, (dt) => {
+        if (!view.on) return
         const still = live.current.reduced
         // still, it is drawn once (and again when its size changes)
         if (still && !fresh) return
@@ -121,7 +123,7 @@ export default function WalkThrough() {
           // kept inside the window, a narrow one above all
           widths[k] ||= tag.offsetWidth
           const half = widths[k] / 2 + EDGE
-          const x = Math.min(Math.max(at.x, half), Math.max(half, box.clientWidth - half))
+          const x = Math.min(Math.max(at.x, half), Math.max(half, boxW - half))
           tag.style.transform = `translate3d(${x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0) translate(-50%, -100%)`
           // under the view from the eyes while it is open
           tag.style.opacity = (o.tags[k] * (1 - open)).toFixed(3)
@@ -145,6 +147,10 @@ export default function WalkThrough() {
           setReady(true)
         }
       })
+      stop = () => {
+        loop()
+        view.stop()
+      }
     }
     void build()
     return () => {
@@ -165,16 +171,8 @@ export default function WalkThrough() {
         <Reveal className="section__head">
           <h2 className="h1" id="walk-title">
             {WALK_COPY.title}
-            <span className="soft"> {WALK_COPY.soft}</span>
           </h2>
           <p className="lead section__lead">{WALK_COPY.lead}</p>
-          <ul className="walk__uses" aria-label="Drawn from">
-            {WALK_COPY.uses.map((u) => (
-              <li key={u.plugin}>
-                <b>{u.plugin}</b> {u.what}
-              </li>
-            ))}
-          </ul>
         </Reveal>
 
         <Reveal className="walk__panel">
@@ -231,14 +229,6 @@ export default function WalkThrough() {
               ))}
             </ul>
           )}
-          <ol className="walk__lines">
-            {WALK_COPY.lines.map((l, i) => (
-              <li key={l}>
-                <span className="walk__line-n">{String(i + 1).padStart(2, '0')}</span>
-                {l}
-              </li>
-            ))}
-          </ol>
         </Reveal>
       </div>
     </section>

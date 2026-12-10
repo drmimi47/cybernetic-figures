@@ -5,7 +5,7 @@ import { loadHousehold } from '../render/household'
 import { loadLooks } from '../render/looks'
 import { planInfill, RenderScene } from '../render/scene'
 import { renderAt, STILL } from '../render/wipe'
-import { loopWhileVisible, mountCanvas } from '../three/studio'
+import { loopWhileVisible, mountCanvas, watchView } from '../three/studio'
 import { watchSize } from '../zoom'
 import './render.css'
 
@@ -71,23 +71,27 @@ export default function RenderWindow({ active, reduced, onReady }: Props) {
       }
       scene = built
       const box = host.current
-      const fit = () => scene!.resize(box.clientWidth, box.clientHeight)
+      // the window's width, read as it changes, never in the loop (watchView)
+      let width = box.clientWidth
+      const fit = () => {
+        width = box.clientWidth
+        scene!.resize(width, box.clientHeight)
+      }
       unfit = watchSize(box, fit)
       const el = root.current
+      const view = watchView(el)
       let first = true
-      stop = loopWhileVisible(el, (dt) => {
+      const loop = loopWhileVisible(el, (dt) => {
         const L = live.current
         if (!L.active) return
-        const r = el.getBoundingClientRect()
-        if (r.bottom <= 0 || r.top >= window.innerHeight) return
+        if (!view.on) return
         // it plays only while it is well in view
-        const inView = r.top < window.innerHeight * 0.85 && r.bottom > window.innerHeight * 0.15
-        if (inView && !L.reduced) t.current += dt
+        if (view.inView && !L.reduced) t.current += dt
         const s = L.reduced ? STILL : renderAt(t.current)
         scene!.frame(s)
         const ln = line.current
         if (ln) {
-          ln.style.transform = `translate3d(${(s.look.wipe * box.clientWidth).toFixed(1)}px, 0, 0)`
+          ln.style.transform = `translate3d(${(s.look.wipe * width).toFixed(1)}px, 0, 0)`
           ln.style.opacity = s.line.toFixed(3)
         }
         if (veil.current) veil.current.style.opacity = s.veil.toFixed(3)
@@ -97,6 +101,10 @@ export default function RenderWindow({ active, reduced, onReady }: Props) {
           L.onReady?.()
         }
       })
+      stop = () => {
+        loop()
+        view.stop()
+      }
     }
     void build()
     return () => {

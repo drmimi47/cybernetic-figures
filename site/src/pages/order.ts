@@ -26,6 +26,7 @@ export type SectionKey =
   | 'values'
   | 'story'
   | 'walk'
+  | 'demo'
   | 'system'
   | 'compare'
   | 'faq'
@@ -33,10 +34,10 @@ export type SectionKey =
   | RetiredKey
 
 /** Sections merged into others on 2026-12-07 (the author's board): Every body into the library's sequence, the Render
- *  section into the Plugins' Render card, and (that evening) Under the hood into the Plugins cards' backs and the line
- *  under their grid (pluginsCopy.ts). Not in ORDER, so not on the page as sections of their own; kept as keys only so
- *  their components still type-check while their parts are reused (Under the hood's words, stackCopy.ts, are what
- *  tests/plugins.test.ts holds the backs to). `anchorOf` throws for them, as for any key not in the order. */
+ *  section into the Plugins' Render card, and (that evening) Under the hood into the Plugins cards' open views (pluginsCopy.ts;
+ *  its Run row a line under their grid for a while, then off the page). Not in ORDER, so not on the page as sections
+ *  of their own; kept as keys only so their components still type-check while their parts are reused (Under the hood's words, stackCopy.ts, are what
+ *  tests/plugins.test.ts holds the open views to). `anchorOf` throws for them, as for any key not in the order. */
 export type RetiredKey = 'every-body' | 'render-prompt' | 'stack'
 
 /** A key the page can show: one ORDER may list. */
@@ -78,7 +79,7 @@ export const ORDER: readonly Section[] = [
   // Every body is a part of its sequence since 2026-12-07, and its footer link with it; its night is inside its
   // rounded frame on the paper since then, not a ground the section stands on ('night-then-paper' until then)
   { key: 'library', marks: [mark('library', 'Library')], footer: 'Library', theme: 'paper' },
-  // the Render section is the Render card's since 2026-12-07, and Under the hood the cards' backs'
+  // the Render section is the Render card's since 2026-12-07, and Under the hood the cards' open views'
   { key: 'plugins', marks: [mark('plugins', 'Plugins')], footer: 'Plugins', theme: 'paper' },
   { key: 'showcase', marks: [mark('showcase', 'Showcase')], footer: 'Showcase', theme: 'paper' },
   { key: 'how', marks: [mark('how', 'How it works')], footer: 'How it works', theme: 'paper' },
@@ -86,6 +87,9 @@ export const ORDER: readonly Section[] = [
   { key: 'story', marks: [], theme: 'paper', story: true },
   { key: 'posable', marks: [mark('posable', 'Posable')], footer: 'Posable', theme: 'paper' },
   { key: 'walk', marks: [mark('walk', 'Walk-through')], theme: 'paper' },
+  // the demo window (2026-12-09, the author's placement C): after the story, Posable and the walk-through, the "now you
+  // try"; the call to action (brand.ts PILOT_HREF) leads here
+  { key: 'demo', marks: [mark('demo', 'Demo')], theme: 'paper' },
   { key: 'values', marks: [mark('values', 'Values')], theme: 'night' },
   { key: 'compare', marks: [mark('compare', 'Where it stands')], theme: 'paper' },
   { key: 'system', marks: [mark('system', 'The system')], footer: 'The system', theme: 'paper' },

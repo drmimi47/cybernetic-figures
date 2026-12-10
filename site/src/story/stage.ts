@@ -12,6 +12,7 @@ import { kindFloor, kindInk } from './kinds'
 import { buildField, buildPlan, CUT, pocheUniforms, ribbon, shapeOf, type PlanModel } from './plan3d'
 import {
   cascadeStart,
+  catchUp,
   DROP,
   dropAt,
   dropStyle,
@@ -32,7 +33,7 @@ import {
   type DropStyle,
 } from './rain'
 import { buildFlows, buildGraph, type FlowUniforms, type GraphUniforms } from './syntax3d'
-import { fillFit, hourOf, OPEN_FIRST, OPEN_FROM, POSE_A, POSE_B, type StoryState } from './script'
+import { fillFit, hourOf, OPEN_FIRST, OPEN_FROM, POSE_A, POSE_B, type Shot, type StoryState } from './script'
 import { pixelRatio } from '../zoom'
 
 /** px: the page's fixed header (chrome.css .nav), which tags fade under */
@@ -44,6 +45,28 @@ const STAGE_DPR = 1.75
  *  a camera, all set from a StoryState each frame. */
 
 const D = Math.PI / 180
+/** degrees: the camera's field of view, top to bottom */
+const FOV = 20
+/** 2 tan(FOV / 2): the floor's height in the picture over the camera's distance, straight down */
+const FOV_K = 2 * Math.tan((FOV / 2) * D)
+
+/** How far the camera stands back from a shot's own distance, as a share of it (`placeCamera`): on a phone's opening as
+ *  far as shows the whole floor across its width (script.ts `fillFit`), else further back on a screen less wide than
+ *  3:2, or one whose copy column takes more of it than the shots were framed for (`roomier`). `aspect` is the
+ *  picture's width over its usable height (`usable` px, above a dock). Pure. */
+export function standBack(c: Shot, aspect: number, usable: number, roomier = 1): number {
+  const fill = fillFit(c, aspect, (usable - 2 * (HEADER + 8)) / usable, FOV_K)
+  return fill ?? Math.max(aspect < 1.5 ? Math.pow(1.5 / aspect, 0.82) : 1, roomier)
+}
+
+/** A panel's straight-down shot (the opening's) in a box `w` x `h` px whose foot keeps `dock` px clear (Opening.tsx
+ *  `dockPx`), as `placeCamera` frames it: px a metre of the floor, and the px in the box its point lands on (from the
+ *  box's top left). Straight down on the flat drawing, the picture is the plan scaled and moved, so the opening's
+ *  posters (Opening.tsx) are laid under its canvas by this. Pure. */
+export function panelFloor(c: Shot, w: number, h: number, dock: number): { scale: number; x: number; y: number } {
+  const usable = Math.max(1, h - Math.min(dock, h * 0.5))
+  return { scale: usable / (c.dist * standBack(c, w / usable, usable) * FOV_K), x: w / 2, y: usable / 2 }
+}
 const rotOf = (planHeading: number) => planHeading + Math.PI / 2
 /** a lying figure's heading, from the direction its head lies in (the lie pose: crowd.ts) */
 const lieHeading = (hx: number, hy: number) => Math.atan2(-hx, hy)
@@ -78,10 +101,15 @@ function upright(pose: PoseName, type: BodyType): PoseName {
 
 const LIGHT = {
   bg: new THREE.Color(PALETTE.paper),
-  slab: new THREE.Color('#fbfaf6'),
+  slab: COLOR.floor.clone(),
+  // the floor once the walls stand: a step down from the flat drawing's white, so the porcelain figures and the walls'
+  // grey sides stand off it; the flat drawing (the opening's, Raise's start) keeps its white (the contrast pass of
+  // 2026-12-08; three/materials.ts COLOR.floor, COLOR.floorRaised)
+  slabRaised: COLOR.floorRaised.clone(),
   cap: new THREE.Color(PALETTE.ink),
-  side: new THREE.Color('#fbfaf7'),
-  furn: new THREE.Color('#ebe7df'),
+  // the walls' sides and the furniture: greys a step under the floor (three/materials.ts COLOR.wall, COLOR.furniture)
+  side: COLOR.wall.clone(),
+  furn: COLOR.furniture.clone(),
 }
 const DARK = {
   bg: new THREE.Color(PALETTE.night),
@@ -236,7 +264,7 @@ function parseCards(clinic: Clinic, name: (n: Clinic['graph']['nodes'][number]) 
 export class Stage {
   readonly renderer: THREE.WebGLRenderer
   readonly scene = new THREE.Scene()
-  readonly camera = new THREE.PerspectiveCamera(20, 1, 0.5, 900)
+  readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 900)
   private readonly overlay: HTMLElement
   private readonly plan: PlanModel
   private readonly field: ReturnType<typeof buildField>
@@ -828,7 +856,8 @@ export class Stage {
     const go = s.rain > 0
     const snap = !R.primed || (s.rain <= 0 && s.placed > 0)
     R.primed = true
-    stepCascade(C, go, dt, snap || this.reducedMotion, C)
+    // never behind the scroll: a reader faster than the clock finds every figure landed by the catch-up's end
+    stepCascade(C, go, dt, snap || this.reducedMotion, C, catchUp(s.land ?? 0))
     const m = C.leave >= 0 ? inSight(C, R.at) : 0
     let landed = 0
     for (let i = 0; i < this.placed.length; i++) {
@@ -900,20 +929,20 @@ export class Stage {
   }
 
   private placeCamera(s: StoryState): void {
-    const c = s.cam
     // a panel's foot kept clear (`dock`): the picture fitted to the area above it, and stepped back to fit there
     const dock = this.panel ? Math.min(this.dock, this.height * 0.5) : 0
     const usable = Math.max(1, this.height - dock)
     const aspect = this.width / usable
     const narrow = !this.panel && this.width < 900
+    // a shot with a narrow screen's own framing (the Place chapter's close-up: script.ts `placeShot`) takes it there
+    const c = narrow && s.cam.narrow ? { ...s.cam, ...s.cam.narrow } : s.cam
     // a narrow screen fits less width: step back; so does a wide one whose copy column takes more of it than the
     // shots were framed for, and the picture moves right with the copy's edge
     const copy = !narrow && !this.panel && this.copyRight ? Math.min(0.7, this.copyRight / this.width) : FRAMED_COPY
     const roomier = Math.max(1, Math.pow((1 - FRAMED_COPY) / (1 - copy), 0.82))
     // the opening on a phone: stood back only as far as fills its width with the whole floor, clear of the header
     // (script.ts `fillFit`; until 2026-12-03 a phone stepped back as a wide screen does, the floor 56% of its width)
-    const fill = fillFit(c, aspect, (usable - 2 * (HEADER + 8)) / usable, 2 * Math.tan((this.camera.fov / 2) * D))
-    const fit = fill ?? Math.max(aspect < 1.5 ? Math.pow(1.5 / aspect, 0.82) : 1, roomier)
+    const fit = standBack(c, aspect, usable, roomier)
     const shift = c.shift * Math.max(1, copy / FRAMED_COPY)
     const drift = this.reducedMotion ? 0 : Math.sin(this.time * 0.07) * 3
     const az = (c.az + drift * (1 - Math.min(1, c.el / 85))) * D
@@ -943,7 +972,10 @@ export class Stage {
   private light(s: StoryState, day: number, dark: number): void {
     const bg = this.scene.background as THREE.Color
     bg.copy(LIGHT.bg).lerp(DARK.bg, dark)
-    ;(this.plan.slab.material as THREE.MeshStandardMaterial).color.copy(LIGHT.slab).lerp(DARK.slab, dark)
+    ;(this.plan.slab.material as THREE.MeshStandardMaterial).color
+      .copy(LIGHT.slab)
+      .lerp(LIGHT.slabRaised, clamp01(s.wallH / CUT))
+      .lerp(DARK.slab, dark)
     pocheUniforms.uCap.value.copy(LIGHT.cap).lerp(DARK.cap, dark)
     pocheUniforms.uSide.value.copy(LIGHT.side).lerp(DARK.side, dark)
     ;(this.plan.furniture.material as THREE.MeshStandardMaterial).color.copy(LIGHT.furn).lerp(DARK.furn, dark)

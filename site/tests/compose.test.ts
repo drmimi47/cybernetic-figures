@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { GROUND, LABEL_AT, LAYERS, MASKS } from '../src/compose/masks'
 import {
@@ -242,19 +244,44 @@ describe('the loop', () => {
 })
 
 describe('the row of plugins', () => {
-  it('has six, in the order the row shows them, Compose after Pose, each with a short line of its own', () => {
-    expect(PLUGINS.map((p) => p.id)).toEqual(['populate', 'compose', 'animate', 'render', 'perceive', 'pose'])
+  // (the order since the night of 2026-12-07, with the cards' three sizes: tests/plugins.test.ts)
+  it('has six, in the order the grid shows them, Compose among them, each with a short line of its own', () => {
+    expect(PLUGINS.map((p) => p.id)).toEqual(['perceive', 'compose', 'populate', 'pose', 'animate', 'render'])
     expect(new Set(PLUGINS.map((p) => p.name)).size).toBe(PLUGINS.length)
-    for (const p of PLUGINS) expect(p.line.split(/\s+/).length, p.id).toBeLessThanOrEqual(14)
-    expect(PLUGINS.find((p) => p.id === 'compose')!.line.split(/\s+/).length).toBeLessThanOrEqual(12)
+    for (const p of PLUGINS) expect(p.more.line.split(/\s+/).length, p.id).toBeLessThanOrEqual(14)
+    expect(PLUGINS.find((p) => p.id === 'compose')!.more.line.split(/\s+/).length).toBeLessThanOrEqual(12)
   })
 
-  it('says how many in its headline', () => {
-    expect(PLUGINS_TITLE.head).toBe('One figure. Six plugins.')
+  // the author's ask (the night of 2026-12-07): "ensure that the compose plugin is more vertical dimensions so that the
+  // video being shown is nice and large to see in detail. crop it better"
+  it('gives Compose the one tall card, its picture covering the window edge to edge', () => {
+    const c = PLUGINS.find((p) => p.id === 'compose')!
+    expect(c.tile).toBe('small')
+    expect(PLUGINS.filter((p) => p.tile === 'small')).toHaveLength(1)
+    const tokens = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8')
+    expect(tokens).toContain('--plugins-aspect-small: 2 / 3;')
+    const css = readFileSync(new URL('../src/sections/compose.css', import.meta.url), 'utf8')
+    // the window a size container, the picture its own shape and at least as wide and as tall as it
+    expect(css).toMatch(/\.compose-win\s*{[^}]*container-type: size;/)
+    expect(css).toMatch(/--compose-w: max\(100cqw, 100cqh \* 819 \/ 1024\);/)
+    expect(css).toMatch(/\.compose-win__pic\s*{[^}]*aspect-ratio: 819 \/ 1024;/)
+    // no margin round it, no print laid on the ground
+    expect(css).not.toMatch(/--compose-margin|--compose-shadow|--compose-radius/)
+    // the crop's share from the left and the top, each between none and all
+    for (const re of [/--compose-focus-x: ([\d.]+);/, /--compose-focus-y: ([\d.]+);/]) {
+      const v = Number(re.exec(tokens)![1])
+      expect(v).toBeGreaterThanOrEqual(0)
+      expect(v).toBeLessThanOrEqual(1)
+    }
+  })
+
+  it("has the author's headline (since 2026-12-09; until then it counted the plugins)", () => {
+    expect(PLUGINS_TITLE.head).toBe('Expect more from your entourage.')
   })
 
   it('says what the page may say', () => {
-    const words = [PLUGINS_TITLE.head, PLUGINS_TITLE.soft, ...PLUGINS.map((p) => `${p.name} ${p.line}`)].join(' ')
+    // (the head's grey line went on 2026-12-08)
+    const words = [PLUGINS_TITLE.head, ...PLUGINS.map((p) => `${p.name} ${p.more.line}`)].join(' ')
     for (const w of [/tracked/i, /detected/i, /estimat/i, /exact match/i, /centred/i, /\brain\b/i, /mediapipe/i, /yolo/i, /motionbricks/i]) {
       expect(words).not.toMatch(w)
     }

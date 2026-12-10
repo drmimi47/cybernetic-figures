@@ -25,10 +25,8 @@ export default function Faq() {
     <section className="section faq" {...anchorOf('faq')} aria-labelledby="faq-title">
       <div className="wrap faq__grid">
         <Reveal className="faq__head">
-          <p className="label faq__label">{FAQ_COPY.label}</p>
           <h2 className="h1 faq__title" id="faq-title">
             {FAQ_COPY.title}
-            <span className="soft"> {FAQ_COPY.soft}</span>
           </h2>
         </Reveal>
         <Reveal as="ul" className="faq__list" threshold={0.1}>

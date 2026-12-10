@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import * as THREE from 'three'
 import { useNear } from '../components/useNear'
 import { GROUND, LABEL_AT, LAYERS, MASKS } from '../compose/masks'
 import { STILL_T, ghostsAt, outlineAt } from '../compose/motion'
 import { HORIZON, PICTURE } from '../compose/picture'
 import { ComposeScene } from '../compose/scene'
-import { loopWhileVisible, mountCanvas } from '../three/studio'
+import { loopWhileVisible, mountCanvas, watchView } from '../three/studio'
 import { watchSize } from '../zoom'
 import './compose.css'
 
@@ -31,7 +31,7 @@ const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`
 
 /** The Compose tab's window, a proposal drawn as one: a photo of the Temple of Apollo at Side read into what stands
  *  near, in the middle and far, and one porcelain mannequin set into it (compose/: the picture and its camera, the
- *  masks traced by hand, the loop, the scene). The photo is shown as soon as the window comes near, so the window is
+ *  masks traced by hand, the loop, the scene), covering the window edge to edge (compose.css). The photo is shown as soon as the window comes near, so the window is
  *  never empty; the live picture fades in over it once built. One pass (compose/motion.ts): the ground and then each
  *  column, drum and stone is picked out, a thin line drawn round it, its layer named small; the still frames of the
  *  figure along its way come up faint, a chronophotograph; the live figure walks in, passes behind the drums and the
@@ -96,19 +96,18 @@ export default function ComposeWindow({ active, reduced, onReady }: Props) {
       unfit = watchSize(box, fit)
       let laying: Promise<void> | null = null
       const el = root.current
+      const view = watchView(el)
       let first = true
-      stop = loopWhileVisible(el, (dt) => {
+      const loop = loopWhileVisible(el, (dt) => {
         const L = live.current
         if (!L.active) return
-        const r = el.getBoundingClientRect()
-        if (r.bottom <= 0 || r.top >= window.innerHeight) return
+        if (!view.on) return
         // the chronophotograph is laid in once for each size, a frame at a time between the page's frames
         laying ??= scene!.layPlate().finally(() => {
           laying = null
         })
         // it plays only while it is well in view, as the row's timer counts (Plugins.tsx)
-        const inView = r.top < window.innerHeight * 0.85 && r.bottom > window.innerHeight * 0.15
-        if (inView && !L.reduced) t.current += dt
+        if (view.inView && !L.reduced) t.current += dt
         const at = L.reduced ? STILL_T : t.current
         scene!.frame(at, ghostsAt(at))
         // the outlines picked out, and each layer's name as its first outline is drawn
@@ -131,6 +130,10 @@ export default function ComposeWindow({ active, reduced, onReady }: Props) {
           L.onReady?.()
         }
       })
+      stop = () => {
+        loop()
+        view.stop()
+      }
     }
     void build()
     return () => {
@@ -175,7 +178,8 @@ export default function ComposeWindow({ active, reduced, onReady }: Props) {
               labels.current[i] = e
             }}
             className="compose-win__tag"
-            style={{ left: pct(LABEL_AT[l][0], PICTURE.w), top: pct(LABEL_AT[l][1], PICTURE.h) }}
+            // its left through --compose-tag-x, which compose.css keeps inside the cropped window
+            style={{ '--compose-tag-x': pct(LABEL_AT[l][0], PICTURE.w), top: pct(LABEL_AT[l][1], PICTURE.h) } as CSSProperties}
           >
             {l}
           </span>

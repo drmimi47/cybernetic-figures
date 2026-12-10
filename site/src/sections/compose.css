@@ -8,6 +8,8 @@
   inset: 0;
   z-index: 5;
   overflow: hidden;
+  /* a container, so the picture can cover it (the cq units below) */
+  container-type: size;
   background: var(--compose-ground);
   pointer-events: none;
   -webkit-user-select: none;
@@ -25,19 +27,24 @@
   transition: opacity 0.45s var(--ease-out);
 }
 
-/* the picture: its own shape (819 x 1024), as tall as the window allows inside a margin of the ground, centred, like a
-   print laid on the table */
+/* the picture: its own shape (819 x 1024), covering the window edge to edge (the night of 2026-12-07, the author's ask
+   for Compose: "nice and large to see in detail. crop it better"; until then a print laid on the ground, as tall as the
+   window allowed inside a margin, which on a landscape card left it small in the middle). What does not fit is cut off
+   by the window, the share of it taken from the left and the top set by --compose-focus-x and -y (tokens.css): in an
+   upright card only a little of the sides goes, more of the left than the right; in a wider one the sky above the
+   temple goes before the ground in front. The live picture, the outlines and the names are laid on the picture, so
+   they are cropped with it. */
 .compose-win__pic {
+  --compose-w: max(100cqw, 100cqh * 819 / 1024);
+  /* how much of the picture is cut off at the left, in the picture's own px */
+  --compose-crop-l: calc((var(--compose-w) - 100cqw) * var(--compose-focus-x));
   position: absolute;
-  top: var(--compose-margin);
-  bottom: var(--compose-margin);
-  left: 50%;
+  top: calc((100cqh - var(--compose-w) * 1024 / 819) * var(--compose-focus-y));
+  left: calc(-1 * var(--compose-crop-l));
+  width: var(--compose-w);
   aspect-ratio: 819 / 1024;
-  transform: translateX(-50%);
-  border-radius: var(--compose-radius);
   overflow: hidden;
   background: var(--paper-2);
-  box-shadow: var(--compose-shadow);
 }
 
 .compose-win__photo,
@@ -97,10 +104,17 @@
 }
 
 /* a layer's name, small, in the site's label type, on a chip of the ground so it reads over the photo */
+/* (its left kept inside what the window shows, as the picture is cropped: a name near the edge, the far layer's, comes
+   in to stay whole) */
 .compose-win__tag {
   position: absolute;
+  left: clamp(
+    calc(var(--compose-crop-l) + var(--compose-tag-room)),
+    var(--compose-tag-x, 0px),
+    calc(var(--compose-crop-l) + 100cqw - var(--compose-tag-room))
+  );
   transform: translate(-50%, -50%);
-  padding: 2px 6px 1px;
+  padding: 2px 0.375rem 1px;
   border-radius: 999px;
   background: var(--compose-tag-fill);
   color: var(--compose-tag-ink);
@@ -113,16 +127,16 @@
   opacity: 0;
 }
 
-/* the horizon's name at the picture's left edge, just over its line */
+/* the horizon's name at the window's left edge, just over its line */
 .compose-win__tag--horizon {
-  left: 8px;
+  left: calc(var(--compose-crop-l) + 0.5rem);
   transform: translate(0, -125%);
 }
 
 @media (max-width: 720px) {
   .compose-win__tag {
     font-size: 0.62rem;
-    padding: 1px 5px 0;
+    padding: 1px 0.3125rem 0;
   }
 }
 

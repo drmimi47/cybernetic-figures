@@ -12,7 +12,11 @@ import { HOSTS_COPY, LEFT_OFF, TOOL_NODES, hostLoops } from '../src/sections/hos
 
 const hosts = HOSTS_COPY.hosts
 const node = (id: string) => NODES.find((n) => n.id === id)
-const words = [HOSTS_COPY.title, HOSTS_COPY.soft, HOSTS_COPY.lead, HOSTS_COPY.trademarks, ...hosts.map((h) => h.name)]
+// (the grey second line, "And on its own.", went on 2026-12-08, the author's ask)
+const words = [HOSTS_COPY.lead, ...hosts.map((h) => h.name)]
+/** the author's ask, 2026-12-08: the hosts title says Coming soon. Its own two words are the one exception to the
+ *  page's ban on status words; the rest of the title, and every other word here, is held to it as before */
+const HOSTS_SOON = 'Coming soon '
 const src = (file: string) => readFileSync(new URL(`../src/sections/${file}`, import.meta.url), 'utf8')
 const publicFile = (path: string) => new URL(`../public${path}`, import.meta.url)
 
@@ -56,6 +60,13 @@ describe('Where it works: the hosts', () => {
     expect(plain(env.text)).toMatch(/web-based environment.*website/i)
     expect(home[0].name).toMatch(/browser/i)
     expect(home[0].logo).toBeUndefined()
+  })
+
+  it('name the product on its own card: the mark and "Figurant" as a lockup, "In the browser" under it (2026-12-07)', () => {
+    const tsx = src('Hosts.tsx')
+    expect(tsx).toMatch(/host__lockup/)
+    expect(tsx).toMatch(/host__brand">\{NAME\}/)
+    expect(src('hosts.css')).toMatch(/\.host__brand\s*\{[^}]*font-size:\s*var\(--hosts-word\)/)
   })
 
   it('run the loops their boxes run, and between them all three', () => {
@@ -126,7 +137,14 @@ describe('Where it works: the page', () => {
 
 describe('Where it works: the words', () => {
   it('say what the page may say', () => {
-    const all = words.join(' ')
+    // the author's ask, 2026-12-08: the section says Coming soon, at its head and nowhere else; since 2026-12-09 as
+    // its one line (the lead), no display title
+    expect(HOSTS_COPY.lead).toBe('Coming soon to the tools you know.')
+    expect(HOSTS_COPY).not.toHaveProperty('soft')
+    expect(HOSTS_COPY).not.toHaveProperty('title')
+    expect(src('Hosts.tsx')).not.toMatch(/HOSTS_COPY\.(soft|title)/)
+    expect(src('Hosts.tsx')).toMatch(/id="hosts-title"/)
+    const all = words.map((w) => (w === HOSTS_COPY.lead ? w.slice(HOSTS_SOON.length) : w)).join(' ')
     for (const w of [
       /tracked/i,
       /detected/i,
@@ -147,10 +165,19 @@ describe('Where it works: the words', () => {
     }
   })
 
-  it('keep the names short and the trademark line to one quiet sentence', () => {
+  it('keep the names short', () => {
     for (const h of hosts) expect(h.name.length, h.id).toBeLessThanOrEqual(16)
     expect(HOSTS_COPY.lead.length).toBeLessThanOrEqual(160)
-    expect(HOSTS_COPY.trademarks).toBe('Rhinoceros, Grasshopper and Revit are trademarks of their respective owners.')
+  })
+
+  // the line under the row ("Rhinoceros, Grasshopper and Revit are trademarks of their respective owners.") was taken
+  // out on 2026-12-07, the author's ask: unnecessary text on the page
+  it('carry no trademark line under the row', () => {
+    expect(Object.keys(HOSTS_COPY)).not.toContain('trademarks')
+    expect(words.join(' ')).not.toMatch(/trademark|respective owners/i)
+    expect(src('Hosts.tsx')).not.toMatch(/hosts__marks|trademark/)
+    expect(src('hosts.css')).not.toMatch(/\.hosts__marks/)
+    expect(readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8')).not.toContain('--hosts-marks')
   })
 
   it('stand on their own, wherever the section is: no word leaning on The system, which may come after', () => {

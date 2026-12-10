@@ -96,8 +96,9 @@ export function loopWhileVisible(el: Element, frame: (dt: number, t: number) => 
     raf = 0
   }
   const io = new IntersectionObserver(
-    ([entry]) => {
-      visible = entry.isIntersecting
+    (entries) => {
+      // the last is the latest: a jump across the page queues both its coming and its going
+      visible = entries[entries.length - 1].isIntersecting
       if (visible && !document.hidden) start()
       else stop()
     },
@@ -111,6 +112,39 @@ export function loopWhileVisible(el: Element, frame: (dt: number, t: number) => 
     io.disconnect()
     document.removeEventListener('visibilitychange', onVis)
   }
+}
+
+/** the band of the screen a window counts as well in view in (its clock runs only there): 15% to 85% down */
+export const VIEW_BAND = { top: 0.15, bottom: 0.85 }
+
+/** the rootMargin that narrows the screen to `VIEW_BAND`. Pure. */
+export const bandMargin = (band = VIEW_BAND) => `${-Math.round(band.top * 100)}% 0px ${-Math.round((1 - band.bottom) * 100)}% 0px`
+
+/** Where an element stands against the screen, as a frame's loop asks it: `on`, some of it on the screen; `inView`,
+ *  some of it within `VIEW_BAND`. */
+export interface View {
+  readonly on: boolean
+  readonly inView: boolean
+  stop(): void
+}
+
+/** Keep `el`'s place against the screen (`View`) by IntersectionObservers, for a loop to read each frame, instead of
+ *  its box (`getBoundingClientRect`). A box read in a frame's loop makes the browser lay the page out there and then,
+ *  over what the loops before it have just moved, and again before it paints: the Plugins section's windows did it
+ *  eight times a frame, 1.1 ms of the frame's 5.5 on the main thread (measured 2026-12-08, the build, 1707 x 960 at
+ *  1.5x). The observers say the same as the box would, a frame later at most. */
+export function watchView(el: Element, band = VIEW_BAND): View {
+  const view = { on: false, inView: false, stop: () => {} }
+  const last = (entries: IntersectionObserverEntry[]) => entries[entries.length - 1].isIntersecting
+  const onIo = new IntersectionObserver((entries) => (view.on = last(entries)))
+  const bandIo = new IntersectionObserver((entries) => (view.inView = last(entries)), { rootMargin: bandMargin(band) })
+  onIo.observe(el)
+  bandIo.observe(el)
+  view.stop = () => {
+    onIo.disconnect()
+    bandIo.disconnect()
+  }
+  return view
 }
 
 /** Keep a renderer and camera sized to their canvas's box, and drawn at the page's pixel ratio as it is zoomed. */

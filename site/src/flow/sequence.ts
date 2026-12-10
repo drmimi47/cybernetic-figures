@@ -25,6 +25,11 @@ export const FADE = 900
 export const STAGGER = 80
 /** a line's ink is drawn along it in this time */
 export const DRAW = 800
+/** a loop shown by the reader (hover, focus or click) lights faster than the cycle: its crossfade, its lines' draw, and
+ *  the share of the step-down delays it keeps (the author, 2026-12-08) */
+export const QUICK_FADE = 280
+export const QUICK_DRAW = 300
+export const QUICK_PACE = 0.35
 /** from the section coming into view (all of it fading in quiet) to the first loop lighting */
 export const INTRO = 900
 

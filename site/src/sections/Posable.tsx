@@ -248,7 +248,9 @@ export default function Posable() {
           <h2 className="h1 posable__title" id="posable-title">
             {POSABLE_COPY.title}
           </h2>
+          {/* the paragraph, then after a space its last line in ink, as the question band sets its own (2026-12-09) */}
           <p className="lead posable__lead">{POSABLE_COPY.body}</p>
+          <p className="lead posable__turn">{POSABLE_COPY.end}</p>
         </Reveal>
       </div>
     </section>

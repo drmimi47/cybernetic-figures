@@ -3,8 +3,9 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { anchorOf, arrowTo, FOOTER_MARK, footerLinks, ORDER, rulerSegments, type Section } from '../src/pages/order'
 import { openingAllows, settleOpening } from '../src/story/progress'
-import { CHAPTERS, PLAYED, QUESTION, QUESTION_INK_FROM } from '../src/story/script'
+import { CHAPTERS, PLAYED, QUESTION, QUESTION_INK_FROM, QUESTION_PARA, QUESTION_TURN } from '../src/story/script'
 import { STACK_COPY } from '../src/sections/stackCopy'
+import { LOOKS } from '../src/opening/house'
 
 /** The home page's order (pages/order.ts): one list that Home, the debug ruler, the footer, each section's id and
  *  data-label and the in-page links' arrows all follow, so moving one line moves everything. Every check here runs on
@@ -202,8 +203,9 @@ describe('the home page order', () => {
         expect(PAGE_IDS.has(m[1]), `${f}: #${m[1]}`).toBe(true)
       }
     }
-    // the closing's, the manifesto's, the call to action's and the footer's own (Footer.tsx builds its hrefs: footerLinks)
-    expect(n).toBeGreaterThanOrEqual(4)
+    // the call to action's and the footer's own (Footer.tsx builds its hrefs: footerLinks); the closing's "Watch it
+    // again" (/#top) went on 2026-12-07, the manifesto's with its page on 2026-12-10
+    expect(n).toBeGreaterThanOrEqual(2)
   })
 
   it('numbers no section in its words or its sources: the ruler is the only place a number is given', () => {
@@ -317,7 +319,13 @@ describe('what a reorder cannot reach', () => {
     // manifesto") was merged into the opening's h1 as its soft line on 2026-12-07
     const opening = FILES.find((x) => x.f === 'story/Opening.tsx')!.src
     expect(opening.match(/<h1\b/g)).toHaveLength(1)
-    expect(opening).toMatch(/<h1 className="opening__title"[^>]*>\s*\{PROMISE\}\s*<span className="soft">\s*\{PROMISE_2\}<\/span>\s*<\/h1>/)
+    // since 2026-12-08 the author's "Figures designed for your projects": read once as PROMISE, drawn as its lead and a word
+    // that flips with the drawing on screen
+    expect(opening).toMatch(/<h1 className="opening__title"[^>]*>\s*<span className="visually-hidden">\{PROMISE\}<\/span>[\s\S]*?\{PROMISE_LEAD\}[\s\S]*?\{PROMISE_YOUR\} <FlipWord className="opening__word" word=\{word\} \/>\s*<\/span>\s*<\/h1>/)
+    // its words in turn: projects, then plans, sections, renders (the loft's last beat, from its silhouettes' fill),
+    // drawings (the author's cycle of 2026-12-08, "ideas" left out)
+    for (const w of ["word: 'plans'", "word: 'sections'", "word: 'drawings'", "last: { word: 'renders', at: 0.735 }"]) expect(opening).toContain(w)
+    expect(LOOKS.poche[0]).toBe(0.735)
     expect(ORDER.find((s) => s.key === 'opening')!.marks).toEqual([{ id: 'top', label: 'Opening' }])
     for (const { f, src } of FILES) expect(src, f).not.toMatch(/\bid="promise"|#promise\b|\.promise\b/)
     // the home page's one h1 (the manifesto and the lab are pages of their own)
@@ -372,14 +380,14 @@ describe('the page as the author arranged it on 2026-12-07', () => {
     for (const { f, src: s } of FILES) expect(s, f).not.toMatch(/["'`]\/#(every-body|render-prompt|problem|pose|perceive|revise|animate|render|open)["'`]/)
   })
 
-  it('takes Under the hood off the page, its words kept for the Plugins cards’ backs (tests/plugins.test.ts)', () => {
+  it('takes Under the hood off the page, its words kept for the Plugins cards’ open views (tests/plugins.test.ts)', () => {
     const keys = ORDER.map((s) => s.key) as string[]
     expect(keys).not.toContain('stack')
     expect(() => anchorOf('stack')).toThrow()
     expect(footerLinks(ORDER).map((l) => l.label)).not.toContain('Under the hood')
     expect(rulerSegments(ORDER, PLAYED).map((s) => s.label)).not.toContain('Under the hood')
     expect(src('pages/Home.tsx')).not.toMatch(/\bStack\b|stack:/)
-    // its copy and its component stay, so it can come back or be deleted for good (README, Plugins, Turning over)
+    // its copy and its component stay, so it can come back or be deleted for good (README, Plugins, Opening)
     expect(STACK_COPY.title).toBe('Under the hood.')
     expect(STACK_COPY.rows.length).toBeGreaterThan(0)
     expect(src('sections/Stack.tsx')).toContain("{...anchorOf('stack')}")
@@ -395,9 +403,21 @@ describe('the page as the author arranged it on 2026-12-07', () => {
     expect(tsx).not.toMatch(/<img\b|<canvas\b|<video\b|useNear|Stage|three|Reveal/)
     const css = src('sections/question.css')
     expect(css).not.toMatch(/background-image|url\(|animation|transition|border/)
-    // the words the story set in big type, the answer from the same word on
-    expect(QUESTION).toBe('What if your entourage could help you make better decisions?')
-    expect(QUESTION.split(' ').slice(QUESTION_INK_FROM).join(' ')).toBe('you make better decisions?')
+    // the author's words since 2026-12-08 (until then "What if your entourage could help you make better decisions?",
+    // inked from "you make better decisions?"): the line, its last clause in the inks, and a paragraph beside it in
+    // motif's two columns (sections.css .band2), its numbers the manifesto's survey
+    expect(QUESTION).toBe('The most read part of a drawing is the part nobody designs.')
+    expect(QUESTION.split(' ').slice(QUESTION_INK_FROM).join(' ')).toBe('the part nobody designs.')
+    // since 2026-12-09 the author's paragraph and, after a break, one sentence under it in ink (motif's way)
+    expect(QUESTION_PARA).toBe(
+      "Stale cut-outs from a folder: the same in every project, tediously placed by hand, and rarely exactly what you're looking for.",
+    )
+    expect(QUESTION_TURN).toBe('Figurant finally gives 2D figures the makeover they need for the modern age.')
+    expect(tsx).toMatch(/className="qband__turn">\{QUESTION_TURN\}/)
+    expect(tsx).toMatch(/className="wrap band2"/)
+    expect(tsx).toMatch(/\{QUESTION_PARA[.}]/)
+    // no bold line
+    expect(tsx).not.toMatch(/<strong\b|<b\b/)
   })
 })
 

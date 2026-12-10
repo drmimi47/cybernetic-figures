@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadAccess, mainAngle, multi, type Access } from '../data'
 import { REEL_COPY } from '../library/copy'
-import { accessK, accessShare, type ReelHandle } from '../library/reel'
+import { accessK, accessShare } from '../library/access'
+import type { ReelHandle } from '../library/reel'
 import { PALETTE } from '../palette'
 import { floorMasks, shape, tinted } from './accessFloor'
 import './everybody.css'
@@ -9,7 +10,8 @@ import './everybody.css'
 const FLOOR = '#e6e0d4'
 const INK = PALETTE.ink
 
-/** The reel's access plan (library/reel.ts, sections/Library.tsx): one apartment from the Swiss Dwellings set, its
+/** (Out of the film since 2026-12-09, the author's re-cut: kept, unused, with its clock in library/access.ts.)
+ *  The reel's access plan (library/reel.ts, sections/Library.tsx): one apartment from the Swiss Dwellings set, its
  *  floor coloured by who can reach it. A walking adult reaches all of it; then the floor a wheelchair user (the aid's
  *  30" clear width) never reaches fades in, and the share counts down with it to the wheelchair's, 46%. Measured by
  *  v1's fit test (ADR 0035, 0043). How far it has gone is the reel's time's (`accessK`), so it can be scrubbed.
@@ -137,9 +139,8 @@ export default function AccessPlan({ reel }: { reel: ReelHandle }) {
   return (
     <div className="plan" ref={root}>
       <div className="plan__words">
-        <p className="reel__caption">
-          {REEL_COPY.access[0]} <span className="soft">{REEL_COPY.access[1]}</span>
-        </p>
+        {/* the line over it is the film's (sections/Library.tsx), in the frame's one place for words */}
+        <div className="plan__room" />
         <div className="plan__share">
           <p className="plan__who label">
             <span className="plan__who-a">{REEL_COPY.who.adult}</span>
@@ -159,7 +160,6 @@ export default function AccessPlan({ reel }: { reel: ReelHandle }) {
       <div className="plan__plan">
         <canvas ref={canvas} aria-hidden="true" />
       </div>
-      <p className="plan__credit label">{REEL_COPY.credit}</p>
     </div>
   )
 }

@@ -10,7 +10,10 @@ import { POSES, type PoseName, type PoseSpec } from '../three/poses'
  *  one even cascade: a few, rising to a steady stream, easing off at the end, each moment a little off an even spacing
  *  so it reads as a crowd and not a metronome. Each drop is drawn from that one clock alone (`dropClock`, `dropAt`).
  *  So how the reader scrolls never bunches the figures into bursts, none stops in mid-air when the scroll stops, every
- *  one lands however far into the chapter the reader stops, and the rest is always the same. Scrolling back above the
+ *  one lands however far into the chapter the reader stops, and the rest is always the same. A reader scrolling faster
+ *  than the clock runs is caught up with: the scroll holds the clock to at least its own share of the chapter's
+ *  catch-up (`catchUp`, script.ts `PLACE.land`), so every figure has landed before the stage scrolls away, and the
+ *  clock runs on from there (since 2026-12-08). Scrolling back above the
  *  chapter, the figures go where they are, standing or still falling: each swells a little past its size and shrinks to
  *  nothing about its feet, the last let go first, one after another over a quarter of a second (`LEAVE`, `leaveSize`);
  *  scrolled back into it, the drop starts again from the top. (Until 2026-12-04 the scroll let each figure go at its
@@ -79,6 +82,16 @@ export const CASCADE = {
 
 /** s on the cascade's clock by which every figure has been let go and has come to rest */
 export const CASCADE_END = CASCADE.window + DROP.end
+
+/** s on the cascade's clock by which every figure has landed: the last let go (before the window's end) plus its fall */
+export const LANDED_CLOCK = CASCADE.window + DROP.fall
+
+/** The cascade's clock the scroll holds it to, `k` (0..1) of the way through the Place chapter's catch-up (script.ts
+ *  `PLACE.land`): eased in, so a reader scrolling slowly stays on the clock's own pace through most of it (the time
+ *  runs ahead of it), and at its end every figure landed (`LANDED_CLOCK`), however fast the reader came. The clock
+ *  never stops there: it runs on in real time from wherever the scroll put it (`stepCascade`'s `floor`). Decided
+ *  2026-12-08 (the author's ask: a fast scroll reached the next section before the figures had landed). */
+export const catchUp = (k: number) => LANDED_CLOCK * clamp01(k) * clamp01(k)
 
 /** How the figures go when the scroll takes the reader back above the chapter: each where it is, one after another,
  *  swelling a little past its size and shrinking to nothing about its feet. */
@@ -165,11 +178,13 @@ export function releaseTimes(values: number[]): number[] {
 }
 
 /** The cascade `dt` s on. While the scroll has the reader in the chapter (`go`), its clock runs forward to
- *  CASCADE_END; scrolled back in while the figures were going, it starts again from 0, fresh. Once the reader leaves,
- *  the figures in sight go (`leave` counts up from 0) and, all gone by LEAVE_END, the cascade is back at its start.
- *  Asking for less motion (or snapped, the stage's first frame), straight to either end, none going. Written into
- *  `out` when given (the stage's own, which may be `c`), so a frame makes no new objects. */
-export function stepCascade(c: Cascade, go: boolean, dt: number, reduced = false, out?: Cascade): Cascade {
+ *  CASCADE_END, never behind `floor` (s: the scroll's catch-up, `catchUp`), and on in real time from wherever that put
+ *  it, so it never stops; scrolled back in while the figures were going, it starts again from 0, fresh (or from the
+ *  floor). Once the reader leaves, the figures in sight go (`leave` counts up from 0) and, all gone by LEAVE_END, the
+ *  cascade is back at its start; the floor counts only in the chapter. Asking for less motion (or snapped, the
+ *  stage's first frame), straight to either end, none going. Written into `out` when given (the stage's own, which may
+ *  be `c`), so a frame makes no new objects. */
+export function stepCascade(c: Cascade, go: boolean, dt: number, reduced = false, out?: Cascade, floor = 0): Cascade {
   const o = out ?? cascadeStart()
   const { clock, leave, cut } = c
   if (reduced) {
@@ -177,7 +192,7 @@ export function stepCascade(c: Cascade, go: boolean, dt: number, reduced = false
     o.leave = -1
     o.cut = 0
   } else if (go) {
-    o.clock = Math.min(CASCADE_END, (leave >= 0 ? 0 : clock) + dt)
+    o.clock = Math.min(CASCADE_END, Math.max((leave >= 0 ? 0 : clock) + dt, floor))
     o.leave = -1
     o.cut = 0
   } else if (leave < 0 && clock <= 0) {

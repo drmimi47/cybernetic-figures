@@ -3,12 +3,16 @@ import type { BodyType } from '../three/body'
 import type { PoseName } from '../three/poses'
 
 /** What the Plugins section's Perceive window shows: five perceptants in and by Central Waiting, each with its field of
- *  view and its Umwelt report, as v1's Sense step gives them (ADR 0087, 0089), exported once by
- *  scripts/export_perceptants.py (public/data/perceptants.json). Plan metres, y up (north). */
+ *  view, its Umwelt report, as v1's Sense step gives them (ADR 0087, 0089), and its sightlines: what it takes in of the
+ *  plan, each checked against v1's view (in its field, in sight). Exported once by scripts/export_perceptants.py
+ *  (public/data/perceptants.json). Plan metres, y up (north). */
 
-/** deg: where the window's camera looks from (azimuth from the south, turning west; elevation), an axonometric's
- *  oblique (perceive/scene.ts); the log's sight marks turn the plan as it does */
+/** deg: where the window's camera looked from until 2026-12-08 (azimuth from the south, turning west; elevation), an
+ *  axonometric's oblique; the Walk-through's camera still looks from it (walk/scene.ts, walk/motion.ts) */
 export const VIEW = { az: -14, el: 58 }
+/** deg: where the Perceive window's camera looks from since its sightlines (perceive/scene.ts): turned a little further
+ *  west and lower, so the lines across the waiting room part rather than stack */
+export const SIGHT_VIEW = { az: -22, el: 56 }
 
 export type MeasureName = 'view_depth' | 'view_out' | 'enclosure' | 'floor_seen'
 
@@ -45,6 +49,28 @@ export interface Reading {
   detail: Record<string, string | number | null>
 }
 
+/** What a sightline lands on: a door, the front entrance (a door out), a seat (a bench), a counter, the front desk
+ *  (`reception`, the plan's category), a wall, or another perceptant's face */
+export type SightKind = 'door' | 'entrance' | 'seat' | 'counter' | 'reception' | 'wall' | 'figure'
+
+/** One of a perceptant's sightlines (export_perceptants.py `sights`) */
+export interface SightTo {
+  kind: SightKind
+  /** what the feed and the tags call it: "door", "bench", "nurse" */
+  label: string
+  /** the plan's index of the door or the furniture (clinic.json), the other perceptant's id, or null (a wall) */
+  of: number | string | null
+  /** where it lands: plan m, z up */
+  at: [number, number, number]
+  /** m across the plan from the eyes */
+  d: number
+  /** deg off the line of sight, to the left + */
+  off: number
+  /** m: a door's (or the front entrance's) opening width, v1's PlanModel `Opening.width`: the gap in the wall, not a
+   *  clear width (export_perceptants.py, 2026-12-09) */
+  w?: number
+}
+
 export interface Perceptant {
   id: string
   /** its number in the log: Perceptant n */
@@ -76,6 +102,17 @@ export interface Perceptant {
   view: View & { gaze_hit: string }
   readings: Reading[]
   remarks: Remark[]
+  /** its sightlines, in the order they are drawn */
+  sights: SightTo[]
+  /** m from the eyes to the front entrance, the front desk and the nearest bench, each by its sightlines' own test (in
+   *  its field, the view reaching it, no wall across), or null where it is not in sight (the feed's stats and check) */
+  checks: Checks
+}
+
+export interface Checks {
+  entrance: number | null
+  desk: number | null
+  seat: number | null
 }
 
 export interface Perceptants {
@@ -106,16 +143,4 @@ export const titleOf = (p: Pick<Perceptant, 'n' | 'label' | 'place'>) => `${name
 export function remarksOf(p: Pick<Perceptant, 'remarks' | 'lead'>): Remark[] {
   const lead = p.remarks.find((r) => r.measure === p.lead)
   return lead ? [lead, ...p.remarks.filter((r) => r !== lead)] : p.remarks
-}
-
-/** m: a depth meter is full at this (its scale is a log's, so a metre and thirty both read) */
-export const DEPTH_FULL = 40
-
-/** 0..1: how full a reading's meter is in the log, display only: a share as it is (Floor seen's, the share of its
- *  room's floor that its phrase gives), a depth on a log scale to DEPTH_FULL. */
-export function meterOf(r: Pick<Reading, 'measure' | 'value' | 'detail'>): number {
-  const clamp = (v: number) => Math.max(0, Math.min(1, v))
-  if (r.measure === 'view_depth') return clamp(Math.log1p(r.value) / Math.log1p(DEPTH_FULL))
-  if (r.measure === 'floor_seen') return clamp(Number(r.detail?.room_share ?? 0))
-  return clamp(r.value)
 }
