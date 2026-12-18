@@ -1,0 +1,60 @@
+Cybernetic Figures: Perceptants in an Architecture of Intention
+
+Copyright (c) 2026 Patrick Rodriguez. All rights reserved.
+
+This repository is the author's capstone thesis work. Its source code, documentation, decision records,
+diagrams, images, films, generated data and the design of its website (together, "the Work") are the
+author's own, except for the third-party material listed below.
+
+WHAT YOU MAY DO
+
+1. Read the Work on GitHub and on its website, and run it on your own computer, only to review, evaluate,
+   grade or discuss it: for example as a faculty member, a thesis reviewer, a juror or a prospective funder
+   or partner.
+2. Quote short excerpts in academic writing or reviews, with credit to the author and a link to this
+   repository.
+3. Anything GitHub's Terms of Service already allow other GitHub users to do with a public repository
+   (such as viewing it and forking it on GitHub). Those terms grant no rights beyond GitHub itself.
+
+WHAT YOU MAY NOT DO WITHOUT THE AUTHOR'S PRIOR WRITTEN PERMISSION
+
+- Copy, modify, adapt, translate or build on the Work, or any part of it.
+- Distribute, publish, sublicense, sell or host the Work or anything derived from it.
+- Use the Work, its methods as implemented here, or its outputs in any commercial product, service or
+  project.
+- Use the Work to train, fine-tune or evaluate machine-learning models.
+
+No patent rights, and no right to use the names "Cybernetic Figures" or "Figurant" or any related logo, are
+granted. All rights not expressly granted here are reserved by the author.
+
+To ask for permission, contact the author through https://github.com/drmimi47.
+
+THIRD-PARTY MATERIAL
+
+The following parts of this repository are not the author's own. They remain under their own licenses,
+which govern them in place of the terms above:
+
+- web/src/vendor/mannequin/: mannequin.js by Pavel Boytchev (https://github.com/boytchev/mannequin.js),
+  GNU General Public License v3.0, see web/src/vendor/mannequin/LICENSE. web/src/mannequin/poser.ts, a port
+  of its posture editor, is under the same license (ADR 0054).
+- fixtures/swiss/, and the floor plans derived from it in site/public/data/: Swiss Dwellings v3.0.0 by
+  Archilyse AG, Creative Commons Attribution 4.0 (CC BY 4.0), https://zenodo.org/records/7788422
+  (doi:10.5281/zenodo.7788422). See fixtures/README.md.
+- The clinic plans derived for site/public/data/: BSI (2020) "Medical-Dental Test Files", buildingSMART
+  International, CC BY 4.0. See site/README.md, "Data and credit".
+- site/public/compose/side.jpg: the Temple of Apollo at Side, from Pixabay, dedicated to the public domain
+  under CC0 1.0.
+- site/src/fonts/: Gambetta by the Indian Type Foundry, under the ITF Free Font License
+  (https://www.fontshare.com/fonts/gambetta).
+- site/public/logos/: Revit is a trademark of Autodesk, Inc.; Rhinoceros and Grasshopper are trademarks of
+  Robert McNeel & Associates. They are shown only to name the software the Work connects to, and imply no
+  endorsement.
+- Software packages installed from npm or PyPI (not stored in this repository) are under their own
+  licenses.
+
+NO WARRANTY
+
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH
+THE WORK OR ITS USE.
